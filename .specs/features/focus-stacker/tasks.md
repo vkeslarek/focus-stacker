@@ -309,12 +309,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] `cargo build -p stacker-ui` succeeds
-- [ ] Test `app_window_opens_headless` (`#[gpui_kit::test]`) opens the view in a headless window and finds the element `app-root`
-- [ ] Test `window_minimum_size_is_1024_by_700` asserts `window_options().window_min_size`
-- [ ] If `#[gpui_kit::test]` cannot run without a display on this machine, STOP and report (design risk R1)
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 2 new tests pass
+- [x] `cargo build -p stacker-ui` succeeds
+- [x] Test `app_window_opens_headless` (`#[gpui_kit::test]`) opens the view in a headless window and finds the element `app-root`
+- [x] Test `window_minimum_size_is_1024_by_700` asserts `window_options().window_min_size`
+- [x] If `#[gpui_kit::test]` cannot run without a display on this machine, STOP and report (design risk R1)
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/stacker-core"]
+members = ["crates/stacker-core", "crates/stacker-ui"]
 
 [workspace.package]
 edition = "2024"
