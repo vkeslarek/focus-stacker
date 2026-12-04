@@ -5,3 +5,5 @@
 #![deny(missing_docs)]
 
 pub mod theme;
+
+pub use theme::{init, set_mode};

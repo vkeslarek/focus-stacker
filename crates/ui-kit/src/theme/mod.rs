@@ -1,11 +1,13 @@
 //! Design tokens: colour, type, spacing, radii, elevation and motion.
 
+mod gpui_map;
 mod metrics;
 mod palette;
 mod typography;
 
 use gpui_kit::{App, Global};
 
+pub use gpui_map::{bundled_fonts, fonts_registered, init, set_mode};
 pub use metrics::{Easing, Elevation, Motion, Radius, Space};
 pub use palette::Palette;
 pub use typography::{MONO_FAMILY, TEXT_FAMILY, TextToken, TypeScale};
