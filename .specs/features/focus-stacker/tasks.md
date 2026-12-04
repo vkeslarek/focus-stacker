@@ -1283,9 +1283,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Same three behaviours as the FGS tests: `guided_preserves_constant_input`, `guided_fills_zero_confidence_hole_from_surroundings`, `guided_keeps_step_at_guide_edge_and_smooths_inside`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Same three behaviours as the FGS tests: `guided_preserves_constant_input`, `guided_fills_zero_confidence_hole_from_surroundings`, `guided_keeps_step_at_guide_edge_and_smooths_inside`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
