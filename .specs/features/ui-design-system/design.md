@@ -539,7 +539,7 @@ pub struct RunRowView {
 }
 pub enum PhaseState { Pending, Current, Done, Failed }
 pub struct PhaseView { pub label: String, pub state: PhaseState }
-pub struct CheckSummaryView { pub excluded_text: String, pub suspect_text: String } // "2 excluded", "1 suspect"
+pub struct CheckSummaryView { pub label: Option<String>, pub excluded_text: String, pub suspect_text: String } // "Frame check:" (rows only), "2 excluded", "1 suspect"
 pub enum RunDetail {
     Text { text: String, tone: Tone },          // "Waiting for Group 2", "Cancelled. Nothing was written."
     Progress(ProgressView),                     // "Aligning frames" "14 / 32"; "Checking frames for outliers" "14 / 31"; "Fusing with the depth map" "62%"; "Re-fusing with the saved alignment" "40%"

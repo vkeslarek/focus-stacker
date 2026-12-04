@@ -13,6 +13,12 @@ use std::sync::{Arc, Mutex};
 /// What finished groups keep for a re-fuse, shared with whoever started the batch.
 pub type Records = Arc<Mutex<HashMap<GroupId, GroupRecord>>>;
 
+/// Where each phase starts in a group's 0.0 to 1.0 progress: decoding the
+/// frames, alignment, the frame check and fusion (the last runs to 1.0).
+pub const ALIGN_START: f32 = 0.2;
+pub const CHECK_START: f32 = 0.4;
+pub const FUSE_START: f32 = 0.5;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GroupRunState {
     Queued,
@@ -171,13 +177,22 @@ pub fn run_batch_recording(
         let last = Mutex::new((0.0f32, GroupRunState::Aligning));
         let on_event = |e: GroupEvent| {
             let (fraction, phase) = match e {
-                GroupEvent::Preparing(p) => (0.2 * p.fraction(), GroupRunState::Aligning),
-                GroupEvent::Aligning(p) => (0.2 + 0.2 * p.fraction(), GroupRunState::Aligning),
+                GroupEvent::Preparing(p) => (ALIGN_START * p.fraction(), GroupRunState::Aligning),
+                GroupEvent::Aligning(p) => (
+                    ALIGN_START + (CHECK_START - ALIGN_START) * p.fraction(),
+                    GroupRunState::Aligning,
+                ),
                 GroupEvent::Checking(p) => {
                     sink.send(BatchEvent::Checked { group, progress: p });
-                    (0.4 + 0.1 * p.fraction(), GroupRunState::Checking)
+                    (
+                        CHECK_START + (FUSE_START - CHECK_START) * p.fraction(),
+                        GroupRunState::Checking,
+                    )
                 }
-                GroupEvent::Fusing(p) => (0.5 + 0.5 * p.fraction(), GroupRunState::Fusing),
+                GroupEvent::Fusing(p) => (
+                    FUSE_START + (1.0 - FUSE_START) * p.fraction(),
+                    GroupRunState::Fusing,
+                ),
                 GroupEvent::Classified(analysis) => {
                     sink.send(BatchEvent::Classified { group, analysis });
                     return;

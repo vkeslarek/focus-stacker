@@ -25,15 +25,17 @@ pub(super) struct Shell {
     /// The question the user has not answered yet; its kind says what
     /// `Confirm` and `Dismiss` resume.
     pub confirmation: Option<Confirmation>,
-    // Read by the wizard presenters and commands that follow.
-    #[allow(dead_code)]
     pub wizard_minimized: bool,
     pub theme: ThemeChoice,
     pub thumbnail_size: u32,
     /// The last done output of each group, kept for the folder (U12).
     pub outputs: HashMap<GroupId, StackedOutput>,
-    #[allow(dead_code)]
+    /// Groups whose "Frames left out" disclosure the user flipped; the first
+    /// done group is open until it is flipped (Wizard AC 16).
     pub left_out_expanded: HashSet<GroupId>,
+    /// Groups a re-fuse is running for: a fusing group in this set shows
+    /// "Re-fusing" with its alignment reused (Wizard AC 17).
+    pub refusing: HashSet<GroupId>,
     /// Cleared by the next successful navigation.
     pub alert: Option<AlertView>,
     /// Photos in each subfolder of the open folder, counted when it opened.
@@ -49,6 +51,7 @@ impl Shell {
             thumbnail_size: THUMBNAIL_DEFAULT,
             outputs: HashMap::new(),
             left_out_expanded: HashSet::new(),
+            refusing: HashSet::new(),
             alert: None,
             folder_photos: HashMap::new(),
         }
@@ -63,12 +66,13 @@ impl Shell {
         self.alert = None;
         self.outputs.clear();
         self.left_out_expanded.clear();
+        self.refusing.clear();
         self.wizard_minimized = false;
     }
 
     pub fn folder_failed(&mut self, name: &str, message: &str) {
         self.alert = Some(AlertView {
-            title: format!("Couldn't open {name}"),
+            title: crate::api::present::text::couldnt_open(name),
             message: message.to_owned(),
         });
     }

@@ -446,6 +446,8 @@ pub struct PhaseView {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct CheckSummaryView {
+    /// "Frame check:" before the counts on a running row; none in the disclosure.
+    pub label: Option<String>,
     pub excluded_text: String,
     pub suspect_text: String,
 } // "2 excluded", "1 suspect"

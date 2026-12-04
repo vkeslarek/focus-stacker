@@ -469,9 +469,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `api_processing_running_summary_and_rows`, `api_run_row_details_per_state`, `api_cancelled_batch_summary`, `api_finished_batch_with_failure`, `api_left_out_rows_excluded_only_switchable`, `api_refusing_row_and_footer` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 6 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `api_processing_running_summary_and_rows`, `api_run_row_details_per_state`, `api_cancelled_batch_summary`, `api_finished_batch_with_failure`, `api_left_out_rows_excluded_only_switchable`, `api_refusing_row_and_footer` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 6 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: quick

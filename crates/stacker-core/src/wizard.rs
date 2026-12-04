@@ -287,6 +287,12 @@ impl Wizard {
         if !self.done(group) {
             return Vec::new();
         }
+        self.flagged_frames(group)
+    }
+
+    /// [`Wizard::outliers`] whatever the group is doing: a re-fuse shows the
+    /// frames it left out while it runs.
+    pub fn flagged_frames(&self, group: GroupId) -> Vec<&WizardFrame> {
         self.groups
             .iter()
             .find(|g| g.id == group)
@@ -297,6 +303,21 @@ impl Wizard {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// How many frames a fusion of `group` blends now: the rule of
+    /// [`Wizard::refuse_indices`], whatever the group is doing.
+    pub fn fused_count(&self, group: GroupId) -> usize {
+        self.groups.iter().find(|g| g.id == group).map_or(0, |g| {
+            g.frames
+                .iter()
+                .filter(|f| f.included)
+                .filter(|f| {
+                    f.decode_error.is_none()
+                        && (f.class != Some(FrameClass::Excluded) || f.reincluded)
+                })
+                .count()
+        })
     }
 
     /// Puts an excluded frame of a done group back (or takes it out again) for

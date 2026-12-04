@@ -4,6 +4,7 @@
 pub(super) mod batch;
 pub(super) mod browser;
 pub(super) mod dialogs;
+pub(super) mod processing;
 pub(super) mod sections;
 pub(crate) mod text;
 pub(super) mod wizard;

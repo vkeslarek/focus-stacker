@@ -3,9 +3,7 @@
 //! it, with `…`, `’`, `·`, `×` and `–`. Presenters call these; nothing else
 //! formats a sentence.
 
-// The presenters that read these arrive task by task.
-#![allow(dead_code)]
-
+use crate::outlier::{Metric, MetricValue};
 use std::path::Path;
 
 /// "1 frame", "3 frames".
@@ -117,12 +115,13 @@ pub fn couldnt_decode(file: &str) -> String {
 // ---- Group sections and the selection bar ----
 
 pub const UNGROUPED: &str = "Ungrouped";
-pub const STACKED: &str = "Stacked";
 pub const LOCKED_NOTE: &str = "Locked while stacking";
 pub const DELETE_GROUP: &str = "Delete group";
 pub const DELETE_GROUP_TOOLTIP: &str = "Delete group (frames go back to Ungrouped)";
 pub const LOCKED_DELETE_TOOLTIP: &str = "Locked while this group is in the stacking batch";
 
+// New groups are named by the library with this pattern.
+#[allow(dead_code)]
 pub fn group_name(n: u32) -> String {
     format!("Group {n}")
 }
@@ -144,10 +143,13 @@ pub const NEW_GROUP_FROM_SELECTION: &str = "New group from selection";
 pub const REMOVE_FROM_GROUP: &str = "Remove from group";
 pub const CLEAR_SELECTION: &str = "Clear selection";
 
+// Used by the drag preview query of the facade.
+#[allow(dead_code)]
 pub fn drag_caption(n: usize, group: &str) -> String {
     format!("Move {} to {group}", frames(n))
 }
 
+#[allow(dead_code)]
 pub fn drop_hint(n: usize, group: &str) -> String {
     format!("Drop to add {} to {group}", frames(n))
 }
@@ -386,6 +388,8 @@ pub const CHIP_ALIGNING_ROW: &str = "Aligning";
 pub const CHIP_DONE: &str = "Done";
 pub const CHIP_FAILED: &str = "Failed";
 pub const CHIP_REFUSING: &str = "Re-fusing";
+pub const CHIP_CANCELLED: &str = "Cancelled";
+pub const WAITING_TO_START: &str = "Waiting to start";
 
 pub const ALIGNING_FRAMES: &str = "Aligning frames";
 pub const CHECKING_FOR_OUTLIERS: &str = "Checking frames for outliers";
@@ -399,8 +403,21 @@ pub fn fusing_with(method: &str) -> String {
 pub const METHOD_DEPTH_MAP: &str = "the depth map";
 pub const METHOD_PYRAMID: &str = "the pyramid";
 
+pub fn excluded(n: usize) -> String {
+    format!("{n} excluded")
+}
+
+pub fn suspect(n: usize) -> String {
+    format!("{n} suspect")
+}
+
+pub const FRAME_CHECK_LABEL: &str = "Frame check:";
+
+// The row shows the label and the counts as separate parts; the joined
+// sentence is what the spec writes.
+#[allow(dead_code)]
 pub fn frame_check(excluded: usize, suspect: usize) -> String {
-    format!("Frame check: {}", check_summary(excluded, suspect))
+    format!("{FRAME_CHECK_LABEL} {}", check_summary(excluded, suspect))
 }
 
 pub fn waiting_for(previous: &str) -> String {
@@ -428,12 +445,38 @@ pub const SWITCH_LEFT_OUT: &str = "Left out";
 pub const REFUSE_GROUP: &str = "Re-fuse group";
 pub const REFUSING_BUTTON: &str = "Re-fusing…";
 
+/// The deciding metrics of a frame in mono: "scene match 0.41 · local motion 7.2% of area".
+pub fn metrics_line(deciding: &[MetricValue]) -> String {
+    let one = |m: &MetricValue| {
+        let v = m.value;
+        let value = match m.metric {
+            Metric::Inliers => format!("{v:.0}"),
+            Metric::InlierRatio
+            | Metric::Zncc
+            | Metric::GradientOrientation
+            | Metric::PerspectiveGain => format!("{v:.2}"),
+            Metric::InlierRmse | Metric::TileMedianResidual => format!("{v:.1} px"),
+            Metric::InlierCoverage => format!("{v:.0} cells"),
+            Metric::Scale => format!("×{v:.3}"),
+            Metric::Rotation => format!("{v:.1}°"),
+            Metric::Translation => format!("{:.1}% of diagonal", v * 100.0),
+            Metric::TileOutlierFraction | Metric::TileCoherentCluster => {
+                format!("{:.1}% of area", v * 100.0)
+            }
+            Metric::AlignmentFailed => return m.metric.short_label().to_owned(),
+        };
+        format!("{} {value}", m.metric.short_label())
+    };
+    deciding.iter().map(one).collect::<Vec<_>>().join(" · ")
+}
+
+#[allow(dead_code)]
 pub fn check_summary(excluded: usize, suspect: usize) -> String {
     format!("{excluded} excluded · {suspect} suspect")
 }
 
 pub fn frame_number(n: usize) -> String {
-    format!("Frame #{n}")
+    format!("Frame #{n:02}")
 }
 
 /// The note under the list; `changed` once a switch differs from its start.
@@ -663,6 +706,7 @@ mod tests {
         assert_eq!(FRAMES_LEFT_OUT, "Frames left out");
         assert_eq!(check_summary(2, 1), "2 excluded · 1 suspect");
         assert_eq!(frame_number(18), "Frame #18");
+        assert_eq!(frame_number(5), "Frame #05");
         assert_eq!([BADGE_EXCLUDED, BADGE_SUSPECT], ["Excluded", "Suspect"]);
         assert_eq!(
             SUSPECT_WARNING,

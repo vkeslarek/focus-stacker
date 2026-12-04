@@ -423,7 +423,7 @@ impl Stacker {
 
     /// The stacking wizard; `None` while it is closed.
     pub fn wizard(&self) -> Option<WizardView> {
-        present::wizard::wizard(&self.session, &self.shell)
+        present::wizard::wizard(&self.session, &self.shell, self.home.as_deref())
     }
 
     /// The Preferences modal (empty for now, AD-016).

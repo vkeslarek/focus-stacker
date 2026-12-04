@@ -26,7 +26,7 @@ pub(super) fn run_chip(state: &GroupRunState) -> Option<ChipView> {
 }
 
 /// The phase word of a running group, as the bar reads it.
-fn phase_label(state: &GroupRunState) -> &'static str {
+pub(super) fn phase_label(state: &GroupRunState) -> &'static str {
     match state {
         GroupRunState::Queued => text::CHIP_QUEUED,
         GroupRunState::Aligning => text::CHIP_ALIGNING,
@@ -34,12 +34,12 @@ fn phase_label(state: &GroupRunState) -> &'static str {
         GroupRunState::Fusing => text::CHIP_FUSING,
         GroupRunState::Done { .. } => text::CHIP_STACKED,
         GroupRunState::Failed { .. } => text::CHIP_FAILED,
-        GroupRunState::Cancelled => "Cancelled",
+        GroupRunState::Cancelled => text::CHIP_CANCELLED,
     }
 }
 
 /// Mean progress of the groups, a finished group counting 1 (U10).
-fn batch_fraction(batch: &BatchState) -> f32 {
+pub(super) fn batch_fraction(batch: &BatchState) -> f32 {
     if batch.groups.is_empty() {
         return 0.0;
     }

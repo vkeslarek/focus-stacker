@@ -1,18 +1,24 @@
 //! The wizard shell, the Frames step and the Method step (Wizard AC 1-10).
 //! Processing comes from `processing`.
 
-use super::text;
+use super::{processing, text};
 use crate::align::model::TransformMode;
 use crate::api::shell::Shell;
 use crate::api::view::*;
 use crate::session::Session;
 use crate::stack::settings::{DepthMapParams, MethodChoice, PyramidParams, StackSettings};
 use crate::wizard::{Step, Wizard};
+use std::path::Path;
 
 /// The wizard as it shows now; `None` while it is closed.
-pub(in crate::api) fn wizard(session: &Session, shell: &Shell) -> Option<WizardView> {
+pub(in crate::api) fn wizard(
+    session: &Session,
+    shell: &Shell,
+    home: Option<&Path>,
+) -> Option<WizardView> {
     let wizard = session.wizard()?;
     let frame_count: usize = wizard.groups().iter().map(|g| g.frames.len()).sum();
+    let mut over = false;
     let (step, body, footer) = match wizard.step() {
         Step::Frames => (
             WizardStep::Frames,
@@ -24,26 +30,43 @@ pub(in crate::api) fn wizard(session: &Session, shell: &Shell) -> Option<WizardV
             WizardBody::Method(method(wizard)),
             method_footer(),
         ),
-        // Built by the processing presenter.
-        Step::Processing => return None,
+        Step::Processing => {
+            let parts = processing::parts(session, shell, home)?;
+            over = parts.over;
+            (
+                WizardStep::Processing,
+                WizardBody::Processing(parts.body),
+                parts.footer,
+            )
+        }
     };
+    let running = wizard.step() == Step::Processing && !over;
     Some(WizardView {
         title: text::WIZARD_TITLE.into(),
         subtitle: text::wizard_subtitle(wizard.groups().len(), frame_count),
-        steps: steps(wizard.step()),
+        steps: steps(wizard.step(), over),
         step,
         minimized: shell.wizard_minimized,
-        header_action: HeaderAction::Close(ActionView {
-            label: text::CLOSE.into(),
-            enabled: wizard.can_close(),
-            tooltip: None,
-        }),
+        header_action: if running {
+            HeaderAction::Minimize(ActionView {
+                label: text::MINIMIZE_TO_BAR.into(),
+                enabled: true,
+                tooltip: None,
+            })
+        } else {
+            HeaderAction::Close(ActionView {
+                label: text::CLOSE.into(),
+                enabled: wizard.can_close() || over,
+                tooltip: None,
+            })
+        },
         body,
         footer,
     })
 }
 
-fn steps(current: Step) -> Vec<StepView> {
+/// `over`: the batch ended, so the Processing step is checked too.
+fn steps(current: Step, over: bool) -> Vec<StepView> {
     let labels = [text::STEP_FRAMES, text::STEP_METHOD, text::STEP_PROCESSING];
     Step::ALL
         .iter()
@@ -54,6 +77,7 @@ fn steps(current: Step) -> Vec<StepView> {
             label: label.into(),
             state: match (*step as u8).cmp(&(current as u8)) {
                 std::cmp::Ordering::Less => StepState::Done,
+                std::cmp::Ordering::Equal if over => StepState::Done,
                 std::cmp::Ordering::Equal => StepState::Current,
                 std::cmp::Ordering::Greater => StepState::Upcoming,
             },
