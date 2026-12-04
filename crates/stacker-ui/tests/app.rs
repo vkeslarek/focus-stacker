@@ -2,10 +2,7 @@
 
 mod common;
 
-use common::{
-    all_frames_on, analysed, bracket, group_ids, open_host, settle, temp_dir, thumbs_settled,
-    with_window,
-};
+use common::{all_frames_on, group_ids, open_host, settle, temp_dir, thumbs_settled, with_window};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
 use stacker_core::align::model::Transform;
@@ -115,7 +112,6 @@ fn start_batch(cx: &mut TestAppContext, window: AnyWindowHandle, bridge: &Entity
     }
     with_window(cx, window, |w, cx| w.click("focus-stacking", cx));
     cx.run_until_parked();
-    settle(cx, "analysis", |cx| analysed(cx, bridge));
     all_frames_on(cx, bridge);
     with_window(cx, window, |w, cx| w.click("wizard-next", cx));
     with_window(cx, window, |w, cx| w.click("wizard-start", cx));
@@ -179,8 +175,23 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
 async fn full_flow_from_folder_to_tiffs(cx: &mut TestAppContext) {
     let dir = temp_dir("app_full_flow");
     // Two brackets far apart in time: two groups.
-    bracket(&dir, "a", 3, 1_000);
-    bracket(&dir, "b", 3, 100_000);
+    // Frames large enough for the outlier metrics (they compare planes reduced
+    // to 1/8), so processing does not leave them out as unmeasurable.
+    let frame = stacker_core::testkit::scene::render(
+        &stacker_core::testkit::scene::Scene::new(7),
+        stacker_core::image::Size {
+            width: 480,
+            height: 320,
+        },
+        &stacker_core::align::model::Transform::identity(),
+    );
+    for (prefix, base) in [("a", 1_000), ("b", 100_000)] {
+        for i in 0..3 {
+            let path = dir.join(format!("{prefix}{i}.png"));
+            stacker_core::testkit::files::write_image(&path, &frame).unwrap();
+            stacker_core::testkit::files::set_mtime(&path, base + i).unwrap();
+        }
+    }
     let (window, bridge) = open_host(cx, &dir, AppView::from_bridge);
     settle(cx, "thumbnails", |cx| thumbs_settled(cx, &bridge));
 
@@ -196,7 +207,6 @@ async fn full_flow_from_folder_to_tiffs(cx: &mut TestAppContext) {
     }
     with_window(cx, window, |w, cx| w.click("focus-stacking", cx));
     cx.run_until_parked();
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
     all_frames_on(cx, &bridge);
     with_window(cx, window, |w, cx| w.click("wizard-next", cx));
     with_window(cx, window, |w, cx| w.click("wizard-start", cx));

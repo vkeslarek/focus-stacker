@@ -137,7 +137,6 @@ use gpui_kit::{
     TestSupportExt, Window, div,
 };
 use stacker_core::library::EditOp;
-use stacker_core::wizard::AnalysisState;
 use stacker_ui::views::browser::BrowserView;
 use stacker_ui::views::groups::{GroupSection, SelectionActions};
 use stacker_ui::views::toolbar::Toolbar;
@@ -225,17 +224,8 @@ pub fn open_wizard(
     cx.run_until_parked();
 }
 
-/// Every wizard group's analysis is done.
-pub fn analysed(cx: &mut TestAppContext, bridge: &Entity<CoreBridge>) -> bool {
-    bridge.read_with(cx, |b, _| {
-        b.session()
-            .wizard()
-            .is_some_and(|w| w.groups().iter().all(|g| g.analysis == AnalysisState::Done))
-    })
-}
-
-/// Switches every frame of every wizard group on, so "Next" does not depend on
-/// how the analysis classified the synthetic frames.
+/// Switches every frame of every wizard group on, so "Next" never depends on a toggle a
+/// test left off.
 pub fn all_frames_on(cx: &mut TestAppContext, bridge: &Entity<CoreBridge>) {
     let frames: Vec<_> = bridge.read_with(cx, |b, _| {
         b.session()

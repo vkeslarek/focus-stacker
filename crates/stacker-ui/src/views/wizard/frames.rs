@@ -1,9 +1,7 @@
-//! The Frames step: per group the analysis progress, then one row per frame
-//! with its thumbnail, classification, the metric values that decided it and
-//! an include switch (WIZ-01 AC 2-4, OUT-01).
+//! The Frames step: per group one row per frame with its thumbnail, file name
+//! and an include switch, all on; no analysis runs here (WIZ-01 AC 2-4, A16).
 
 use crate::bridge::CoreBridge;
-use gpui_kit::component::progress::Progress;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
@@ -14,7 +12,7 @@ use gpui_kit::{
 };
 use stacker_core::library::{GroupId, ItemState};
 use stacker_core::outlier::classify::FrameClass;
-use stacker_core::wizard::{AnalysisState, WizardFrame, WizardGroup};
+use stacker_core::wizard::{WizardFrame, WizardGroup};
 
 /// Words for a class; the labels of the UI, the classes are the core's.
 fn class_text(class: FrameClass) -> &'static str {
@@ -25,8 +23,8 @@ fn class_text(class: FrameClass) -> &'static str {
     }
 }
 
-/// What a frame row says: the class, then the deciding metric values (or the
-/// decoder's message). Empty before the analysis is done.
+/// What a frame says once processing has classified it: the class, then the
+/// deciding metric values (or the decoder's message). Empty before.
 pub fn frame_summary(frame: &WizardFrame) -> String {
     let Some(class) = frame.class else {
         return String::new();
@@ -50,6 +48,11 @@ pub fn frame_summary(frame: &WizardFrame) -> String {
 /// Id of the row of `item` in `group`.
 pub fn frame_row_id(group: GroupId, index: usize) -> SharedString {
     format!("frame-{}-{index}", group.0).into()
+}
+
+/// Id of the thumbnail of the same row.
+pub fn frame_thumb_id(group: GroupId, index: usize) -> SharedString {
+    format!("frame-thumb-{}-{index}", group.0).into()
 }
 
 /// Id of the include switch of the same row.
@@ -92,12 +95,6 @@ impl FramesStep {
             };
             (name, picture)
         };
-        let summary: SharedString = frame_summary(frame).into();
-        let colour = match frame.class {
-            Some(FrameClass::Excluded) => cx.theme().danger,
-            Some(FrameClass::Suspect) => cx.theme().warning,
-            _ => cx.theme().foreground,
-        };
         let toggle = {
             let bridge = self.bridge.clone();
             let item = frame.item;
@@ -109,7 +106,7 @@ impl FramesStep {
         h_flex()
             .id(frame_row_id(group, index))
             .test_support()
-            .aria_label(summary.clone())
+            .aria_label(name.clone())
             .gap_3()
             .items_center()
             .p_2()
@@ -118,6 +115,8 @@ impl FramesStep {
             .border_color(cx.theme().border)
             .child(
                 div()
+                    .id(frame_thumb_id(group, index))
+                    .test_support()
                     .w(px(72.))
                     .h(px(48.))
                     .rounded_sm()
@@ -129,8 +128,7 @@ impl FramesStep {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().truncate().child(name))
-                    .child(div().text_xs().text_color(colour).child(summary)),
+                    .child(div().text_sm().truncate().child(name)),
             )
             .child(
                 Switch::new(frame_toggle_id(group, index))
@@ -144,27 +142,13 @@ impl FramesStep {
         let g = group.id.0;
         let name: SharedString = group.name.clone().into();
         let included = group.frames.iter().filter(|f| f.included).count();
-        let status: SharedString = match &group.analysis {
-            AnalysisState::Done => format!("{included} of {} frames on", group.frames.len()),
-            AnalysisState::Failed(m) => format!("Analysis failed: {m}"),
-            _ => "Analysing frames".to_owned(),
-        }
-        .into();
-        let progress = match &group.analysis {
-            AnalysisState::Pending => Some(0.0),
-            AnalysisState::Running(f) => Some(*f),
-            _ => None,
-        };
-        let rows: Vec<AnyElement> = if group.analysis == AnalysisState::Done {
-            group
-                .frames
-                .iter()
-                .enumerate()
-                .map(|(i, f)| self.frame_row(group.id, i, f, cx))
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let status: SharedString = format!("{included} of {} frames on", group.frames.len()).into();
+        let rows: Vec<AnyElement> = group
+            .frames
+            .iter()
+            .enumerate()
+            .map(|(i, f)| self.frame_row(group.id, i, f, cx))
+            .collect();
         v_flex()
             .id(("wizard-group", g))
             .test_support()
@@ -186,9 +170,6 @@ impl FramesStep {
                             .child(status),
                     ),
             )
-            .when_some(progress, |this, fraction| {
-                this.child(Progress::new(("analysis-progress", g)).value(fraction * 100.0))
-            })
             .children(rows)
             .into_any_element()
     }

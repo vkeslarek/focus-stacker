@@ -3,8 +3,8 @@
 mod common;
 
 use common::{
-    Host, all_frames_on, analysed, group_ids, open_host, open_wizard, settle, temp_dir,
-    thumbs_settled, with_window,
+    Host, all_frames_on, group_ids, open_host, open_wizard, settle, temp_dir, thumbs_settled,
+    with_window,
 };
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
@@ -64,7 +64,6 @@ fn setup(
         }
     }
     open_wizard(cx, window, &bridge, &ids);
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
     all_frames_on(cx, &bridge);
     with_window(cx, window, |w, cx| w.click("wizard-next", cx));
     (window, bridge, dir, ids)

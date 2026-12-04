@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{all_frames_on, analysed, host_with_groups, open_wizard, settle, with_window};
+use common::{all_frames_on, host_with_groups, open_wizard, with_window};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext, point, px};
 use stacker_core::align::model::TransformMode;
@@ -44,7 +44,6 @@ fn to_method_step(
 ) {
     let (window, bridge, _dir, ids) = host_with_groups(cx, name, 1, 3);
     open_wizard(cx, window, &bridge, &ids);
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
     all_frames_on(cx, &bridge);
     with_window(cx, window, |w, cx| w.click("wizard-next", cx));
     (window, bridge, ids[0])

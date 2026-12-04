@@ -1,12 +1,12 @@
 //! The three-step stacking wizard as a state machine (WIZ-01). It holds the
-//! review state - analysis results, toggles, settings - and never touches
-//! the library or the disk.
+//! review state - toggles, settings, and after processing the outliers and
+//! the frames the user re-includes - and never touches the library or the disk.
 
 use crate::align::model::TransformMode;
 use crate::library::{GroupId, ItemId};
+use crate::outlier::MetricValue;
 use crate::outlier::classify::FrameClass;
-use crate::outlier::{AnalysisEvent, GroupAnalysis, MetricValue};
-use crate::stack::batch::{BatchEvent, BatchState};
+use crate::stack::batch::{BatchEvent, BatchState, GroupRunState};
 use crate::stack::settings::{MethodChoice, StackSettings};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,32 +38,25 @@ pub struct WizardGroupInput {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum AnalysisState {
-    Pending,
-    /// 0.0 to 1.0.
-    Running(f32),
-    Done,
-    Failed(String),
-}
-
-#[derive(Clone, Debug, PartialEq)]
 pub struct WizardFrame {
     pub item: ItemId,
-    /// `None` until the group's analysis is done.
+    /// `None` until processing has classified the group (and for frames that
+    /// were toggled off).
     pub class: Option<FrameClass>,
     /// The metric values that decided the class.
     pub deciding: Vec<MetricValue>,
     /// The decoder's message when the frame could not be decoded.
     pub decode_error: Option<String>,
-    /// Whether the frame goes into the blend.
+    /// Whether the frame is sent to processing.
     pub included: bool,
+    /// After processing: an excluded frame the user put back for a re-fuse.
+    pub reincluded: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct WizardGroup {
     pub id: GroupId,
     pub name: String,
-    pub analysis: AnalysisState,
     pub frames: Vec<WizardFrame>,
 }
 
@@ -115,14 +108,13 @@ impl Wizard {
     /// The fusion methods the Method step offers (A3).
     pub const METHODS: [MethodChoice; 2] = [MethodChoice::DepthMap, MethodChoice::Pyramid];
 
-    /// On the Frames step, every analysis pending, every frame on.
+    /// On the Frames step, every frame on; nothing is analysed before processing.
     pub fn open(groups: Vec<WizardGroupInput>) -> Wizard {
         let groups = groups
             .into_iter()
             .map(|g| WizardGroup {
                 id: g.id,
                 name: g.name,
-                analysis: AnalysisState::Pending,
                 frames: g
                     .items
                     .into_iter()
@@ -132,6 +124,7 @@ impl Wizard {
                         deciding: Vec::new(),
                         decode_error: None,
                         included: true,
+                        reincluded: false,
                     })
                     .collect(),
             })
@@ -152,42 +145,7 @@ impl Wizard {
         &self.groups
     }
 
-    // SPEC_DEVIATION: apply_analysis takes the group id, which design.md leaves out.
-    // Reason: `AnalysisEvent` does not say which group it belongs to, and the
-    // wizard analyses several groups.
-    /// Progress updates the group's bar; `Done` lists its frames with their
-    /// classes and presets the toggles: on for included and suspect frames,
-    /// off for excluded ones (A7).
-    pub fn apply_analysis(&mut self, group: GroupId, e: AnalysisEvent) {
-        let Some(g) = self.groups.iter_mut().find(|g| g.id == group) else {
-            return;
-        };
-        match e {
-            AnalysisEvent::Progress(p) => {
-                if !matches!(g.analysis, AnalysisState::Done | AnalysisState::Failed(_)) {
-                    g.analysis = AnalysisState::Running(p.fraction());
-                }
-            }
-            AnalysisEvent::Done(GroupAnalysis { frames, .. }) => {
-                for (frame, a) in g.frames.iter_mut().zip(frames) {
-                    frame.class = Some(a.class);
-                    frame.deciding = a.deciding;
-                    frame.decode_error = a.decode_error;
-                    frame.included = a.class != FrameClass::Excluded;
-                }
-                g.analysis = AnalysisState::Done;
-            }
-        }
-    }
-
-    /// The analysis of `group` stopped with an error.
-    pub fn fail_analysis(&mut self, group: GroupId, message: String) {
-        if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
-            g.analysis = AnalysisState::Failed(message);
-        }
-    }
-
-    /// Flips a frame; only on the Frames step, after the group's analysis.
+    /// Flips a frame; only on the Frames step.
     pub fn toggle(&mut self, group: GroupId, item: ItemId, on: bool) {
         if self.step != Step::Frames {
             return;
@@ -195,7 +153,7 @@ impl Wizard {
         let frame = self
             .groups
             .iter_mut()
-            .find(|g| g.id == group && g.analysis == AnalysisState::Done)
+            .find(|g| g.id == group)
             .and_then(|g| g.frames.iter_mut().find(|f| f.item == item));
         if let Some(frame) = frame {
             frame.included = on;
@@ -206,17 +164,6 @@ impl Wizard {
     pub fn next_blocked(&self) -> Option<String> {
         if self.step != Step::Frames {
             return None;
-        }
-        for g in &self.groups {
-            match &g.analysis {
-                AnalysisState::Pending | AnalysisState::Running(_) => {
-                    return Some("Frames are still being analysed".to_owned());
-                }
-                AnalysisState::Failed(m) => {
-                    return Some(format!("Analysis of {} failed: {m}", g.name));
-                }
-                AnalysisState::Done => {}
-            }
         }
         self.groups
             .iter()
@@ -286,10 +233,108 @@ impl Wizard {
         self.batch.as_ref()
     }
 
+    /// A `Classified` event lists the frames of the group that were sent to
+    /// processing (the toggled-on ones, in order): their classes, deciding
+    /// metrics and decoder messages are copied onto them.
     pub fn apply_batch(&mut self, e: BatchEvent) {
+        if let BatchEvent::Classified { group, analysis } = &e
+            && let Some(g) = self.groups.iter_mut().find(|g| g.id == *group)
+        {
+            let planned = g.frames.iter_mut().filter(|f| f.included);
+            for (frame, a) in planned.zip(&analysis.frames) {
+                frame.class = Some(a.class);
+                frame.deciding = a.deciding.clone();
+                frame.decode_error = a.decode_error.clone();
+            }
+        }
         if let Some(b) = &mut self.batch {
             b.apply(e);
         }
+    }
+
+    fn done(&self, group: GroupId) -> bool {
+        self.batch.as_ref().is_some_and(|b| {
+            b.groups
+                .iter()
+                .any(|r| r.group == group && matches!(r.state, GroupRunState::Done { .. }))
+        })
+    }
+
+    /// The frames of a done group that processing left out or flagged, in
+    /// order: excluded and suspect ones with their deciding metrics. Empty
+    /// while the group is not done.
+    pub fn outliers(&self, group: GroupId) -> Vec<&WizardFrame> {
+        if !self.done(group) {
+            return Vec::new();
+        }
+        self.groups
+            .iter()
+            .find(|g| g.id == group)
+            .map(|g| {
+                g.frames
+                    .iter()
+                    .filter(|f| matches!(f.class, Some(FrameClass::Excluded | FrameClass::Suspect)))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Puts an excluded frame of a done group back (or takes it out again) for
+    /// the next re-fuse. Frames that could not be decoded stay out. Returns
+    /// whether the frame can be re-included.
+    pub fn set_reinclude(&mut self, group: GroupId, item: ItemId, on: bool) -> bool {
+        if self.step != Step::Processing || !self.done(group) {
+            return false;
+        }
+        let frame = self
+            .groups
+            .iter_mut()
+            .find(|g| g.id == group)
+            .and_then(|g| g.frames.iter_mut().find(|f| f.item == item));
+        match frame {
+            Some(f) if f.class == Some(FrameClass::Excluded) && f.decode_error.is_none() => {
+                f.reincluded = on;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The frames a re-fuse of `group` blends, as indices into the frames that
+    /// were sent to processing: everything not excluded, plus the re-included
+    /// ones. `None` when the group is not done.
+    pub fn refuse_indices(&self, group: GroupId) -> Option<Vec<usize>> {
+        if !self.done(group) {
+            return None;
+        }
+        let g = self.groups.iter().find(|g| g.id == group)?;
+        Some(
+            g.frames
+                .iter()
+                .filter(|f| f.included)
+                .enumerate()
+                .filter(|(_, f)| {
+                    f.decode_error.is_none()
+                        && (f.class != Some(FrameClass::Excluded) || f.reincluded)
+                })
+                .map(|(i, _)| i)
+                .collect(),
+        )
+    }
+
+    /// The items of `group` that were sent to processing, in order.
+    pub fn planned_items(&self, group: GroupId) -> Vec<ItemId> {
+        self.groups
+            .iter()
+            .find(|g| g.id == group)
+            .map(|g| {
+                g.frames
+                    .iter()
+                    .filter(|f| f.included)
+                    .map(|f| f.item)
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Before Processing, or once the batch has finished.

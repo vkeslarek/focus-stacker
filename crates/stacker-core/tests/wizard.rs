@@ -1,16 +1,13 @@
-//! The wizard state machine, driven with fabricated analysis and batch events
-//! (WIZ-01, OUT-01). No pixels are involved.
+//! The wizard state machine, driven with fabricated batch events (WIZ-01,
+//! OUT-01). No pixels are involved.
 
 use stacker_core::align::model::TransformMode;
-use stacker_core::jobs::Progress;
 use stacker_core::library::{GroupId, ItemId};
 use stacker_core::outlier::classify::FrameClass;
-use stacker_core::outlier::{
-    AnalysisEvent, FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue,
-};
+use stacker_core::outlier::{FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue};
 use stacker_core::stack::batch::{BatchEvent, GroupRunState};
 use stacker_core::stack::settings::{MethodChoice, StackSettings};
-use stacker_core::wizard::{AnalysisState, Step, Wizard, WizardError, WizardGroupInput};
+use stacker_core::wizard::{Step, Wizard, WizardError, WizardGroupInput};
 use std::path::PathBuf;
 
 fn input(id: u32, name: &str, items: &[u32]) -> WizardGroupInput {
@@ -36,35 +33,33 @@ fn metric(value: f32, level: Level) -> MetricValue {
     }
 }
 
-fn analysis(classes: &[FrameClass]) -> AnalysisEvent {
-    AnalysisEvent::Done(GroupAnalysis {
-        frames: classes
-            .iter()
-            .map(|&class| FrameAnalysis {
-                class,
-                deciding: match class {
-                    FrameClass::Included => vec![],
-                    FrameClass::Suspect => vec![metric(0.95, Level::Suspect)],
-                    FrameClass::Excluded => vec![metric(0.5, Level::Exclude)],
-                },
-                decode_error: None,
-            })
-            .collect(),
-        links: vec![],
-    })
+/// What processing reports once a group is classified.
+fn classified(group: u32, classes: &[FrameClass]) -> BatchEvent {
+    BatchEvent::Classified {
+        group: GroupId(group),
+        analysis: GroupAnalysis {
+            frames: classes
+                .iter()
+                .map(|&class| FrameAnalysis {
+                    class,
+                    deciding: match class {
+                        FrameClass::Included => vec![],
+                        FrameClass::Suspect => vec![metric(0.95, Level::Suspect)],
+                        FrameClass::Excluded => vec![metric(0.5, Level::Exclude)],
+                    },
+                    decode_error: None,
+                })
+                .collect(),
+            links: vec![],
+        },
+    }
 }
 
 use FrameClass::{Excluded, Included, Suspect};
 
-/// Both groups analysed: group 1 has one excluded frame, group 2 is clean.
+/// The wizard as it opens: every frame on, nothing analysed.
 fn analysed() -> Wizard {
-    let mut w = two_groups();
-    w.apply_analysis(
-        GroupId(1),
-        analysis(&[Included, Suspect, Excluded, Included]),
-    );
-    w.apply_analysis(GroupId(2), analysis(&[Included, Included, Included]));
-    w
+    two_groups()
 }
 
 fn on(w: &Wizard, group: u32) -> Vec<bool> {
@@ -92,79 +87,38 @@ fn wizard_steps_are_frames_method_processing() {
 }
 
 #[test]
-fn analysis_progress_is_tracked_per_group() {
-    let mut w = two_groups();
-    assert!(
-        w.groups()
-            .iter()
-            .all(|g| g.analysis == AnalysisState::Pending)
-    );
-    w.apply_analysis(GroupId(1), AnalysisEvent::Progress(Progress::new(1, 4)));
-    w.apply_analysis(GroupId(2), AnalysisEvent::Progress(Progress::new(2, 3)));
-    assert_eq!(w.groups()[0].analysis, AnalysisState::Running(0.25));
-    assert_eq!(w.groups()[1].analysis, AnalysisState::Running(2.0 / 3.0));
-    w.apply_analysis(GroupId(1), AnalysisEvent::Progress(Progress::new(3, 4)));
-    assert_eq!(w.groups()[0].analysis, AnalysisState::Running(0.75));
-    assert_eq!(w.groups()[1].analysis, AnalysisState::Running(2.0 / 3.0));
-    w.apply_analysis(GroupId(1), analysis(&[Included; 4]));
-    assert_eq!(w.groups()[0].analysis, AnalysisState::Done);
-    assert_eq!(w.groups()[1].analysis, AnalysisState::Running(2.0 / 3.0));
-    // Next waits for every group.
-    assert!(w.next().is_err());
+fn frames_step_runs_no_analysis() {
+    let w = two_groups();
     assert_eq!(w.step(), Step::Frames);
+    // Nothing is pending: no frame has a class or metrics, and Next is open
+    // at once, before any event has arrived.
+    for g in w.groups() {
+        for f in &g.frames {
+            assert_eq!((f.class, f.deciding.is_empty()), (None, true));
+            assert_eq!(f.decode_error, None);
+        }
+    }
+    assert_eq!(w.next_blocked(), None);
+    let mut w = w;
+    w.next().unwrap();
+    assert_eq!(w.step(), Step::Method);
 }
 
 #[test]
-fn analysed_group_lists_frames_with_class_metrics_and_preset_toggle() {
-    let w = analysed();
+fn frames_step_lists_all_frames_toggled_on() {
+    let w = two_groups();
     let g = &w.groups()[0];
     assert_eq!(g.name, "Group 1");
     let items: Vec<ItemId> = g.frames.iter().map(|f| f.item).collect();
     assert_eq!(items, [ItemId(0), ItemId(1), ItemId(2), ItemId(3)]);
-    let classes: Vec<_> = g.frames.iter().map(|f| f.class).collect();
-    assert_eq!(
-        classes,
-        [
-            Some(Included),
-            Some(Suspect),
-            Some(Excluded),
-            Some(Included)
-        ]
-    );
-    assert_eq!(g.frames[1].deciding, vec![metric(0.95, Level::Suspect)]);
-    assert_eq!(g.frames[2].deciding, vec![metric(0.5, Level::Exclude)]);
-    assert!(g.frames[0].deciding.is_empty());
-    assert_eq!(on(&w, 1), [true, true, false, true]);
-}
-
-#[test]
-fn excluded_frames_are_preset_off_others_on() {
-    let mut w = two_groups();
-    w.apply_analysis(GroupId(2), analysis(&[Excluded, Suspect, Included]));
-    assert_eq!(on(&w, 2), [false, true, true]);
-    // An undecodable frame arrives excluded with the decoder's message.
-    let mut a = GroupAnalysis {
-        frames: vec![],
-        links: vec![],
-    };
-    for (class, error) in [(Included, None), (Excluded, Some("bad data".to_owned()))] {
-        a.frames.push(FrameAnalysis {
-            class,
-            deciding: vec![],
-            decode_error: error,
-        });
-    }
-    let mut w = Wizard::open(vec![input(1, "Group 1", &[0, 1])]);
-    w.apply_analysis(GroupId(1), AnalysisEvent::Done(a));
-    assert_eq!(on(&w, 1), [true, false]);
-    assert_eq!(
-        w.groups()[0].frames[1].decode_error.as_deref(),
-        Some("bad data")
-    );
-    // A toggle can overrule the preset, both ways.
+    assert_eq!(on(&w, 1), [true; 4]);
+    assert_eq!(on(&w, 2), [true; 3]);
+    // A toggle works at once, both ways.
+    let mut w = w;
+    w.toggle(GroupId(1), ItemId(1), false);
+    assert_eq!(on(&w, 1), [true, false, true, true]);
     w.toggle(GroupId(1), ItemId(1), true);
-    w.toggle(GroupId(1), ItemId(0), false);
-    assert_eq!(on(&w, 1), [false, true]);
+    assert_eq!(on(&w, 1), [true; 4]);
 }
 
 #[test]
@@ -296,21 +250,25 @@ fn close_is_allowed_only_before_processing_or_after_the_batch() {
 }
 
 #[test]
-fn processing_end_exposes_final_states_and_close() {
+fn processing_end_exposes_final_states_outliers_and_close() {
     let mut w = analysed();
     w.next().unwrap();
     w.start().unwrap();
+    // While the group runs nothing is reported as an outlier.
+    assert!(w.outliers(GroupId(1)).is_empty());
     w.apply_batch(BatchEvent::Progress {
         group: GroupId(1),
         progress: 0.4,
     });
     assert_eq!(w.batch().unwrap().groups[0].progress, 0.4);
+    w.apply_batch(classified(1, &[Included, Suspect, Excluded, Included]));
     w.apply_batch(BatchEvent::State {
         group: GroupId(1),
         state: GroupRunState::Done {
             output: PathBuf::from("stacked/a_stack.tif"),
         },
     });
+    assert!(!w.can_close(), "group 2 still queued");
     w.apply_batch(BatchEvent::State {
         group: GroupId(2),
         state: GroupRunState::Failed {
@@ -333,4 +291,42 @@ fn processing_end_exposes_final_states_and_close() {
         }
     );
     assert!(w.batch().unwrap().finished());
+    // The done group lists its excluded and suspect frames with the metrics.
+    let outliers = w.outliers(GroupId(1));
+    let items: Vec<ItemId> = outliers.iter().map(|f| f.item).collect();
+    assert_eq!(items, [ItemId(1), ItemId(2)]);
+    assert_eq!(outliers[0].class, Some(Suspect));
+    assert_eq!(outliers[0].deciding, vec![metric(0.95, Level::Suspect)]);
+    assert_eq!(outliers[1].class, Some(Excluded));
+    assert_eq!(outliers[1].deciding, vec![metric(0.5, Level::Exclude)]);
+    // A failed group has none.
+    assert!(w.outliers(GroupId(2)).is_empty());
+}
+
+#[test]
+fn reincluding_an_excluded_frame_changes_the_refuse_plan() {
+    let mut w = analysed();
+    w.toggle(GroupId(1), ItemId(0), false);
+    w.next().unwrap();
+    w.start().unwrap();
+    // Planned frames of group 1: items 1, 2, 3.
+    w.apply_batch(classified(1, &[Included, Excluded, Included]));
+    assert_eq!(w.refuse_indices(GroupId(1)), None, "not done yet");
+    w.apply_batch(BatchEvent::State {
+        group: GroupId(1),
+        state: GroupRunState::Done {
+            output: PathBuf::from("a.tif"),
+        },
+    });
+    assert_eq!(
+        w.planned_items(GroupId(1)),
+        [ItemId(1), ItemId(2), ItemId(3)]
+    );
+    assert_eq!(w.refuse_indices(GroupId(1)), Some(vec![0, 2]));
+    // Only an excluded frame can be re-included.
+    assert!(!w.set_reinclude(GroupId(1), ItemId(1), true));
+    assert!(w.set_reinclude(GroupId(1), ItemId(2), true));
+    assert_eq!(w.refuse_indices(GroupId(1)), Some(vec![0, 1, 2]));
+    assert!(w.set_reinclude(GroupId(1), ItemId(2), false));
+    assert_eq!(w.refuse_indices(GroupId(1)), Some(vec![0, 2]));
 }

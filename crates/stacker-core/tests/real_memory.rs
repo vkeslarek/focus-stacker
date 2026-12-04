@@ -10,7 +10,6 @@ use stacker_core::session::{NavOutcome, Session};
 use stacker_core::stack::batch::GroupRunState;
 use stacker_core::stack::settings::MethodChoice;
 use stacker_core::testkit::tiffcheck::read_tags;
-use stacker_core::wizard::AnalysisState;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -142,13 +141,6 @@ fn real_groups_stack_under_5gb_peak_rss() {
     let mut sizes: Vec<Vec<(u32, u32)>> = Vec::new();
     for method in [MethodChoice::DepthMap, MethodChoice::Pyramid] {
         s.open_wizard().unwrap();
-        pump_until(&mut s, "analysis", |s| {
-            s.wizard()
-                .unwrap()
-                .groups()
-                .iter()
-                .all(|g| g.analysis == AnalysisState::Done)
-        });
         let w = s.wizard_mut().unwrap();
         w.next().unwrap();
         let mut settings = *w.settings();

@@ -11,9 +11,8 @@ use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
 use crate::library::{
     EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode, scan_dir,
 };
-use crate::outlier::{AnalysisEvent, analyze_group};
-use crate::stack::batch::{BatchEvent, run_batch};
-use crate::stack::pipeline::GroupJob;
+use crate::stack::batch::{BatchEvent, GroupRunState, Records, run_batch_recording};
+use crate::stack::pipeline::{GroupEvent, GroupJob, fusion_method, refuse_group};
 use crate::wizard::{Wizard, WizardError, WizardGroupInput};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
@@ -44,6 +43,10 @@ pub enum SessionError {
     NoDirectory,
     /// The wizard cannot close while the batch runs.
     BatchRunning,
+    /// Re-including and re-fusing need a group that is done and idle.
+    GroupNotDone(GroupId),
+    /// A re-fuse needs at least 2 frames and the group's kept alignment.
+    CannotRefuse(String),
     Wizard(WizardError),
 }
 
@@ -55,6 +58,8 @@ impl std::fmt::Display for SessionError {
             SessionError::NoWizard => write!(f, "the wizard is not open"),
             SessionError::NoDirectory => write!(f, "no directory is open"),
             SessionError::BatchRunning => write!(f, "the batch is still running"),
+            SessionError::GroupNotDone(_) => write!(f, "the group is not done"),
+            SessionError::CannotRefuse(m) => write!(f, "{m}"),
             SessionError::Wizard(e) => write!(f, "{e}"),
         }
     }
@@ -74,20 +79,7 @@ enum Event {
     Thumb(ItemId, Result<Rgba8, String>),
     GroupingProgress(Progress),
     GroupingDone(Result<Vec<Vec<ItemId>>, String>),
-    Analysis {
-        epoch: u64,
-        group: GroupId,
-        event: AnalysisEvent,
-    },
-    AnalysisFailed {
-        epoch: u64,
-        group: GroupId,
-        message: String,
-    },
-    Batch {
-        epoch: u64,
-        event: BatchEvent,
-    },
+    Batch { epoch: u64, event: BatchEvent },
 }
 
 /// Where the frames of a path come from.
@@ -117,8 +109,8 @@ pub struct Session {
     wizard: Option<Wizard>,
     /// Tells the wizard's events from those of a wizard that was closed.
     wizard_epoch: u64,
-    /// Cancels the analysis worker of the open wizard.
-    analysis_cancel: CancelToken,
+    /// What finished groups keep for a re-fuse.
+    records: Records,
     batch_cancel: CancelToken,
     /// The directory asked for while a batch runs.
     pending_nav: Option<PathBuf>,
@@ -142,7 +134,7 @@ impl Session {
             source_factory: Arc::new(|path| Arc::new(FileSource::new(path))),
             wizard: None,
             wizard_epoch: 0,
-            analysis_cancel: CancelToken::new(),
+            records: Records::default(),
             batch_cancel: CancelToken::new(),
             pending_nav: None,
         }
@@ -180,28 +172,6 @@ impl Session {
                     if let Ok(groups) = result {
                         self.library.replace_groups(groups);
                         self.grouping_progress = Some(1.0);
-                    }
-                }
-                Event::Analysis {
-                    epoch,
-                    group,
-                    event,
-                } => {
-                    if epoch == self.wizard_epoch
-                        && let Some(w) = &mut self.wizard
-                    {
-                        w.apply_analysis(group, event);
-                    }
-                }
-                Event::AnalysisFailed {
-                    epoch,
-                    group,
-                    message,
-                } => {
-                    if epoch == self.wizard_epoch
-                        && let Some(w) = &mut self.wizard
-                    {
-                        w.fail_analysis(group, message);
                     }
                 }
                 Event::Batch { epoch, event } => {
@@ -343,7 +313,8 @@ impl Session {
         self.wizard.as_mut()
     }
 
-    /// Opens the wizard for the selected groups and starts analysing them.
+    /// Opens the wizard for the selected groups; nothing is analysed before
+    /// processing (A16).
     pub fn open_wizard(&mut self) -> Result<(), SessionError> {
         if self.wizard.is_some() {
             return Err(SessionError::WizardOpen);
@@ -351,61 +322,19 @@ impl Session {
         if !self.library.stack_action_visible() {
             return Err(SessionError::NoGroupSelected);
         }
-        let groups: Vec<_> = self
+        let inputs: Vec<WizardGroupInput> = self
             .library
             .groups()
             .iter()
             .filter(|g| g.selected)
-            .collect();
-        let inputs: Vec<WizardGroupInput> = groups
-            .iter()
             .map(|g| WizardGroupInput {
                 id: g.id,
                 name: g.name.clone(),
                 items: g.members.clone(),
             })
             .collect();
-        let work: Vec<(GroupId, Vec<Arc<dyn FrameSource>>)> = groups
-            .iter()
-            .map(|g| (g.id, self.sources_of(&g.members)))
-            .collect();
         self.wizard_epoch += 1;
-        self.analysis_cancel = CancelToken::new();
         self.wizard = Some(Wizard::open(inputs));
-        let (sink, cancel) = (self.inbox.clone(), self.analysis_cancel.clone());
-        let (generation, epoch) = (self.generation, self.wizard_epoch);
-        std::thread::spawn(move || {
-            for (group, frames) in work {
-                if cancel.is_cancelled() {
-                    return;
-                }
-                let refs: Vec<&dyn FrameSource> = frames.iter().map(|f| &**f).collect();
-                let progress = |event: AnalysisEvent| {
-                    sink.send(Tagged {
-                        generation,
-                        event: Event::Analysis {
-                            epoch,
-                            group,
-                            event,
-                        },
-                    })
-                };
-                let event = match analyze_group(&refs, &progress, &cancel) {
-                    Ok(done) => Event::Analysis {
-                        epoch,
-                        group,
-                        event: AnalysisEvent::Done(done),
-                    },
-                    Err(crate::Error::Cancelled) => return,
-                    Err(e) => Event::AnalysisFailed {
-                        epoch,
-                        group,
-                        message: e.to_string(),
-                    },
-                };
-                sink.send(Tagged { generation, event });
-            }
-        });
         Ok(())
     }
 
@@ -428,7 +357,8 @@ impl Session {
             })
             .collect();
         self.batch_cancel = CancelToken::new();
-        let cancel = self.batch_cancel.clone();
+        self.records = Records::default();
+        let (cancel, records) = (self.batch_cancel.clone(), self.records.clone());
         let (inbox, generation, epoch) = (self.inbox.clone(), self.generation, self.wizard_epoch);
         let sink = Arc::new(move |event: BatchEvent| {
             inbox.send(Tagged {
@@ -436,7 +366,107 @@ impl Session {
                 event: Event::Batch { epoch, event },
             })
         });
-        std::thread::spawn(move || run_batch(jobs, settings, sink, cancel));
+        std::thread::spawn(move || {
+            run_batch_recording(jobs, settings, sink, cancel, Some(records))
+        });
+        Ok(())
+    }
+
+    /// Puts excluded frames of a done group back for the next re-fuse
+    /// (Wizard AC 10); nothing runs until `refuse`. Frames that cannot be
+    /// re-included (not excluded, undecodable) are skipped.
+    pub fn reinclude(&mut self, group: GroupId, items: &[ItemId]) -> Result<(), SessionError> {
+        let wizard = self.wizard.as_mut().ok_or(SessionError::NoWizard)?;
+        if wizard.refuse_indices(group).is_none() {
+            return Err(SessionError::GroupNotDone(group));
+        }
+        for &item in items {
+            wizard.set_reinclude(group, item, true);
+        }
+        Ok(())
+    }
+
+    /// Fuses a done group again with the frames it now has on (the ones not
+    /// excluded plus the re-included ones), from the alignment kept at
+    /// processing: no alignment runs, and the group's TIFF is overwritten.
+    /// The group shows as fusing until the new file is written.
+    pub fn refuse(&mut self, group: GroupId) -> Result<(), SessionError> {
+        let wizard = self.wizard.as_ref().ok_or(SessionError::NoWizard)?;
+        let include = wizard
+            .refuse_indices(group)
+            .ok_or(SessionError::GroupNotDone(group))?;
+        if include.len() < 2 {
+            return Err(SessionError::CannotRefuse(
+                "a stack needs at least 2 frames".into(),
+            ));
+        }
+        let settings = *wizard.settings();
+        let record = self
+            .records
+            .lock()
+            .ok()
+            .and_then(|r| r.get(&group).cloned())
+            .ok_or_else(|| SessionError::CannotRefuse("the group's alignment is gone".into()))?;
+        self.batch_cancel = CancelToken::new();
+        let cancel = self.batch_cancel.clone();
+        let (inbox, generation, epoch) = (self.inbox.clone(), self.generation, self.wizard_epoch);
+        let post = move |event: BatchEvent| {
+            inbox.send(Tagged {
+                generation,
+                event: Event::Batch { epoch, event },
+            })
+        };
+        // The group leaves `Done` before the worker starts, so a second click
+        // finds it busy.
+        if let Some(w) = self.wizard.as_mut() {
+            w.apply_batch(BatchEvent::State {
+                group,
+                state: GroupRunState::Fusing,
+            });
+            w.apply_batch(BatchEvent::Progress {
+                group,
+                progress: 0.0,
+            });
+        }
+        self.library.lock_groups(&[group]);
+        std::thread::spawn(move || {
+            let last = std::sync::Mutex::new(0.0f32);
+            let on_event = |e: GroupEvent| {
+                let fraction = match e {
+                    GroupEvent::Preparing(p) => 0.2 * p.fraction(),
+                    GroupEvent::Fusing(p) => 0.2 + 0.8 * p.fraction(),
+                    _ => return,
+                };
+                if let Ok(mut l) = last.lock()
+                    && fraction > *l
+                {
+                    *l = fraction;
+                    post(BatchEvent::Progress {
+                        group,
+                        progress: fraction,
+                    });
+                }
+            };
+            let method = fusion_method(&settings);
+            match refuse_group(&record, &include, &settings, &*method, &on_event, &cancel) {
+                Ok(output) => post(BatchEvent::State {
+                    group,
+                    state: GroupRunState::Done { output },
+                }),
+                Err(e) => {
+                    post(BatchEvent::Note {
+                        group,
+                        note: format!("re-fuse failed: {e}"),
+                    });
+                    post(BatchEvent::State {
+                        group,
+                        state: GroupRunState::Done {
+                            output: record.output.clone(),
+                        },
+                    });
+                }
+            }
+        });
         Ok(())
     }
 
@@ -458,8 +488,8 @@ impl Session {
 
     /// Drops the wizard and whatever its workers still post.
     fn discard_wizard(&mut self) {
-        self.analysis_cancel.cancel();
         self.batch_cancel.cancel();
+        self.records = Records::default();
         self.wizard_epoch += 1;
         self.wizard = None;
     }
@@ -543,7 +573,6 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.cancel.cancel();
-        self.analysis_cancel.cancel();
         self.batch_cancel.cancel();
     }
 }

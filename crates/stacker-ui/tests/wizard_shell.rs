@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{all_frames_on, analysed, host_with_groups, open_wizard, settle, with_window};
+use common::{all_frames_on, host_with_groups, open_wizard, settle, with_window};
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 use stacker_core::wizard::Step;
@@ -40,7 +40,6 @@ async fn focus_stacking_opens_wizard_for_selected_groups(cx: &mut TestAppContext
 async fn wizard_stepper_highlights_current_step(cx: &mut TestAppContext) {
     let (window, bridge, _dir, ids) = host_with_groups(cx, "wiz_shell_stepper", 1, 3);
     open_wizard(cx, window, &bridge, &ids);
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
     all_frames_on(cx, &bridge);
 
     // Order and labels, and the selected one follows the core's step.
@@ -84,7 +83,6 @@ async fn closing_wizard_before_processing_leaves_no_output(cx: &mut TestAppConte
         .map(|&g| common::members(cx, &bridge, g))
         .collect();
     open_wizard(cx, window, &bridge, &ids);
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
     all_frames_on(cx, &bridge);
     with_window(cx, window, |w, cx| w.click("wizard-next", cx));
 

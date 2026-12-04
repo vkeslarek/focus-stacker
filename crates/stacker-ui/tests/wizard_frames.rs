@@ -2,139 +2,65 @@
 
 mod common;
 
-use common::{
-    Host, all_frames_on, analysed, host_with_groups, open_host, open_wizard, scene_frame, settle,
-    temp_dir, thumbs_settled, with_window,
-};
+use common::{all_frames_on, host_with_groups, open_wizard, with_window};
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
-use stacker_core::library::{EditOp, ItemId};
-use stacker_core::outlier::classify::FrameClass;
-use stacker_core::testkit::files;
-use stacker_core::wizard::AnalysisState;
 
 #[gpui_kit::test]
-async fn frames_step_shows_analysis_progress(cx: &mut TestAppContext) {
-    let (window, bridge, _dir, ids) = host_with_groups(cx, "wiz_frames_progress", 3, 3);
+async fn frames_step_is_ready_at_once(cx: &mut TestAppContext) {
+    let (window, bridge, _dir, ids) = host_with_groups(cx, "wiz_frames_ready", 3, 3);
     open_wizard(cx, window, &bridge, &ids);
-
-    // Right after opening, the groups still being analysed show their bar; the
-    // last group is queued behind the others, so at least it is still running.
-    let running: Vec<bool> = bridge.read_with(cx, |b, _| {
-        b.session()
-            .wizard()
-            .unwrap()
-            .groups()
-            .iter()
-            .map(|g| g.analysis != AnalysisState::Done)
-            .collect()
-    });
-    assert!(
-        *running.last().unwrap(),
-        "the last group is still analysing"
-    );
+    // No waiting: every group already lists its frames and Next is open; there
+    // is no analysis bar and the rows say nothing about classes.
+    let blocked = bridge.read_with(cx, |b, _| b.session().wizard().unwrap().next_blocked());
+    assert_eq!(blocked, None);
     with_window(cx, window, |w, _| {
-        for (id, running) in ids.iter().zip(&running) {
-            let found = w.try_find(("analysis-progress", id.0)).is_some();
-            // The view may be one frame behind the model for groups that
-            // finished a moment ago; a running group always has its bar.
-            if *running {
-                assert!(found, "progress element of running group {id:?}");
-            }
-        }
-    });
-
-    // Once everything is analysed the bars are gone.
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
-    with_window(cx, window, |w, _| {
+        assert_ne!(w.find("wizard-next").disabled(), Some(true));
         for id in &ids {
             assert!(w.try_find(("analysis-progress", id.0)).is_none());
+            for i in 0..3 {
+                w.find(format!("frame-{}-{i}", id.0));
+            }
         }
     });
 }
 
 #[gpui_kit::test]
 async fn frames_step_lists_frames_with_toggles(cx: &mut TestAppContext) {
-    // Three frames of one scene and one of another: the foreign frame is
-    // excluded by the analysis, so the preset has an off switch.
-    let dir = temp_dir("wiz_frames_list");
-    for i in 0..3 {
-        let path = dir.join(format!("a{i}.png"));
-        files::write_image(&path, &scene_frame(7)).unwrap();
-        files::set_mtime(&path, 1_000 + i).unwrap();
-    }
-    let foreign = dir.join("a3.png");
-    files::write_image(&foreign, &scene_frame(991)).unwrap();
-    files::set_mtime(&foreign, 1_003).unwrap();
-    let (window, bridge) = open_host(cx, &dir, Host::new);
-    settle(cx, "thumbnails", |cx| thumbs_settled(cx, &bridge));
-    bridge.update(cx, |b, cx| {
-        b.edit(
-            EditOp::CreateGroup {
-                items: (0..4).map(ItemId).collect(),
-            },
-            cx,
-        )
-        .unwrap();
-    });
-    let ids = common::group_ids(cx, &bridge);
+    let (window, bridge, _dir, ids) = host_with_groups(cx, "wiz_frames_list", 1, 4);
     open_wizard(cx, window, &bridge, &ids);
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
-    with_window(cx, window, |_, _| {});
-
     let group = bridge.read_with(cx, |b, _| b.session().wizard().unwrap().groups()[0].clone());
     assert_eq!(group.frames.len(), 4);
-    assert!(
+    let names: Vec<String> = bridge.read_with(cx, |b, _| {
         group
             .frames
             .iter()
-            .any(|f| f.class == Some(FrameClass::Excluded)),
-        "the foreign frame is excluded by the analysis"
-    );
+            .map(|f| b.library().item(f.item).unwrap().file_name.clone())
+            .collect()
+    });
     with_window(cx, window, |w, _| {
-        for (i, frame) in group.frames.iter().enumerate() {
+        for (i, name) in names.iter().enumerate() {
+            // Thumbnail, file name and a switch, all on.
+            w.find(format!("frame-thumb-{}-{i}", group.id.0));
             let row = w.find(format!("frame-{}-{i}", group.id.0));
-            let label = row.label().expect("row label").to_owned();
-            let class = match frame.class.unwrap() {
-                FrameClass::Included => "Included",
-                FrameClass::Suspect => "Suspect",
-                FrameClass::Excluded => "Excluded",
-            };
-            assert!(label.starts_with(class), "{label:?} starts with {class}");
-            for m in &frame.deciding {
-                assert!(
-                    label.contains(m.metric.label()),
-                    "{label:?} has {:?}",
-                    m.metric
-                );
-            }
+            assert_eq!(row.label(), Some(name.as_str()));
             let switch = w.find(format!("frame-toggle-{}-{i}", group.id.0));
-            assert_eq!(
-                switch.checked(),
-                Some(frame.class != Some(FrameClass::Excluded))
-            );
-            assert_eq!(switch.checked(), Some(frame.included));
+            assert_eq!(switch.checked(), Some(true));
         }
     });
 
-    // The switch is a control: clicking it flips the core's toggle.
-    let excluded = group
-        .frames
-        .iter()
-        .position(|f| f.class == Some(FrameClass::Excluded))
-        .unwrap();
+    // The switch is a control: clicking it flips the core's toggle, and back.
     with_window(cx, window, |w, cx| {
-        w.click(format!("frame-toggle-{}-{excluded}", group.id.0), cx)
+        w.click(format!("frame-toggle-{}-1", group.id.0), cx)
     });
     let now = bridge.read_with(cx, |b, _| {
-        b.session().wizard().unwrap().groups()[0].frames[excluded].included
+        b.session().wizard().unwrap().groups()[0].frames[1].included
     });
-    assert!(now, "clicking the switch turned the excluded frame on");
+    assert!(!now, "clicking the switch turned the frame off");
     with_window(cx, window, |w, _| {
         assert_eq!(
-            w.find(format!("frame-toggle-{}-{excluded}", group.id.0))
-                .checked(),
-            Some(true)
+            w.find(format!("frame-toggle-{}-1", group.id.0)).checked(),
+            Some(false)
         );
     });
 }
@@ -143,7 +69,6 @@ async fn frames_step_lists_frames_with_toggles(cx: &mut TestAppContext) {
 async fn next_disabled_with_group_message(cx: &mut TestAppContext) {
     let (window, bridge, _dir, ids) = host_with_groups(cx, "wiz_frames_next", 2, 3);
     open_wizard(cx, window, &bridge, &ids);
-    settle(cx, "analysis", |cx| analysed(cx, &bridge));
     all_frames_on(cx, &bridge);
     let (g, name) = bridge.read_with(cx, |b, _| {
         let g = &b.session().wizard().unwrap().groups()[0];

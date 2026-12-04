@@ -13,7 +13,7 @@ use stacker_core::session::{NavOutcome, Session, SessionError};
 use stacker_core::stack::batch::GroupRunState;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
 use stacker_core::testkit::tiffcheck::read_tags;
-use stacker_core::wizard::{AnalysisState, Step};
+use stacker_core::wizard::Step;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -85,30 +85,19 @@ fn pump_until(s: &mut Session, what: &str, mut done: impl FnMut(&Session) -> boo
     }
 }
 
-fn wait_analysed(s: &mut Session) {
-    pump_until(s, "analysis", |s| {
-        s.wizard()
-            .unwrap()
-            .groups()
-            .iter()
-            .all(|g| g.analysis == AnalysisState::Done)
-    });
-}
-
 fn wait_batch_finished(s: &mut Session) {
     pump_until(s, "batch", |s| {
         s.wizard().unwrap().batch().unwrap().finished()
     });
 }
 
-/// Selects both groups, opens the wizard, waits for the analysis and goes
-/// through Frames and Method to the start.
+/// Selects both groups, opens the wizard and goes through Frames and Method
+/// to the start.
 fn start_both(s: &mut Session) {
     for g in [GroupId(1), GroupId(2)] {
         s.select_group(g, true);
     }
     s.open_wizard().unwrap();
-    wait_analysed(s);
     let w = s.wizard_mut().unwrap();
     w.next().unwrap();
     s.start_processing().unwrap();
@@ -167,7 +156,7 @@ impl FrameSource for Recording {
 }
 
 #[test]
-fn start_blends_exactly_toggled_on_frames() {
+fn start_aligns_toggled_on_and_blends_non_excluded() {
     let (mut s, _dir) = session_with_two_groups("sess_stack_blend");
     let log = Arc::new(Mutex::new(Vec::new()));
     let sink = log.clone();
@@ -179,7 +168,9 @@ fn start_blends_exactly_toggled_on_frames() {
     }));
     s.select_group(GroupId(1), true);
     s.open_wizard().unwrap();
-    wait_analysed(&mut s);
+    // Opening the wizard decodes nothing: there is no analysis before Start.
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(log.lock().unwrap().is_empty(), "{:?}", log.lock().unwrap());
     let items = items_named(&s, "a_");
     let w = s.wizard_mut().unwrap();
     // Frames -> Method -> Back -> Method -> Start, one toggle changed.
@@ -195,26 +186,25 @@ fn start_blends_exactly_toggled_on_frames() {
         "{:?}",
         batch.groups[0].state
     );
-    let mut full: Vec<String> = log
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|(_, half)| !half)
-        .map(|(name, _)| name.clone())
-        .collect();
-    full.sort();
-    full.dedup();
-    assert_eq!(full, ["a_01.tif", "a_02.tif", "a_03.tif"]);
-    let half: Vec<String> = log
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|(_, half)| *half)
-        .map(|(name, _)| name.clone())
-        .collect();
+    // Only the toggled-on frames are decoded, each once, at full size (the
+    // cache); none is classified excluded, so all three are blended.
+    let mut decodes: Vec<(String, bool)> = log.lock().unwrap().clone();
+    decodes.sort();
+    assert_eq!(
+        decodes,
+        [
+            ("a_01.tif".to_owned(), false),
+            ("a_02.tif".to_owned(), false),
+            ("a_03.tif".to_owned(), false)
+        ]
+    );
+    let analysis = batch.groups[0].analysis.as_ref().expect("classified");
+    assert_eq!(analysis.frames.len(), 3);
     assert!(
-        half.iter().any(|n| n == "a_00.tif"),
-        "the analysis saw the frame that was toggled off"
+        analysis
+            .frames
+            .iter()
+            .all(|f| f.class != stacker_core::outlier::classify::FrameClass::Excluded)
     );
 }
 
@@ -231,7 +221,6 @@ fn closing_before_processing_writes_nothing_and_keeps_groups() {
     assert!(s.wizard().is_none());
     // Close on Method.
     s.open_wizard().unwrap();
-    wait_analysed(&mut s);
     s.wizard_mut().unwrap().next().unwrap();
     assert_eq!(s.wizard().unwrap().step(), Step::Method);
     s.close_wizard().unwrap();
@@ -276,7 +265,6 @@ fn navigation_during_batch_asks_to_cancel() {
     std::fs::create_dir_all(other.join("sub")).unwrap();
     s.select_group(GroupId(1), true);
     s.open_wizard().unwrap();
-    wait_analysed(&mut s);
     s.wizard_mut().unwrap().next().unwrap();
     s.start_processing().unwrap();
     let items_before = s.library().items().len();
@@ -298,7 +286,6 @@ fn navigation_during_batch_asks_to_cancel() {
 
     // Accepting cancels the batch and navigates.
     s.open_wizard().unwrap();
-    wait_analysed(&mut s);
     s.wizard_mut().unwrap().next().unwrap();
     s.start_processing().unwrap();
     assert_eq!(s.open_dir(&other), NavOutcome::ConfirmCancelBatch);
@@ -408,13 +395,11 @@ fn source_files_are_never_modified() {
     // Stack to the end, then start again and cancel.
     s.select_group(group, true);
     s.open_wizard().unwrap();
-    wait_analysed(&mut s);
     s.wizard_mut().unwrap().next().unwrap();
     s.start_processing().unwrap();
     wait_batch_finished(&mut s);
     s.close_wizard().unwrap();
     s.open_wizard().unwrap();
-    wait_analysed(&mut s);
     s.wizard_mut().unwrap().next().unwrap();
     s.start_processing().unwrap();
     s.cancel_batch();
@@ -423,4 +408,125 @@ fn source_files_are_never_modified() {
 
     assert_eq!(fingerprint(&dir), before);
     assert!(dir.join("stacked").is_dir(), "output went to stacked/");
+}
+
+/// Six frames at the analysis scale with a region of frame 3 displaced
+/// (OUT-01 AC 3), so processing leaves it out.
+fn bad_frame_stack() -> SynthStack {
+    let size = Size {
+        width: 2000,
+        height: 1333,
+    };
+    let centre = stacker_core::align::model::Transform::translation(1000.0, 666.5);
+    let transforms = (0..6)
+        .map(|k| {
+            let f = k as f64 / 5.0;
+            stacker_core::align::model::Transform::translation(30.0 * f, -24.0 * f)
+                .compose(&centre)
+                .compose(&stacker_core::align::model::Transform::similarity(
+                    1.0 + 0.03 * f,
+                    (0.6 * f).to_radians(),
+                    0.0,
+                    0.0,
+                ))
+                .compose(&centre.inverse())
+        })
+        .collect();
+    let mut s = build_stack(&StackSpec {
+        size,
+        frames: 6,
+        bands: BandLayout::Diagonal,
+        blur_sigma_per_step: 0.8,
+        transforms,
+        seed: 5,
+    });
+    let moved = stacker_core::testkit::fabricate::displace_region(&s.frames[3].image, 0.10, 40, 0);
+    s.frames[3].image = Arc::new(moved);
+    s
+}
+
+#[test]
+fn reinclude_refuses_group_reusing_alignment() {
+    let dir = temp_dir("sess_stack_reinclude");
+    write_group_files(&bad_frame_stack(), &dir, "a_", 1_000);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let mut s = Session::new(Arc::new(|| {}));
+    let sink = log.clone();
+    s.set_source_factory(Arc::new(move |path| {
+        Arc::new(Recording {
+            inner: FileSource::new(path),
+            log: sink.clone(),
+        })
+    }));
+    s.open_dir(&dir);
+    pump_until(&mut s, "thumbnails", |s| {
+        s.library()
+            .items()
+            .iter()
+            .all(|i| !matches!(i.state, ItemState::Pending))
+    });
+    let items = items_named(&s, "a_");
+    s.edit(EditOp::CreateGroup {
+        items: items.clone(),
+    })
+    .unwrap();
+    s.select_group(GroupId(1), true);
+    s.open_wizard().unwrap();
+    s.wizard_mut().unwrap().next().unwrap();
+    s.start_processing().unwrap();
+    wait_batch_finished(&mut s);
+    let GroupRunState::Done { output } =
+        s.wizard().unwrap().batch().unwrap().groups[0].state.clone()
+    else {
+        panic!("{:?}", s.wizard().unwrap().batch().unwrap().groups[0].state);
+    };
+    // The displaced frame is the one outlier, and it was left out.
+    let outliers: Vec<ItemId> = s
+        .wizard()
+        .unwrap()
+        .outliers(GroupId(1))
+        .iter()
+        .filter(|f| f.class == Some(stacker_core::outlier::classify::FrameClass::Excluded))
+        .map(|f| f.item)
+        .collect();
+    assert_eq!(outliers, vec![items[3]]);
+    let first_names: Vec<String> = log.lock().unwrap().iter().map(|(n, _)| n.clone()).collect();
+    assert_eq!(
+        first_names.len(),
+        6,
+        "one decode per frame: {first_names:?}"
+    );
+    let before = std::fs::read(&output).unwrap();
+    log.lock().unwrap().clear();
+
+    s.reinclude(GroupId(1), &[items[3]]).unwrap();
+    s.refuse(GroupId(1)).unwrap();
+    assert!(
+        !s.wizard().unwrap().batch().unwrap().finished(),
+        "the group shows as busy while it re-fuses"
+    );
+    wait_batch_finished(&mut s);
+    let batch = s.wizard().unwrap().batch().unwrap();
+    assert_eq!(
+        batch.groups[0].state,
+        GroupRunState::Done {
+            output: output.clone()
+        }
+    );
+    assert_ne!(
+        std::fs::read(&output).unwrap(),
+        before,
+        "the TIFF is overwritten"
+    );
+    assert_eq!(
+        common::stacked_outputs(&dir),
+        vec!["a_00_stack.tif".to_string()]
+    );
+    // The re-fuse decodes the six frames once each, the re-included one among
+    // them, and nothing else: the group is not aligned or analysed again.
+    let mut again: Vec<(String, bool)> = log.lock().unwrap().clone();
+    again.sort();
+    let want: Vec<(String, bool)> = (0..6).map(|k| (format!("a_{k:02}.tif"), false)).collect();
+    assert_eq!(again, want);
+    s.close_wizard().unwrap();
 }
