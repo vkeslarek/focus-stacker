@@ -766,9 +766,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `zncc_is_one_for_identical_and_gain_invariant`; test `zncc_is_high_for_same_scene_with_different_blur`; test `zncc_is_low_for_different_scenes`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `zncc_is_one_for_identical_and_gain_invariant`; test `zncc_is_high_for_same_scene_with_different_blur`; test `zncc_is_low_for_different_scenes`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
