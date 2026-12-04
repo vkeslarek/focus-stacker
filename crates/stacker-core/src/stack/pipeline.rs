@@ -144,7 +144,7 @@ pub fn fusion_method(settings: &StackSettings) -> Box<dyn FusionMethod> {
 }
 
 fn too_few(name: &str) -> Error {
-    Error::Invalid(format!("Group {name} needs at least 2 frames"))
+    Error::Invalid(format!("{name} needs at least 2 frames"))
 }
 
 /// Aligns the frames; a frame that fails to decode is dropped (with an event)

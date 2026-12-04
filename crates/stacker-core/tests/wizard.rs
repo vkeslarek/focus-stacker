@@ -177,12 +177,12 @@ fn next_blocked_below_two_frames_with_message() {
     w.toggle(GroupId(2), ItemId(5), false);
     assert_eq!(
         w.next_blocked().as_deref(),
-        Some("Group Group 2 needs at least 2 frames")
+        Some("Group 2 needs at least 2 frames")
     );
     assert_eq!(
         w.next(),
         Err(WizardError::Blocked(
-            "Group Group 2 needs at least 2 frames".to_owned()
+            "Group 2 needs at least 2 frames".to_owned()
         ))
     );
     assert_eq!(w.step(), Step::Frames);

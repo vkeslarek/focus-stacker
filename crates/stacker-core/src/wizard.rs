@@ -221,7 +221,7 @@ impl Wizard {
         self.groups
             .iter()
             .find(|g| g.frames.iter().filter(|f| f.included).count() < 2)
-            .map(|g| format!("Group {} needs at least 2 frames", g.name))
+            .map(|g| format!("{} needs at least 2 frames", g.name))
     }
 
     #[allow(clippy::should_implement_trait)] // the step action of design.md, not an iterator
