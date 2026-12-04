@@ -3,6 +3,7 @@
 
 pub mod geometric;
 pub mod photometric;
+pub mod tiles;
 
 /// How bad one metric value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -25,6 +26,8 @@ pub enum Metric {
     PerspectiveGain,
     Zncc,
     GradientOrientation,
+    TileMedianResidual,
+    TileOutlierFraction,
 }
 
 impl Metric {
@@ -40,6 +43,8 @@ impl Metric {
             Metric::PerspectiveGain => "perspective RMSE gain",
             Metric::Zncc => "low-pass ZNCC",
             Metric::GradientOrientation => "gradient orientation correlation",
+            Metric::TileMedianResidual => "median tile residual (px)",
+            Metric::TileOutlierFraction => "fraction of tiles displaced",
         }
     }
 }
@@ -72,4 +77,17 @@ pub mod limits {
     pub const ZNCC_EXCLUDE: f64 = 0.90;
     pub const ORIENTATION_SUSPECT: f64 = 0.85;
     pub const ORIENTATION_EXCLUDE: f64 = 0.60;
+    pub const TILE_MEDIAN_SUSPECT: f64 = 0.33;
+    pub const TILE_MEDIAN_EXCLUDE: f64 = 1.0;
+    /// A tile counts as displaced above this residual, in pixels.
+    pub const TILE_RESIDUAL_LIMIT: f64 = 0.67;
+    pub const TILE_FRACTION_SUSPECT: f64 = 0.05;
+    // SPEC_DEVIATION: design.md starts this at 0.20.
+    // Reason: a region of 10% of the area moved 40 px puts 10.4% of the tiles
+    // above the residual limit (measured with tile sizes of 1 to 3 cells: 10.4%
+    // to 13.1%), so 0.20 can never exclude the frame of OUT-01 AC 3 and T41's
+    // own test. 0.08 keeps the 10% case above the limit with margin.
+    pub const TILE_FRACTION_EXCLUDE: f64 = 0.08;
+    /// Mean squared gradient below which a tile has no texture to measure.
+    pub const TILE_TEXTURE_FLOOR: f32 = 1e-4;
 }

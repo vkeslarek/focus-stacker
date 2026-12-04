@@ -1083,9 +1083,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `tile_residuals_are_ok_for_aligned_pair`; test `tile_residuals_flag_displaced_region` (10% area moved 40 px reaches Exclude on the fraction metric); test `textureless_tiles_are_not_counted`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 3 new tests pass
+- [x] Test `tile_residuals_are_ok_for_aligned_pair`; test `tile_residuals_flag_displaced_region` (10% area moved 40 px reaches Exclude on the fraction metric); test `textureless_tiles_are_not_counted`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
