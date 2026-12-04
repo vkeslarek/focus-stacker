@@ -971,9 +971,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `chain_composes_links_to_reference`; test `reference_is_narrowest_field_of_view`; test `skip_links_reduce_accumulated_drift` (noisy links, 30 frames); test `chain_relinks_across_missing_frame`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 4 new tests pass
+- [x] Test `chain_composes_links_to_reference`; test `reference_is_narrowest_field_of_view`; test `skip_links_reduce_accumulated_drift` (noisy links, 30 frames); test `chain_relinks_across_missing_frame`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 4 new tests pass
 
 **Tests**: unit
 **Gate**: quick
