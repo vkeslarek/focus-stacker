@@ -19,7 +19,7 @@ use rayon::prelude::*;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, SystemTime};
 
@@ -41,6 +41,8 @@ struct Cached {
 pub struct FrameCache {
     dir: PathBuf,
     frames: Vec<Cached>,
+    /// How many luminance planes were computed (for tests and diagnostics).
+    luma_runs: AtomicUsize,
 }
 
 /// What building a cache found: the cache holds the frames that decoded, in
@@ -93,7 +95,9 @@ fn as_bytes(v: &[u16]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), std::mem::size_of_val(v)) }
 }
 
-fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<()> {
+/// Writes the file and starts its write-back without waiting for it; the
+/// returned handle goes to the flusher, which waits and drops the pages.
+fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<File> {
     let mut f = std::io::BufWriter::with_capacity(1 << 20, File::create(path)?);
     let mut header = [0u8; HEADER];
     header[..4].copy_from_slice(&size.width.to_ne_bytes());
@@ -102,26 +106,34 @@ fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<()> {
     f.write_all(as_bytes(data))?;
     f.flush()?;
     let file = f.into_inner().map_err(|e| Error::Io(e.into_error()))?;
-    // Write the pages out and let the kernel forget them: the file is read
-    // back through the mapping, and dirty or cached pages of 29 frames would
-    // otherwise crowd the RAM the fusion needs.
     {
         use std::os::fd::AsRawFd;
-        let fd = file.as_raw_fd();
-        // SAFETY: plain system calls on a descriptor this function owns.
+        // SAFETY: a plain system call on a descriptor this function owns.
         unsafe {
-            libc::sync_file_range(
-                fd,
-                0,
-                0,
-                libc::SYNC_FILE_RANGE_WAIT_BEFORE
-                    | libc::SYNC_FILE_RANGE_WRITE
-                    | libc::SYNC_FILE_RANGE_WAIT_AFTER,
-            );
-            libc::posix_fadvise(fd, 0, 0, libc::POSIX_FADV_DONTNEED);
+            libc::sync_file_range(file.as_raw_fd(), 0, 0, libc::SYNC_FILE_RANGE_WRITE);
         }
     }
-    Ok(())
+    Ok(file)
+}
+
+/// Waits for a written file's write-back, then lets the kernel forget its
+/// pages: the file is read back through the mapping, and the cached pages of
+/// 29 frames would otherwise crowd the RAM the fusion needs.
+fn flush_and_forget(file: &File) {
+    use std::os::fd::AsRawFd;
+    let fd = file.as_raw_fd();
+    // SAFETY: plain system calls on a descriptor `file` keeps open.
+    unsafe {
+        libc::sync_file_range(
+            fd,
+            0,
+            0,
+            libc::SYNC_FILE_RANGE_WAIT_BEFORE
+                | libc::SYNC_FILE_RANGE_WRITE
+                | libc::SYNC_FILE_RANGE_WAIT_AFTER,
+        );
+        libc::posix_fadvise(fd, 0, 0, libc::POSIX_FADV_DONTNEED);
+    }
 }
 
 fn map(path: &Path) -> Result<Mmap> {
@@ -206,6 +218,7 @@ impl FrameCache {
         let mut cache = FrameCache {
             dir,
             frames: Vec::new(),
+            luma_runs: AtomicUsize::new(0),
         };
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads.max(1))
@@ -214,12 +227,20 @@ impl FrameCache {
         let done = Mutex::new(0usize);
         let n = sources.len();
         let dir = cache.dir.clone();
+        // The write-back of finished files is waited for off the decode threads.
+        let (to_flush, files) = std::sync::mpsc::channel::<File>();
+        let flusher = std::thread::spawn(move || {
+            for file in files {
+                flush_and_forget(&file);
+            }
+        });
+        let to_flush = Mutex::new(to_flush);
         let results: Vec<Result<Outcome>> = pool.install(|| {
             (0..n)
                 .into_par_iter()
                 .map(|k| {
                     cancel.check()?;
-                    let r = decode_to_files(&dir, k, &*sources[k]);
+                    let r = decode_to_files(&dir, k, &*sources[k], &to_flush);
                     if let Ok(mut d) = done.lock() {
                         *d += 1;
                         progress(Progress::new(*d, n));
@@ -228,6 +249,8 @@ impl FrameCache {
                 })
                 .collect()
         });
+        drop(to_flush);
+        let _ = flusher.join();
         let (mut kept, mut dropped) = (Vec::new(), Vec::new());
         for (k, r) in results.into_iter().enumerate() {
             match r? {
@@ -277,6 +300,8 @@ impl FrameCache {
     /// BT.709 luminance of frame `k`, one u16 per pixel, computed from the
     /// RGB rows; the frame's pages are released afterwards.
     pub fn luma(&self, k: usize) -> Vec<u16> {
+        self.luma_runs.fetch_add(1, Ordering::Relaxed);
+        self.read_ahead(k, 0, self.frames[k].size.height);
         let lum: Vec<u16> = self
             .rgb(k)
             .par_chunks(3 * 4096)
@@ -298,6 +323,29 @@ impl FrameCache {
             width: s.width,
             height: s.height,
             data: self.luma(k).into_iter().map(u16_to_f32).collect(),
+        }
+    }
+
+    /// How many luminance planes this cache has computed.
+    pub fn luma_computations(&self) -> usize {
+        self.luma_runs.load(Ordering::Relaxed)
+    }
+
+    /// Asks the kernel to read rows `y0 .. y0 + rows` of frame `k` in ahead
+    /// of use, in one large sequential request, instead of faulting the
+    /// pages in one by one.
+    pub fn read_ahead(&self, k: usize, y0: u32, rows: u32) {
+        let f = &self.frames[k];
+        let row = f.size.width as usize * 3 * 2;
+        let start = (HEADER + y0 as usize * row) / 4096 * 4096;
+        let end = (HEADER + (y0 + rows) as usize * row).min(f.rgb.len());
+        if end > start {
+            let _ = f
+                .rgb
+                .advise_range(memmap2::Advice::Sequential, start, end - start);
+            let _ = f
+                .rgb
+                .advise_range(memmap2::Advice::WillNeed, start, end - start);
         }
     }
 
@@ -354,7 +402,12 @@ enum Outcome {
     Failed(String),
 }
 
-fn decode_to_files(dir: &Path, k: usize, source: &dyn FrameSource) -> Result<Outcome> {
+fn decode_to_files(
+    dir: &Path,
+    k: usize,
+    source: &dyn FrameSource,
+    flush: &Mutex<std::sync::mpsc::Sender<File>>,
+) -> Result<Outcome> {
     let image = match source.decode(false) {
         Ok(image) => image,
         Err(Error::Cancelled) => return Err(Error::Cancelled),
@@ -362,8 +415,11 @@ fn decode_to_files(dir: &Path, k: usize, source: &dyn FrameSource) -> Result<Out
     };
     let size = image.size();
     let rgb_path = dir.join(format!("{k}.rgb"));
-    write_raw(&rgb_path, size, &image.data)?;
+    let file = write_raw(&rgb_path, size, &image.data)?;
     drop(image);
+    if let Ok(tx) = flush.lock() {
+        let _ = tx.send(file);
+    }
     Ok(Outcome::Frame(Cached {
         size,
         rgb: map(&rgb_path)?,
@@ -430,6 +486,7 @@ fn resample_cached(
     span: StripSpan,
 ) -> StripF32 {
     let s = cache.size(k);
+    cache.read_ahead(k, span.load_y0, span.load_rows);
     let strip = resample_strip_view(
         s.width,
         s.height,
@@ -635,6 +692,28 @@ mod tests {
                 .collect();
             assert_eq!(cache.luma(k), want);
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn alignment_reads_each_frame_luma_once() {
+        use crate::align::align_cached;
+        use crate::align::model::TransformMode;
+        use crate::stack::settings::AlignParams;
+        let base = base("luma_once");
+        let (_, sources) = counting(9);
+        let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
+        assert_eq!(cache.luma_computations(), 0);
+        // The links may fail on this noise; what counts is how often the
+        // planes were computed while they were tried.
+        let _ = align_cached(
+            &cache,
+            TransformMode::Auto,
+            &AlignParams::default(),
+            &|_: Progress| {},
+            &CancelToken::new(),
+        );
+        assert_eq!(cache.luma_computations(), 9, "one per frame");
         let _ = std::fs::remove_dir_all(&base);
     }
 

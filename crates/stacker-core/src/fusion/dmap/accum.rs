@@ -2,6 +2,7 @@
 //! the focus measure peaks, its neighbours' values and the winner's luma.
 
 use crate::image::StripF32;
+use rayon::prelude::*;
 
 /// Size of the half-resolution plane of a `width` x `height` image.
 pub fn half_size(width: u32, height: u32) -> (u32, u32) {
@@ -20,20 +21,28 @@ pub fn halve_rows(s: &StripF32, core_offset: u32, rows: u32) -> Vec<f32> {
         "blocks must align with the image"
     );
     let (w, hw) = (s.width as usize, s.width.div_ceil(2) as usize);
-    let mut out = Vec::with_capacity(hw * rows.div_ceil(2) as usize);
-    for by in (0..rows as usize).step_by(2) {
-        let ys = (by..(by + 2).min(rows as usize)).map(|y| (core_offset as usize + y) * w);
-        let ys: Vec<usize> = ys.collect();
-        for bx in 0..hw {
+    let rows = rows as usize;
+    let mut out = vec![0.0f32; hw * rows.div_ceil(2)];
+    if hw == 0 {
+        return out;
+    }
+    // Block rows are independent and each sum keeps its serial order, so the
+    // result does not depend on the number of threads.
+    out.par_chunks_mut(hw).enumerate().for_each(|(i, dst)| {
+        let by = 2 * i;
+        let ys: Vec<usize> = (by..(by + 2).min(rows))
+            .map(|y| (core_offset as usize + y) * w)
+            .collect();
+        for (bx, o) in dst.iter_mut().enumerate() {
             let xs = 2 * bx..(2 * bx + 2).min(w);
             let n = (ys.len() * xs.len()) as f32;
             let sum: f32 = ys
                 .iter()
                 .map(|&r| xs.clone().map(|x| s.data[r + x]).sum::<f32>())
                 .sum();
-            out.push(sum / n);
+            *o = sum / n;
         }
-    }
+    });
     out
 }
 
@@ -85,20 +94,34 @@ impl DepthAccum {
         assert_eq!((measure.len(), guide.len()), (n, n));
         assert!(frame < self.frames && (row0 + rows) <= self.height);
         let base = row0 as usize * w;
-        for i in 0..n {
-            let (v, at) = (measure[i], base + i);
-            if v > self.best[at] {
-                self.best[at] = v;
-                self.index[at] = frame as u32;
-                self.left[at] = if frame == 0 { 0.0 } else { self.prev[at] };
-                self.right[at] = 0.0;
-                self.guide[at] = guide[i];
-            } else if frame > 0 && self.index[at] as usize == frame - 1 {
-                self.right[at] = v;
-            }
-            self.sum[at] += v;
-            self.prev[at] = v;
-        }
+        let span = base..base + n;
+        // Every block is independent of the others, so rows fold in parallel
+        // with the same result as one thread.
+        self.best[span.clone()]
+            .par_chunks_mut(w)
+            .zip(self.index[span.clone()].par_chunks_mut(w))
+            .zip(self.left[span.clone()].par_chunks_mut(w))
+            .zip(self.right[span.clone()].par_chunks_mut(w))
+            .zip(self.sum[span.clone()].par_chunks_mut(w))
+            .zip(self.guide[span.clone()].par_chunks_mut(w))
+            .zip(self.prev[span].par_chunks_mut(w))
+            .enumerate()
+            .for_each(|(r, ((((((best, index), left), right), sum), gd), prev))| {
+                for x in 0..best.len() {
+                    let v = measure[r * w + x];
+                    if v > best[x] {
+                        best[x] = v;
+                        index[x] = frame as u32;
+                        left[x] = if frame == 0 { 0.0 } else { prev[x] };
+                        right[x] = 0.0;
+                        gd[x] = guide[r * w + x];
+                    } else if frame > 0 && index[x] as usize == frame - 1 {
+                        right[x] = v;
+                    }
+                    sum[x] += v;
+                    prev[x] = v;
+                }
+            });
     }
 }
 
@@ -190,5 +213,59 @@ mod tests {
         for chunk in [1u32, 2, 4, 5] {
             assert_eq!(run(chunk), whole, "chunk {chunk}");
         }
+    }
+
+    /// The one-thread reference of `halve_rows`.
+    fn halve_rows_serial(s: &StripF32, core_offset: u32, rows: u32) -> Vec<f32> {
+        let (w, hw) = (s.width as usize, s.width.div_ceil(2) as usize);
+        let mut out = Vec::new();
+        for by in (0..rows as usize).step_by(2) {
+            let ys: Vec<usize> = (by..(by + 2).min(rows as usize))
+                .map(|y| (core_offset as usize + y) * w)
+                .collect();
+            for bx in 0..hw {
+                let xs = 2 * bx..(2 * bx + 2).min(w);
+                let n = (ys.len() * xs.len()) as f32;
+                let sum: f32 = ys
+                    .iter()
+                    .map(|&r| xs.clone().map(|x| s.data[r + x]).sum::<f32>())
+                    .sum();
+                out.push(sum / n);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn parallel_focus_measure_matches_serial() {
+        // Odd sizes, several frames, a thread pool wider than one.
+        let (w, h, frames) = (101u32, 67u32, 6usize);
+        let value =
+            |k: usize, i: usize| ((i * 2_654_435_761usize + k * 40_503) % 997) as f32 * 0.01;
+        let strip = |k: usize| {
+            let data = (0..(w * h) as usize).map(|i| value(k, i)).collect();
+            StripF32::new(0, h, w, 1, data).unwrap()
+        };
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(4)
+            .build()
+            .unwrap();
+        let mut serial = DepthAccum::new(w.div_ceil(2), h.div_ceil(2), frames);
+        let mut par = serial.clone();
+        for k in 0..frames {
+            let s = strip(k);
+            let want = halve_rows_serial(&s, 0, h);
+            let got = pool.install(|| halve_rows(&s, 0, h));
+            assert_eq!(got, want, "halve_rows, frame {k}");
+            let guide: Vec<f32> = want.iter().map(|v| v * 0.5 + k as f32).collect();
+            // The serial accumulator folds one row at a time on one thread.
+            let hw = serial.width as usize;
+            for (r, (m, g)) in want.chunks(hw).zip(guide.chunks(hw)).enumerate() {
+                serial.update(k, r as u32, 1, m, g);
+            }
+            pool.install(|| par.update(k, 0, h.div_ceil(2), &got, &guide));
+        }
+        assert!(par.index.iter().any(|&i| i > 0));
+        assert_eq!(par, serial);
     }
 }
