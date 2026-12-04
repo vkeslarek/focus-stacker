@@ -1199,9 +1199,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `focus_measure_is_higher_on_sharp_than_blurred`; test `focus_measure_is_strip_invariant` (strip-wise equals whole image inside the halo rule)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `focus_measure_is_higher_on_sharp_than_blurred`; test `focus_measure_is_strip_invariant` (strip-wise equals whole image inside the halo rule)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: quick
