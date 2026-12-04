@@ -1,5 +1,6 @@
 //! Presentation layer for the focus stacker. All rules live in `stacker-core`.
 
+pub mod bridge;
 pub mod thumb_image;
 pub mod views;
 

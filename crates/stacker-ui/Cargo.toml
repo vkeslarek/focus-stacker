@@ -8,6 +8,8 @@ publish.workspace = true
 gpui-kit = "=0.12.0"
 stacker-core = { path = "../stacker-core" }
 image = { version = "0.25", default-features = false }
+async-channel = "2"
 
 [dev-dependencies]
+stacker-core = { path = "../stacker-core", features = ["testkit"] }
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }

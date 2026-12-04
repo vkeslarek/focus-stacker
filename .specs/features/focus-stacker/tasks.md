@@ -1576,10 +1576,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Core work never runs on the UI thread: the bridge only calls `Session` methods and `pump()`
-- [ ] Test `bridge_pumps_core_events_into_view_updates` in `tests/bridge.rs`: after `open_dir` on a temp directory the observing view is notified and reads `Ready` thumbnails without the test calling `pump()` itself
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 1 new test passes
+- [x] Core work never runs on the UI thread: the bridge only calls `Session` methods and `pump()`
+- [x] Test `bridge_pumps_core_events_into_view_updates` in `tests/bridge.rs`: after `open_dir` on a temp directory the observing view is notified and reads `Ready` thumbnails without the test calling `pump()` itself
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 1 new test passes
 
 **Tests**: integration
 **Gate**: full
