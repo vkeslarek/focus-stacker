@@ -9,8 +9,9 @@ pub mod icon;
 pub mod theme;
 
 pub use components::{
-    Button, ButtonSize, ButtonVariant, Checkbox, ChoiceCardGroup, ChoiceOption, IconButton,
-    RadioCardGroup, Segment, SegmentedControl, Slider, SliderField, Switch, Text, TextStyle,
+    Badge, BadgeSize, BadgeTone, Button, ButtonSize, ButtonVariant, Checkbox, ChoiceCardGroup,
+    ChoiceOption, IconButton, Indicator, RadioCardGroup, Segment, SegmentedControl, Slider,
+    SliderField, Switch, Tag, TagColors, TagSize, Text, TextStyle,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};
