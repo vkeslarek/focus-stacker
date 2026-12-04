@@ -737,9 +737,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `radio_and_choice_card_selection` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
-- [ ] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `radio_and_choice_card_selection` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
+- [x] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: quick
