@@ -21,12 +21,26 @@ fn weights(t: f64) -> [f32; 4] {
 /// decoded `u16` samples, scaled to 0..=1; taps outside the frame repeat the
 /// edge pixel.
 pub fn resample_strip(src: &Rgb16, t: &Transform, crop: Rect, y0: u32, rows: u32) -> StripF32 {
+    resample_strip_view(src.width, src.height, &src.data, t, crop, y0, rows)
+}
+
+/// [`resample_strip`] on interleaved samples that are not owned, such as a
+/// memory-mapped frame of the cache.
+pub fn resample_strip_view(
+    src_width: u32,
+    src_height: u32,
+    src: &[u16],
+    t: &Transform,
+    crop: Rect,
+    y0: u32,
+    rows: u32,
+) -> StripF32 {
     let width = crop.width as usize;
     let mut data = vec![0.0f32; width * rows as usize * 3];
-    let (sw, sh) = (src.width as isize, src.height as isize);
+    let (sw, sh) = (src_width as isize, src_height as isize);
     let tap = |ix: isize, iy: isize, c: usize| -> f32 {
         let (ix, iy) = (ix.clamp(0, sw - 1) as usize, iy.clamp(0, sh - 1) as usize);
-        u16_to_f32(src.data[(iy * sw as usize + ix) * 3 + c])
+        u16_to_f32(src[(iy * sw as usize + ix) * 3 + c])
     };
     if width > 0 {
         data.par_chunks_mut(width * 3)

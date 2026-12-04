@@ -160,9 +160,14 @@ impl FusionMethod for Pyramid {
         let plan = StripPlan::new(self.strip_rows, 1 << levels, self.halo());
         for k in 0..n {
             let frame = frames.open(k)?;
-            for span in plan.strips(size.height) {
+            let spans: Vec<_> = plan.strips(size.height).collect();
+            for (i, &span) in spans.iter().enumerate() {
                 cancel.check()?;
                 let strip = frame.strip(span);
+                // The next strip resamples while this one is folded.
+                if let Some(&next) = spans.get(i + 1) {
+                    frame.prefetch(next);
+                }
                 self.fold_strip(
                     &strip,
                     span,

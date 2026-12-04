@@ -87,9 +87,14 @@ impl DepthMap {
             // Samples of the measure on a fixed grid of the whole image, so the
             // noise floor does not depend on the strip size.
             let mut samples = Vec::new();
-            for span in plan.strips(size.height) {
+            let spans: Vec<_> = plan.strips(size.height).collect();
+            for (i, &span) in spans.iter().enumerate() {
                 cancel.check()?;
                 let strip = frame.strip(span);
+                // The next strip resamples while this one is folded.
+                if let Some(&next) = spans.get(i + 1) {
+                    frame.prefetch(next);
+                }
                 let luma = luma_strip(&strip);
                 let measure = focus_measure(&luma);
                 let (off, rows) = (span.core_offset(), span.rows);

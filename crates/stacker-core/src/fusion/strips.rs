@@ -63,6 +63,10 @@ pub trait AlignedFrame: Send + Sync {
     /// Interleaved RGB, 0..=1, rows `load_y0 .. load_y0 + load_rows` of the
     /// frame in reference coordinates.
     fn strip(&self, span: StripSpan) -> StripF32;
+
+    /// Hint: `span` is asked for next. A frame may start computing it on a
+    /// worker while the caller folds the current strip; the default does nothing.
+    fn prefetch(&self, _span: StripSpan) {}
 }
 
 /// The frames of a group in focus order, aligned to a common reference.

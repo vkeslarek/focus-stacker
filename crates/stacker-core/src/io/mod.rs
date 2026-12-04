@@ -1,3 +1,4 @@
+pub mod cache;
 pub mod icc;
 pub mod meta;
 pub mod output_path;

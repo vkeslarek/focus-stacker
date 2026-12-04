@@ -1880,12 +1880,12 @@ T76 → T79
 
 **Done when**:
 
-- [ ] Test `cache_decodes_each_frame_once`: a counting source over 6 synthetic frames sees exactly 6 full decodes after building the cache and reading every frame's rows and luminance twice
-- [ ] Test `cache_rows_equal_direct_decode`: `rgb_rows` and `luma` equal a direct decode bit for bit
-- [ ] Test `cache_directory_is_removed_on_drop_and_cancel`: the directory exists while the cache lives and is gone after drop and after a cancelled build
-- [ ] Test `cache_never_writes_next_to_sources`: no file appears in the source directory
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 4 new tests pass
+- [x] Test `cache_decodes_each_frame_once`: a counting source over 6 synthetic frames sees exactly 6 full decodes after building the cache and reading every frame's rows and luminance twice
+- [x] Test `cache_rows_equal_direct_decode`: `rgb_rows` and `luma` equal a direct decode bit for bit
+- [x] Test `cache_directory_is_removed_on_drop_and_cancel`: the directory exists while the cache lives and is gone after drop and after a cancelled build
+- [x] Test `cache_never_writes_next_to_sources`: no file appears in the source directory
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 4 new tests pass
 
 **Tests**: unit, integration
 **Gate**: full

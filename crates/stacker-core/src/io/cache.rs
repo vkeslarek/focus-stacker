@@ -1,0 +1,639 @@
+//! The frame cache: every frame of a group is decoded once into two raw files
+//! (interleaved RGB u16 and luminance u16) under
+//! `$XDG_CACHE_HOME/focus-stacker/<run>/`, and read back through `mmap`
+//! (design.md "Frame cache"). Alignment, outlier detection and fusion read
+//! the cache and never decode, and the page cache is reclaimable, so the
+//! process RSS stays near the working set.
+
+use crate::align::model::Transform;
+use crate::align::resample::resample_strip_view;
+use crate::filter::resize_area;
+use crate::fusion::strips::{AlignedFrame, AlignedFrames, StripSpan};
+use crate::image::{Plane, Rect, Size, StripF32, luma, u16_to_f32};
+use crate::io::source::FrameSource;
+use crate::jobs::{CancelToken, Progress};
+use crate::{Error, Result};
+use memmap2::Mmap;
+use rayon::prelude::*;
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Once};
+use std::time::{Duration, SystemTime};
+
+/// Width and height as two `u32`, then padding to keep the samples aligned.
+const HEADER: usize = 16;
+/// Directories older than this are leftovers of a run that was killed.
+const STALE_AFTER: Duration = Duration::from_secs(24 * 3600);
+/// Frames decoded at the same time unless the caller says otherwise
+/// (LibRaw is single-threaded per image).
+pub const DECODE_THREADS: usize = 3;
+
+struct Cached {
+    size: Size,
+    rgb: Mmap,
+    luma: Mmap,
+}
+
+/// The decoded frames of one group, on disk and mapped. The directory is
+/// removed when the cache is dropped.
+pub struct FrameCache {
+    dir: PathBuf,
+    frames: Vec<Cached>,
+}
+
+/// What building a cache found: the cache holds the frames that decoded, in
+/// order; `kept[i]` is the source index of cache frame `i`.
+pub struct Built {
+    pub cache: FrameCache,
+    pub kept: Vec<usize>,
+    /// Source index and the decoder's message of each frame left out.
+    pub dropped: Vec<(usize, String)>,
+}
+
+/// `$XDG_CACHE_HOME/focus-stacker`, else `~/.cache/focus-stacker`.
+pub fn cache_base() -> Result<PathBuf> {
+    let get = |k: &str| std::env::var(k).ok();
+    cache_base_from(get("XDG_CACHE_HOME").as_deref(), get("HOME").as_deref())
+}
+
+/// [`cache_base`] for given values of the two environment variables.
+pub fn cache_base_from(xdg_cache_home: Option<&str>, home: Option<&str>) -> Result<PathBuf> {
+    match (xdg_cache_home.filter(|v| !v.is_empty()), home) {
+        (Some(xdg), _) => Ok(Path::new(xdg).join("focus-stacker")),
+        (None, Some(home)) if !home.is_empty() => {
+            Ok(Path::new(home).join(".cache").join("focus-stacker"))
+        }
+        _ => Err(Error::Invalid(
+            "no cache directory: neither XDG_CACHE_HOME nor HOME is set".into(),
+        )),
+    }
+}
+
+/// Removes the run directories of `base` last modified more than `max_age` ago.
+pub fn clean_stale(base: &Path, max_age: Duration) {
+    let Ok(entries) = std::fs::read_dir(base) else {
+        return;
+    };
+    let now = SystemTime::now();
+    for e in entries.flatten() {
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > max_age));
+        if old {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
+fn as_bytes(v: &[u16]) -> &[u8] {
+    // SAFETY: u16 has no padding and any byte pattern is a valid u8.
+    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), std::mem::size_of_val(v)) }
+}
+
+fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<()> {
+    let mut f = std::io::BufWriter::with_capacity(1 << 20, File::create(path)?);
+    let mut header = [0u8; HEADER];
+    header[..4].copy_from_slice(&size.width.to_ne_bytes());
+    header[4..8].copy_from_slice(&size.height.to_ne_bytes());
+    f.write_all(&header)?;
+    f.write_all(as_bytes(data))?;
+    f.flush()?;
+    Ok(())
+}
+
+fn map(path: &Path) -> Result<Mmap> {
+    let f = File::open(path)?;
+    // SAFETY: the file is private to this run and never modified after it is written.
+    Ok(unsafe { Mmap::map(&f)? })
+}
+
+fn view(m: &Mmap) -> &[u16] {
+    // SAFETY: the mapping is page-aligned and the header is a multiple of two bytes.
+    let (head, body, tail) = unsafe { m[HEADER..].align_to::<u16>() };
+    debug_assert!(head.is_empty() && tail.is_empty());
+    body
+}
+
+static RUN: AtomicU64 = AtomicU64::new(0);
+static CLEANED: Once = Once::new();
+
+impl FrameCache {
+    /// Decodes every source once, `threads` at a time, into the default cache
+    /// directory. Fails when a frame cannot be decoded.
+    pub fn build(
+        sources: &[Arc<dyn FrameSource>],
+        threads: usize,
+        cancel: &CancelToken,
+    ) -> Result<FrameCache> {
+        let base = cache_base()?;
+        CLEANED.call_once(|| clean_stale(&base, STALE_AFTER));
+        Self::build_in(&base, sources, threads, cancel)
+    }
+
+    /// [`FrameCache::build`] under `base`.
+    pub fn build_in(
+        base: &Path,
+        sources: &[Arc<dyn FrameSource>],
+        threads: usize,
+        cancel: &CancelToken,
+    ) -> Result<FrameCache> {
+        let built = Self::build_dropping_in(base, sources, threads, cancel, &|_| {})?;
+        match built.dropped.into_iter().next() {
+            Some((k, reason)) => Err(Error::Invalid(format!(
+                "{} cannot be decoded: {reason}",
+                sources[k].name()
+            ))),
+            None => Ok(built.cache),
+        }
+    }
+
+    /// Like [`FrameCache::build`], but a frame that fails to decode is left out
+    /// (and reported in `dropped`) instead of failing the build. `progress`
+    /// hears of every frame handled.
+    pub fn build_dropping(
+        sources: &[Arc<dyn FrameSource>],
+        threads: usize,
+        cancel: &CancelToken,
+        progress: &(dyn Fn(Progress) + Sync),
+    ) -> Result<Built> {
+        let base = cache_base()?;
+        CLEANED.call_once(|| clean_stale(&base, STALE_AFTER));
+        Self::build_dropping_in(&base, sources, threads, cancel, progress)
+    }
+
+    pub fn build_dropping_in(
+        base: &Path,
+        sources: &[Arc<dyn FrameSource>],
+        threads: usize,
+        cancel: &CancelToken,
+        progress: &(dyn Fn(Progress) + Sync),
+    ) -> Result<Built> {
+        cancel.check()?;
+        let run = format!(
+            "run-{}-{}-{}",
+            std::process::id(),
+            RUN.fetch_add(1, Ordering::Relaxed),
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        );
+        let dir = base.join(run);
+        std::fs::create_dir_all(&dir)?;
+        // From here on every exit removes the directory.
+        let mut cache = FrameCache {
+            dir,
+            frames: Vec::new(),
+        };
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads.max(1))
+            .build()
+            .map_err(|e| Error::Invalid(format!("cannot start the decoding threads: {e}")))?;
+        let done = Mutex::new(0usize);
+        let n = sources.len();
+        let dir = cache.dir.clone();
+        let results: Vec<Result<Outcome>> = pool.install(|| {
+            (0..n)
+                .into_par_iter()
+                .map(|k| {
+                    cancel.check()?;
+                    let r = decode_to_files(&dir, k, &*sources[k]);
+                    if let Ok(mut d) = done.lock() {
+                        *d += 1;
+                        progress(Progress::new(*d, n));
+                    }
+                    r
+                })
+                .collect()
+        });
+        let (mut kept, mut dropped) = (Vec::new(), Vec::new());
+        for (k, r) in results.into_iter().enumerate() {
+            match r? {
+                Outcome::Frame(frame) => {
+                    kept.push(k);
+                    cache.frames.push(frame);
+                }
+                Outcome::Failed(reason) => dropped.push((k, reason)),
+            }
+        }
+        cancel.check()?;
+        Ok(Built {
+            cache,
+            kept,
+            dropped,
+        })
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn len(&self) -> usize {
+        self.frames.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.frames.is_empty()
+    }
+
+    pub fn size(&self, k: usize) -> Size {
+        self.frames[k].size
+    }
+
+    /// Rows `y0 .. y0 + rows` of frame `k`, interleaved RGB.
+    pub fn rgb_rows(&self, k: usize, y0: u32, rows: u32) -> &[u16] {
+        let f = &self.frames[k];
+        let row = f.size.width as usize * 3;
+        &view(&f.rgb)[y0 as usize * row..(y0 + rows) as usize * row]
+    }
+
+    /// The whole frame as a view of the mapping.
+    pub fn rgb(&self, k: usize) -> &[u16] {
+        view(&self.frames[k].rgb)
+    }
+
+    /// BT.709 luminance of frame `k`, one u16 per pixel.
+    pub fn luma(&self, k: usize) -> &[u16] {
+        view(&self.frames[k].luma)
+    }
+
+    /// Luminance of frame `k` as a float plane, 0..=1, full resolution.
+    pub fn luma_plane(&self, k: usize) -> Plane {
+        let s = self.frames[k].size;
+        Plane {
+            width: s.width,
+            height: s.height,
+            data: self.luma(k).iter().map(|&v| u16_to_f32(v)).collect(),
+        }
+    }
+
+    /// Luminance reduced (area-resampled) so its long side is `long_side`; the
+    /// full plane when it is not longer.
+    pub fn luma_reduced(&self, k: usize, long_side: u32) -> Plane {
+        let plane = self.luma_plane(k);
+        let long = plane.width.max(plane.height);
+        if long <= long_side {
+            return plane;
+        }
+        let f = long_side as f64 / long as f64;
+        resize_area(
+            &plane,
+            (plane.width as f64 * f).round() as u32,
+            (plane.height as f64 * f).round() as u32,
+        )
+    }
+}
+
+/// A decoder failure only drops the frame; cancelling and failures to write
+/// the cache end the build.
+enum Outcome {
+    Frame(Cached),
+    Failed(String),
+}
+
+fn decode_to_files(dir: &Path, k: usize, source: &dyn FrameSource) -> Result<Outcome> {
+    let image = match source.decode(false) {
+        Ok(image) => image,
+        Err(Error::Cancelled) => return Err(Error::Cancelled),
+        Err(e) => return Ok(Outcome::Failed(e.to_string())),
+    };
+    let size = image.size();
+    let rgb_path = dir.join(format!("{k}.rgb"));
+    let luma_path = dir.join(format!("{k}.luma"));
+    let lum: Vec<u16> = image
+        .data
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|p| {
+            let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+            (y * 65535.0).round().clamp(0.0, 65535.0) as u16
+        })
+        .collect();
+    write_raw(&rgb_path, size, &image.data)?;
+    drop(image);
+    write_raw(&luma_path, size, &lum)?;
+    drop(lum);
+    Ok(Outcome::Frame(Cached {
+        size,
+        rgb: map(&rgb_path)?,
+        luma: map(&luma_path)?,
+    }))
+}
+
+impl Drop for FrameCache {
+    fn drop(&mut self) {
+        self.frames.clear();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// The frames of a cache in the reference geometry, cropped to `crop`: the
+/// fusion input. Nothing is decoded; strips are resampled from the mapping.
+pub struct CachedFrames {
+    cache: Arc<FrameCache>,
+    /// Cache index of each fused frame.
+    members: Vec<usize>,
+    transforms: Vec<Transform>,
+    crop: Rect,
+}
+
+impl CachedFrames {
+    /// `members[i]` is the cache frame fused as frame `i`, seen through `transforms[i]`.
+    pub fn new(
+        cache: Arc<FrameCache>,
+        members: Vec<usize>,
+        transforms: Vec<Transform>,
+        crop: Rect,
+    ) -> Self {
+        debug_assert_eq!(members.len(), transforms.len());
+        Self {
+            cache,
+            members,
+            transforms,
+            crop,
+        }
+    }
+
+    pub fn size(&self) -> Size {
+        Size {
+            width: self.crop.width,
+            height: self.crop.height,
+        }
+    }
+}
+
+type Pending = Option<(StripSpan, std::thread::JoinHandle<StripF32>)>;
+
+struct CachedFrame {
+    cache: Arc<FrameCache>,
+    k: usize,
+    transform: Transform,
+    crop: Rect,
+    pending: Mutex<Pending>,
+}
+
+fn resample_cached(
+    cache: &FrameCache,
+    k: usize,
+    t: &Transform,
+    crop: Rect,
+    span: StripSpan,
+) -> StripF32 {
+    let s = cache.size(k);
+    resample_strip_view(
+        s.width,
+        s.height,
+        cache.rgb(k),
+        t,
+        crop,
+        span.load_y0,
+        span.load_rows,
+    )
+}
+
+impl AlignedFrame for CachedFrame {
+    fn strip(&self, span: StripSpan) -> StripF32 {
+        let ready = self.pending.lock().ok().and_then(|mut p| match p.take() {
+            Some((s, handle)) if s == span => Some(handle),
+            _ => None,
+        });
+        if let Some(handle) = ready
+            && let Ok(strip) = handle.join()
+        {
+            return strip;
+        }
+        resample_cached(&self.cache, self.k, &self.transform, self.crop, span)
+    }
+
+    fn prefetch(&self, span: StripSpan) {
+        let (cache, k, t, crop) = (self.cache.clone(), self.k, self.transform, self.crop);
+        let handle = std::thread::spawn(move || resample_cached(&cache, k, &t, crop, span));
+        if let Ok(mut p) = self.pending.lock() {
+            *p = Some((span, handle));
+        }
+    }
+}
+
+impl AlignedFrames for CachedFrames {
+    fn len(&self) -> usize {
+        self.members.len()
+    }
+
+    fn open(&self, i: usize) -> Result<Box<dyn AlignedFrame>> {
+        Ok(Box::new(CachedFrame {
+            cache: self.cache.clone(),
+            k: self.members[i],
+            transform: self.transforms[i],
+            crop: self.crop,
+            pending: Mutex::new(None),
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::image::Rgb16;
+    use crate::io::meta::{FileKind, FrameMeta, TimeSource};
+    use crate::io::source::MemorySource;
+    use crate::testkit::files;
+    use std::sync::atomic::AtomicUsize;
+
+    struct Counting {
+        inner: MemorySource,
+        full: AtomicUsize,
+    }
+
+    impl FrameSource for Counting {
+        fn name(&self) -> &str {
+            self.inner.name()
+        }
+
+        fn meta(&self) -> Result<FrameMeta> {
+            self.inner.meta()
+        }
+
+        fn decode(&self, half_size: bool) -> Result<Rgb16> {
+            if !half_size {
+                self.full.fetch_add(1, Ordering::SeqCst);
+            }
+            self.inner.decode(half_size)
+        }
+    }
+
+    fn textured(seed: u32, w: u32, h: u32) -> Rgb16 {
+        let data = (0..w * h * 3)
+            .map(|i| ((i ^ seed).wrapping_mul(2_654_435_761) >> 15) as u16)
+            .collect();
+        Rgb16::new(w, h, data).unwrap()
+    }
+
+    fn base(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("stacker-cache-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn counting(n: u32) -> (Vec<Arc<Counting>>, Vec<Arc<dyn FrameSource>>) {
+        let counted: Vec<Arc<Counting>> = (0..n)
+            .map(|i| {
+                Arc::new(Counting {
+                    inner: MemorySource {
+                        name: format!("f{i}"),
+                        meta: FrameMeta {
+                            kind: FileKind::Raster,
+                            capture_time: 0,
+                            time_source: TimeSource::Exif,
+                            camera: String::new(),
+                            lens: String::new(),
+                            focal_length_mm: 50.0,
+                            width: 37,
+                            height: 29,
+                        },
+                        image: Arc::new(textured(i + 1, 37, 29)),
+                    },
+                    full: AtomicUsize::new(0),
+                })
+            })
+            .collect();
+        let sources = counted
+            .iter()
+            .map(|c| c.clone() as Arc<dyn FrameSource>)
+            .collect();
+        (counted, sources)
+    }
+
+    #[test]
+    fn cache_decodes_each_frame_once() {
+        let base = base("once");
+        let (counted, sources) = counting(6);
+        let cache = FrameCache::build_in(&base, &sources, 3, &CancelToken::new()).unwrap();
+        for _ in 0..2 {
+            for k in 0..6 {
+                let rows = cache.rgb_rows(k, 0, cache.size(k).height);
+                assert_eq!(rows.len(), 37 * 29 * 3);
+                assert_eq!(cache.luma(k).len(), 37 * 29);
+            }
+        }
+        let decodes: Vec<usize> = counted
+            .iter()
+            .map(|c| c.full.load(Ordering::SeqCst))
+            .collect();
+        assert_eq!(decodes, vec![1; 6], "6 full decodes in all");
+        drop(cache);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cache_rows_equal_direct_decode() {
+        let base = base("rows");
+        let (_, sources) = counting(3);
+        let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
+        for (k, source) in sources.iter().enumerate() {
+            let direct = source.decode(false).unwrap();
+            assert_eq!(cache.rgb_rows(k, 0, direct.height), &direct.data[..]);
+            // A window of rows.
+            let row = direct.width as usize * 3;
+            assert_eq!(cache.rgb_rows(k, 5, 7), &direct.data[5 * row..12 * row]);
+            let want: Vec<u16> = direct
+                .data
+                .chunks(3)
+                .map(|p| {
+                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    (y * 65535.0).round() as u16
+                })
+                .collect();
+            assert_eq!(cache.luma(k), &want[..]);
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cache_directory_is_removed_on_drop_and_cancel() {
+        let base = base("drop");
+        let (_, sources) = counting(4);
+        let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
+        let dir = cache.dir().to_path_buf();
+        assert!(dir.is_dir(), "the directory exists while the cache lives");
+        assert!(std::fs::read_dir(&dir).unwrap().count() >= 8);
+        drop(cache);
+        assert!(!dir.exists(), "gone after drop");
+
+        // Cancelled by the progress callback after the first frame.
+        let token = CancelToken::new();
+        let t = token.clone();
+        let r = FrameCache::build_dropping_in(&base, &sources, 1, &token, &move |p: Progress| {
+            if p.done >= 1 {
+                t.cancel();
+            }
+        });
+        assert!(matches!(r, Err(Error::Cancelled)));
+        assert_eq!(
+            std::fs::read_dir(&base).unwrap().count(),
+            0,
+            "a cancelled build leaves nothing"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cache_never_writes_next_to_sources() {
+        let base = base("sources_cache");
+        let src = base_named("sources");
+        let paths: Vec<PathBuf> = (0..2)
+            .map(|i| {
+                let p = src.join(format!("f{i}.tif"));
+                files::write_tiff(&p, &textured(i + 1, 40, 30), false, None).unwrap();
+                p
+            })
+            .collect();
+        let sources: Vec<Arc<dyn FrameSource>> = paths
+            .iter()
+            .map(|p| {
+                Arc::new(crate::io::source::FileSource::new(p.clone())) as Arc<dyn FrameSource>
+            })
+            .collect();
+        let list = |d: &Path| {
+            let mut v: Vec<_> = std::fs::read_dir(d)
+                .unwrap()
+                .map(|e| e.unwrap().file_name())
+                .collect();
+            v.sort();
+            v
+        };
+        let before = list(&src);
+        let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
+        assert_eq!(list(&src), before, "the source directory is untouched");
+        assert!(cache.dir().starts_with(&base));
+        drop(cache);
+        assert_eq!(list(&src), before);
+        let _ = std::fs::remove_dir_all(&base);
+        let _ = std::fs::remove_dir_all(&src);
+    }
+
+    fn base_named(name: &str) -> PathBuf {
+        base(name)
+    }
+
+    #[test]
+    fn cache_base_follows_xdg_then_home() {
+        assert_eq!(
+            cache_base_from(Some("/x/cache"), Some("/home/u")).unwrap(),
+            PathBuf::from("/x/cache/focus-stacker")
+        );
+        assert_eq!(
+            cache_base_from(None, Some("/home/u")).unwrap(),
+            PathBuf::from("/home/u/.cache/focus-stacker")
+        );
+        assert_eq!(
+            cache_base_from(Some(""), Some("/home/u")).unwrap(),
+            PathBuf::from("/home/u/.cache/focus-stacker")
+        );
+        assert!(cache_base_from(None, None).is_err());
+    }
+}

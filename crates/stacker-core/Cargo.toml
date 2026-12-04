@@ -16,6 +16,7 @@ required-features = ["real-data"]
 
 [dependencies]
 rayon = "1"
+memmap2 = "0.9"
 opencv = { version = "0.102.0", default-features = false, features = ["clang-runtime", "features2d", "calib3d", "video", "imgproc"] }
 
 [dev-dependencies]

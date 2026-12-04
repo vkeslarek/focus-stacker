@@ -89,16 +89,24 @@ pub fn blend(
     let mut rem = vec![0.0f32; w * h * 3];
     for k in 0..frames.len() {
         let mut frame: Option<Box<dyn AlignedFrame>> = None;
-        for span in plan.strips(size.height) {
+        let reaching: Vec<_> = plan
+            .strips(size.height)
+            .filter(|span| {
+                let rows = span.y0 as usize / 2..(span.y0 + span.rows).div_ceil(2) as usize;
+                frame_reaches(depth, rows, k, t)
+            })
+            .collect();
+        for (i, &span) in reaching.iter().enumerate() {
             cancel.check()?;
-            let rows = span.y0 as usize / 2..(span.y0 + span.rows).div_ceil(2) as usize;
-            if !frame_reaches(depth, rows, k, t) {
-                continue;
-            }
             if frame.is_none() {
                 frame = Some(frames.open(k)?);
             }
-            let strip = frame.as_ref().expect("opened").strip(span);
+            let opened = frame.as_ref().expect("opened");
+            let strip = opened.strip(span);
+            // The next strip resamples while this one is blended.
+            if let Some(&next) = reaching.get(i + 1) {
+                opened.prefetch(next);
+            }
             let first = span.y0 as usize;
             let n = span.rows as usize;
             acc[first * w * 3..(first + n) * w * 3]
