@@ -2,6 +2,7 @@
 
 pub mod dmap;
 pub mod focus;
+pub mod pyramid;
 pub mod strips;
 
 pub use strips::{AlignedFrame, AlignedFrames, FusionMethod, StripPlan, StripSpan};

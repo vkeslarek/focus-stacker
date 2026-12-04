@@ -1330,9 +1330,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `laplacian_collapse_reconstructs_input` (max error < 1e-5); test `strip_pyramid_equals_whole_image_pyramid` with the halo rule of design.md
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `laplacian_collapse_reconstructs_input` (max error < 1e-5); test `strip_pyramid_equals_whole_image_pyramid` with the halo rule of design.md
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: quick
