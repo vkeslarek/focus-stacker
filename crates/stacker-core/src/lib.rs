@@ -4,6 +4,7 @@ pub mod ffi;
 pub mod image;
 pub mod io;
 pub mod jobs;
+pub mod library;
 #[cfg(feature = "testkit")]
 pub mod testkit;
 

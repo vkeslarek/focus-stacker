@@ -562,11 +562,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `listing_filters_supported_extensions_and_sorts_by_capture_time` in `tests/library.rs`: a directory with jpg, TIF, png, a corrupt `.cr3`, `.txt` and a subfolder lists exactly the 4 supported files, all ungrouped, ordered by capture time with modification time as fallback, and reports the subfolder separately
-- [ ] Test `empty_directory_reports_no_images_message`: `empty_message()` is `Some("No images in this folder")` for a directory with only `.txt` and `None` otherwise
-- [ ] Test `undecodable_file_keeps_error_state_with_message`: the corrupt file is listed with `ItemState::Error(msg)`, `msg` non-empty
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `listing_filters_supported_extensions_and_sorts_by_capture_time` in `tests/library.rs`: a directory with jpg, TIF, png, a corrupt `.cr3`, `.txt` and a subfolder lists exactly the 4 supported files, all ungrouped, ordered by capture time with modification time as fallback, and reports the subfolder separately
+- [x] Test `empty_directory_reports_no_images_message`: `empty_message()` is `Some("No images in this folder")` for a directory with only `.txt` and `None` otherwise
+- [x] Test `undecodable_file_keeps_error_state_with_message`: the corrupt file is listed with `ItemState::Error(msg)`, `msg` non-empty
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
