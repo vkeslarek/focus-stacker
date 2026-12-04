@@ -585,11 +585,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/library.rs`: `move_items_changes_group_and_orders_by_capture_time`, `removed_items_become_ungrouped`, `create_group_contains_exactly_selection`, `delete_group_ungroups_members_and_keeps_files`, `group_emptied_by_edit_is_removed`
-- [ ] Test `error_item_is_never_placed_in_a_group`: `MoveToGroup`, `CreateGroup` and `replace_groups` reject or skip an `Error` item
-- [ ] Test `edits_set_manually_edited_and_replace_groups_clears_it`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 7 new tests pass
+- [x] Tests in `tests/library.rs`: `move_items_changes_group_and_orders_by_capture_time`, `removed_items_become_ungrouped`, `create_group_contains_exactly_selection`, `delete_group_ungroups_members_and_keeps_files`, `group_emptied_by_edit_is_removed`
+- [x] Test `error_item_is_never_placed_in_a_group`: `MoveToGroup`, `CreateGroup` and `replace_groups` reject or skip an `Error` item
+- [x] Test `edits_set_manually_edited_and_replace_groups_clears_it`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 7 new tests pass
 
 **Tests**: unit
 **Gate**: quick

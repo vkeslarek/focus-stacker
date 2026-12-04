@@ -3,7 +3,7 @@
 
 mod groups;
 
-pub use groups::Group;
+pub use groups::{EditError, EditOp, Group};
 
 use crate::Result;
 use crate::image::Rgba8;
@@ -119,6 +119,8 @@ pub struct Library {
     items: Vec<Item>,
     groups: Vec<Group>,
     subdirs: Vec<String>,
+    next_group: u32,
+    manually_edited: bool,
 }
 
 impl Library {
@@ -161,6 +163,8 @@ impl Library {
             items,
             groups: Vec::new(),
             subdirs: listing.subdirs,
+            next_group: 1,
+            manually_edited: false,
         }
     }
 
@@ -206,6 +210,7 @@ impl Library {
             }
             Err(msg) => {
                 item.state = ItemState::Error(msg);
+                self.ungroup_items(&[id]);
             }
         }
     }
