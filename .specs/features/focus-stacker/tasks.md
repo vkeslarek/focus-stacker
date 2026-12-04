@@ -653,10 +653,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `fit_recovers_exact_similarity_from_points`; test `fit_scale_translation_has_zero_rotation`; test `fit_translation_has_unit_scale`
-- [ ] Test `compose_and_inverse_are_consistent`; test `scaled_transform_maps_scaled_points`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 5 new tests pass
+- [x] Test `fit_recovers_exact_similarity_from_points`; test `fit_scale_translation_has_zero_rotation`; test `fit_translation_has_unit_scale`
+- [x] Test `compose_and_inverse_are_consistent`; test `scaled_transform_maps_scaled_points`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 5 new tests pass
 
 **Tests**: unit
 **Gate**: quick
