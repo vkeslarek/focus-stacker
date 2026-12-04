@@ -215,6 +215,18 @@ pub fn process_group(
     sink: &dyn EventSink<GroupEvent>,
     cancel: &CancelToken,
 ) -> Result<PathBuf> {
+    process_group_with(job, settings, &*fusion_method(settings), sink, cancel)
+}
+
+/// [`process_group`] with a fusion method of the caller's choosing, for tools
+/// that compare methods or regularisers; `settings` still drives alignment.
+pub fn process_group_with(
+    job: &GroupJob,
+    settings: &StackSettings,
+    method: &dyn FusionMethod,
+    sink: &dyn EventSink<GroupEvent>,
+    cancel: &CancelToken,
+) -> Result<PathBuf> {
     cancel.check()?;
     settings.validate()?;
     if job.frames.len() < 2 {
@@ -226,7 +238,7 @@ pub fn process_group(
     let group = AlignedGroup::new(frames, &alignment);
     sink.send(GroupEvent::Cropped(alignment.crop));
     let fusing = |p: Progress| sink.send(GroupEvent::Fusing(p));
-    let image = fusion_method(settings).fuse(&group, group.size(), &fusing, cancel)?;
+    let image = method.fuse(&group, group.size(), &fusing, cancel)?;
     // The write cannot be interrupted; decide before it starts.
     cancel.check()?;
     let path = output_path(&job.dir, Path::new(job.frames[0].name()));
