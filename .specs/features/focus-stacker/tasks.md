@@ -1014,13 +1014,13 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/align.rs`
-- [ ] Test `similarity_recovery_within_half_pixel_at_2000px`: 8 frames at 2000 px wide with scale 1.00-1.05, rotation ≤ 1°, shift ≤ 50 px; every frame's recovered transform maps the reference corners within 0.5 px of the truth
-- [ ] Test `each_frame_gets_transform_of_chosen_mode`: for each of the four explicit modes every returned transform decomposes inside that model, and one transform per frame is returned relative to the narrowest-field-of-view reference
-- [ ] Test `frames_of_different_pixel_dimensions_align`: a stack mixing 2000 × 1333 and 1600 × 1066 renders of one scene aligns within 1 px of the truth
-- [ ] Test `align_stack_stops_on_cancel`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 4 new tests pass
+- [x] Tests in `tests/align.rs`
+- [x] Test `similarity_recovery_within_half_pixel_at_2000px`: 8 frames at 2000 px wide with scale 1.00-1.05, rotation ≤ 1°, shift ≤ 50 px; every frame's recovered transform maps the reference corners within 0.5 px of the truth
+- [x] Test `each_frame_gets_transform_of_chosen_mode`: for each of the four explicit modes every returned transform decomposes inside that model, and one transform per frame is returned relative to the narrowest-field-of-view reference
+- [x] Test `frames_of_different_pixel_dimensions_align`: a stack mixing 2000 × 1333 and 1600 × 1066 renders of one scene aligns within 1 px of the truth
+- [x] Test `align_stack_stops_on_cancel`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 4 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -2083,6 +2083,8 @@ The feature's live state, written as it happens - a compaction gives no warning.
 **Recorded (T6):** `IMG_9712.CR3` decodes to 6024 x 4020 pixels (`decode_raw`, full size, 16-bit RGB; `half_size` gives half of each side within 1 px). `FrameMeta` and `TimeSource`/`FileKind` were created in `io/meta.rs` by T6 because `raw_meta` returns them; T10 adds `kind_of` and `read_meta` there.
 
 **Recorded (T33):** ECC fallback not used: the projected alternation of design.md (affine ECC, 5 x 5 grid fit onto scale+translation / similarity, at most 4 rounds, stop below 0.05 px) reaches a corner error of 0.006 px at 2000 px on frames of different defocus (sigma 0.8 vs 2.2), start 2.2 px off; no Gauss-Newton code exists. `refine` runs a pyramid (factor 2, coarsest long side >= 400 px, at most 4 levels, 20 iterations at the finest level) and fails with `Error::Invalid("ECC did not converge ...")` when OpenCV throws or the correlation is below 0.3. `refine_with_correlation` also returns the correlation.
+
+**Recorded (Phase 5, alignment API for later phases):** `align_stack` returns transforms in the coordinates of the working-resolution planes (`Alignment.sizes` gives each frame's aligned size; `WorkRes::Full` = full decode, so full-resolution coordinates; `WorkRes::Analysis` = half-size decode, long side <= 2000 px). `Alignment.pairs[k]` is `Option<PairResult>` for the neighbour link (k, k+1); skip links (k, k+2) enter the chain solver but are not reported. A frame that no link reaches makes `align_stack` fail. `solve_chain(links, sizes)` takes the frame sizes instead of a count (SPEC_DEVIATION marker in `chain.rs`). `PairResult` carries inliers, ratio, rmse, coverage, `similarity_rmse` / `perspective_rmse` (Option), scale, rotation_deg, translation (fraction of the diagonal), `ecc_converged`, `ecc_only`. Metrics are at the matching scale (long side <= 2000 px). `choose_auto` returns `Result<(Model, Estimate)>` and compares every model's RMSE over the perspective inliers. Measured: similarity recovery at 2000 px is within 0.02 px per frame (criterion 0.5 px).
 
 ---
 
