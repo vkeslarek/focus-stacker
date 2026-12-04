@@ -20,6 +20,7 @@ pub mod timing {
     static REGULARISE: AtomicU64 = AtomicU64::new(0);
     static BLEND: AtomicU64 = AtomicU64::new(0);
     static WRITE: AtomicU64 = AtomicU64::new(0);
+    static WAIT: AtomicU64 = AtomicU64::new(0);
     static BLENDING: AtomicBool = AtomicBool::new(false);
 
     /// A stage of the fusion.
@@ -33,6 +34,8 @@ pub mod timing {
         /// The whole second pass: resample and blend.
         Blend,
         Write,
+        /// The blend waiting for a frame's colour decode.
+        DecodeWait,
     }
 
     /// Marks the start of the second pass, so resampling is counted there.
@@ -49,13 +52,14 @@ pub mod timing {
             Stage::Regularise => &REGULARISE,
             Stage::Blend => &BLEND,
             Stage::Write => &WRITE,
+            Stage::DecodeWait => &WAIT,
         };
         slot.fetch_add(ns, Ordering::Relaxed);
     }
 
     /// Seconds per stage and zeroes the counters:
-    /// `[resample (depth pass), resample (blend pass), depth pass, regularise, blend pass, write]`.
-    pub fn take() -> [f64; 6] {
+    /// `[resample (depth pass), resample (blend pass), depth pass, regularise, blend pass, write, decode wait]`.
+    pub fn take() -> [f64; 7] {
         BLENDING.store(false, Ordering::Relaxed);
         [
             &RESAMPLE_DEPTH,
@@ -64,6 +68,7 @@ pub mod timing {
             &REGULARISE,
             &BLEND,
             &WRITE,
+            &WAIT,
         ]
         .map(|a| Duration::from_nanos(a.swap(0, Ordering::Relaxed)).as_secs_f64())
     }

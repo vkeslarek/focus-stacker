@@ -790,6 +790,7 @@ impl AlignedFrames for CachedFrames {
         if self.cache.has_colour() {
             return self.open(i);
         }
+        let waited = std::time::Instant::now();
         let handle = self.ahead.lock().ok().and_then(|mut a| a.remove(&i));
         let rgb = match handle {
             Some(h) => h
@@ -800,6 +801,7 @@ impl AlignedFrames for CachedFrames {
                 decode_again(&**source)?
             }
         };
+        crate::fusion::timing::add(crate::fusion::timing::Stage::DecodeWait, waited);
         Ok(self.frame(i, Colour::Decoded(Arc::new(rgb))))
     }
 
@@ -1140,6 +1142,94 @@ mod tests {
             .map(|c| c.full.load(Ordering::SeqCst))
             .collect();
         assert_eq!(decodes, vec![2, 1, 1], "only frame 0 is decoded again");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn blend_holds_at_most_five_decoded_frames() {
+        use crate::fusion::dmap::accum::half_size;
+        use crate::fusion::dmap::render::blend;
+        use crate::fusion::strips::AlignedFrames;
+        // Delegates to the cache's frames and records how many colour decodes
+        // are held (under way, done and waiting, or opened) at any moment.
+        struct Spy {
+            inner: CachedFrames,
+            peak: AtomicUsize,
+        }
+        impl Spy {
+            fn note(&self, current: usize) {
+                let held = self.inner.ahead.lock().unwrap().len() + current;
+                self.peak.fetch_max(held, Ordering::SeqCst);
+            }
+        }
+        impl AlignedFrames for Spy {
+            fn len(&self) -> usize {
+                self.inner.len()
+            }
+            fn open(&self, i: usize) -> Result<Box<dyn AlignedFrame>> {
+                self.inner.open(i)
+            }
+            fn open_colour(&self, i: usize) -> Result<Box<dyn AlignedFrame>> {
+                self.note(0);
+                let f = self.inner.open_colour(i);
+                // The opened frame is held while the queue has refilled.
+                self.note(1);
+                f
+            }
+            fn will_open(&self, i: usize) {
+                self.inner.will_open(i);
+                self.note(0);
+            }
+        }
+        let base = base("five");
+        let (w, h, n) = (64u32, 48u32, 12u32);
+        let (counted, sources) = sized(n, w, h);
+        let built = FrameCache::build_with(&base, &sources, 2, false, &CancelToken::new(), &|_| {})
+            .unwrap();
+        let spy = Spy {
+            inner: CachedFrames::new(
+                Arc::new(built.cache),
+                (0..n as usize).collect(),
+                vec![Transform::identity(); n as usize],
+                whole(w, h),
+            ),
+            peak: AtomicUsize::new(0),
+        };
+        // Depth ramps over all frames, so every frame reaches a strip.
+        let (hw, hh) = half_size(w, h);
+        let data = (0..hw * hh)
+            .map(|i| (i % hw) as f32 * (n - 1) as f32 / (hw - 1) as f32)
+            .collect();
+        let depth = Plane::new(hw, hh, data).unwrap();
+        blend(
+            &spy,
+            Size {
+                width: w,
+                height: h,
+            },
+            &depth,
+            1.0,
+            16,
+            0,
+            n as usize,
+            &|_: Progress| {},
+            &CancelToken::new(),
+        )
+        .unwrap();
+        let peak = spy.peak.load(Ordering::SeqCst);
+        assert!(
+            (2..=5).contains(&peak),
+            "held {peak} decoded frames at once"
+        );
+        let decodes: Vec<usize> = counted
+            .iter()
+            .map(|c| c.full.load(Ordering::SeqCst))
+            .collect();
+        assert_eq!(
+            decodes,
+            vec![2; n as usize],
+            "each frame decoded again once"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 

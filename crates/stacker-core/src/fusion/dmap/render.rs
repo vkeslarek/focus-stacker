@@ -62,6 +62,9 @@ fn frame_reaches(depth: &Plane, rows: std::ops::Range<usize>, k: usize, t: f32) 
         .any(|&d| tent(d, k, t) > 0.0)
 }
 
+/// Frames whose colour decodes while the blend works on the current one.
+pub const AHEAD: usize = 4;
+
 /// Blends every frame into one image: output = sum of `w_k * frame_k` over the
 /// sum of the weights, accumulated strip by strip in float32.
 #[allow(clippy::too_many_arguments)]
@@ -101,14 +104,14 @@ pub fn blend(
     for k in 0..frames.len() {
         let mut frame: Option<Box<dyn AlignedFrame>> = None;
         let reaching = &reach[k];
-        // Colour decoded on demand starts for this frame and the next two
-        // that reach a strip.
+        // Colour decoded on demand starts for this frame and the next `AHEAD`
+        // that reach a strip: at most `AHEAD + 1` decoded frames are held.
         if !reaching.is_empty() {
             frames.will_open(k);
         }
         for j in (k + 1..frames.len())
             .filter(|&j| !reach[j].is_empty())
-            .take(2)
+            .take(AHEAD)
         {
             frames.will_open(j);
         }
