@@ -36,7 +36,7 @@ const CHUNK: usize = 8 << 20;
 const STALE_AFTER: Duration = Duration::from_secs(24 * 3600);
 /// Frames decoded at the same time unless the caller says otherwise
 /// (LibRaw is single-threaded per image).
-pub const DECODE_THREADS: usize = 3;
+pub const DECODE_THREADS: usize = 4;
 
 struct Cached {
     size: Size,
