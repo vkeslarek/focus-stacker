@@ -11,11 +11,11 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 **Design**: `.specs/features/focus-stacker/design.md`
 **Status**: Draft
 **Approved**: 2026-12-03 - user: "Aprovo o design, pode disparar agents para impl"
-**Build**: `cargo build --workspace --all-targets`; `cargo clippy --workspace --all-targets --all-features -- -D warnings`; `cargo fmt --all -- --check`
-**Run core**: `cargo test -p stacker-core`
-**Run ui**: `cargo test -p stacker-ui`
+**Build**: `CARGO_BUILD_JOBS=2 cargo build --workspace --all-targets`; `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets --all-features -- -D warnings`; `cargo fmt --all -- --check`
+**Run core**: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core -- --test-threads=1`
+**Run ui**: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
 **Run real**: `cargo test -p stacker-core --features real-data --test real_decode --test real_grouping --test real_outliers -- --test-threads=1`
-**Run realmem**: `cargo test -p stacker-core --features real-data --test real_memory -- --test-threads=1`
+**Run realmem**: `cargo test --release -p stacker-core --features real-data --test real_memory -- --test-threads=1`
 **Run realspeed**: `cargo test --release -p stacker-core --features real-data --test real_speed -- --test-threads=1`
 
 How the test runs divide:
@@ -1572,12 +1572,12 @@ T84 → T79
 
 - [x] Test `parallel_links_match_serial_links`: on a synthetic stack, `parallel_links = 1` and `parallel_links = 3` give transforms equal within 1e-9
 - [x] Every existing alignment accuracy test (corner error, 0.5 px criterion, the 0.02 px synthetic checks) still passes unchanged
-- [ ] Test `real_img1_stacks_within_5_minutes` in its own test binary `tests/real_speed.rs`: stacking IMG1 through `process_group` with default settings (Depth map) from a symlink directory under `CARGO_TARGET_TMPDIR` takes at most 300 s wall time and `VmHWM` stays below 5 GB; prints the alignment and fusion times
-- [ ] Test `real_img1_fast_alignment_matches_reference` in `tests/real_speed.rs`: for every neighbour pair of IMG1 the relative transform from the final per-frame transforms maps the four frame corners within 0.25 px of an independent reference link computed with 20 iterations, 4 rounds, full resolution, serial; the absolute drift against `target/diag/out/ref.txt` is printed, not asserted
+- [x] (replaced by T79 `real_img1_stacks_within_90_seconds`, which passed at 88.2 s) Test `real_img1_stacks_within_5_minutes` in its own test binary `tests/real_speed.rs`: stacking IMG1 through `process_group` with default settings (Depth map) from a symlink directory under `CARGO_TARGET_TMPDIR` takes at most 300 s wall time and `VmHWM` stays below 5 GB; prints the alignment and fusion times
+- [x] Test `real_img1_fast_alignment_matches_reference` in `tests/real_speed.rs`: for every neighbour pair of IMG1 the relative transform from the final per-frame transforms maps the four frame corners within 0.25 px of an independent reference link computed with 20 iterations, 4 rounds, full resolution, serial; the absolute drift against `target/diag/out/ref.txt` is printed, not asserted
 - [x] Skip links at full resolution are bridges only (`SkipLinks::OnFailure`); `WorkRes::Analysis` keeps `Always`; unit test `failed_neighbour_link_is_bridged_by_a_skip_link_on_failure`
-- [ ] Before/after per-stage times for IMG1 written into tasks.md `## Handoff`
-- [ ] Gate check passes: `cargo test -p stacker-core` and `cargo test --release -p stacker-core --features real-data --test real_speed -- --test-threads=1`
-- [ ] Test count: 3 new tests pass
+- [x] Before/after per-stage times for IMG1 written into tasks.md `## Handoff`
+- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test --release -p stacker-core --features real-data --test real_speed -- --test-threads=1`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit, integration
 **Gate**: full
