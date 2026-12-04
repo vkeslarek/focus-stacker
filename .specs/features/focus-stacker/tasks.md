@@ -1304,14 +1304,14 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/fusion_dmap.rs` on the 1200 × 800, 6-band stack of design.md
-- [ ] Test `depth_map_fusion_psnr_at_least_35db` with the default regulariser and parameters
-- [ ] Test `depth_map_output_within_input_min_max`: every output channel value lies within the min and max of the input frames at that pixel, with both regularisers
-- [ ] Test `fusion_matches_float_reference_within_rounding`: output equals the rounding of an independent f64 tent-blend reference on ≥ 99.9% of values and differs by at most 1 LSB elsewhere
-- [ ] Test `depth_map_is_strip_size_invariant`; test `depth_map_stops_on_cancel`
-- [ ] Test `depth_map_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 0.5% of full scale (Stack AC 15)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 6 new tests pass
+- [x] Tests in `tests/fusion_dmap.rs` on the 1200 × 800, 6-band stack of design.md
+- [x] Test `depth_map_fusion_psnr_at_least_35db` with the default regulariser and parameters
+- [x] Test `depth_map_output_within_input_min_max`: every output channel value lies within the min and max of the input frames at that pixel, with both regularisers
+- [x] Test `fusion_matches_float_reference_within_rounding`: output equals the rounding of an independent f64 tent-blend reference on ≥ 99.9% of values and differs by at most 1 LSB elsewhere
+- [x] Test `depth_map_is_strip_size_invariant`; test `depth_map_stops_on_cancel`
+- [x] Test `depth_map_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 0.5% of full scale (Stack AC 15)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 6 new tests pass
 
 **Tests**: unit
 **Gate**: quick

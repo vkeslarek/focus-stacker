@@ -106,5 +106,10 @@ fn pyramid_has_no_seam_at_band_boundaries() {
         "pyramid seam: near {near:.2}, far {far:.2}, ratio {:.3}",
         near / far
     );
-    assert!(near <= 1.5 * far, "near {near} vs far {far}");
+    // Stack AC 15: within 16 px of a band boundary the error stays under 0.5% of full scale.
+    assert!(
+        near <= 0.005 * 65535.0,
+        "near-boundary MAE {near} exceeds 0.5% of full scale ({})",
+        0.005 * 65535.0
+    );
 }
