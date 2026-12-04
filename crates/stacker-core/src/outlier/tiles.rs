@@ -13,6 +13,7 @@ use crate::image::Plane;
 use opencv::core::{CV_32F, Mat, Size as CvSize};
 use opencv::imgproc::{create_hanning_window, phase_correlate};
 use rayon::prelude::*;
+use std::collections::HashMap;
 
 /// Grid of cells over the plane; a tile is about one cell, tiles advance by half a cell.
 const GRID: (u32, u32) = (16, 12);
@@ -65,14 +66,69 @@ fn gradient_energy(t: &Plane) -> f32 {
     (sum / ((w - 2) * (h - 2)) as f64) as f32
 }
 
-/// Residual of one tile in pixels; `None` when either side has no texture.
-fn residual(a: &Plane, b: &Plane, window: &Mat) -> Result<Option<f64>> {
+/// Residual of one tile in pixels; `None` when either side has no texture or the correlation peak is unreliable.
+fn residual(a: &Plane, b: &Plane, window: &Mat) -> Result<Option<(f64, f64)>> {
     let valid = |e: f32| e.is_finite() && e > TILE_TEXTURE_FLOOR;
     if !valid(gradient_energy(a)) || !valid(gradient_energy(b)) {
         return Ok(None);
     }
-    let shift = phase_correlate(&plane_as_mat(a)?, &plane_as_mat(b)?, window, None)?;
-    Ok(Some(shift.x.hypot(shift.y)))
+    let mut response = 0.0f64;
+    let shift = phase_correlate(
+        &plane_as_mat(a)?,
+        &plane_as_mat(b)?,
+        window,
+        Some(&mut response),
+    )?;
+    // A low response is a false peak (defocus flips the phase), not a shift.
+    if response < TILE_RESPONSE_MIN {
+        return Ok(None);
+    }
+    Ok(Some((shift.x, shift.y)))
+}
+
+/// A measured tile: its (column, row) on the tile grid and its shift in pixels.
+type Shift = ((usize, usize), (f64, f64));
+
+/// Size of the largest group of 8-connected grid tiles whose displacement
+/// vectors agree with their neighbours' (`|a - b| <= max(3 px, 0.25 |a|)`).
+/// A moved object makes one coherent blob; false correlation peaks point in
+/// random directions and stay in small groups.
+fn largest_coherent_cluster(tiles: &[Shift]) -> usize {
+    let n = tiles.len();
+    let mut parent: Vec<usize> = (0..n).collect();
+    fn find(p: &mut [usize], mut i: usize) -> usize {
+        while p[i] != i {
+            p[i] = p[p[i]];
+            i = p[i];
+        }
+        i
+    }
+    let at: HashMap<(usize, usize), usize> =
+        tiles.iter().enumerate().map(|(k, t)| (t.0, k)).collect();
+    for (k, &((i, j), va)) in tiles.iter().enumerate() {
+        for (di, dj) in [(1i64, -1i64), (1, 0), (1, 1), (0, 1)] {
+            let (ni, nj) = (i as i64 + di, j as i64 + dj);
+            if ni < 0 || nj < 0 {
+                continue;
+            }
+            if let Some(&m) = at.get(&(ni as usize, nj as usize)) {
+                let vb = tiles[m].1;
+                let diff = (va.0 - vb.0).hypot(va.1 - vb.1);
+                let tol = (0.25 * va.0.hypot(va.1))
+                    .max(0.25 * vb.0.hypot(vb.1))
+                    .max(3.0);
+                if diff <= tol {
+                    let (ra, rb) = (find(&mut parent, k), find(&mut parent, m));
+                    parent[ra] = rb;
+                }
+            }
+        }
+    }
+    let mut sizes: HashMap<usize, usize> = HashMap::new();
+    for k in 0..n {
+        *sizes.entry(find(&mut parent, k)).or_default() += 1;
+    }
+    sizes.into_values().max().unwrap_or(0)
 }
 
 fn median(v: &mut [f64]) -> f64 {
@@ -107,35 +163,41 @@ pub fn tile_residuals(a: &Plane, b_aligned: &Plane) -> Result<Vec<MetricValue>> 
     let mut window = Mat::default();
     create_hanning_window(&mut window, CvSize::new(tw as i32, th as i32), CV_32F)?;
     let (sx, sy) = ((cw / 2).max(1), (ch / 2).max(1));
-    let origins: Vec<(usize, usize)> = (0..)
-        .map(|j| j * sy)
-        .take_while(|y| y + th <= h)
-        .flat_map(|y| {
+    // (column, row) on the tile grid and the pixel origin of each tile.
+    let origins: Vec<((usize, usize), (usize, usize))> = (0..)
+        .map(|j| (j, j * sy))
+        .take_while(|&(_, y)| y + th <= h)
+        .flat_map(|(j, y)| {
             (0..)
-                .map(|i| i * sx)
-                .take_while(move |x| x + tw <= w)
-                .map(move |x| (x, y))
+                .map(|i| (i, i * sx))
+                .take_while(move |&(_, x)| x + tw <= w)
+                .map(move |(i, x)| ((i, j), (x, y)))
         })
         .collect();
-    let residuals: Vec<Option<f64>> = origins
+    let residuals: Vec<Option<Shift>> = origins
         .par_iter()
-        .map(|&(x, y)| {
-            residual(
+        .map(|&(cell, (x, y))| {
+            Ok(residual(
                 &crop(a, x, y, tw, th),
                 &crop(b_aligned, x, y, tw, th),
                 &window,
-            )
+            )?
+            .map(|v| (cell, v)))
         })
         .collect::<Result<_>>()?;
-    let mut measured: Vec<f64> = residuals.into_iter().flatten().collect();
-    if measured.is_empty() {
+    let tiles: Vec<Shift> = residuals.into_iter().flatten().collect();
+    if tiles.is_empty() {
         return Ok(Vec::new());
     }
-    let fraction = measured
+    let mut measured: Vec<f64> = tiles.iter().map(|t| t.1.0.hypot(t.1.1)).collect();
+    let n = measured.len() as f64;
+    let large: Vec<Shift> = tiles
         .iter()
-        .filter(|&&r| r > TILE_RESIDUAL_LIMIT)
-        .count() as f64
-        / measured.len() as f64;
+        .copied()
+        .filter(|t| t.1.0.hypot(t.1.1) > TILE_RESIDUAL_LIMIT)
+        .collect();
+    let fraction = large.len() as f64 / n;
+    let cluster = largest_coherent_cluster(&large) as f64 / n;
     let med = median(&mut measured);
     Ok(vec![
         MetricValue {
@@ -146,7 +208,37 @@ pub fn tile_residuals(a: &Plane, b_aligned: &Plane) -> Result<Vec<MetricValue>> 
         MetricValue {
             metric: Metric::TileOutlierFraction,
             value: fraction as f32,
-            level: above(fraction, TILE_FRACTION_SUSPECT, TILE_FRACTION_EXCLUDE),
+            level: above(fraction, TILE_FRACTION_SUSPECT, f64::INFINITY),
+        },
+        MetricValue {
+            metric: Metric::TileCoherentCluster,
+            value: cluster as f32,
+            level: above(cluster, TILE_CLUSTER_SUSPECT, TILE_CLUSTER_EXCLUDE),
         },
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coherent_block_is_counted_and_scattered_vectors_are_not() {
+        let block: Vec<_> = (0..4)
+            .flat_map(|j| (0..3).map(move |i| ((i, j), (12.0, 0.5))))
+            .collect();
+        assert_eq!(largest_coherent_cluster(&block), 12);
+        // Same positions, vectors of 30 to 80 px pointing every which way.
+        let scattered: Vec<_> = block
+            .iter()
+            .enumerate()
+            .map(|(k, &(c, _))| {
+                let ang = k as f64 * 2.4;
+                let len = 30.0 + (k * 7 % 50) as f64;
+                (c, (len * ang.cos(), len * ang.sin()))
+            })
+            .collect();
+        assert!(largest_coherent_cluster(&scattered) <= 3);
+        assert_eq!(largest_coherent_cluster(&[]), 0);
+    }
 }

@@ -34,7 +34,7 @@ fn tile_residuals_are_ok_for_aligned_pair() {
     let a = luminance(&img);
     // Same content with a different focus: still aligned.
     let v = tile_residuals(&a, &gaussian_blur(&a, 1.5)).unwrap();
-    assert_eq!(v.len(), 2);
+    assert_eq!(v.len(), 3);
     for m in &v {
         assert_eq!(m.level, Level::Ok, "{m:?}");
     }
@@ -47,7 +47,8 @@ fn tile_residuals_flag_displaced_region() {
     let a = luminance(&img);
     let b = luminance(&displace_region(&img, 0.10, 40, 0));
     let v = tile_residuals(&a, &b).unwrap();
-    let fraction = get(&v, Metric::TileOutlierFraction);
+    let fraction = get(&v, Metric::TileCoherentCluster);
+    eprintln!("synthetic cluster {}", fraction.value);
     assert_eq!(fraction.level, Level::Exclude, "{v:?}");
 }
 
@@ -70,7 +71,7 @@ fn textureless_tiles_are_not_counted() {
         }
     }
     let v = tile_residuals(&a, &b).unwrap();
-    assert_eq!(v.len(), 2);
+    assert_eq!(v.len(), 3);
     assert_eq!(get(&v, Metric::TileOutlierFraction).value, 0.0, "{v:?}");
     assert_eq!(get(&v, Metric::TileOutlierFraction).level, Level::Ok);
     // Nothing to measure at all: no value.
@@ -149,7 +150,12 @@ fn every_frame_classified_with_three_metric_families() {
         )
     };
     let photometric = |m: Metric| matches!(m, Metric::Zncc | Metric::GradientOrientation);
-    let tile = |m: Metric| matches!(m, Metric::TileMedianResidual | Metric::TileOutlierFraction);
+    let tile = |m: Metric| {
+        matches!(
+            m,
+            Metric::TileMedianResidual | Metric::TileOutlierFraction | Metric::TileCoherentCluster
+        )
+    };
     for k in 0..FRAMES {
         let metrics: Vec<Metric> = a
             .links

@@ -65,11 +65,34 @@ fn excluded(a: &GroupAnalysis, names: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The links with the largest coherent cluster, for the margins to be visible.
+fn print_clusters(label: &str, a: &GroupAnalysis, names: &[String]) {
+    let mut v: Vec<(f32, usize, usize)> = a
+        .links
+        .iter()
+        .filter_map(|l| {
+            l.metrics
+                .iter()
+                .find(|m| m.metric == stacker_core::outlier::Metric::TileCoherentCluster)
+                .map(|m| (m.value, l.from, l.to))
+        })
+        .collect();
+    v.sort_by(|x, y| y.0.total_cmp(&x.0));
+    for (c, f, t) in v.iter().take(4) {
+        eprintln!(
+            "{label}: cluster {c:.4} link {} -> {}",
+            names[*f], names[*t]
+        );
+    }
+}
+
 #[test]
 fn real_groups_have_no_excluded_frames() {
     let dir = image_tests_dir();
     let groups = ground_truth(&dir);
     assert_eq!(groups.len(), 5, "groups in groups.json");
+    // Every group is analysed and reported before the assertion at the end.
+    let mut failures: Vec<String> = Vec::new();
     for (name, files) in &groups {
         let sources: Vec<FileSource> = files.iter().map(|f| FileSource::new(dir.join(f))).collect();
         let refs: Vec<&dyn FrameSource> = sources.iter().map(|s| s as &dyn FrameSource).collect();
@@ -85,12 +108,15 @@ fn real_groups_have_no_excluded_frames() {
             files.len(),
             bad.len()
         );
-        assert!(
-            bad.is_empty(),
-            "{name}: excluded frames:\n{}",
-            bad.join("\n")
-        );
+        print_clusters(name, &a, files);
+        for b in &bad {
+            eprintln!("{name}: excluded {b}");
+        }
+        if !bad.is_empty() {
+            failures.push(format!("{name}: excluded frames:\n{}", bad.join("\n")));
+        }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
@@ -108,7 +134,9 @@ fn real_group_injected_outliers_are_excluded() {
     let foreign_at = files.len() / 2;
 
     let own: Vec<FileSource> = files.iter().map(|f| FileSource::new(dir.join(f))).collect();
-    let displace = |img: Rgb16| displace_region(&img, 0.10, 40, 0);
+    // The source decodes half-size and the map runs after decoding, so 20 px
+    // here are the 40 px at the frame's native resolution that OUT-01 AC 7 asks.
+    let displace = |img: Rgb16| displace_region(&img, 0.10, 20, 0);
     let moved = MappedSource {
         inner: FileSource::new(dir.join(&files[displaced_at])),
         map: displace,
@@ -129,6 +157,7 @@ fn real_group_injected_outliers_are_excluded() {
         });
     }
     let a = analyze(&refs);
+    print_clusters("injected", &a, &names);
 
     let class_of = |label: &str| {
         let at = names.iter().position(|n| n.contains(label)).expect(label);

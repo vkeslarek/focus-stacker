@@ -40,6 +40,9 @@ pub enum Metric {
     GradientOrientation,
     TileMedianResidual,
     TileOutlierFraction,
+    /// Share of the measured tiles in the largest group of neighbouring
+    /// tiles that moved the same way.
+    TileCoherentCluster,
     /// The pair could not be aligned at all; the value is 1.
     AlignmentFailed,
 }
@@ -59,6 +62,7 @@ impl Metric {
             Metric::GradientOrientation => "gradient orientation correlation",
             Metric::TileMedianResidual => "median tile residual (px)",
             Metric::TileOutlierFraction => "fraction of tiles displaced",
+            Metric::TileCoherentCluster => "coherent displaced cluster (fraction of tiles)",
             Metric::AlignmentFailed => "alignment failed",
         }
     }
@@ -92,19 +96,29 @@ pub mod limits {
     pub const ZNCC_EXCLUDE: f64 = 0.90;
     pub const ORIENTATION_SUSPECT: f64 = 0.85;
     pub const ORIENTATION_EXCLUDE: f64 = 0.60;
-    // Calibrated on the five real groups (T44), which are aligned with a
-    // similarity: clean neighbour links leave a median tile residual of up to
-    // 5 px and up to 3% of tiles above 16 px (pixels at the 2000 px working
-    // width), while a region of 10% of the area moved 40 px puts 10% of the
-    // tiles of a synthetic stack, and 47% of those of a real frame, at 20 px
-    // and more. The design's starting values (0.33 / 1 px, 0.67 px, 5% / 20%)
-    // excluded most clean real frames.
-    pub const TILE_MEDIAN_SUSPECT: f64 = 2.0;
-    pub const TILE_MEDIAN_EXCLUDE: f64 = 8.0;
+    // SPEC_DEVIATION: tile constants differ from design.md. Tile residuals
+    // are gated by the phase-correlation response (`TILE_RESPONSE_MIN`): on
+    // real focus brackets a tile that is sharp in one frame and defocused in
+    // the other yields a false peak of 30 to 80 px with a low response. With
+    // the gate, all 49 neighbour links of IMG1/IMG3 have no gated tile above
+    // 6 px and a median of at most 2.15 px (analysis plane, 2000 px wide),
+    // while a region displaced 40 px at full resolution (about 13 px at the
+    // analysis plane) is still measured at about 12 px.
+    // Scattered tiles above the limit are defocus noise (the fraction alone
+    // only reaches Suspect); a moved object is one coherent cluster of tiles.
+    // Largest coherent cluster, share of measured tiles: clean real links at
+    // most 0.028 (IMG2 9811 -> 9812), synthetic 10% displaced region 0.066,
+    // real IMG_9769 (a different shot) 0.091, real injected region 0.155 to
+    // 0.184; 0.04 keeps 0.012 and 0.026 of margin.
+    pub const TILE_MEDIAN_SUSPECT: f64 = 3.0;
+    pub const TILE_MEDIAN_EXCLUDE: f64 = 6.0;
     /// A tile counts as displaced above this residual, in pixels.
-    pub const TILE_RESIDUAL_LIMIT: f64 = 16.0;
+    pub const TILE_RESIDUAL_LIMIT: f64 = 6.0;
+    /// Tiles whose phase-correlation response is below this are not measured.
+    pub const TILE_RESPONSE_MIN: f64 = 0.3;
     pub const TILE_FRACTION_SUSPECT: f64 = 0.04;
-    pub const TILE_FRACTION_EXCLUDE: f64 = 0.07;
+    pub const TILE_CLUSTER_SUSPECT: f64 = 0.02;
+    pub const TILE_CLUSTER_EXCLUDE: f64 = 0.04;
     /// Mean squared gradient below which a tile has no texture to measure:
     /// real tiles without detail sit at 1e-6 to 4e-6, tiles with detail at
     /// 1e-5 and above.
