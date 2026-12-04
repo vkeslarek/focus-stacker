@@ -856,11 +856,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `real_grouping_matches_ground_truth`: the partition of the 133 files equals the five groups of `groups.json` (IMG1 29, IMG2 24, IMG3 22, IMG4 27, IMG5 31 files) with no item left ungrouped
-- [ ] Threshold changes are made only in `Thresholds` and the synthetic tests of `tests/grouping.rs` still pass
-- [ ] The values that changed and why are noted in tasks.md `## Handoff`
-- [ ] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_grouping -- --test-threads=1`
-- [ ] Test count: 1 new test passes
+- [x] Test `real_grouping_matches_ground_truth`: the partition of the 133 files equals the five groups of `groups.json` (IMG1 29, IMG2 24, IMG3 22, IMG4 27, IMG5 31 files) with no item left ungrouped
+- [x] Threshold changes are made only in `Thresholds` and the synthetic tests of `tests/grouping.rs` still pass
+- [x] The values that changed and why are noted in tasks.md `## Handoff`
+- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_grouping -- --test-threads=1`
+- [x] Test count: 1 new test passes
 
 **Tests**: integration
 **Gate**: full
@@ -2077,6 +2077,8 @@ The feature's live state, written as it happens - a compaction gives no warning.
 **Design spike result (2026-12-03, scratch crate outside the repository, deleted):** `gpui-kit = 0.12.0` with `test-support` and `opencv = 0.102.0` with features `features2d`, `calib3d`, `video`, `imgproc` compile, link and run on this machine (rustc 1.100.1, OpenCV 4.10.0, libclang 19). Calls compiled: `SIFT::create_def`, `detect_and_compute`, `estimate_affine_partial_2d`, `find_transform_ecc(.., MOTION_AFFINE, ..)`, `phase_correlate(.., Some(&mut response))`, `RenderImage::new(vec![image::Frame::new(rgba)])`, `img(Arc<RenderImage>)`. The debug `target/` reached 4.2 GB: keep `target/` on disk, never under `/tmp` (3.8 GB tmpfs).
 
 **To record during Execute:** decoded CR3 dimensions (T6); grouping thresholds changed by calibration (T31); ECC fallback used or not (T33); outlier thresholds changed (T44); wall time per real group and peak RSS (T60); A/B command line (T61).
+
+**Recorded (T31):** no grouping threshold changed. The starting values of `Thresholds` (focal 1%, time gap max(20 s, 6 x median), ZNCC 0.92 / 0.55, SIFT 12 inliers / 0.25 / scale 0.90-1.11 / 3 deg / 10% / 3 cells, look-back 3) reproduce the five groups of `groups.json` exactly on the 133 CR3 files (thumbnails at 256 px for the descriptor, SIFT on the embedded preview at 1024 px). `hard_cut` reads the focal tolerance from `Thresholds::default()`; `group_automatically` uses `Thresholds::default()`.
 
 **Recorded (T6):** `IMG_9712.CR3` decodes to 6024 x 4020 pixels (`decode_raw`, full size, 16-bit RGB; `half_size` gives half of each side within 1 px). `FrameMeta` and `TimeSource`/`FileKind` were created in `io/meta.rs` by T6 because `raw_meta` returns them; T10 adds `kind_of` and `read_meta` there.
 
