@@ -24,6 +24,12 @@ impl AppView {
         bridge.update(cx, |b, cx| {
             let _ = b.open_dir(start_dir, cx);
         });
+        Self::from_bridge(bridge, cx)
+    }
+
+    /// The views over a bridge that already has its directory open. The
+    /// wizard dialog is opened by the toolbar's "Focus stacking" action.
+    pub fn from_bridge(bridge: Entity<CoreBridge>, cx: &mut Context<Self>) -> Self {
         cx.observe(&bridge, |_, _, cx| cx.notify()).detach();
         let toolbar = cx.new(|cx| Toolbar::new(bridge.clone(), cx));
         let browser = cx.new(|cx| BrowserView::new(bridge.clone(), cx));
