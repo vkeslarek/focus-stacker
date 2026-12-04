@@ -1177,10 +1177,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Strips cover every row once; halos are clamped to the image; `strip_rows` is a multiple of the requested alignment
-- [ ] Test `strips_cover_image_exactly_once`; test `halo_is_clamped_at_borders`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Strips cover every row once; halos are clamped to the image; `strip_rows` is a multiple of the requested alignment
+- [x] Test `strips_cover_image_exactly_once`; test `halo_is_clamped_at_borders`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: quick

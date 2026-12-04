@@ -3,6 +3,7 @@ pub mod cv;
 pub mod error;
 pub mod ffi;
 pub mod filter;
+pub mod fusion;
 pub mod grouping;
 pub mod image;
 pub mod io;

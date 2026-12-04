@@ -1,0 +1,5 @@
+//! Fusion of aligned frames in float32, one strip at a time.
+
+pub mod strips;
+
+pub use strips::{AlignedFrame, AlignedFrames, FusionMethod, StripPlan, StripSpan};
