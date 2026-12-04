@@ -5,6 +5,7 @@
 
 pub mod frames;
 pub mod method;
+pub mod processing;
 
 use crate::bridge::CoreBridge;
 use frames::FramesStep;
@@ -17,6 +18,7 @@ use gpui_kit::{
     Render, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px,
 };
 use method::MethodStep;
+use processing::ProcessingStep;
 use stacker_core::wizard::Step;
 
 /// Width of the dialog.
@@ -201,7 +203,7 @@ impl Render for WizardDialog {
         let body: AnyElement = match step {
             Step::Frames => FramesStep::new(self.bridge.clone()).into_any_element(),
             Step::Method => self.method.clone().into_any_element(),
-            Step::Processing => div().into_any_element(),
+            Step::Processing => ProcessingStep::new(self.bridge.clone()).into_any_element(),
         };
         v_flex()
             .id("wizard-dialog")

@@ -1817,12 +1817,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_processing.rs` on small synthetic stacks
-- [ ] Test `processing_step_lists_group_states_and_progress`: each group row's label passes through queued, aligning or fusing, and done
-- [ ] Test `processing_step_shows_final_states_and_close`: a done group shows its output path, a failed group its reason, a cancelled group `cancelled`; `wizard-close` appears only when the batch has finished
-- [ ] Test `cancel_button_cancels_batch`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_processing.rs` on small synthetic stacks
+- [x] Test `processing_step_lists_group_states_and_progress`: each group row's label passes through queued, aligning or fusing, and done
+- [x] Test `processing_step_shows_final_states_and_close`: a done group shows its output path, a failed group its reason, a cancelled group `cancelled`; `wizard-close` appears only when the batch has finished
+- [x] Test `cancel_button_cancels_batch`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
