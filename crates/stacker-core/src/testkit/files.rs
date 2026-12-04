@@ -50,6 +50,23 @@ pub fn write_image(path: &Path, image: &Rgb16) -> Result<()> {
     Ok(())
 }
 
+/// Write a 16-bit TIFF, optionally deflate-compressed (horizontal predictor)
+/// and optionally with an embedded ICC profile.
+pub fn write_tiff(path: &Path, image: &Rgb16, deflate: bool, icc: Option<&[u8]>) -> Result<()> {
+    let img = to_vips(image)?;
+    if let Some(icc) = icc {
+        img.set_blob("icc-profile-data", icc)?;
+    }
+    let file = path_str(path)?;
+    let mut args = vec![("in", Arg::Image(&img)), ("filename", Arg::Str(file))];
+    if deflate {
+        args.push(("compression", Arg::Enum("deflate")));
+        args.push(("predictor", Arg::Enum("horizontal")));
+    }
+    vips::call("tiffsave", &args)?;
+    Ok(())
+}
+
 /// Set the modification time of `path` to `secs` seconds since the epoch.
 pub fn set_mtime(path: &Path, secs: i64) -> Result<()> {
     let time = if secs >= 0 {

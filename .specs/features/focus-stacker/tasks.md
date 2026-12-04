@@ -492,10 +492,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Does not call libvips
-- [ ] Test `tiffcheck_reads_tags_of_known_files`: on files written by `testkit::files` with and without compression the tags match what was requested
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 1 new test passes
+- [x] Does not call libvips
+- [x] Test `tiffcheck_reads_tags_of_known_files`: on files written by `testkit::files` with and without compression the tags match what was requested
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 1 new test passes
 
 **Tests**: unit
 **Gate**: quick

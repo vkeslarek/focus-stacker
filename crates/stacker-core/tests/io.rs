@@ -335,3 +335,46 @@ fn corrupt_file_yields_decoder_message() {
         other => panic!("cr3: expected a LibRaw error, got ok={}", other.is_ok()),
     }
 }
+
+#[test]
+fn tiffcheck_reads_tags_of_known_files() {
+    use stacker_core::testkit::tiffcheck::read_tags;
+    let dir = temp_dir("t15");
+    let image = ramp(11, 6);
+    let icc = stacker_core::io::icc::srgb_primaries_bt709_curve();
+
+    let plain = dir.join("plain.tif");
+    files::write_tiff(&plain, &image, false, None).unwrap();
+    let t = read_tags(&plain).unwrap();
+    assert_eq!((t.width, t.height), (11, 6));
+    assert_eq!(t.bits_per_sample, vec![16, 16, 16]);
+    assert_eq!(t.samples_per_pixel, 3);
+    assert_eq!(t.compression, 1);
+    assert_eq!(t.predictor, 1);
+    assert_eq!(t.photometric, 2);
+    assert_eq!(t.icc, None);
+
+    let packed = dir.join("packed.tif");
+    files::write_tiff(&packed, &image, true, Some(&icc)).unwrap();
+    let t = read_tags(&packed).unwrap();
+    assert_eq!((t.width, t.height), (11, 6));
+    assert_eq!(t.bits_per_sample, vec![16, 16, 16]);
+    assert_eq!(t.compression, 8);
+    assert_eq!(t.predictor, 2);
+    assert_eq!(t.icc.as_deref(), Some(&icc[..]));
+
+    // Big-endian files are read too: build a minimal one by hand.
+    let mut be = b"MM\0\x2a\0\0\0\x08".to_vec();
+    be.extend_from_slice(&[0, 3]);
+    for (tag, ty, val) in [(256u16, 3u16, 5u32), (257, 3, 4), (259, 3, 8)] {
+        be.extend_from_slice(&tag.to_be_bytes());
+        be.extend_from_slice(&ty.to_be_bytes());
+        be.extend_from_slice(&1u32.to_be_bytes());
+        be.extend_from_slice(&((val << 16).to_be_bytes()));
+    }
+    be.extend_from_slice(&[0; 4]);
+    let path = dir.join("be.tif");
+    std::fs::write(&path, be).unwrap();
+    let t = read_tags(&path).unwrap();
+    assert_eq!((t.width, t.height, t.compression), (5, 4, 8));
+}
