@@ -1,6 +1,7 @@
 //! The directory listing: subfolder tiles, the "Ungrouped" section and the
 //! thumbnail tiles shared with the group sections (BROW-01..03).
 
+use super::navigation::open_dir_guarded;
 use crate::bridge::CoreBridge;
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::tooltip::Tooltip;
@@ -157,12 +158,15 @@ impl Render for BrowserView {
                 .border_1()
                 .border_color(border)
                 .cursor_pointer()
-                .on_click(move |_, _, cx| {
-                    target.update(cx, |b, cx| {
-                        if let Some(dir) = b.session().current_dir().map(|d| d.join(&dir_name)) {
-                            b.open_dir(&dir, cx);
-                        }
-                    });
+                .on_click(move |_, window, cx| {
+                    let dir = target
+                        .read(cx)
+                        .session()
+                        .current_dir()
+                        .map(|d| d.join(&dir_name));
+                    if let Some(dir) = dir {
+                        open_dir_guarded(target.clone(), dir, window, cx);
+                    }
                 })
                 .child(SharedString::from(format!("{name}/")))
         });

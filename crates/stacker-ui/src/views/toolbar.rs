@@ -2,6 +2,8 @@
 //! progress and confirmation, and the "Focus stacking" action (BROW-02,
 //! GRP-02, STK-01).
 
+use super::navigation::open_dir_guarded;
+use super::wizard::open_wizard_dialog;
 use crate::bridge::CoreBridge;
 use gpui_kit::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -10,8 +12,8 @@ use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{Disableable, WindowExt, h_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, Context, Entity, InteractiveElement, IntoElement, ParentElement, PathPromptOptions,
-    Render, Styled, TestSupportExt, Window, div, px,
+    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
+    PathPromptOptions, Render, Styled, TestSupportExt, Window, div, px,
 };
 use stacker_core::session::GroupOutcome;
 
@@ -72,17 +74,15 @@ impl Render for Toolbar {
         let up = {
             let bridge = bridge.clone();
             let parent = parent.clone();
-            move |_: &_, _: &mut Window, cx: &mut App| {
+            move |_: &_, window: &mut Window, cx: &mut App| {
                 if let Some(parent) = &parent {
-                    bridge.update(cx, |b, cx| {
-                        let _ = b.open_dir(parent, cx);
-                    });
+                    open_dir_guarded(bridge.clone(), parent.clone(), window, cx);
                 }
             }
         };
         let open_folder = {
             let bridge = bridge.clone();
-            move |_: &_, _: &mut Window, cx: &mut App| {
+            move |_: &_, window: &mut Window, cx: &mut App| {
                 let chosen = cx.prompt_for_paths(PathPromptOptions {
                     files: false,
                     directories: true,
@@ -90,13 +90,14 @@ impl Render for Toolbar {
                     prompt: Some("Open folder".into()),
                 });
                 let bridge = bridge.clone();
+                let handle = window.window_handle();
                 cx.spawn(async move |cx| {
                     if let Ok(Ok(Some(paths))) = chosen.await
-                        && let Some(dir) = paths.first()
+                        && let Some(dir) = paths.first().cloned()
                     {
-                        bridge.update(cx, |b, cx| {
-                            // A failed open keeps the previous listing.
-                            b.open_dir(dir, cx);
+                        // A failed open keeps the previous listing.
+                        let _ = cx.update_window(handle, |_, window, cx| {
+                            open_dir_guarded(bridge.clone(), dir, window, cx);
                         });
                     }
                 })
@@ -110,6 +111,13 @@ impl Render for Toolbar {
                 if outcome == GroupOutcome::NeedsConfirmation {
                     confirm_regroup(bridge.clone(), window, cx);
                 }
+            }
+        };
+
+        let focus_stacking = {
+            let bridge = bridge.clone();
+            move |_: &_, window: &mut Window, cx: &mut App| {
+                open_wizard_dialog(bridge.clone(), window, cx);
             }
         };
 
@@ -130,7 +138,14 @@ impl Render for Toolbar {
                     .label("Open folder...")
                     .on_click(open_folder),
             )
-            .child(div().flex_1().child(Breadcrumb::new().children(crumbs)))
+            // A long path must not push the buttons out of the window.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(Breadcrumb::new().children(crumbs)),
+            )
             .when_some(
                 running.then_some(progress.unwrap_or(0.0)),
                 |this, fraction| {
@@ -148,11 +163,10 @@ impl Render for Toolbar {
             )
             .when(stack_visible, |this| {
                 this.child(
-                    // SPEC_DEVIATION: interim until T71 wires the wizard
                     Button::new("focus-stacking")
                         .label("Focus stacking")
                         .primary()
-                        .on_click(|_, _, _| {}),
+                        .on_click(focus_stacking),
                 )
             })
     }

@@ -3337,12 +3337,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_shell.rs`
-- [ ] Test `focus_stacking_opens_wizard_for_selected_groups`: clicking the action opens the dialog and it lists exactly the selected groups
-- [ ] Test `wizard_stepper_highlights_current_step`: three step elements labelled Frames, Method, Processing in that order; the selected one follows `Wizard::step()` through Next and Back
-- [ ] Test `closing_wizard_before_processing_leaves_no_output`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_shell.rs`
+- [x] Test `focus_stacking_opens_wizard_for_selected_groups`: clicking the action opens the dialog and it lists exactly the selected groups
+- [x] Test `wizard_stepper_highlights_current_step`: three step elements labelled Frames, Method, Processing in that order; the selected one follows `Wizard::step()` through Next and Back
+- [x] Test `closing_wizard_before_processing_leaves_no_output`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -3361,12 +3361,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_frames.rs`
-- [ ] Test `frames_step_shows_analysis_progress`: element `analysis-progress-<group>` exists while the group's analysis runs
-- [ ] Test `frames_step_lists_frames_with_toggles`: each frame row exposes its classification and metric text as label and a switch whose `checked` equals the core preset (off for an excluded frame)
-- [ ] Test `next_disabled_with_group_message`: toggling a group below 2 frames disables `wizard-next` and shows `<group name> needs at least 2 frames`; toggling back re-enables it
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_frames.rs`
+- [x] Test `frames_step_shows_analysis_progress`: element `analysis-progress-<group>` exists while the group's analysis runs
+- [x] Test `frames_step_lists_frames_with_toggles`: each frame row exposes its classification and metric text as label and a switch whose `checked` equals the core preset (off for an excluded frame)
+- [x] Test `next_disabled_with_group_message`: toggling a group below 2 frames disables `wizard-next` and shows `<group name> needs at least 2 frames`; toggling back re-enables it
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -3385,12 +3385,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_method.rs`
-- [ ] Test `method_step_shows_modes_methods_and_params`: defaults Auto and Depth map are selected; Depth map shows smoothing radius and transition width; switching to Pyramid shows pyramid levels and activity window instead
-- [ ] Test `reset_button_restores_method_defaults`
-- [ ] Test `back_from_method_keeps_frame_toggles_and_choices`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_method.rs`
+- [x] Test `method_step_shows_modes_methods_and_params`: defaults Auto and Depth map are selected; Depth map shows smoothing radius and transition width; switching to Pyramid shows pyramid levels and activity window instead
+- [x] Test `reset_button_restores_method_defaults`
+- [x] Test `back_from_method_keeps_frame_toggles_and_choices`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -3409,12 +3409,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_processing.rs` on small synthetic stacks
-- [ ] Test `processing_step_lists_group_states_and_progress`: each group row's label passes through queued, aligning or fusing, and done
-- [ ] Test `processing_step_shows_final_states_and_close`: a done group shows its output path, a failed group its reason, a cancelled group `cancelled`; `wizard-close` appears only when the batch has finished
-- [ ] Test `cancel_button_cancels_batch`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_processing.rs` on small synthetic stacks
+- [x] Test `processing_step_lists_group_states_and_progress`: each group row's label passes through queued, aligning or fusing, and done
+- [x] Test `processing_step_shows_final_states_and_close`: a done group shows its output path, a failed group its reason, a cancelled group `cancelled`; `wizard-close` appears only when the batch has finished
+- [x] Test `cancel_button_cancels_batch`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -3433,13 +3433,13 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/app.rs`
-- [ ] Test `app_opens_start_directory_and_lists_images`
-- [ ] Test `navigating_during_batch_asks_before_cancelling`: the dialog appears; "Keep running" leaves the listing; "Cancel batch" navigates and the batch ends cancelled
-- [ ] Test `full_flow_from_folder_to_tiffs`: open a temp folder of two synthetic brackets, Group Automatically, select both groups, Focus stacking, Next, Start, wait, Close; two TIFFs exist
+- [x] Tests in `tests/app.rs`
+- [x] Test `app_opens_start_directory_and_lists_images`
+- [x] Test `navigating_during_batch_asks_before_cancelling`: the dialog appears; "Keep running" leaves the listing; "Cancel batch" navigates and the batch ends cancelled
+- [x] Test `full_flow_from_folder_to_tiffs`: open a temp folder of two synthetic brackets, Group Automatically, select both groups, Focus stacking, Next, Start, wait, Close; two TIFFs exist
 - [ ] `cargo run -p stacker-ui -- image_tests` opens the window on the real folder (manual walk recorded in `## Handoff`)
-- [ ] Gate check passes: Build gate
-- [ ] Test count: 3 new tests pass
+- [x] Gate check passes: Build gate
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: build
@@ -3759,6 +3759,8 @@ The feature's live state, written as it happens - a compaction gives no warning.
 - Measured on the 1200 x 800, 6-band diagonal stack (blur 2.0 px per step, seed 31, noise-free): Pyramid PSNR 48.5 dB, seam ratio near/far 1.06 (119/112 codes), passes. Depth map FGS r=16: PSNR 54.2 dB, near 145, far 16, ratio 9.08; guided: ratio 10.3; FGS r=2: 12.4; hard argmax without sub-frame or median: 4.1; tent weights times full-resolution sharpness: 8-11; Laplacian-pyramid blend of the same tent weights (levels 5) plus min/max clamp: near 145.6, far 16.3, ratio 8.9.
 - Cause: the noise-free stack is bit-identical to the ground truth inside each frame's own band, so any method that picks the right frame has error near zero elsewhere (far 3 to 16 codes) and any transition error, however small, gives a large ratio. The fallback in design.md cannot fix it: at the finest pyramid levels the blended weights equal the tent weights, so the transition error is the same. Pyramid passes only because its coefficient selection leaves a uniform error floor of about 110 codes.
 - With independent sensor noise added to every frame after the defocus (sigma 0.4% of full scale, ground truth noise-free) the same code gives ratios Depth map FGS 1.08, guided 1.04, Pyramid 1.00 (0.2%: FGS 1.60, guided 1.40, Pyramid 1.03; 0.8%: 0.87, 0.91, 1.00), PSNR >= 42 dB. Judging Stack AC 15 on a stack with noise is a change of the fixture, not of the 1.5 x bound, but it was not taken without the user: open for the user. Patch of the T51 work (tests use `tests/common/mod.rs`): scratchpad `t51_wip/t51_wip.patch`, not in the repository.
+
+**Recorded (Phase 9, wizard UI T67-T71):** the wizard is a modal gpui-component `Dialog` opened by `views::wizard::open_wizard_dialog` (called by the toolbar's "Focus stacking"); only its own buttons close it (Escape and the backdrop are off). Method choices are rows of selectable buttons, not `Select` dropdowns (SPEC_DEVIATION in `method.rs`). The "Cancel batch?" dialog is `views::navigation::open_dir_guarded`, used by Up, Open folder and subfolder tiles; because the wizard dialog is modal while a batch runs, the UI cannot reach it by clicking, and `navigating_during_batch_asks_before_cancelling` calls the guard directly. The toolbar breadcrumb now clips (a long path pushed "Focus stacking" out of the window). T71 manual walk (`cargo run -p stacker-ui -- image_tests`): NOT done by the worker (no `image_tests/` in its worktree); to be walked by the orchestrator after the merge.
 
 ---
 

@@ -131,3 +131,126 @@ pub fn members(cx: &mut TestAppContext, bridge: &Entity<CoreBridge>, g: GroupId)
             .unwrap_or_default()
     })
 }
+
+use gpui_kit::{
+    InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
+    TestSupportExt, Window, div,
+};
+use stacker_core::library::EditOp;
+use stacker_core::wizard::AnalysisState;
+use stacker_ui::views::browser::BrowserView;
+use stacker_ui::views::groups::{GroupSection, SelectionActions};
+use stacker_ui::views::toolbar::Toolbar;
+
+/// The application's views without `AppView`: toolbar, selection actions,
+/// browser and the group sections over one bridge.
+pub struct Host {
+    bridge: Entity<CoreBridge>,
+    toolbar: Entity<Toolbar>,
+    browser: Entity<BrowserView>,
+}
+
+impl Host {
+    pub fn new(bridge: Entity<CoreBridge>, cx: &mut Context<Self>) -> Self {
+        cx.observe(&bridge, |_, _, cx| cx.notify()).detach();
+        Host {
+            toolbar: cx.new(|cx| Toolbar::new(bridge.clone(), cx)),
+            browser: cx.new(|cx| BrowserView::new(bridge.clone(), cx)),
+            bridge,
+        }
+    }
+}
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let groups: Vec<_> = self
+            .bridge
+            .read(cx)
+            .library()
+            .groups()
+            .iter()
+            .map(|g| GroupSection::new(self.bridge.clone(), g.id))
+            .collect();
+        div()
+            .id("host")
+            .test_support()
+            .size_full()
+            .overflow_y_scroll()
+            .child(self.toolbar.clone())
+            .child(SelectionActions::new(self.bridge.clone()))
+            .child(self.browser.clone())
+            .children(groups)
+    }
+}
+
+/// A temp directory with `groups` brackets of `frames` frames each, opened in
+/// a `Host` window, thumbnails ready, and one library group per bracket
+/// (created by hand, so the grouping algorithm is not involved).
+pub fn host_with_groups(
+    cx: &mut TestAppContext,
+    name: &str,
+    groups: usize,
+    frames: usize,
+) -> (AnyWindowHandle, Entity<CoreBridge>, PathBuf, Vec<GroupId>) {
+    let dir = temp_dir(name);
+    for g in 0..groups {
+        bracket(&dir, &format!("g{g}_"), frames, 1_000 + 1_000 * g as i64);
+    }
+    let (window, bridge) = open_host(cx, &dir, Host::new);
+    settle(cx, "thumbnails", |cx| thumbs_settled(cx, &bridge));
+    for g in 0..groups {
+        let items = (0..frames)
+            .map(|i| ItemId((g * frames + i) as u32))
+            .collect();
+        bridge.update(cx, |b, cx| {
+            b.edit(EditOp::CreateGroup { items }, cx).unwrap();
+        });
+    }
+    let ids = group_ids(cx, &bridge);
+    (window, bridge, dir, ids)
+}
+
+/// Selects `ids`, clicks "Focus stacking" and runs the executor so the dialog
+/// is up.
+pub fn open_wizard(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    bridge: &Entity<CoreBridge>,
+    ids: &[GroupId],
+) {
+    for &id in ids {
+        bridge.update(cx, |b, cx| b.select_group(id, true, cx));
+    }
+    with_window(cx, window, |w, cx| w.click("focus-stacking", cx));
+    cx.run_until_parked();
+}
+
+/// Every wizard group's analysis is done.
+pub fn analysed(cx: &mut TestAppContext, bridge: &Entity<CoreBridge>) -> bool {
+    bridge.read_with(cx, |b, _| {
+        b.session()
+            .wizard()
+            .is_some_and(|w| w.groups().iter().all(|g| g.analysis == AnalysisState::Done))
+    })
+}
+
+/// Switches every frame of every wizard group on, so "Next" does not depend on
+/// how the analysis classified the synthetic frames.
+pub fn all_frames_on(cx: &mut TestAppContext, bridge: &Entity<CoreBridge>) {
+    let frames: Vec<_> = bridge.read_with(cx, |b, _| {
+        b.session()
+            .wizard()
+            .map(|w| {
+                w.groups()
+                    .iter()
+                    .flat_map(|g| g.frames.iter().map(move |f| (g.id, f.item)))
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
+    bridge.update(cx, |b, cx| {
+        for (g, item) in frames {
+            b.toggle_frame(g, item, true, cx);
+        }
+    });
+}
