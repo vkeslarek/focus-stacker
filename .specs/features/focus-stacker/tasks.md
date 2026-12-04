@@ -263,10 +263,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Constructors reject a data length that does not match width × height × channels
-- [ ] Test `luma_uses_bt709_weights`; test `u16_f32_roundtrip_is_exact` over all 65536 values
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Constructors reject a data length that does not match width × height × channels
+- [x] Test `luma_uses_bt709_weights`; test `u16_f32_roundtrip_is_exact` over all 65536 values
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
