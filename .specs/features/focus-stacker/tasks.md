@@ -1928,11 +1928,11 @@ T76 → T79
 
 **Done when**:
 
-- [ ] Test `processing_leaves_excluded_frames_out_of_blend`: a synthetic group with a displaced-region frame is stacked; the event stream classifies it `excluded` and the fusion input lacks it while `suspect` and `included` frames are fused
-- [ ] Test `excluded_inner_frame_is_bridged_and_chain_resolved`: excluding a middle frame keeps every other frame's transform within 0.5 px of the truth
-- [ ] Every OUT-01 synthetic test (AC 1, 3, 4, 5) passes through `classify_aligned`; `real_groups_exclude_only_img_9769` and `real_group_injected_outliers_are_excluded` classify through the pipeline's path (compiled with `--features real-data`, run once by the final proofs)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `processing_leaves_excluded_frames_out_of_blend`: a synthetic group with a displaced-region frame is stacked; the event stream classifies it `excluded` and the fusion input lacks it while `suspect` and `included` frames are fused
+- [x] Test `excluded_inner_frame_is_bridged_and_chain_resolved`: excluding a middle frame keeps every other frame's transform within 0.5 px of the truth
+- [x] Every OUT-01 synthetic test (AC 1, 3, 4, 5) passes through `classify_aligned`; `real_groups_exclude_only_img_9769` and `real_group_injected_outliers_are_excluded` classify through the pipeline's path (compiled with `--features real-data`, run once by the final proofs)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full

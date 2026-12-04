@@ -12,6 +12,7 @@ pub mod sparse;
 
 use crate::filter::resize_area;
 use crate::image::{Plane, Rect, Size};
+use crate::io::cache::FrameCache;
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::stack::settings::{AlignParams, SkipLinks};
@@ -31,7 +32,7 @@ pub enum WorkRes {
 }
 
 /// Long side of the analysis planes.
-const ANALYSIS_LONG_SIDE: u32 = 2000;
+pub(crate) const ANALYSIS_LONG_SIDE: u32 = 2000;
 
 /// All coordinates are those of the working-resolution planes: full-size
 /// frames for [`WorkRes::Full`], reduced ones for [`WorkRes::Analysis`], where
@@ -127,12 +128,111 @@ pub fn align_stack_with(
     sink: &dyn EventSink<Progress>,
     cancel: &CancelToken,
 ) -> Result<Alignment> {
-    let n = sources.len();
+    let planes = DecodedPlanes { sources, res };
+    let skip = if res == WorkRes::Analysis {
+        SkipLinks::Always
+    } else {
+        params.skip_links
+    };
+    let aligned = align_planes(&planes, mode, skip, params, sink, cancel)?;
+    if let Some(&k) = aligned.unreached.first() {
+        return Err(unreached_error(k, sources[k].name(), &aligned.why));
+    }
+    Ok(aligned.alignment)
+}
+
+/// Where the planes to align come from.
+trait PlaneSource: Sync {
+    fn len(&self) -> usize;
+    fn plane(&self, k: usize) -> Result<Plane>;
+}
+
+/// Frames decoded on demand (the file-based entry points).
+struct DecodedPlanes<'a> {
+    sources: &'a [&'a dyn FrameSource],
+    res: WorkRes,
+}
+
+impl PlaneSource for DecodedPlanes<'_> {
+    fn len(&self) -> usize {
+        self.sources.len()
+    }
+
+    fn plane(&self, k: usize) -> Result<Plane> {
+        work_plane(self.sources[k], self.res)
+    }
+}
+
+/// Full-resolution luminance read from the frame cache: nothing is decoded.
+struct CachePlanes<'a>(&'a FrameCache);
+
+impl PlaneSource for CachePlanes<'_> {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn plane(&self, k: usize) -> Result<Plane> {
+        Ok(self.0.luma_plane(k))
+    }
+}
+
+pub(crate) fn unreached_error(k: usize, name: &str, why: &Option<String>) -> Error {
+    let why = why.as_ref().map(|e| format!(": {e}")).unwrap_or_default();
+    Error::Invalid(format!(
+        "frame {k} ({name}) could not be aligned to the others{why}"
+    ))
+}
+
+/// An alignment with what the pipeline needs to go on from it.
+#[derive(Clone, Debug)]
+pub struct GroupAlignment {
+    pub alignment: Alignment,
+    /// Every link that was measured, in frame indices.
+    pub links: Vec<Link>,
+    /// Frames no link connects to the reference's group: their transform is the
+    /// identity and they take no part in the crop.
+    pub unreached: Vec<usize>,
+    /// The error of the last link that failed, for messages.
+    pub why: Option<String>,
+}
+
+/// Aligns the frames of a cache at full resolution, reading the luminance
+/// planes from it. A frame that no link reaches is reported in `unreached`
+/// instead of failing the alignment, so the pipeline can leave it out.
+pub fn align_cached(
+    cache: &FrameCache,
+    mode: TransformMode,
+    params: &AlignParams,
+    sink: &dyn EventSink<Progress>,
+    cancel: &CancelToken,
+) -> Result<GroupAlignment> {
+    align_planes(
+        &CachePlanes(cache),
+        mode,
+        params.skip_links,
+        params,
+        sink,
+        cancel,
+    )
+}
+
+fn align_planes(
+    src: &dyn PlaneSource,
+    mode: TransformMode,
+    skip: SkipLinks,
+    params: &AlignParams,
+    sink: &dyn EventSink<Progress>,
+    cancel: &CancelToken,
+) -> Result<GroupAlignment> {
+    let n = src.len();
     if n == 0 {
         return Err(Error::Invalid("no frames to align".into()));
     }
+    let threads = std::thread::available_parallelism().map_or(1, |t| t.get());
+    // Links run `parallel_links` at a time; the pool is wider so that the
+    // reductions inside a link use the whole machine.
     let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(params.parallel_links as usize)
+        .num_threads((params.parallel_links as usize).max(threads))
         .build()
         .map_err(|e| Error::Invalid(format!("cannot start the alignment threads: {e}")))?;
     let batch = params.parallel_links as usize;
@@ -142,11 +242,6 @@ pub fn align_stack_with(
     let mut pairs: Vec<Option<PairResult>> = Vec::new();
     let mut prior: Option<Transform> = None;
     let mut unreachable = None;
-    let skip = if res == WorkRes::Analysis {
-        SkipLinks::Always
-    } else {
-        params.skip_links
-    };
     let mut neighbour_failed = vec![false; n];
     let mut first = 0;
     while first < n {
@@ -155,12 +250,8 @@ pub fn align_stack_with(
         let reach = (last + 2).min(n);
         // Decode what the batch's links touch, in parallel.
         let missing: Vec<usize> = (first..reach).filter(|&j| planes[j].is_none()).collect();
-        let decoded: Vec<Result<Plane>> = pool.install(|| {
-            missing
-                .par_iter()
-                .map(|&j| work_plane(sources[j], res))
-                .collect()
-        });
+        let decoded: Vec<Result<Plane>> =
+            pool.install(|| missing.par_iter().map(|&j| src.plane(j)).collect());
         for (j, plane) in missing.into_iter().zip(decoded) {
             planes[j] = Some(plane?);
         }
@@ -178,7 +269,7 @@ pub fn align_stack_with(
             let fetch = scope.spawn(|| {
                 ahead
                     .iter()
-                    .map(|&j| work_plane(sources[j], res).map(|p| (j, p)))
+                    .map(|&j| src.plane(j).map(|p| (j, p)))
                     .collect::<Result<Vec<_>>>()
             });
             let body = (|| -> Result<()> {
@@ -297,30 +388,32 @@ pub fn align_stack_with(
     }
     let solution = solve_chain(&links, &sizes)?;
     let mut transforms = Vec::with_capacity(n);
+    let mut unreached = Vec::new();
     for (k, t) in solution.transforms.iter().enumerate() {
         match t {
             Some(t) => transforms.push(*t),
             None => {
-                let why = unreachable.map(|e| format!(": {e}")).unwrap_or_default();
-                return Err(Error::Invalid(format!(
-                    "frame {k} ({}) could not be aligned to the others{why}",
-                    sources[k].name()
-                )));
+                transforms.push(Transform::identity());
+                unreached.push(k);
             }
         }
     }
-    let frames: Vec<(Size, Transform)> = sizes
-        .iter()
-        .copied()
-        .zip(transforms.iter().copied())
+    let frames: Vec<(Size, Transform)> = (0..n)
+        .filter(|k| !unreached.contains(k))
+        .map(|k| (sizes[k], transforms[k]))
         .collect();
     let crop = crop::common_crop(&frames, sizes[solution.reference])?;
-    Ok(Alignment {
-        reference: solution.reference,
-        transforms,
-        sizes,
-        crop,
-        pairs,
+    Ok(GroupAlignment {
+        alignment: Alignment {
+            reference: solution.reference,
+            transforms,
+            sizes,
+            crop,
+            pairs,
+        },
+        links,
+        unreached,
+        why: unreachable.map(|e| e.to_string()),
     })
 }
 

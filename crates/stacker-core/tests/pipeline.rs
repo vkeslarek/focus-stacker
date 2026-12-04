@@ -15,9 +15,13 @@ use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, EventSink, Progress};
 use stacker_core::library::GroupId;
-use stacker_core::stack::pipeline::{AlignedGroup, GroupEvent, GroupJob, process_group};
+use stacker_core::outlier::classify::FrameClass;
+use stacker_core::stack::pipeline::{
+    AlignedGroup, GroupEvent, GroupJob, process_group, process_group_full, refuse_group,
+};
 use stacker_core::stack::settings::StackSettings;
-use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
+use stacker_core::testkit::fabricate::displace_region;
+use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack, corner_error};
 use stacker_core::testkit::tiffcheck::read_tags;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -324,4 +328,224 @@ fn cancelled_group_leaves_no_tiff_and_no_partial() {
     );
     assert!(matches!(result, Err(Error::Cancelled)), "{result:?}");
     assert!(stacked_outputs(&dir).is_empty());
+}
+
+const BIG: Size = Size {
+    width: 2000,
+    height: 1333,
+};
+
+/// Six frames drifting monotonically within the ranges of STK-02 AC 7, with
+/// the displaced-region frame `BAD` (OUT-01 AC 3) in the middle.
+const BAD: usize = 3;
+
+fn drifting_group_with_bad_frame() -> SynthStack {
+    let n = 6;
+    let centre = Transform::translation(1000.0, 666.5);
+    let transforms = (0..n)
+        .map(|k| {
+            let f = k as f64 / (n - 1) as f64;
+            Transform::translation(30.0 * f, -24.0 * f)
+                .compose(&centre)
+                .compose(&Transform::similarity(
+                    1.0 + 0.03 * f,
+                    (0.6 * f).to_radians(),
+                    0.0,
+                    0.0,
+                ))
+                .compose(&centre.inverse())
+        })
+        .collect();
+    let mut stack = build_stack(&StackSpec {
+        size: BIG,
+        frames: n,
+        bands: BandLayout::Diagonal,
+        blur_sigma_per_step: 0.8,
+        transforms,
+        seed: 5,
+    });
+    let moved = displace_region(&stack.frames[BAD].image, 0.10, 40, 0);
+    stack.frames[BAD].image = Arc::new(moved);
+    stack
+}
+
+fn memory_job(stack: &SynthStack, dir: &Path) -> GroupJob {
+    let frames = stack
+        .frames
+        .iter()
+        .map(|f| {
+            Arc::new(MemorySource {
+                name: f.name.clone(),
+                meta: f.meta.clone(),
+                image: f.image.clone(),
+            }) as Arc<dyn FrameSource>
+        })
+        .collect();
+    job(dir, frames)
+}
+
+/// Records the mean of every frame it is given; the frames carry a brightness
+/// step of their own, so the mean tells which source each one is.
+struct Fingerprints(Mutex<Vec<f64>>);
+
+impl FusionMethod for Fingerprints {
+    fn fuse(
+        &self,
+        frames: &dyn AlignedFrames,
+        size: Size,
+        _sink: &dyn EventSink<Progress>,
+        _cancel: &CancelToken,
+    ) -> stacker_core::Result<Rgb16> {
+        for k in 0..frames.len() {
+            let strip = frames.open(k)?.strip(StripSpan {
+                y0: 0,
+                rows: size.height,
+                load_y0: 0,
+                load_rows: size.height,
+            });
+            let mean = strip.data.iter().map(|&v| v as f64).sum::<f64>() / strip.data.len() as f64;
+            self.0.lock().unwrap().push(mean);
+        }
+        Rgb16::new(
+            size.width,
+            size.height,
+            vec![0; size.width as usize * size.height as usize * 3],
+        )
+    }
+}
+
+/// Brightness step per frame, as a share of full scale.
+const STEP: f64 = 4000.0 / 65535.0;
+
+/// Zero-mean correlation, gradients and phase correlation ignore a gain and an
+/// offset, so this does not change the classes; the means tell the frames apart.
+fn with_brightness_steps(mut stack: SynthStack) -> SynthStack {
+    for (k, f) in stack.frames.iter_mut().enumerate() {
+        let data = f
+            .image
+            .data
+            .iter()
+            .map(|&v| (v as f64 * 0.6 + 4000.0 * k as f64) as u16)
+            .collect();
+        f.image = Arc::new(Rgb16::new(BIG.width, BIG.height, data).unwrap());
+    }
+    stack
+}
+
+#[test]
+fn processing_leaves_excluded_frames_out_of_blend() {
+    let stack = with_brightness_steps(drifting_group_with_bad_frame());
+    let dir = temp_dir("pipe_excluded_left_out");
+    let events = Events::default();
+    let spy = Fingerprints(Mutex::new(Vec::new()));
+    stacker_core::stack::pipeline::process_group_with(
+        &memory_job(&stack, &dir),
+        &StackSettings::default(),
+        &spy,
+        &events,
+        &CancelToken::new(),
+    )
+    .unwrap();
+    let classified: Vec<_> = events
+        .all()
+        .into_iter()
+        .filter_map(|e| match e {
+            GroupEvent::Classified(a) => Some(a),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(classified.len(), 1, "one Classified event per group");
+    let classes: Vec<FrameClass> = classified[0].frames.iter().map(|f| f.class).collect();
+    let excluded: Vec<usize> = (0..classes.len())
+        .filter(|&k| classes[k] == FrameClass::Excluded)
+        .collect();
+    assert_eq!(excluded, vec![BAD], "classes {classes:?}");
+    // The fusion input holds every frame that is not excluded (included and
+    // suspect alike) and not the excluded one.
+    let means = spy.0.lock().unwrap().clone();
+    let fused: Vec<usize> = means
+        .iter()
+        .map(|m| ((m - means[0]) / STEP).round() as usize)
+        .collect();
+    let want: Vec<usize> = (0..classes.len())
+        .filter(|&k| classes[k] != FrameClass::Excluded)
+        .collect();
+    assert_eq!(fused, want, "means {means:?}");
+}
+
+#[test]
+fn excluded_inner_frame_is_bridged_and_chain_resolved() {
+    let stack = drifting_group_with_bad_frame();
+    let dir = temp_dir("pipe_bridged_chain");
+    let done = process_group_full(
+        &memory_job(&stack, &dir),
+        &StackSettings::default(),
+        &PickFrame(0),
+        &|_: GroupEvent| {},
+        &CancelToken::new(),
+    )
+    .unwrap();
+    let record = done.record;
+    assert_eq!(
+        record.fused,
+        vec![0, 1, 2, 4, 5],
+        "the middle frame is left out"
+    );
+    // A link across the gap was added, since no link joined 2 and 4 directly
+    // unless the alignment had computed one.
+    let truth = &stack.true_transforms;
+    let first = record.fused[0];
+    for (i, &k) in record.fused.iter().enumerate() {
+        let got = record.fused_transforms[i].compose(&record.fused_transforms[0].inverse());
+        let want = truth[k].compose(&truth[first].inverse());
+        let err = corner_error(&got, &want, BIG);
+        assert!(err <= 0.5, "frame {k}: {err} px from the truth");
+    }
+}
+
+#[test]
+fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
+    let stack = with_brightness_steps(drifting_group_with_bad_frame());
+    let dir = temp_dir("pipe_refuse");
+    let first = process_group_full(
+        &memory_job(&stack, &dir),
+        &StackSettings::default(),
+        &PickFrame(0),
+        &|_: GroupEvent| {},
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(first.record.fused, vec![0, 1, 2, 4, 5]);
+    let before = std::fs::read(&first.output).unwrap();
+    let events = Events::default();
+    let spy = Fingerprints(Mutex::new(Vec::new()));
+    let out = refuse_group(
+        &first.record,
+        &[0, 1, 2, 3, 4, 5],
+        &StackSettings::default(),
+        &spy,
+        &events,
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(out, first.output, "the same file");
+    assert_ne!(std::fs::read(&out).unwrap(), before, "overwritten");
+    assert_eq!(stacked_outputs(&dir).len(), 1);
+    let all = events.all();
+    assert!(
+        !all.iter()
+            .any(|e| matches!(e, GroupEvent::Aligning(_) | GroupEvent::Classified(_))),
+        "no alignment and no classification in a re-fuse: {all:?}"
+    );
+    assert!(all.iter().any(|e| matches!(e, GroupEvent::Preparing(_))));
+    let means = spy.0.lock().unwrap().clone();
+    let fused: Vec<usize> = means
+        .iter()
+        .map(|m| ((m - means[0]) / STEP).round() as usize)
+        .collect();
+    assert_eq!(
+        fused,
+        vec![0, 1, 2, 3, 4, 5],
+        "the re-included frame is fused"
+    );
 }

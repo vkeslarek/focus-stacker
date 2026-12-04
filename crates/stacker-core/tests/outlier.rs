@@ -1,4 +1,5 @@
-//! Outlier detection on synthetic data (OUT-01).
+//! Outlier detection on synthetic data (OUT-01), through the path processing
+//! takes: frame cache, full-resolution alignment, `classify_aligned`.
 
 use stacker_core::Error;
 use stacker_core::align::features::luminance;
@@ -7,17 +8,18 @@ use stacker_core::filter::gaussian_blur;
 use stacker_core::image::{Plane, Rgb16, Size};
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
-use stacker_core::jobs::{CancelToken, Progress};
+use stacker_core::jobs::CancelToken;
+use stacker_core::library::GroupId;
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::outlier::tiles::tile_residuals;
-use stacker_core::outlier::{
-    AnalysisEvent, GroupAnalysis, Level, Metric, MetricValue, analyze_group,
-};
+use stacker_core::outlier::{GroupAnalysis, Level, Metric, MetricValue};
+use stacker_core::stack::pipeline::{GroupJob, classify_group};
+use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::fabricate::displace_region;
 use stacker_core::testkit::scene::{Scene, render};
 use stacker_core::testkit::synth::{BandLayout, StackSpec, build_stack};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::Mutex;
 
 const SIZE: Size = Size {
     width: 2000,
@@ -122,9 +124,34 @@ fn replace_frame(frames: &mut [MemorySource], k: usize, image: Rgb16) {
     frames[k].image = Arc::new(image);
 }
 
+fn shared(frames: &[MemorySource]) -> Vec<Arc<dyn FrameSource>> {
+    frames
+        .iter()
+        .map(|f| {
+            Arc::new(MemorySource {
+                name: f.name.clone(),
+                meta: f.meta.clone(),
+                image: f.image.clone(),
+            }) as Arc<dyn FrameSource>
+        })
+        .collect()
+}
+
+fn classify(
+    frames: Vec<Arc<dyn FrameSource>>,
+    cancel: &CancelToken,
+) -> stacker_core::Result<GroupAnalysis> {
+    let job = GroupJob {
+        group: GroupId(1),
+        name: "Group 1".into(),
+        dir: PathBuf::new(),
+        frames,
+    };
+    classify_group(&job, &StackSettings::default(), cancel)
+}
+
 fn run(frames: &[MemorySource]) -> GroupAnalysis {
-    let refs: Vec<&dyn FrameSource> = frames.iter().map(|s| s as &dyn FrameSource).collect();
-    analyze_group(&refs, &|_: AnalysisEvent| {}, &CancelToken::new()).unwrap()
+    classify(shared(frames), &CancelToken::new()).unwrap()
 }
 
 fn classes(a: &GroupAnalysis) -> Vec<FrameClass> {
@@ -216,10 +243,10 @@ impl FrameSource for Undecodable {
 #[test]
 fn undecodable_frame_is_excluded_with_decoder_message() {
     let frames = clean_stack();
-    let broken = Undecodable("Corrupt CR3: unexpected end of file");
-    let mut refs: Vec<&dyn FrameSource> = frames.iter().map(|s| s as &dyn FrameSource).collect();
-    refs.insert(2, &broken);
-    let a = analyze_group(&refs, &|_: AnalysisEvent| {}, &CancelToken::new()).unwrap();
+    let broken = Arc::new(Undecodable("Corrupt CR3: unexpected end of file"));
+    let mut sources = shared(&frames);
+    sources.insert(2, broken);
+    let a = classify(sources, &CancelToken::new()).unwrap();
     assert_eq!(a.frames.len(), FRAMES + 1);
     assert_eq!(a.frames[2].class, FrameClass::Excluded);
     let message = a.frames[2].decode_error.as_deref().unwrap();
@@ -235,21 +262,10 @@ fn undecodable_frame_is_excluded_with_decoder_message() {
 }
 
 #[test]
-fn analysis_emits_progress_per_frame() {
+fn classification_stops_on_cancel() {
     let frames = clean_stack();
-    let refs: Vec<&dyn FrameSource> = frames.iter().map(|s| s as &dyn FrameSource).collect();
-    let seen = Mutex::new(Vec::new());
-    let sink = |e: AnalysisEvent| {
-        if let AnalysisEvent::Progress(p) = e {
-            seen.lock().unwrap().push(p);
-        }
-    };
-    analyze_group(&refs, &sink, &CancelToken::new()).unwrap();
-    let want: Vec<Progress> = (1..=FRAMES).map(|k| Progress::new(k, FRAMES)).collect();
-    assert_eq!(*seen.lock().unwrap(), want);
-    // A cancelled analysis stops with the cancel error.
     let token = CancelToken::new();
     token.cancel();
-    let r = analyze_group(&refs, &|_: AnalysisEvent| {}, &token);
+    let r = classify(shared(&frames), &token);
     assert!(matches!(r, Err(Error::Cancelled)));
 }

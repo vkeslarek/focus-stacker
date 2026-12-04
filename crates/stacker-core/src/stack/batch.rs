@@ -1,12 +1,17 @@
 //! The batch: groups stacked one after the other, their states and progress.
 
-use super::pipeline::{GroupEvent, GroupJob, process_group};
+use super::pipeline::{GroupEvent, GroupJob, GroupRecord, fusion_method, process_group_full};
 use super::settings::StackSettings;
 use crate::Error;
 use crate::jobs::{CancelToken, EventSink};
 use crate::library::GroupId;
+use crate::outlier::GroupAnalysis;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+/// What finished groups keep for a re-fuse, shared with whoever started the batch.
+pub type Records = Arc<Mutex<HashMap<GroupId, GroupRecord>>>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GroupRunState {
@@ -32,8 +37,11 @@ impl GroupRunState {
 pub struct GroupRun {
     pub group: GroupId,
     pub state: GroupRunState,
-    /// 0.0 to 1.0 within the group: alignment is the first half, fusion the second.
+    /// 0.0 to 1.0 within the group: decoding the frames into the cache is the
+    /// first fifth, alignment the next three tenths, fusion the second half.
     pub progress: f32,
+    /// Class and deciding metrics of every frame, once the group is classified.
+    pub analysis: Option<GroupAnalysis>,
     /// Frames left out of the group because they could not be decoded.
     pub notes: Vec<String>,
 }
@@ -52,6 +60,11 @@ pub enum BatchEvent {
         group: GroupId,
         note: String,
     },
+    /// The group's frames are classified; the excluded ones are left out.
+    Classified {
+        group: GroupId,
+        analysis: GroupAnalysis,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,6 +82,7 @@ impl BatchState {
                     group,
                     state: GroupRunState::Queued,
                     progress: 0.0,
+                    analysis: None,
                     notes: Vec::new(),
                 })
                 .collect(),
@@ -79,7 +93,8 @@ impl BatchState {
         let group = match &e {
             BatchEvent::State { group, .. }
             | BatchEvent::Progress { group, .. }
-            | BatchEvent::Note { group, .. } => *group,
+            | BatchEvent::Note { group, .. }
+            | BatchEvent::Classified { group, .. } => *group,
         };
         let Some(run) = self.groups.iter_mut().find(|g| g.group == group) else {
             return;
@@ -93,6 +108,7 @@ impl BatchState {
             }
             BatchEvent::Progress { progress, .. } => run.progress = progress.clamp(0.0, 1.0),
             BatchEvent::Note { note, .. } => run.notes.push(note),
+            BatchEvent::Classified { analysis, .. } => run.analysis = Some(analysis),
         }
     }
 
@@ -111,6 +127,18 @@ pub fn run_batch(
     sink: Arc<dyn EventSink<BatchEvent>>,
     cancel: CancelToken,
 ) {
+    run_batch_recording(jobs, settings, sink, cancel, None);
+}
+
+/// [`run_batch`] that stores what each finished group keeps for a re-fuse in
+/// `records`, before the group's `Done` state is posted.
+pub fn run_batch_recording(
+    jobs: Vec<GroupJob>,
+    settings: StackSettings,
+    sink: Arc<dyn EventSink<BatchEvent>>,
+    cancel: CancelToken,
+    records: Option<Records>,
+) {
     let state = |group, state| sink.send(BatchEvent::State { group, state });
     for job in &jobs {
         let group = job.group;
@@ -119,12 +147,17 @@ pub fn run_batch(
             continue;
         }
         state(group, GroupRunState::Aligning);
-        // Alignment restarts when a frame is dropped; progress never falls back.
+        // Progress never falls back.
         let last = Mutex::new((0.0f32, false));
         let on_event = |e: GroupEvent| {
             let (fraction, fusing) = match e {
-                GroupEvent::Aligning(p) => (0.5 * p.fraction(), false),
+                GroupEvent::Preparing(p) => (0.2 * p.fraction(), false),
+                GroupEvent::Aligning(p) => (0.2 + 0.3 * p.fraction(), false),
                 GroupEvent::Fusing(p) => (0.5 + 0.5 * p.fraction(), true),
+                GroupEvent::Classified(analysis) => {
+                    sink.send(BatchEvent::Classified { group, analysis });
+                    return;
+                }
                 GroupEvent::FrameDropped { name, reason } => {
                     sink.send(BatchEvent::Note {
                         group,
@@ -147,8 +180,21 @@ pub fn run_batch(
                 });
             }
         };
-        match process_group(job, &settings, &on_event, &cancel) {
-            Ok(output) => state(group, GroupRunState::Done { output }),
+        let method = fusion_method(&settings);
+        match process_group_full(job, &settings, &*method, &on_event, &cancel) {
+            Ok(done) => {
+                if let Some(records) = &records
+                    && let Ok(mut r) = records.lock()
+                {
+                    r.insert(group, done.record);
+                }
+                state(
+                    group,
+                    GroupRunState::Done {
+                        output: done.output,
+                    },
+                )
+            }
             Err(Error::Cancelled) => state(group, GroupRunState::Cancelled),
             Err(e) => state(
                 group,

@@ -6,10 +6,14 @@
 use stacker_core::image::Rgb16;
 use stacker_core::io::source::{FileSource, FrameSource, MappedSource};
 use stacker_core::jobs::CancelToken;
+use stacker_core::library::GroupId;
+use stacker_core::outlier::GroupAnalysis;
 use stacker_core::outlier::classify::FrameClass;
-use stacker_core::outlier::{AnalysisEvent, GroupAnalysis, analyze_group};
+use stacker_core::stack::pipeline::{GroupJob, classify_group};
+use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::fabricate::displace_region;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 fn image_tests_dir() -> PathBuf {
     let dir = std::env::var_os("FOCUS_STACKER_IMAGE_TESTS")
@@ -51,8 +55,16 @@ fn ground_truth(dir: &Path) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-fn analyze(sources: &[&dyn FrameSource]) -> GroupAnalysis {
-    analyze_group(sources, &|_: AnalysisEvent| {}, &CancelToken::new()).expect("analysis")
+/// Classifies through the path processing takes: frame cache, full-resolution
+/// alignment with the default settings, `classify_aligned`.
+fn analyze(frames: Vec<Arc<dyn FrameSource>>) -> GroupAnalysis {
+    let job = GroupJob {
+        group: GroupId(1),
+        name: "group".into(),
+        dir: PathBuf::new(),
+        frames,
+    };
+    classify_group(&job, &StackSettings::default(), &CancelToken::new()).expect("analysis")
 }
 
 /// The frames that are `Excluded`, with their names and deciding values.
@@ -95,9 +107,11 @@ fn real_groups_exclude_only_img_9769() {
     let mut failures: Vec<String> = Vec::new();
     let mut seen_9769 = false;
     for (name, files) in &groups {
-        let sources: Vec<FileSource> = files.iter().map(|f| FileSource::new(dir.join(f))).collect();
-        let refs: Vec<&dyn FrameSource> = sources.iter().map(|s| s as &dyn FrameSource).collect();
-        let a = analyze(&refs);
+        let sources: Vec<Arc<dyn FrameSource>> = files
+            .iter()
+            .map(|f| Arc::new(FileSource::new(dir.join(f))) as Arc<dyn FrameSource>)
+            .collect();
+        let a = analyze(sources);
         let suspect = a
             .frames
             .iter()
@@ -145,30 +159,29 @@ fn real_group_injected_outliers_are_excluded() {
     let displaced_at = files.len() * 3 / 4;
     let foreign_at = files.len() / 2;
 
-    let own: Vec<FileSource> = files.iter().map(|f| FileSource::new(dir.join(f))).collect();
-    // The source decodes half-size and the map runs after decoding, so 20 px
-    // here are the 40 px at the frame's native resolution that OUT-01 AC 7 asks.
-    let displace = |img: Rgb16| displace_region(&img, 0.10, 20, 0);
-    let moved = MappedSource {
-        inner: FileSource::new(dir.join(&files[displaced_at])),
-        map: displace,
-    };
-    let foreign = FileSource::new(dir.join(&groups[other].1[0]));
-    let mut refs: Vec<&dyn FrameSource> = Vec::new();
+    // The cache decodes at full size and the map runs after decoding, so the
+    // 40 px here are those OUT-01 AC 7 asks for.
+    let displace = |img: Rgb16| displace_region(&img, 0.10, 40, 0);
+    let foreign_file = &groups[other].1[0];
+    let mut frames: Vec<Arc<dyn FrameSource>> = Vec::new();
     let mut names: Vec<String> = Vec::new();
-    for (k, s) in own.iter().enumerate() {
+    for (k, f) in files.iter().enumerate() {
         if k == foreign_at {
-            refs.push(&foreign);
-            names.push(format!("{} (from {})", groups[other].1[0], groups[other].0));
+            frames.push(Arc::new(FileSource::new(dir.join(foreign_file))));
+            names.push(format!("{foreign_file} (from {})", groups[other].0));
         }
-        refs.push(if k == displaced_at { &moved } else { s });
-        names.push(if k == displaced_at {
-            format!("{} (region displaced)", files[k])
+        if k == displaced_at {
+            frames.push(Arc::new(MappedSource {
+                inner: FileSource::new(dir.join(f)),
+                map: displace,
+            }));
+            names.push(format!("{f} (region displaced)"));
         } else {
-            files[k].clone()
-        });
+            frames.push(Arc::new(FileSource::new(dir.join(f))));
+            names.push(f.clone());
+        }
     }
-    let a = analyze(&refs);
+    let a = analyze(frames);
     print_clusters("injected", &a, &names);
 
     let class_of = |label: &str| {

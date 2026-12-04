@@ -3,8 +3,9 @@
 
 use crate::align::model::{Model, Point, Transform, TransformMode};
 use crate::align::pair::PairResult;
-use crate::align::{WorkRes, align_link, work_plane};
+use crate::align::{ANALYSIS_LONG_SIDE, GroupAlignment, WorkRes, align_link, work_plane};
 use crate::image::Plane;
+use crate::io::cache::FrameCache;
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::stack::settings::AlignParams;
@@ -135,7 +136,7 @@ pub enum AnalysisEvent {
     Done(GroupAnalysis),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FrameAnalysis {
     pub class: FrameClass,
     /// The metric values that decided the class; empty for included frames.
@@ -144,7 +145,7 @@ pub struct FrameAnalysis {
     pub decode_error: Option<String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GroupAnalysis {
     /// One entry per source, in order.
     pub frames: Vec<FrameAnalysis>,
@@ -339,6 +340,184 @@ pub fn analyze_group(
                 decode_error: None,
             },
             (None, None) => unreachable!("a frame without an error is decodable"),
+        })
+        .collect();
+    Ok(GroupAnalysis { frames, links })
+}
+
+/// `t`, a transform between planes of `from_full` and `to_full` pixels, for
+/// the same planes reduced to `from` and `to` pixels.
+fn rescaled(t: &Transform, from: (&Plane, (u32, u32)), to: (&Plane, (u32, u32))) -> Transform {
+    let scale = |p: &Plane, full: (u32, u32)| {
+        Transform([
+            [p.width as f64 / full.0 as f64, 0.0, 0.0],
+            [0.0, p.height as f64 / full.1 as f64, 0.0],
+            [0.0, 0.0, 1.0],
+        ])
+    };
+    scale(to.0, to.1)
+        .compose(t)
+        .compose(&scale(from.0, from.1).inverse())
+}
+
+/// The window of reduced planes and the links measured so far, for
+/// [`classify_aligned`].
+struct AlignedAnalysis<'a> {
+    cache: &'a FrameCache,
+    aligned: &'a GroupAlignment,
+    planes: Vec<Option<Plane>>,
+    links: HashMap<(usize, usize), LinkMetrics>,
+    /// The transform of the last bridging link, the start for ECC alone.
+    prior: Option<Transform>,
+    cancel: &'a CancelToken,
+}
+
+impl AlignedAnalysis<'_> {
+    fn load(&mut self, k: usize) {
+        if self.planes[k].is_none() {
+            self.planes[k] = Some(self.cache.luma_reduced(k, ANALYSIS_LONG_SIDE));
+        }
+    }
+
+    fn failed() -> Vec<MetricValue> {
+        vec![MetricValue {
+            metric: Metric::AlignmentFailed,
+            value: 1.0,
+            level: Level::Exclude,
+        }]
+    }
+
+    /// Measures the neighbour link (i, i + 1) from the alignment's own result:
+    /// its transform, rescaled to the analysis planes.
+    fn neighbour(&mut self, i: usize) -> Result<()> {
+        if self.links.contains_key(&(i, i + 1)) {
+            return Ok(());
+        }
+        self.cancel.check()?;
+        let metrics = match &self.aligned.alignment.pairs[i] {
+            Some(pair) => {
+                let (a, b) = (
+                    self.planes[i].as_ref().expect("loaded"),
+                    self.planes[i + 1].as_ref().expect("loaded"),
+                );
+                let sizes = &self.aligned.alignment.sizes;
+                let mut at_scale = pair.clone();
+                at_scale.transform = rescaled(
+                    &pair.transform,
+                    (a, (sizes[i].width, sizes[i].height)),
+                    (b, (sizes[i + 1].width, sizes[i + 1].height)),
+                );
+                link_metrics(a, b, &at_scale)?
+            }
+            None => Self::failed(),
+        };
+        self.links.insert(
+            (i, i + 1),
+            LinkMetrics {
+                from: i,
+                to: i + 1,
+                metrics,
+            },
+        );
+        Ok(())
+    }
+
+    /// Measures a bridging link (i, j) at the analysis scale with Similarity,
+    /// as a link the processing alignment did not need to compute.
+    fn bridge(&mut self, i: usize, j: usize) -> Result<()> {
+        if self.links.contains_key(&(i, j)) {
+            return Ok(());
+        }
+        self.cancel.check()?;
+        let (a, b) = (
+            self.planes[i].as_ref().expect("loaded"),
+            self.planes[j].as_ref().expect("loaded"),
+        );
+        let metrics = match align_link(
+            a,
+            b,
+            TransformMode::Similarity,
+            self.prior.as_ref(),
+            &AlignParams::default(),
+            0,
+        ) {
+            Ok(pair) => {
+                if pair.model == Model::Similarity {
+                    self.prior = Some(pair.transform);
+                }
+                link_metrics(a, b, &pair)?
+            }
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(_) => Self::failed(),
+        };
+        self.links.insert(
+            (i, j),
+            LinkMetrics {
+                from: i,
+                to: j,
+                metrics,
+            },
+        );
+        Ok(())
+    }
+
+    fn blocked(&self, i: usize, j: usize) -> bool {
+        self.links
+            .get(&(i, j))
+            .is_none_or(|l| l.metrics.iter().any(|m| m.level == Level::Exclude))
+    }
+}
+
+/// Classifies every frame of a cache from the alignment that was computed for
+/// processing (OUT-01, design.md "Pipeline order per group").
+///
+/// The metric families are those of the earlier analysis pass, measured at the
+/// analysis scale (2000 px long side) so the calibrated thresholds keep their
+/// meaning: each neighbour link uses the transform the alignment found,
+/// rescaled, on planes reduced from the cache. A link that skips one or two
+/// frames is measured only where a neighbour link on the way is bad, which is
+/// where the chain needs it to bridge a bad frame (design.md "Attribution").
+/// A frame the alignment could not reach has only failed links and is `Excluded`.
+pub fn classify_aligned(
+    cache: &FrameCache,
+    aligned: &GroupAlignment,
+    cancel: &CancelToken,
+) -> Result<GroupAnalysis> {
+    let n = cache.len();
+    let mut st = AlignedAnalysis {
+        cache,
+        aligned,
+        planes: (0..n).map(|_| None).collect(),
+        links: HashMap::new(),
+        prior: None,
+        cancel,
+    };
+    for k in 0..n {
+        let last = (k + MAX_SPAN).min(n - 1);
+        for j in k..=last {
+            st.load(j);
+        }
+        for i in k..last {
+            st.neighbour(i)?;
+        }
+        for j in k + 2..=last {
+            if (k..j).any(|i| st.blocked(i, i + 1)) {
+                st.bridge(k, j)?;
+            }
+        }
+        if k > 0 {
+            st.planes[k - 1] = None;
+        }
+    }
+    let mut links: Vec<LinkMetrics> = st.links.into_values().collect();
+    links.sort_by_key(|l| (l.from, l.to));
+    let verdicts = classify(&links, n);
+    let frames = verdicts
+        .into_iter()
+        .map(|v| FrameAnalysis {
+            class: v.class,
+            deciding: v.deciding,
+            decode_error: None,
         })
         .collect();
     Ok(GroupAnalysis { frames, links })
