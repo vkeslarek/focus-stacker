@@ -2,4 +2,5 @@
 
 pub mod files;
 pub mod scene;
+pub mod synth;
 pub mod tiffcheck;

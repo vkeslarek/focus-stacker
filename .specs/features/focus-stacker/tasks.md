@@ -720,10 +720,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Frame k is bit-identical to the ground truth inside band k (identity geometry) and blurred elsewhere
-- [ ] Test `stack_frame_is_sharp_only_in_its_band`; test `random_similarities_respect_requested_ranges`; test `psnr_of_identical_images_is_infinite_and_known_noise_matches`; test `corner_error_of_known_offset`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 4 new tests pass
+- [x] Frame k is bit-identical to the ground truth inside band k (identity geometry) and blurred elsewhere
+- [x] Test `stack_frame_is_sharp_only_in_its_band`; test `random_similarities_respect_requested_ranges`; test `psnr_of_identical_images_is_infinite_and_known_noise_matches`; test `corner_error_of_known_offset`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 4 new tests pass
 
 **Tests**: unit
 **Gate**: quick
