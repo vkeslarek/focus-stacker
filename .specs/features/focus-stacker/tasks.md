@@ -285,12 +285,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] `tests/real_decode.rs` exists behind `#![cfg(feature = "real-data")]` and fails with a clear message when `image_tests/` is missing
-- [ ] Test `real_cr3_decodes_to_16bit_rgb` decodes `IMG_9712.CR3`: 3 channels, u16, dimensions equal `raw_meta`, more than 256 distinct values (not 8-bit data), and `half_size` halves both sides
-- [ ] Test `raw_decode_applies_ad001_parameters` reads LibRaw's own `params` after configuration: `output_bps == 16`, `no_auto_bright == 1`, `use_camera_wb == 1`, `gamm == [0.45, 4.5]`, `output_color == 1`
-- [ ] The decoded pixel dimensions are written into tasks.md `## Handoff`
-- [ ] Gate check passes: `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
-- [ ] Test count: 2 new tests pass
+- [x] `tests/real_decode.rs` exists behind `#![cfg(feature = "real-data")]` and fails with a clear message when `image_tests/` is missing
+- [x] Test `real_cr3_decodes_to_16bit_rgb` decodes `IMG_9712.CR3`: 3 channels, u16, dimensions equal `raw_meta`, more than 256 distinct values (not 8-bit data), and `half_size` halves both sides
+- [x] Test `raw_decode_applies_ad001_parameters` reads LibRaw's own `params` after configuration: `output_bps == 16`, `no_auto_bright == 1`, `use_camera_wb == 1`, `gamm == [0.45, 4.5]`, `output_color == 1`
+- [x] The decoded pixel dimensions are written into tasks.md `## Handoff`
+- [x] Gate check passes: `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -2077,6 +2077,8 @@ The feature's live state, written as it happens - a compaction gives no warning.
 **Design spike result (2026-12-03, scratch crate outside the repository, deleted):** `gpui-kit = 0.12.0` with `test-support` and `opencv = 0.102.0` with features `features2d`, `calib3d`, `video`, `imgproc` compile, link and run on this machine (rustc 1.100.1, OpenCV 4.10.0, libclang 19). Calls compiled: `SIFT::create_def`, `detect_and_compute`, `estimate_affine_partial_2d`, `find_transform_ecc(.., MOTION_AFFINE, ..)`, `phase_correlate(.., Some(&mut response))`, `RenderImage::new(vec![image::Frame::new(rgba)])`, `img(Arc<RenderImage>)`. The debug `target/` reached 4.2 GB: keep `target/` on disk, never under `/tmp` (3.8 GB tmpfs).
 
 **To record during Execute:** decoded CR3 dimensions (T6); grouping thresholds changed by calibration (T31); ECC fallback used or not (T33); outlier thresholds changed (T44); wall time per real group and peak RSS (T60); A/B command line (T61).
+
+**Recorded (T6):** `IMG_9712.CR3` decodes to 6024 x 4020 pixels (`decode_raw`, full size, 16-bit RGB; `half_size` gives half of each side within 1 px). `FrameMeta` and `TimeSource`/`FileKind` were created in `io/meta.rs` by T6 because `raw_meta` returns them; T10 adds `kind_of` and `read_meta` there.
 
 ---
 
