@@ -10,9 +10,10 @@ pub mod theme;
 
 pub use components::{
     Badge, BadgeSize, BadgeTone, Button, ButtonSize, ButtonVariant, Checkbox, ChoiceCardGroup,
-    ChoiceOption, IconButton, Indicator, ProgressBar, ProgressSize, RadioCardGroup, Segment,
-    SegmentedControl, Skeleton, SkeletonShape, Slider, SliderField, Spinner, Switch, Tag,
-    TagColors, TagSize, Text, TextStyle, Tooltip,
+    ChoiceOption, DotColors, IconButton, Indicator, PhaseState, PhaseTrack, ProgressBar,
+    ProgressSize, RadioCardGroup, Segment, SegmentedControl, Skeleton, SkeletonShape, Slider,
+    SliderField, Spinner, StepState, Stepper, Switch, Tag, TagColors, TagSize, Text, TextStyle,
+    Tooltip,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};

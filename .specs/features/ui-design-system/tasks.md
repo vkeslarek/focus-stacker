@@ -827,9 +827,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `stepper_and_phase_track_states` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
-- [ ] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `stepper_and_phase_track_states` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
+- [x] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: quick
