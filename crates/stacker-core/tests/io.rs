@@ -378,3 +378,137 @@ fn tiffcheck_reads_tags_of_known_files() {
     let t = read_tags(&path).unwrap();
     assert_eq!((t.width, t.height, t.compression), (5, 4, 8));
 }
+
+#[test]
+fn tiff_is_rgb16_deflate_with_icc() {
+    use stacker_core::io::icc::srgb_primaries_bt709_curve;
+    use stacker_core::io::tiff::write_tiff16;
+    use stacker_core::testkit::tiffcheck::read_tags;
+    let dir = temp_dir("t16_tags");
+    let path = dir.join("out.tif");
+    write_tiff16(&path, &ramp(23, 9), &srgb_primaries_bt709_curve()).unwrap();
+    let t = read_tags(&path).unwrap();
+    assert_eq!(t.bits_per_sample, vec![16, 16, 16]);
+    assert_eq!(t.samples_per_pixel, 3);
+    assert_eq!(t.compression, 8);
+    assert_eq!(t.predictor, 2);
+    assert_eq!((t.width, t.height), (23, 9));
+    assert_eq!(t.icc, Some(srgb_primaries_bt709_curve()));
+    assert!(!dir.join("out.tif.partial").exists());
+}
+
+#[test]
+fn tiff_pixels_roundtrip_exactly() {
+    use stacker_core::io::icc::srgb_primaries_bt709_curve;
+    use stacker_core::io::tiff::write_tiff16;
+    let dir = temp_dir("t16_roundtrip");
+    let path = dir.join("out.tif");
+    // Values across the whole 16-bit range, including 0 and 65535.
+    let data: Vec<u16> = (0..17 * 5 * 3)
+        .map(|i| ((i * 977) % 65536) as u16)
+        .collect();
+    let image = Rgb16::new(17, 5, data).unwrap();
+    write_tiff16(&path, &image, &srgb_primaries_bt709_curve()).unwrap();
+    let out = vips::call(
+        "tiffload",
+        &[("filename", Arg::Str(path.to_str().unwrap()))],
+    )
+    .unwrap();
+    let bytes = out.image("out").unwrap().to_bytes().unwrap();
+    let back: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| u16::from_ne_bytes(*b))
+        .collect();
+    assert_eq!(back, image.data);
+}
+
+#[test]
+fn icc_profile_maps_bt709_ramp_to_srgb() {
+    use stacker_core::io::icc::srgb_primaries_bt709_curve;
+    use stacker_core::io::tiff::write_tiff16;
+    let dir = temp_dir("t16_icc");
+    let path = dir.join("ramp.tif");
+    let n = 33u32;
+    let codes: Vec<f64> = (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
+    let data: Vec<u16> = codes
+        .iter()
+        .flat_map(|&v| {
+            let c = (v * 65535.0).round() as u16;
+            [c, c, c]
+        })
+        .collect();
+    write_tiff16(
+        &path,
+        &Rgb16::new(n, 1, data).unwrap(),
+        &srgb_primaries_bt709_curve(),
+    )
+    .unwrap();
+
+    let img = vips::call(
+        "tiffload",
+        &[("filename", Arg::Str(path.to_str().unwrap()))],
+    )
+    .unwrap()
+    .image("out")
+    .unwrap();
+    let out = vips::call(
+        "icc_transform",
+        &[
+            ("in", Arg::Image(&img)),
+            ("output_profile", Arg::Str("srgb")),
+            ("embedded", Arg::Bool(true)),
+        ],
+    )
+    .unwrap()
+    .image("out")
+    .unwrap();
+    assert_eq!(out.format(), 2, "16-bit output expected");
+    let bytes = out.to_bytes().unwrap();
+    let px: Vec<f64> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| u16::from_ne_bytes(*b) as f64 / 65535.0)
+        .collect();
+
+    let bt709_decode = |v: f64| {
+        if v < 0.081 {
+            v / 4.5
+        } else {
+            ((v + 0.099) / 1.099).powf(1.0 / 0.45)
+        }
+    };
+    let srgb_encode = |l: f64| {
+        if l <= 0.0031308 {
+            12.92 * l
+        } else {
+            1.055 * l.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    for (i, &v) in codes.iter().enumerate() {
+        let want = srgb_encode(bt709_decode(v));
+        for ch in 0..3 {
+            let got = px[i * 3 + ch];
+            assert!((got - want).abs() <= 2.0 / 255.0, "v={v}: {got} vs {want}");
+        }
+    }
+}
+
+#[test]
+fn failed_write_leaves_no_file() {
+    use stacker_core::Error;
+    use stacker_core::io::icc::srgb_primaries_bt709_curve;
+    use stacker_core::io::tiff::write_tiff16;
+    let dir = temp_dir("t16_fail");
+    let path = dir.join("missing_dir").join("out.tif");
+    match write_tiff16(&path, &ramp(4, 4), &srgb_primaries_bt709_curve()) {
+        Err(Error::Io(_) | Error::Vips(_)) => {}
+        other => panic!("expected Io or Vips error, got ok={}", other.is_ok()),
+    }
+    assert!(!path.exists());
+    assert!(!dir.join("missing_dir").join("out.tif.partial").exists());
+    assert!(!dir.join("missing_dir").exists());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+}

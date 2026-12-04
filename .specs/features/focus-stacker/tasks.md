@@ -514,12 +514,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `tiff_is_rgb16_deflate_with_icc`: `tiffcheck` reads BitsPerSample 16,16,16, SamplesPerPixel 3, Compression 8 (deflate), Predictor 2, the requested width and height, and ICC bytes equal to `srgb_primaries_bt709_curve()`
-- [ ] Test `tiff_pixels_roundtrip_exactly`: reloading gives the same u16 values
-- [ ] Test `icc_profile_maps_bt709_ramp_to_srgb`: libvips `icc_transform` of a written BT.709-encoded grey ramp to `srgb` matches `srgb_encode(bt709_decode(v))` within 2/255
-- [ ] Test `failed_write_leaves_no_file`: writing into a missing directory returns `Error::Io`/`Error::Vips` and leaves neither the file nor a `.partial`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 4 new tests pass
+- [x] Test `tiff_is_rgb16_deflate_with_icc`: `tiffcheck` reads BitsPerSample 16,16,16, SamplesPerPixel 3, Compression 8 (deflate), Predictor 2, the requested width and height, and ICC bytes equal to `srgb_primaries_bt709_curve()`
+- [x] Test `tiff_pixels_roundtrip_exactly`: reloading gives the same u16 values
+- [x] Test `icc_profile_maps_bt709_ramp_to_srgb`: libvips `icc_transform` of a written BT.709-encoded grey ramp to `srgb` matches `srgb_encode(bt709_decode(v))` within 2/255
+- [x] Test `failed_write_leaves_no_file`: writing into a missing directory returns `Error::Io`/`Error::Vips` and leaves neither the file nor a `.partial`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 4 new tests pass
 
 **Tests**: integration
 **Gate**: full

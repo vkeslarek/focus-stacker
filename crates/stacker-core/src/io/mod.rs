@@ -4,3 +4,4 @@ pub mod raster;
 pub mod raw;
 pub mod source;
 pub mod thumb;
+pub mod tiff;
