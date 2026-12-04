@@ -1,6 +1,7 @@
 //! `stacker_core::api` - the only surface the UI uses. Commands go in, owned
 //! view-data and change notifications come out; no worker type escapes.
 
+mod present;
 mod shell;
 pub mod view;
 
