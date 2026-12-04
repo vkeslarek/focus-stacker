@@ -1472,15 +1472,15 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/session.rs` on temp directories of small synthetic image files
-- [ ] Test `thumbnails_arrive_for_every_listed_item`: after pumping, every decodable item is `Ready` with a thumbnail and keeps its file name
-- [ ] Test `thumbnails_pending_until_worker_delivers`: right after `open_dir` items are `Pending`; selection and edits succeed while thumbnails are still pending
-- [ ] Test `undecodable_file_keeps_error_and_is_never_grouped`: after thumbnails and automatic grouping the corrupt file is listed with its message and is in no group
-- [ ] Test `navigation_replaces_listing_and_discards_groups` (subdirectory and parent)
-- [ ] Test `regroup_after_manual_edit_requires_confirmation`: `NeedsConfirmation`, groups unchanged until `confirm_regroup`, replaced after
-- [ ] Test `grouping_reports_progress_and_session_stays_usable`: progress rises from 0 to 1 across pumps and a selection made mid-run is kept
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 6 new tests pass
+- [x] Tests in `tests/session.rs` on temp directories of small synthetic image files
+- [x] Test `thumbnails_arrive_for_every_listed_item`: after pumping, every decodable item is `Ready` with a thumbnail and keeps its file name
+- [x] Test `thumbnails_pending_until_worker_delivers`: right after `open_dir` items are `Pending`; selection and edits succeed while thumbnails are still pending
+- [x] Test `undecodable_file_keeps_error_and_is_never_grouped`: after thumbnails and automatic grouping the corrupt file is listed with its message and is in no group
+- [x] Test `navigation_replaces_listing_and_discards_groups` (subdirectory and parent)
+- [x] Test `regroup_after_manual_edit_requires_confirmation`: `NeedsConfirmation`, groups unchanged until `confirm_regroup`, replaced after
+- [x] Test `grouping_reports_progress_and_session_stays_usable`: progress rises from 0 to 1 across pumps and a selection made mid-run is kept
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 6 new tests pass
 
 **Tests**: integration
 **Gate**: full
