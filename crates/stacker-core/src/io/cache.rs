@@ -2,8 +2,8 @@
 //! (interleaved RGB u16) under `$XDG_CACHE_HOME/focus-stacker/<run>/`, and
 //! read back through `mmap` (design.md "Frame cache"). Luminance is computed
 //! from the RGB rows where it is needed. Alignment, outlier detection and
-//! fusion read the cache and never decode. Each file is flushed and dropped
-//! from the page cache once written, and consumed ranges are released with
+//! fusion read the cache and never decode. Files are written with direct I/O,
+//! so they never fill the page cache, and consumed ranges are released with
 //! `madvise(DONTNEED)`, so the resident size stays near the working set.
 
 use crate::align::model::Transform;
@@ -23,8 +23,14 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, SystemTime};
 
-/// Width and height as two `u32`, then padding to keep the samples aligned.
-const HEADER: usize = 16;
+/// Width and height as two `u32`, the data length in bytes as a `u64`, then
+/// padding to a whole block: direct I/O and the mapping both want the data
+/// to start on a 4096-byte boundary. The data is padded to a whole block too.
+const HEADER: usize = 4096;
+/// Alignment of direct writes.
+const BLOCK: usize = 4096;
+/// Bytes written per request.
+const CHUNK: usize = 8 << 20;
 /// Directories older than this are leftovers of a run that was killed.
 const STALE_AFTER: Duration = Duration::from_secs(24 * 3600);
 /// Frames decoded at the same time unless the caller says otherwise
@@ -95,44 +101,107 @@ fn as_bytes(v: &[u16]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), std::mem::size_of_val(v)) }
 }
 
-/// Writes the file and starts its write-back without waiting for it; the
-/// returned handle goes to the flusher, which waits and drops the pages.
-fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<File> {
-    let mut f = std::io::BufWriter::with_capacity(1 << 20, File::create(path)?);
+/// An aligned buffer for direct writes.
+struct AlignedBuf {
+    ptr: *mut u8,
+    layout: std::alloc::Layout,
+}
+
+impl AlignedBuf {
+    fn new(len: usize) -> Self {
+        let layout = std::alloc::Layout::from_size_align(len, BLOCK).expect("valid layout");
+        // SAFETY: the layout has a non-zero size.
+        let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
+        assert!(!ptr.is_null(), "out of memory");
+        Self { ptr, layout }
+    }
+
+    fn as_mut(&mut self) -> &mut [u8] {
+        // SAFETY: `ptr` owns `layout.size()` initialised (zeroed) bytes.
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
+    }
+}
+
+impl Drop for AlignedBuf {
+    fn drop(&mut self) {
+        // SAFETY: allocated with this layout in `new`.
+        unsafe { std::alloc::dealloc(self.ptr, self.layout) }
+    }
+}
+
+/// Opens `path` for writing with `O_DIRECT`: the pages never enter the page
+/// cache, so writing 4 GB of frames does not make the kernel reclaim (and
+/// swap) memory the fusion needs.
+fn open_direct(path: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .custom_flags(libc::O_DIRECT)
+        .open(path)
+}
+
+fn open_buffered(path: &Path) -> std::io::Result<File> {
+    File::create(path)
+}
+
+/// The file's bytes in order: the header block, the data, zeros up to a whole
+/// block. Written in aligned chunks of `CHUNK`.
+fn write_stream(file: &mut File, size: Size, data: &[u16]) -> std::io::Result<()> {
+    let bytes = as_bytes(data);
+    let total = HEADER + bytes.len().next_multiple_of(BLOCK);
     let mut header = [0u8; HEADER];
     header[..4].copy_from_slice(&size.width.to_ne_bytes());
     header[4..8].copy_from_slice(&size.height.to_ne_bytes());
-    f.write_all(&header)?;
-    f.write_all(as_bytes(data))?;
-    f.flush()?;
-    let file = f.into_inner().map_err(|e| Error::Io(e.into_error()))?;
-    {
-        use std::os::fd::AsRawFd;
-        // SAFETY: a plain system call on a descriptor this function owns.
-        unsafe {
-            libc::sync_file_range(file.as_raw_fd(), 0, 0, libc::SYNC_FILE_RANGE_WRITE);
+    header[8..16].copy_from_slice(&(bytes.len() as u64).to_ne_bytes());
+    let mut buf = AlignedBuf::new(CHUNK.min(total));
+    let mut offset = 0;
+    while offset < total {
+        let n = buf.layout.size().min(total - offset);
+        let chunk = &mut buf.as_mut()[..n];
+        chunk.fill(0);
+        for (i, b) in chunk
+            .iter_mut()
+            .enumerate()
+            .take(HEADER.saturating_sub(offset))
+        {
+            *b = header[offset + i];
         }
+        let data_start = offset.max(HEADER);
+        let data_end = (offset + n).min(HEADER + bytes.len());
+        if data_end > data_start {
+            chunk[data_start - offset..data_end - offset]
+                .copy_from_slice(&bytes[data_start - HEADER..data_end - HEADER]);
+        }
+        file.write_all(chunk)?;
+        offset += n;
     }
-    Ok(file)
+    Ok(())
 }
 
-/// Waits for a written file's write-back, then lets the kernel forget its
-/// pages: the file is read back through the mapping, and the cached pages of
-/// 29 frames would otherwise crowd the RAM the fusion needs.
-fn flush_and_forget(file: &File) {
-    use std::os::fd::AsRawFd;
-    let fd = file.as_raw_fd();
-    // SAFETY: plain system calls on a descriptor `file` keeps open.
-    unsafe {
-        libc::sync_file_range(
-            fd,
-            0,
-            0,
-            libc::SYNC_FILE_RANGE_WAIT_BEFORE
-                | libc::SYNC_FILE_RANGE_WRITE
-                | libc::SYNC_FILE_RANGE_WAIT_AFTER,
-        );
-        libc::posix_fadvise(fd, 0, 0, libc::POSIX_FADV_DONTNEED);
+fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<()> {
+    write_raw_with(path, size, data, &open_direct)
+}
+
+/// [`write_raw`] with the way the file is opened for direct I/O given; a
+/// platform that refuses direct I/O (`EINVAL`, as tmpfs does, at the open or at
+/// the first write) gets the buffered write instead.
+fn write_raw_with(
+    path: &Path,
+    size: Size,
+    data: &[u16],
+    open: &dyn Fn(&Path) -> std::io::Result<File>,
+) -> Result<()> {
+    let refused = |e: &std::io::Error| e.raw_os_error() == Some(libc::EINVAL);
+    match open(path).and_then(|mut f| write_stream(&mut f, size, data)) {
+        Ok(()) => Ok(()),
+        Err(e) if refused(&e) => {
+            let mut f = open_buffered(path)?;
+            write_stream(&mut f, size, data)?;
+            Ok(())
+        }
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -143,8 +212,9 @@ fn map(path: &Path) -> Result<Mmap> {
 }
 
 fn view(m: &Mmap) -> &[u16] {
-    // SAFETY: the mapping is page-aligned and the header is a multiple of two bytes.
-    let (head, body, tail) = unsafe { m[HEADER..].align_to::<u16>() };
+    let len = u64::from_ne_bytes(m[8..16].try_into().expect("8 bytes")) as usize;
+    // SAFETY: the mapping is page-aligned and the header a whole page.
+    let (head, body, tail) = unsafe { m[HEADER..HEADER + len].align_to::<u16>() };
     debug_assert!(head.is_empty() && tail.is_empty());
     body
 }
@@ -237,20 +307,12 @@ impl FrameCache {
         let done = Mutex::new(0usize);
         let n = sources.len();
         let dir = cache.dir.clone();
-        // The write-back of finished files is waited for off the decode threads.
-        let (to_flush, files) = std::sync::mpsc::channel::<File>();
-        let flusher = std::thread::spawn(move || {
-            for file in files {
-                flush_and_forget(&file);
-            }
-        });
-        let to_flush = Mutex::new(to_flush);
         let results: Vec<Result<Outcome>> = pool.install(|| {
             (0..n)
                 .into_par_iter()
                 .map(|k| {
                     cancel.check()?;
-                    let r = decode_to_files(&dir, k, &*sources[k], &to_flush);
+                    let r = decode_to_files(&dir, k, &*sources[k]);
                     if let Ok(mut d) = done.lock() {
                         *d += 1;
                         progress(Progress::new(*d, n));
@@ -259,8 +321,6 @@ impl FrameCache {
                 })
                 .collect()
         });
-        drop(to_flush);
-        let _ = flusher.join();
         let (mut kept, mut dropped) = (Vec::new(), Vec::new());
         for (k, r) in results.into_iter().enumerate() {
             match r? {
@@ -412,12 +472,7 @@ enum Outcome {
     Failed(String),
 }
 
-fn decode_to_files(
-    dir: &Path,
-    k: usize,
-    source: &dyn FrameSource,
-    flush: &Mutex<std::sync::mpsc::Sender<File>>,
-) -> Result<Outcome> {
+fn decode_to_files(dir: &Path, k: usize, source: &dyn FrameSource) -> Result<Outcome> {
     let began = std::time::Instant::now();
     let image = match source.decode(false) {
         Ok(image) => image,
@@ -428,11 +483,8 @@ fn decode_to_files(
     let began = std::time::Instant::now();
     let size = image.size();
     let rgb_path = dir.join(format!("{k}.rgb"));
-    let file = write_raw(&rgb_path, size, &image.data)?;
+    write_raw(&rgb_path, size, &image.data)?;
     drop(image);
-    if let Ok(tx) = flush.lock() {
-        let _ = tx.send(file);
-    }
     WRITE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
     Ok(Outcome::Frame(Cached {
         size,
@@ -706,6 +758,64 @@ mod tests {
                 .collect();
             assert_eq!(cache.luma(k), want);
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn direct_written_frame_reads_back_identically() {
+        use crate::fusion::strips::{AlignedFrames, StripPlan};
+        let base = base("direct");
+        let (_, sources) = counting(2);
+        let cache =
+            Arc::new(FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap());
+        for (k, source) in sources.iter().enumerate() {
+            let direct = source.decode(false).unwrap();
+            // 37 x 29 x 6 bytes is not a multiple of 4096.
+            assert_ne!(direct.data.len() * 2 % 4096, 0);
+            assert_eq!(cache.rgb(k), &direct.data[..]);
+            let want: Vec<u16> = direct
+                .data
+                .chunks(3)
+                .map(|p| {
+                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    (y * 65535.0).round() as u16
+                })
+                .collect();
+            assert_eq!(cache.luma(k), want);
+            // And through a strip of the fusion input.
+            let crop = Rect {
+                x: 0,
+                y: 0,
+                width: 37,
+                height: 29,
+            };
+            let t = Transform::identity();
+            let frames = CachedFrames::new(cache.clone(), vec![k], vec![t], crop);
+            let span = StripPlan::new(16, 2, 4).strips(29).nth(1).unwrap();
+            let got = frames.open(0).unwrap().strip(span);
+            let want =
+                resample_strip_view(37, 29, &direct.data, &t, crop, span.load_y0, span.load_rows);
+            assert_eq!(got.data, want.data);
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn direct_write_falls_back_when_refused() {
+        let base = base("fallback");
+        let data = textured(3, 37, 29);
+        let size = data.size();
+        let path = base.join("f.rgb");
+        // The platform refuses direct I/O at the open.
+        write_raw_with(&path, size, &data.data, &|_| {
+            Err(std::io::Error::from_raw_os_error(libc::EINVAL))
+        })
+        .unwrap();
+        assert_eq!(view(&map(&path).unwrap()), &data.data[..]);
+        // The real direct path gives the same bytes.
+        let path3 = base.join("h.rgb");
+        write_raw(&path3, size, &data.data).unwrap();
+        assert_eq!(view(&map(&path3).unwrap()), &data.data[..]);
         let _ = std::fs::remove_dir_all(&base);
     }
 
