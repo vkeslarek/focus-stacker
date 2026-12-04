@@ -6,6 +6,7 @@
     non_upper_case_globals,
     dead_code,
     unsafe_op_in_unsafe_fn,
+    unnecessary_transmutes,
     clippy::all
 )]
 pub mod sys {
