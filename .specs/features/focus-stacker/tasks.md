@@ -1152,7 +1152,7 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `real_groups_exclude_only_img_9769`: IMG_9769.CR3 is `Excluded` and every other frame of every group of `groups.json` is `Included` or `Suspect` (amended 2026-12-04)
+- [x] Test `real_groups_exclude_only_img_9769`: IMG_9769.CR3 is `Excluded` and every other frame of every group of `groups.json` is `Included` or `Suspect` (amended 2026-12-04)
 - [x] Test `real_group_injected_outliers_are_excluded`: in one group, a frame of another group inserted mid-stack and one of the group's own frames with 10% of its area displaced by 40 px are both `Excluded`; nothing is written under `image_tests/`
 - [x] Synthetic tests of `tests/outlier.rs` still pass after calibration; changed thresholds are noted in `## Handoff`
 - [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_outliers -- --test-threads=1`

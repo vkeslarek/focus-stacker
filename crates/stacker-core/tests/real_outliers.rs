@@ -87,35 +87,47 @@ fn print_clusters(label: &str, a: &GroupAnalysis, names: &[String]) {
 }
 
 #[test]
-fn real_groups_have_no_excluded_frames() {
+fn real_groups_exclude_only_img_9769() {
     let dir = image_tests_dir();
     let groups = ground_truth(&dir);
     assert_eq!(groups.len(), 5, "groups in groups.json");
     // Every group is analysed and reported before the assertion at the end.
     let mut failures: Vec<String> = Vec::new();
+    let mut seen_9769 = false;
     for (name, files) in &groups {
         let sources: Vec<FileSource> = files.iter().map(|f| FileSource::new(dir.join(f))).collect();
         let refs: Vec<&dyn FrameSource> = sources.iter().map(|s| s as &dyn FrameSource).collect();
         let a = analyze(&refs);
-        let bad = excluded(&a, files);
         let suspect = a
             .frames
             .iter()
             .filter(|f| f.class == FrameClass::Suspect)
             .count();
+        let bad = excluded(&a, files);
         eprintln!(
             "{name}: {} frames, {suspect} suspect, {} excluded",
             files.len(),
             bad.len()
         );
         print_clusters(name, &a, files);
-        for b in &bad {
-            eprintln!("{name}: excluded {b}");
-        }
-        if !bad.is_empty() {
-            failures.push(format!("{name}: excluded frames:\n{}", bad.join("\n")));
+        for (f, file) in a.frames.iter().zip(files) {
+            if file == "IMG_9769.CR3" {
+                seen_9769 = true;
+                if f.class != FrameClass::Excluded {
+                    failures.push(format!(
+                        "{name}: {file} is {:?}, expected Excluded",
+                        f.class
+                    ));
+                }
+            } else if f.class == FrameClass::Excluded {
+                failures.push(format!(
+                    "{name}: {file} is Excluded ({:?} {:?}), expected Included or Suspect",
+                    f.deciding, f.decode_error
+                ));
+            }
         }
     }
+    assert!(seen_9769, "IMG_9769.CR3 is not in any group of groups.json");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
