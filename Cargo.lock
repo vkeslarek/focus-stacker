@@ -6883,6 +6883,7 @@ dependencies = [
  "bindgen",
  "opencv",
  "pkg-config",
+ "rayon",
  "stacker-core",
 ]
 

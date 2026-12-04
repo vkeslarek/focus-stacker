@@ -631,10 +631,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `gaussian_blur_preserves_mean_and_matches_analytic_sigma` (impulse response variance within 2%)
-- [ ] Test `box_sum_matches_naive`; test `downsample2x2_sum_is_exact`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `gaussian_blur_preserves_mean_and_matches_analytic_sigma` (impulse response variance within 2%)
+- [x] Test `box_sum_matches_naive`; test `downsample2x2_sum_is_exact`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
