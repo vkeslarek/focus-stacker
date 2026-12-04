@@ -1041,9 +1041,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `geometric_levels_follow_threshold_table` (table-driven: one Ok, one Suspect and one Exclude value per metric)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 1 new test passes
+- [x] Test `geometric_levels_follow_threshold_table` (table-driven: one Ok, one Suspect and one Exclude value per metric)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 1 new test passes
 
 **Tests**: unit
 **Gate**: quick
