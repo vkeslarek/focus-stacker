@@ -106,7 +106,7 @@ impl CoreBridge {
 
     // The wizard gestures: each forwards to the core and notifies the views.
 
-    /// Opens the wizard for the selected groups and starts its analysis.
+    /// Opens the wizard for the selected groups.
     pub fn open_wizard(&mut self, cx: &mut Context<Self>) -> Result<(), SessionError> {
         let result = self.session.open_wizard();
         cx.notify();
@@ -118,6 +118,31 @@ impl CoreBridge {
             w.toggle(group, item, on);
         }
         cx.notify();
+    }
+
+    /// Puts an excluded frame of a done group back for the next re-fuse, or
+    /// takes it out again; nothing runs until `refuse`. Returns whether the
+    /// frame can be re-included.
+    pub fn reinclude(
+        &mut self,
+        group: GroupId,
+        item: ItemId,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let ok = self
+            .session
+            .wizard_mut()
+            .is_some_and(|w| w.set_reinclude(group, item, on));
+        cx.notify();
+        ok
+    }
+
+    /// Fuses a done group again from its kept alignment, overwriting its TIFF.
+    pub fn refuse(&mut self, group: GroupId, cx: &mut Context<Self>) -> Result<(), SessionError> {
+        let result = self.session.refuse(group);
+        cx.notify();
+        result
     }
 
     pub fn wizard_next(&mut self, cx: &mut Context<Self>) -> Result<(), WizardError> {

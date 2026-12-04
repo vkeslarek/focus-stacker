@@ -1973,9 +1973,9 @@ T76 → T79
 
 **Done when**:
 
-- [ ] Tests `frames_step_is_ready_at_once`, `frames_step_lists_frames_with_toggles` (all on), `processing_step_shows_final_states_outliers_and_close`, `processing_step_reinclude_refuses_group`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 2 new tests pass (2 rewritten)
+- [x] Tests `frames_step_is_ready_at_once`, `frames_step_lists_frames_with_toggles` (all on), `processing_step_shows_final_states_outliers_and_close`, `processing_step_reinclude_refuses_group`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 2 new tests pass (2 rewritten)
 
 **Tests**: integration
 **Gate**: full

@@ -152,7 +152,7 @@ async fn processing_step_lists_group_states_and_progress(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
-async fn processing_step_shows_final_states_and_close(cx: &mut TestAppContext) {
+async fn processing_step_shows_final_states_outliers_and_close(cx: &mut TestAppContext) {
     let (window, bridge, _dir, ids) = setup(cx, "wiz_proc_final", 4, Some(1));
     with_window(cx, window, |w, cx| w.click("wizard-start", cx));
     with_window(cx, window, |w, _| {
@@ -206,6 +206,13 @@ async fn processing_step_shows_final_states_and_close(cx: &mut TestAppContext) {
     assert!(failed_label.contains(reason.as_str()), "{failed_label}");
     assert_eq!(state_label(cx, window, ids[3]), "cancelled");
 
+    // Neither a clean, a failed nor a cancelled group lists outliers.
+    with_window(cx, window, |w, _| {
+        for g in &ids {
+            assert!(w.try_find(format!("outliers-{}", g.0)).is_none());
+        }
+    });
+
     // Close appears only now and closes the wizard.
     with_window(cx, window, |w, _| {
         assert!(w.try_find("wizard-close").is_some());
@@ -248,6 +255,125 @@ async fn cancel_button_cancels_batch(cx: &mut TestAppContext) {
     assert_eq!(tiffs(&dir).len(), done);
     // The batch is over, so the wizard can be closed.
     with_window(cx, window, |w, _| {
+        assert!(w.try_find("wizard-close").is_some());
+    });
+}
+
+/// Six frames of 2000 x 1333 with a region of frame 3 displaced, written as
+/// TIFFs; one library group, the wizard open on the Method step.
+fn outlier_setup(
+    cx: &mut TestAppContext,
+    name: &str,
+) -> (AnyWindowHandle, Entity<CoreBridge>, PathBuf, GroupId) {
+    use stacker_core::testkit::fabricate::displace_region;
+    use stacker_core::testkit::synth::{BandLayout, StackSpec, build_stack};
+    let centre = Transform::translation(1000.0, 666.5);
+    let transforms = (0..6)
+        .map(|k| {
+            let f = k as f64 / 5.0;
+            Transform::translation(30.0 * f, -24.0 * f)
+                .compose(&centre)
+                .compose(&Transform::similarity(
+                    1.0 + 0.03 * f,
+                    (0.6 * f).to_radians(),
+                    0.0,
+                    0.0,
+                ))
+                .compose(&centre.inverse())
+        })
+        .collect();
+    let mut stack = build_stack(&StackSpec {
+        size: Size {
+            width: 2000,
+            height: 1333,
+        },
+        frames: 6,
+        bands: BandLayout::Diagonal,
+        blur_sigma_per_step: 0.8,
+        transforms,
+        seed: 5,
+    });
+    stack.frames[3].image =
+        std::sync::Arc::new(displace_region(&stack.frames[3].image, 0.10, 40, 0));
+    let dir = temp_dir(name);
+    for (k, f) in stack.frames.iter().enumerate() {
+        let path = dir.join(format!("a_{k:02}.tif"));
+        files::write_tiff(&path, &f.image, true, None).unwrap();
+        files::set_mtime(&path, 1_000 + k as i64).unwrap();
+    }
+    let (window, bridge) = open_host(cx, &dir, Host::new);
+    settle(cx, "thumbnails", |cx| thumbs_settled(cx, &bridge));
+    bridge.update(cx, |b, cx| {
+        b.edit(
+            EditOp::CreateGroup {
+                items: (0..6).map(ItemId).collect(),
+            },
+            cx,
+        )
+        .unwrap();
+    });
+    let ids = group_ids(cx, &bridge);
+    open_wizard(cx, window, &bridge, &ids);
+    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    (window, bridge, dir, ids[0])
+}
+
+#[gpui_kit::test]
+async fn processing_step_reinclude_refuses_group(cx: &mut TestAppContext) {
+    let (window, bridge, dir, g) = outlier_setup(cx, "wiz_proc_refuse");
+    with_window(cx, window, |w, cx| w.click("wizard-start", cx));
+    settle(cx, "batch", |cx| finished(cx, &bridge));
+    with_window(cx, window, |_, _| {});
+
+    // The displaced frame is listed with its class and metrics, off.
+    let id = |s: &str| format!("{s}-{}-0", g.0);
+    let GroupRunState::Done { output } = bridge.read_with(cx, |b, _| {
+        b.session().wizard().unwrap().batch().unwrap().groups[0]
+            .state
+            .clone()
+    }) else {
+        panic!("the group is done");
+    };
+    with_window(cx, window, |w, _| {
+        let label = w.find(id("outlier")).label().unwrap().to_owned();
+        assert!(label.starts_with("a_03.tif: Excluded"), "{label}");
+        assert_eq!(w.find(id("reinclude")).checked(), Some(false));
+        assert!(w.try_find(format!("outlier-{}-1", g.0)).is_none());
+    });
+    let before = std::fs::read(&output).unwrap();
+
+    // Switching it on and pressing Re-fuse fuses again, overwriting the TIFF.
+    with_window(cx, window, |w, cx| w.click(id("reinclude"), cx));
+    with_window(cx, window, |w, _| {
+        assert_eq!(w.find(id("reinclude")).checked(), Some(true));
+    });
+    with_window(cx, window, |w, cx| w.click(format!("refuse-{}", g.0), cx));
+    settle(cx, "re-fuse", |cx| {
+        finished(cx, &bridge) && std::fs::read(&output).is_ok_and(|now| now != before)
+    });
+    let state = bridge.read_with(cx, |b, _| {
+        b.session().wizard().unwrap().batch().unwrap().groups[0]
+            .state
+            .clone()
+    });
+    assert_eq!(
+        state,
+        GroupRunState::Done {
+            output: output.clone()
+        }
+    );
+    let outputs: Vec<_> = tiffs(&dir)
+        .into_iter()
+        .filter(|p| p.parent() == output.parent())
+        .collect();
+    assert_eq!(
+        outputs,
+        vec![output.clone()],
+        "the same file, not a second one"
+    );
+    // The frame stays listed, now on; Close still closes.
+    with_window(cx, window, |w, _| {
+        assert_eq!(w.find(id("reinclude")).checked(), Some(true));
         assert!(w.try_find("wizard-close").is_some());
     });
 }
