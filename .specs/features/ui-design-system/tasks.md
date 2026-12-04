@@ -334,9 +334,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `api_batch_bar_and_locked_chips`, `api_minimized_batch_end_bar` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `api_batch_bar_and_locked_chips`, `api_minimized_batch_end_bar` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: quick

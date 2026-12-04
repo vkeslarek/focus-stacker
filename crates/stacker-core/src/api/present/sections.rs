@@ -1,19 +1,27 @@
 //! Group sections, the Ungrouped section and the floating selection bar
 //! (Browser AC 12, 18, 21, 23).
 
-use super::text;
+use super::{batch, text};
 use crate::api::ItemId;
 use crate::api::shell::Shell;
 use crate::api::view::*;
 use crate::library::{Group, Item, ItemState, Library};
 use crate::session::Session;
+use crate::stack::batch::GroupRunState;
 
 pub(in crate::api) fn sections(session: &Session, shell: &Shell) -> Vec<SectionView> {
     let library = session.library();
     let mut sections: Vec<SectionView> = library
         .groups()
         .iter()
-        .map(|g| group_section(library, shell, g))
+        .map(|g| {
+            let run = session
+                .wizard()
+                .and_then(|w| w.batch())
+                .and_then(|b| b.groups.iter().find(|r| r.group == g.id))
+                .map(|r| &r.state);
+            group_section(library, shell, g, run)
+        })
         .collect();
     if let Some(ungrouped) = ungrouped_section(library) {
         sections.push(ungrouped);
@@ -21,7 +29,12 @@ pub(in crate::api) fn sections(session: &Session, shell: &Shell) -> Vec<SectionV
     sections
 }
 
-fn group_section(library: &Library, shell: &Shell, group: &Group) -> SectionView {
+fn group_section(
+    library: &Library,
+    shell: &Shell,
+    group: &Group,
+    run: Option<&GroupRunState>,
+) -> SectionView {
     let name_of = |id: &ItemId| library.item(*id).map(|i| i.file_name.as_str());
     let range_text = match (group.members.first(), group.members.last()) {
         (Some(first), Some(last)) => name_of(first)
@@ -41,10 +54,13 @@ fn group_section(library: &Library, shell: &Shell, group: &Group) -> SectionView
             enabled: !group.locked,
             label: text::select_group(&group.name),
         }),
-        chip: stacked.then(|| ChipView {
-            label: text::CHIP_STACKED.into(),
-            tone: Tone::Success,
-        }),
+        chip: match run {
+            Some(state) => batch::run_chip(state),
+            None => stacked.then(|| ChipView {
+                label: text::CHIP_STACKED.into(),
+                tone: Tone::Success,
+            }),
+        },
         lock_note: group.locked.then(|| text::LOCKED_NOTE.to_owned()),
         reveal: output.filter(|_| stacked).map(|o| ActionView {
             label: text::show_file(

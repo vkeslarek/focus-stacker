@@ -4,6 +4,7 @@ use super::*;
 use crate::align::model::Transform;
 use crate::image::Size;
 use crate::library::ItemState;
+use crate::stack::batch::GroupRunState;
 use crate::testkit::files;
 use crate::testkit::scene::{Scene, render};
 use std::path::Path;
@@ -584,4 +585,176 @@ fn api_locked_group_tooltip_and_flags() {
     );
     // With the wizard open the selection bar stays hidden.
     assert_eq!(stacker.browser().selection, None);
+}
+
+/// Three two-frame groups, all checked, with the batch started on the wizard.
+/// The worker's events stay unread: the test sets the run states itself.
+fn started_batch_of_three(dir: &Path) -> Stacker {
+    bracket(dir, 6);
+    let mut stacker = Stacker::new(Arc::new(|| {}));
+    stacker
+        .execute(Command::OpenFolder(dir.to_path_buf()))
+        .unwrap();
+    for first in [0, 2, 4] {
+        for (item, mode) in [(first, SelectMode::Single), (first + 1, SelectMode::Range)] {
+            stacker
+                .execute(Command::SelectItem {
+                    item: ItemId(item),
+                    mode,
+                })
+                .unwrap();
+        }
+        stacker.execute(Command::NewGroupFromSelection).unwrap();
+    }
+    for g in 1..=3 {
+        stacker
+            .execute(Command::SetGroupChecked {
+                group: GroupId(g),
+                checked: true,
+            })
+            .unwrap();
+    }
+    stacker.session.open_wizard().unwrap();
+    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.start_processing().unwrap();
+    stacker
+}
+
+fn run_event(stacker: &mut Stacker, event: crate::stack::batch::BatchEvent) {
+    stacker.session.wizard_mut().unwrap().apply_batch(event);
+}
+
+#[test]
+fn api_batch_bar_and_locked_chips() {
+    use crate::stack::batch::BatchEvent;
+    let dir = temp_dir("api_batch_bar");
+    let mut stacker = started_batch_of_three(&dir);
+    assert_eq!(stacker.batch_bar(), None, "the wizard is not minimized");
+    stacker.shell.wizard_minimized = true;
+
+    // Group 1 done, Group 2 aligning at 62%, Group 3 queued.
+    let output = dir.join("stacked").join("f0_stack.tif");
+    run_event(
+        &mut stacker,
+        BatchEvent::State {
+            group: GroupId(1),
+            state: GroupRunState::Done {
+                output: output.clone(),
+            },
+        },
+    );
+    stacker.session.unlock_group(GroupId(1)); // as `pump` does for a final group
+    run_event(
+        &mut stacker,
+        BatchEvent::State {
+            group: GroupId(2),
+            state: GroupRunState::Aligning,
+        },
+    );
+    run_event(
+        &mut stacker,
+        BatchEvent::Progress {
+            group: GroupId(2),
+            progress: 0.62,
+        },
+    );
+
+    let bar = stacker.batch_bar().expect("the bar shows while minimized");
+    assert_eq!(bar.title, "Focus stacking");
+    assert_eq!(bar.detail, "Group 2 · Aligning…");
+    assert_eq!(bar.done_text, "1 of 3 done");
+    assert_eq!(
+        (bar.fraction * 100.0).round() as u32,
+        54,
+        "(1 + 0.62 + 0) / 3"
+    );
+    assert!(bar.running);
+    assert_eq!(bar.show.label, "Show");
+    assert_eq!(
+        bar.cancel.as_ref().map(|c| c.label.as_str()),
+        Some("Cancel")
+    );
+
+    let chips: Vec<_> = stacker
+        .browser()
+        .sections
+        .iter()
+        .filter(|s| matches!(s.key, SectionKey::Group(_)))
+        .map(|s| s.chip.clone().map(|c| (c.label, c.tone)))
+        .collect();
+    assert_eq!(
+        chips,
+        [
+            Some(("Stacked".to_owned(), Tone::Success)),
+            Some(("Aligning".to_owned(), Tone::Accent)),
+            Some(("Queued".to_owned(), Tone::Muted)),
+        ]
+    );
+
+    run_event(
+        &mut stacker,
+        BatchEvent::State {
+            group: GroupId(2),
+            state: GroupRunState::Fusing,
+        },
+    );
+    assert_eq!(stacker.batch_bar().unwrap().detail, "Group 2 · Fusing…");
+    assert_eq!(
+        stacker.browser().sections[1].chip.as_ref().unwrap().label,
+        "Fusing"
+    );
+    stacker.session.cancel_batch();
+}
+
+#[test]
+fn api_minimized_batch_end_bar() {
+    use crate::stack::batch::BatchEvent;
+    let dir = temp_dir("api_batch_end_bar");
+    let mut stacker = started_batch_of_three(&dir);
+    stacker.shell.wizard_minimized = true;
+    let done = |n: u32| BatchEvent::State {
+        group: GroupId(n),
+        state: GroupRunState::Done {
+            output: PathBuf::from(format!("stacked/g{n}_stack.tif")),
+        },
+    };
+    run_event(&mut stacker, done(1));
+    run_event(&mut stacker, done(2));
+    run_event(
+        &mut stacker,
+        BatchEvent::State {
+            group: GroupId(3),
+            state: GroupRunState::Failed {
+                reason: "too dark".into(),
+            },
+        },
+    );
+    let bar = stacker.batch_bar().expect("the bar stays after the end");
+    assert_eq!(bar.title, "Focus stacking");
+    assert_eq!(bar.detail, "2 stacked · 1 failed");
+    assert_eq!(bar.done_text, "2 of 3 done");
+    assert_eq!(bar.fraction, 1.0);
+    assert!(!bar.running);
+    assert_eq!(bar.show.label, "Show");
+    assert!(bar.show.enabled);
+    assert_eq!(bar.cancel, None, "nothing left to cancel");
+
+    // A cancelled batch reads "<s> stacked · <c> cancelled".
+    let dir = temp_dir("api_batch_end_bar_cancel");
+    let mut stacker = started_batch_of_three(&dir);
+    stacker.shell.wizard_minimized = true;
+    run_event(&mut stacker, done(1));
+    for n in [2, 3] {
+        run_event(
+            &mut stacker,
+            BatchEvent::State {
+                group: GroupId(n),
+                state: GroupRunState::Cancelled,
+            },
+        );
+    }
+    assert_eq!(
+        stacker.batch_bar().unwrap().detail,
+        "1 stacked · 2 cancelled"
+    );
 }

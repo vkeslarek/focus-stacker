@@ -437,6 +437,11 @@ impl Stacker {
         present::browser::browser(&self.session, &self.shell, self.home.as_deref())
     }
 
+    /// The progress bar of the batch; `Some` while the wizard is minimized.
+    pub fn batch_bar(&self) -> Option<BatchBarView> {
+        present::batch::batch_bar(&self.session, &self.shell)
+    }
+
     /// The question waiting for `Command::Confirm` or `Command::Dismiss`.
     pub fn confirmation(&self) -> Option<Confirmation> {
         self.shell.confirmation.clone()
