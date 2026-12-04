@@ -74,6 +74,16 @@ impl PyramidParams {
     }
 }
 
+/// Which skip links (k, k + 2) full-resolution alignment computes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SkipLinks {
+    /// Every one: they average chain drift but double the work.
+    Always,
+    /// Only where a neighbour link touching frame k failed: bridges.
+    #[default]
+    OnFailure,
+}
+
 /// Tuning of the alignment search (A16). Every number the alignment reads
 /// lives here; the defaults are the values measured on real stacks.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,8 +92,10 @@ pub struct AlignParams {
     pub coarse_iterations: u32,
     /// ECC iterations at full resolution, the last pyramid level.
     pub full_res_iterations: u32,
-    /// Most rounds of the similarity/scale projection per pyramid level.
+    /// Most rounds of the similarity/scale projection per coarse pyramid level.
     pub projection_rounds: u32,
+    /// Most rounds of the projection at full resolution, where one ECC run is costly.
+    pub full_res_rounds: u32,
     /// The projection rounds stop once no frame corner moves more than this many pixels.
     pub convergence_px: f64,
     /// Smallest long side the coarsest pyramid level may have, in pixels.
@@ -92,6 +104,9 @@ pub struct AlignParams {
     pub max_levels: u32,
     /// Links aligned at the same time; 1 aligns them one after the other.
     pub parallel_links: u32,
+    /// Which skip links full-resolution alignment computes; the half-size
+    /// analysis alignment always computes all of them.
+    pub skip_links: SkipLinks,
     /// Pyramid level (0 = full resolution) down to which skip links (k, k + 2)
     /// refine; neighbour links always refine at full resolution.
     pub skip_link_min_level: u32,
@@ -160,13 +175,15 @@ impl AlignParams {
 impl Default for AlignParams {
     fn default() -> Self {
         Self {
-            coarse_iterations: 50,
-            full_res_iterations: 20,
-            projection_rounds: 4,
+            coarse_iterations: 15,
+            full_res_iterations: 8,
+            projection_rounds: 1,
+            full_res_rounds: 1,
             convergence_px: 0.05,
             coarsest_side: 400,
             max_levels: 4,
             parallel_links: 1,
+            skip_links: SkipLinks::OnFailure,
             skip_link_min_level: 0,
         }
     }
@@ -320,7 +337,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(count, 8);
+        assert_eq!(count, 10);
         let ok = AlignParams::default();
         assert!(ok.validate().is_ok());
         let cases: Vec<(&str, AlignParams)> = vec![

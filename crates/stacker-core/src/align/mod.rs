@@ -13,11 +13,12 @@ use crate::filter::resize_area;
 use crate::image::{Plane, Rect, Size};
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
-use crate::stack::settings::AlignParams;
+use crate::stack::settings::{AlignParams, SkipLinks};
 use crate::{Error, Result};
 use chain::{Link, solve_chain};
 use model::{Model, Transform, TransformMode};
 use pair::{PairResult, align_matched, pair_matches};
+use rayon::prelude::*;
 
 /// Resolution the planes are aligned at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +96,12 @@ pub(crate) fn align_link(
     align_matched(a, b, &m, model, prior, params, min_level)
 }
 
+/// Whether the skip link (k, k + 2) is computed: always, or as a bridge when
+/// the neighbour link (k, k + 1) or (k - 1, k) failed.
+fn skip_needed(skip: SkipLinks, k: usize, neighbour_failed: &[bool]) -> bool {
+    skip == SkipLinks::Always || neighbour_failed[k] || (k > 0 && neighbour_failed[k - 1])
+}
+
 /// Aligns every frame to the narrowest-field-of-view reference.
 ///
 /// Links join neighbours (k, k + 1) and skip frames (k, k + 2); only three
@@ -123,51 +130,167 @@ pub fn align_stack_with(
     if n == 0 {
         return Err(Error::Invalid("no frames to align".into()));
     }
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(params.parallel_links as usize)
+        .build()
+        .map_err(|e| Error::Invalid(format!("cannot start the alignment threads: {e}")))?;
+    let batch = params.parallel_links as usize;
     let mut planes: Vec<Option<Plane>> = (0..n).map(|_| None).collect();
     let mut sizes = Vec::with_capacity(n);
     let mut links: Vec<Link> = Vec::new();
     let mut pairs: Vec<Option<PairResult>> = Vec::new();
     let mut prior: Option<Transform> = None;
     let mut unreachable = None;
-    for k in 0..n {
+    let skip = if res == WorkRes::Analysis {
+        SkipLinks::Always
+    } else {
+        params.skip_links
+    };
+    let mut neighbour_failed = vec![false; n];
+    let mut first = 0;
+    while first < n {
         cancel.check()?;
-        for j in k..(k + 3).min(n) {
-            if planes[j].is_none() {
-                planes[j] = Some(work_plane(sources[j], res)?);
-            }
-        }
-        let a = planes[k].as_ref().expect("decoded above");
-        sizes.push(Size {
-            width: a.width,
-            height: a.height,
+        let last = (first + batch).min(n);
+        let reach = (last + 2).min(n);
+        // Decode what the batch's links touch, in parallel.
+        let missing: Vec<usize> = (first..reach).filter(|&j| planes[j].is_none()).collect();
+        let decoded: Vec<Result<Plane>> = pool.install(|| {
+            missing
+                .par_iter()
+                .map(|&j| work_plane(sources[j], res))
+                .collect()
         });
-        for (j, b) in planes.iter().enumerate().take((k + 3).min(n)).skip(k + 1) {
-            cancel.check()?;
-            let b = b.as_ref().expect("decoded above");
-            let result = match align_link(a, b, mode, prior.as_ref(), params, 0) {
-                Ok(r) => Some(r),
-                Err(Error::Cancelled) => return Err(Error::Cancelled),
-                Err(e) => {
-                    unreachable = Some(e);
-                    None
-                }
-            };
-            if let Some(r) = &result {
-                links.push(Link {
-                    from: k,
-                    to: j,
-                    transform: r.transform,
-                });
-                if j == k + 1 {
-                    prior = Some(r.transform);
-                }
-            }
-            if j == k + 1 {
-                pairs.push(result);
-            }
+        for (j, plane) in missing.into_iter().zip(decoded) {
+            planes[j] = Some(plane?);
         }
-        planes[k] = None;
-        sink.send(Progress::new(k + 1, n));
+        let plane = |j: usize| planes[j].as_ref().expect("decoded above");
+        for k in first..last {
+            let a = plane(k);
+            sizes.push(Size {
+                width: a.width,
+                height: a.height,
+            });
+        }
+        // The next batch's frames decode while this batch's links run.
+        let ahead = (reach..(last + batch + 2).min(n)).collect::<Vec<usize>>();
+        let (body, fetched) = std::thread::scope(|scope| {
+            let fetch = scope.spawn(|| {
+                ahead
+                    .iter()
+                    .map(|&j| work_plane(sources[j], res).map(|p| (j, p)))
+                    .collect::<Result<Vec<_>>>()
+            });
+            let body = (|| -> Result<()> {
+                let start_prior = prior;
+                let neighbours: Vec<usize> = (first..last).filter(|&k| k + 1 < n).collect();
+                let mut near: Vec<Result<PairResult>> = pool.install(|| {
+                    neighbours
+                        .par_iter()
+                        .map(|&k| {
+                            cancel.check()?;
+                            align_link(
+                                plane(k),
+                                plane(k + 1),
+                                mode,
+                                start_prior.as_ref(),
+                                params,
+                                0,
+                            )
+                        })
+                        .collect()
+                });
+                // A link that fell back to ECC alone starts from the latest neighbour
+                // result before it; where that differs from the prior it ran with, run
+                // it again in order, so the outcome does not depend on `parallel_links`.
+                let mut prior_after = Vec::with_capacity(neighbours.len());
+                for (i, &k) in neighbours.iter().enumerate() {
+                    let needs_prior = match &near[i] {
+                        Ok(r) => r.ecc_only,
+                        Err(Error::Cancelled) => return Err(Error::Cancelled),
+                        Err(_) => true,
+                    };
+                    if needs_prior && start_prior != prior {
+                        cancel.check()?;
+                        near[i] =
+                            align_link(plane(k), plane(k + 1), mode, prior.as_ref(), params, 0);
+                    }
+                    if let Ok(r) = &near[i] {
+                        prior = Some(r.transform);
+                    }
+                    prior_after.push(prior);
+                    neighbour_failed[k] = near[i].is_err();
+                }
+                // Skip links (k, k + 2): every one, or only those that bridge a failed
+                // neighbour link.
+                let skipping: Vec<usize> = neighbours
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .filter(|&(_, k)| k + 2 < n && skip_needed(skip, k, &neighbour_failed))
+                    .map(|(i, _)| i)
+                    .collect();
+                let mut far: Vec<Option<Result<PairResult>>> =
+                    (0..neighbours.len()).map(|_| None).collect();
+                let done: Vec<(usize, Result<PairResult>)> = pool.install(|| {
+                    skipping
+                        .par_iter()
+                        .map(|&i| {
+                            let k = neighbours[i];
+                            let r = cancel.check().and_then(|()| {
+                                let floor = params.skip_link_min_level;
+                                let (a, b) = (plane(k), plane(k + 2));
+                                align_link(a, b, mode, prior_after[i].as_ref(), params, floor)
+                            });
+                            (i, r)
+                        })
+                        .collect()
+                });
+                for (i, r) in done {
+                    far[i] = Some(r);
+                }
+                for (i, &k) in neighbours.iter().enumerate() {
+                    let results = [
+                        (
+                            k + 1,
+                            Some(std::mem::replace(&mut near[i], Err(Error::Cancelled))),
+                        ),
+                        (k + 2, far[i].take()),
+                    ];
+                    for (j, result) in results {
+                        let Some(result) = result else { continue };
+                        let result = match result {
+                            Ok(r) => Some(r),
+                            Err(Error::Cancelled) => return Err(Error::Cancelled),
+                            Err(e) => {
+                                unreachable = Some(e);
+                                None
+                            }
+                        };
+                        if let Some(r) = &result {
+                            links.push(Link {
+                                from: k,
+                                to: j,
+                                transform: r.transform,
+                            });
+                        }
+                        if j == k + 1 {
+                            pairs.push(result);
+                        }
+                    }
+                }
+                Ok(())
+            })();
+            (body, fetch.join().expect("decoding thread"))
+        });
+        body?;
+        for (j, p) in fetched? {
+            planes[j] = Some(p);
+        }
+        for (k, slot) in planes.iter_mut().enumerate().take(last).skip(first) {
+            *slot = None;
+            sink.send(Progress::new(k + 1, n));
+        }
+        first = last;
     }
     let solution = solve_chain(&links, &sizes)?;
     let mut transforms = Vec::with_capacity(n);
@@ -196,4 +319,26 @@ pub fn align_stack_with(
         crop,
         pairs,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_neighbour_link_is_bridged_by_a_skip_link_on_failure() {
+        // Neighbour links 0-1, 1-2 ok; 2-3 failed; 3-4 ok.
+        let failed = [false, false, true, false, false];
+        let bridged: Vec<usize> = (0..3)
+            .filter(|&k| skip_needed(SkipLinks::OnFailure, k, &failed))
+            .collect();
+        // 2-4 bridges the failed 2-3; so does 3-5, one frame further.
+        assert_eq!(bridged, vec![2]);
+        assert!(skip_needed(SkipLinks::OnFailure, 3, &failed));
+        assert!(!skip_needed(SkipLinks::OnFailure, 0, &failed));
+        for k in 0..5 {
+            assert!(skip_needed(SkipLinks::Always, k, &failed));
+        }
+        assert!(!(0..5).any(|k| skip_needed(SkipLinks::OnFailure, k, &[false; 5])));
+    }
 }

@@ -77,7 +77,20 @@ pub fn refine_with_correlation(
             (&la, &lb)
         };
         let start = current.scaled(factor, factor);
-        let (t, cc) = ecc_level(pa, pb, &start, model, iterations, params)?;
+        let rounds = if level == 0 {
+            params.full_res_rounds
+        } else {
+            params.projection_rounds
+        };
+        let (t, cc) = ecc_level(
+            pa,
+            pb,
+            &start,
+            model,
+            iterations,
+            rounds,
+            params.convergence_px,
+        )?;
         current = t.scaled(1.0 / factor, 1.0 / factor);
         correlation = cc;
     }
@@ -158,7 +171,8 @@ fn ecc_level(
     start: &Transform,
     model: Model,
     iterations: i32,
-    params: &AlignParams,
+    rounds: u32,
+    convergence_px: f64,
 ) -> Result<(Transform, f64)> {
     match model {
         Model::Translation => {
@@ -169,13 +183,13 @@ fn ecc_level(
         Model::ScaleTranslation | Model::Similarity => {
             let mut current = project(model, start, a)?;
             let mut cc = 0.0;
-            for _ in 0..params.projection_rounds {
+            for _ in 0..rounds {
                 let (affine, c) = ecc_run(a, b, &current, video::MOTION_AFFINE, iterations)?;
                 cc = c;
                 let next = project(model, &affine, a)?;
                 let moved = corner_shift(&current, &next, a);
                 current = next;
-                if moved < params.convergence_px {
+                if moved < convergence_px {
                     break;
                 }
             }

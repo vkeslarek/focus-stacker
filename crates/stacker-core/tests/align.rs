@@ -2,11 +2,12 @@
 
 use stacker_core::Error;
 use stacker_core::align::model::{Point, Transform, TransformMode};
-use stacker_core::align::{WorkRes, align_stack};
+use stacker_core::align::{WorkRes, align_stack, align_stack_with};
 use stacker_core::image::Size;
 use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, Progress};
+use stacker_core::stack::settings::AlignParams;
 use stacker_core::testkit::scene::{Scene, render};
 use stacker_core::testkit::synth::{
     BandLayout, StackSpec, build_stack, corner_error, random_similarities,
@@ -239,4 +240,49 @@ fn align_stack_stops_on_cancel() {
     );
     assert!(matches!(r, Err(Error::Cancelled)));
     assert_eq!(seen.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
+fn parallel_links_match_serial_links() {
+    let size = Size {
+        width: 1000,
+        height: 667,
+    };
+    let n = 6;
+    let stack = build_stack(&StackSpec {
+        size,
+        frames: n,
+        bands: BandLayout::Diagonal,
+        blur_sigma_per_step: 0.8,
+        transforms: random_similarities(n, 31, 1.0..=1.03, 0.5, 20.0, size),
+        seed: 5,
+    });
+    let run = |params: &AlignParams| {
+        align_stack_with(
+            &refs(&stack.frames),
+            TransformMode::Similarity,
+            WorkRes::Full,
+            params,
+            &ignore,
+            &CancelToken::new(),
+        )
+        .unwrap()
+    };
+    let serial = run(&AlignParams {
+        parallel_links: 1,
+        ..AlignParams::default()
+    });
+    let parallel = run(&AlignParams {
+        parallel_links: 3,
+        ..AlignParams::default()
+    });
+    assert_eq!(serial.reference, parallel.reference);
+    for (a, b) in serial.transforms.iter().zip(&parallel.transforms) {
+        for r in 0..3 {
+            for c in 0..3 {
+                assert!((a.0[r][c] - b.0[r][c]).abs() <= 1e-9, "{a:?} vs {b:?}");
+            }
+        }
+    }
+    assert_eq!(serial.crop, parallel.crop);
 }
