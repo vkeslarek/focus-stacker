@@ -649,9 +649,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `button_draws_each_variant`, `icon_button_is_32_square`, `disabled_components_report_disabled_and_ignore_clicks` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
-- [ ] Test count: 3 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `button_draws_each_variant`, `icon_button_is_32_square`, `disabled_components_report_disabled_and_ignore_clicks` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
+- [x] Test count: 3 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: quick
