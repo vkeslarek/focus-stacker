@@ -3,14 +3,17 @@
 //! decides (WIZ-01, STK-01). Nothing here decides anything: every label,
 //! enabled state and step comes from `Wizard`.
 
+pub mod frames;
+
 use crate::bridge::CoreBridge;
+use frames::FramesStep;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::stepper::{Stepper, StepperItem};
 use gpui_kit::component::{ActiveTheme, Disableable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px,
+    AnyElement, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
+    Render, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px,
 };
 use stacker_core::wizard::Step;
 
@@ -191,28 +194,10 @@ impl Render for WizardDialog {
             window.defer(cx, |window, cx| window.close_dialog(cx));
             return div().id("wizard-dialog").into_any_element();
         };
-        let groups: Vec<(u32, SharedString)> = self
-            .bridge
-            .read(cx)
-            .session()
-            .wizard()
-            .map(|w| {
-                w.groups()
-                    .iter()
-                    .map(|g| (g.id.0, SharedString::from(g.name.clone())))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let body = v_flex()
-            .gap_2()
-            .children(groups.into_iter().map(|(id, name)| {
-                div()
-                    .id(("wizard-group", id))
-                    .test_support()
-                    .aria_label(name.clone())
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .child(name)
-            }));
+        let body: AnyElement = match step {
+            Step::Frames => FramesStep::new(self.bridge.clone()).into_any_element(),
+            Step::Method | Step::Processing => div().into_any_element(),
+        };
         v_flex()
             .id("wizard-dialog")
             .test_support()

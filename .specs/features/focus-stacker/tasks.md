@@ -1769,12 +1769,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_frames.rs`
-- [ ] Test `frames_step_shows_analysis_progress`: element `analysis-progress-<group>` exists while the group's analysis runs
-- [ ] Test `frames_step_lists_frames_with_toggles`: each frame row exposes its classification and metric text as label and a switch whose `checked` equals the core preset (off for an excluded frame)
-- [ ] Test `next_disabled_with_group_message`: toggling a group below 2 frames disables `wizard-next` and shows `<group name> needs at least 2 frames`; toggling back re-enables it
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_frames.rs`
+- [x] Test `frames_step_shows_analysis_progress`: element `analysis-progress-<group>` exists while the group's analysis runs
+- [x] Test `frames_step_lists_frames_with_toggles`: each frame row exposes its classification and metric text as label and a switch whose `checked` equals the core preset (off for an excluded frame)
+- [x] Test `next_disabled_with_group_message`: toggling a group below 2 frames disables `wizard-next` and shows `<group name> needs at least 2 frames`; toggling back re-enables it
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
