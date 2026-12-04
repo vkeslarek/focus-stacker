@@ -1,4 +1,5 @@
 //! Geometric alignment of the frames of a stack.
 
+pub mod features;
 pub mod model;
 pub mod resample;

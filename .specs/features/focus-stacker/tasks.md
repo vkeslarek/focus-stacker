@@ -881,11 +881,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `estimate_recovers_similarity_from_features` (corner error < 1 px before refinement at 2000 px)
-- [ ] Test `estimate_respects_model_degrees_of_freedom` (translation has unit scale and no rotation; scale+translation has no rotation)
-- [ ] Test `estimate_reports_inlier_statistics`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 3 new tests pass
+- [x] Test `estimate_recovers_similarity_from_features` (corner error < 1 px before refinement at 2000 px)
+- [x] Test `estimate_respects_model_degrees_of_freedom` (translation has unit scale and no rotation; scale+translation has no rotation)
+- [x] Test `estimate_reports_inlier_statistics`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
