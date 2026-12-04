@@ -1669,13 +1669,13 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/toolbar.rs`
-- [ ] Test `focus_stacking_button_follows_group_selection`: `try_find("focus-stacking")` is `None` with no group selected and present after selecting one
-- [ ] Test `regroup_confirmation_dialog_gates_replace`: after a manual edit, clicking "Group Automatically" opens the confirmation; cancel keeps the groups; confirm replaces them
-- [ ] Test `grouping_progress_is_shown`: while grouping runs element `grouping-progress` exists and another control still responds to a click
-- [ ] Test `up_button_navigates_to_parent`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 4 new tests pass
+- [x] Tests in `tests/toolbar.rs`
+- [x] Test `focus_stacking_button_follows_group_selection`: `try_find("focus-stacking")` is `None` with no group selected and present after selecting one
+- [x] Test `regroup_confirmation_dialog_gates_replace`: after a manual edit, clicking "Group Automatically" opens the confirmation; cancel keeps the groups; confirm replaces them
+- [x] Test `grouping_progress_is_shown`: while grouping runs element `grouping-progress` exists and another control still responds to a click
+- [x] Test `up_button_navigates_to_parent`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 4 new tests pass
 
 **Tests**: integration
 **Gate**: full
