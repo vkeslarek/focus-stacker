@@ -7,6 +7,7 @@
 //! never the raw affine.
 
 use super::model::{Model, Point, Transform, fit};
+use super::sparse::refine_sparse;
 use crate::filter::resize_area;
 use crate::image::Plane;
 use crate::stack::settings::AlignParams;
@@ -18,6 +19,8 @@ use opencv::video;
 /// Below this correlation the images are taken as unrelated.
 const MIN_CORRELATION: f64 = 0.3;
 const GRID: usize = 5;
+/// Pyramid levels whose long side is at most this keep OpenCV ECC: it is cheap there.
+const SPARSE_MIN_SIDE: u32 = 1000;
 
 pub struct Refined {
     pub transform: Transform,
@@ -82,15 +85,24 @@ pub fn refine_with_correlation(
         } else {
             params.projection_rounds
         };
-        let (t, cc) = ecc_level(
-            pa,
-            pb,
-            &start,
-            model,
-            iterations,
-            rounds,
-            params.convergence_px,
-        )?;
+        let sparse = params
+            .sparse_from_level
+            .is_some_and(|from| level <= from && pa.width.max(pa.height) > SPARSE_MIN_SIDE);
+        let (t, cc) = if sparse {
+            // The start is a member of the model: the projection ran above and
+            // `ecc_level` of the coarser level returns members only.
+            refine_sparse(pa, pb, &start, model, params, iterations as u32)?
+        } else {
+            ecc_level(
+                pa,
+                pb,
+                &start,
+                model,
+                iterations,
+                rounds,
+                params.convergence_px,
+            )?
+        };
         current = t.scaled(1.0 / factor, 1.0 / factor);
         correlation = cc;
     }
@@ -106,13 +118,13 @@ pub fn refine_with_correlation(
 }
 
 /// OpenCV pixel coordinates have their centres at integers.
-fn to_cv(t: &Transform) -> Transform {
+pub(super) fn to_cv(t: &Transform) -> Transform {
     Transform::translation(-0.5, -0.5)
         .compose(t)
         .compose(&Transform::translation(0.5, 0.5))
 }
 
-fn from_cv(t: &Transform) -> Transform {
+pub(super) fn from_cv(t: &Transform) -> Transform {
     Transform::translation(0.5, 0.5)
         .compose(t)
         .compose(&Transform::translation(-0.5, -0.5))
@@ -225,7 +237,7 @@ fn project(model: Model, t: &Transform, a: &Plane) -> Result<Transform> {
     }
 }
 
-fn corner_shift(x: &Transform, y: &Transform, a: &Plane) -> f64 {
+pub(super) fn corner_shift(x: &Transform, y: &Transform, a: &Plane) -> f64 {
     let (w, h) = (a.width as f64, a.height as f64);
     [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]
         .iter()

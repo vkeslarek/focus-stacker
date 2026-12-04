@@ -147,6 +147,15 @@ pub fn align_matched(
             (start, true)
         }
     };
+    // SPEC_DEVIATION: ECC alone (too few feature matches) keeps dense OpenCV ECC at every level.
+    // Reason: without reliable matches the start can be several pixels off and the frames can
+    // differ strongly in blur; edge samples of the sharper frame then bias the sparse optimum,
+    // while whole-frame ECC does not. This path is the exception, not the real stacks' path.
+    let dense = AlignParams {
+        sparse_from_level: None,
+        ..*params
+    };
+    let params = if ecc_only { &dense } else { params };
     let (transform, ecc_converged, ecc_correlation) =
         match refine_with_correlation(a, b, &init, model, params, min_level) {
             Ok(r) => (r.transform, true, r.correlation),

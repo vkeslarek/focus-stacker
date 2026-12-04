@@ -110,6 +110,16 @@ pub struct AlignParams {
     /// Pyramid level (0 = full resolution) down to which skip links (k, k + 2)
     /// refine; neighbour links always refine at full resolution.
     pub skip_link_min_level: u32,
+    /// Sparse direct refinement replaces OpenCV ECC at the pyramid levels up to
+    /// this index (0 = full resolution) whose long side exceeds 1000 px; coarser
+    /// levels keep OpenCV ECC. `None` keeps OpenCV ECC everywhere.
+    pub sparse_from_level: Option<u32>,
+    /// The sparse samples are chosen per cell of a `sparse_grid` x `sparse_grid`
+    /// grid over the reference plane, so they cover the whole frame.
+    pub sparse_grid: u32,
+    /// Share of the pixels of each grid cell kept as samples, the ones with the
+    /// largest gradient.
+    pub sparse_fraction: f64,
 }
 
 impl AlignParams {
@@ -120,6 +130,9 @@ impl AlignParams {
     pub const LEVELS_RANGE: RangeInclusive<u32> = 1..=6;
     pub const PARALLEL_RANGE: RangeInclusive<u32> = 1..=8;
     pub const SKIP_LEVEL_RANGE: RangeInclusive<u32> = 0..=3;
+    pub const SPARSE_LEVEL_RANGE: RangeInclusive<u32> = 0..=5;
+    pub const SPARSE_GRID_RANGE: RangeInclusive<u32> = 2..=64;
+    pub const SPARSE_FRACTION_RANGE: RangeInclusive<f64> = 0.005..=0.5;
 
     /// Checks every value against its range; the message names the field.
     pub fn validate(&self) -> Result<()> {
@@ -168,6 +181,15 @@ impl AlignParams {
             "skip_link_min_level",
             self.skip_link_min_level,
             &Self::SKIP_LEVEL_RANGE,
+        )?;
+        if let Some(level) = self.sparse_from_level {
+            check("sparse_from_level", level, &Self::SPARSE_LEVEL_RANGE)?;
+        }
+        check("sparse_grid", self.sparse_grid, &Self::SPARSE_GRID_RANGE)?;
+        check(
+            "sparse_fraction",
+            self.sparse_fraction,
+            &Self::SPARSE_FRACTION_RANGE,
         )
     }
 }
@@ -182,9 +204,14 @@ impl Default for AlignParams {
             convergence_px: 0.05,
             coarsest_side: 400,
             max_levels: 4,
-            parallel_links: 1,
+            // Planes are views of the frame cache and samples are small: four
+            // links at a time stay far below the 5 GB bound.
+            parallel_links: 4,
             skip_links: SkipLinks::OnFailure,
             skip_link_min_level: 0,
+            sparse_from_level: Some(2),
+            sparse_grid: 16,
+            sparse_fraction: 0.05,
         }
     }
 }
@@ -337,8 +364,13 @@ mod tests {
                 );
             }
         }
-        assert_eq!(count, 10);
+        assert_eq!(count, 13);
         let ok = AlignParams::default();
+        assert_eq!(
+            (ok.sparse_from_level, ok.sparse_grid, ok.sparse_fraction),
+            (Some(2), 16, 0.05)
+        );
+        assert_eq!(ok.parallel_links, 4);
         assert!(ok.validate().is_ok());
         let cases: Vec<(&str, AlignParams)> = vec![
             (
@@ -401,6 +433,34 @@ mod tests {
                 "skip_link_min_level",
                 AlignParams {
                     skip_link_min_level: 4,
+                    ..ok
+                },
+            ),
+            (
+                "sparse_from_level",
+                AlignParams {
+                    sparse_from_level: Some(6),
+                    ..ok
+                },
+            ),
+            (
+                "sparse_grid",
+                AlignParams {
+                    sparse_grid: 1,
+                    ..ok
+                },
+            ),
+            (
+                "sparse_fraction",
+                AlignParams {
+                    sparse_fraction: 0.0,
+                    ..ok
+                },
+            ),
+            (
+                "sparse_fraction",
+                AlignParams {
+                    sparse_fraction: f64::NAN,
                     ..ok
                 },
             ),

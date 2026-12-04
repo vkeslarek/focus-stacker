@@ -1904,12 +1904,12 @@ T76 → T79
 
 **Done when**:
 
-- [ ] Test `sparse_refinement_matches_dense_ecc_on_synthetic`: on synthetic pairs for each model the corner difference to the dense OpenCV result is ≤ 0.05 px
-- [ ] Test `sparse_samples_cover_every_grid_cell`: every cell with texture contributes samples
-- [ ] Every existing alignment test passes unchanged (including the 0.5 px criterion and `parallel_links_match_serial_links`)
-- [ ] `align_params_live_in_stack_settings_with_documented_defaults` covers the new fields
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `sparse_refinement_matches_dense_ecc_on_synthetic`: on synthetic pairs for each model the corner difference to the dense OpenCV result is ≤ 0.05 px
+- [x] Test `sparse_samples_cover_every_grid_cell`: every cell with texture contributes samples
+- [x] Every existing alignment test passes unchanged (including the 0.5 px criterion and `parallel_links_match_serial_links`)
+- [x] `align_params_live_in_stack_settings_with_documented_defaults` covers the new fields
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: full

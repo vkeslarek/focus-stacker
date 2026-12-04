@@ -8,6 +8,7 @@ pub mod model;
 pub mod pair;
 pub mod refine;
 pub mod resample;
+pub mod sparse;
 
 use crate::filter::resize_area;
 use crate::image::{Plane, Rect, Size};
@@ -289,6 +290,8 @@ pub fn align_stack_with(
         for (k, slot) in planes.iter_mut().enumerate().take(last).skip(first) {
             *slot = None;
             sink.send(Progress::new(k + 1, n));
+            // A sink that cancels stops the batch at once, not after its last frame.
+            cancel.check()?;
         }
         first = last;
     }
