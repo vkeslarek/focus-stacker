@@ -38,6 +38,7 @@ pub(in crate::api) fn leave_during_batch(session: &Session) -> Confirmation {
                 GroupRunState::Failed { .. } | GroupRunState::Cancelled => continue,
                 GroupRunState::Queued => "queued",
                 GroupRunState::Aligning => "aligning",
+                GroupRunState::Checking => "checking frames",
                 GroupRunState::Fusing => "fusing",
             };
             cancelled.push((name, phase.to_owned()));

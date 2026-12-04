@@ -20,7 +20,9 @@ use crate::io::tiff::write_tiff16;
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::library::GroupId;
 use crate::outlier::classify::{FrameClass, LinkMetrics};
-use crate::outlier::{FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue, classify_aligned};
+use crate::outlier::{
+    FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue, classify_aligned_reporting,
+};
 use crate::{Error, Result};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -43,6 +45,8 @@ pub enum GroupEvent {
     Preparing(Progress),
     /// Alignment has handled `done` of `total` frames.
     Aligning(Progress),
+    /// The classification has measured `done` of `total` neighbour pairs.
+    Checking(Progress),
     /// Every frame is classified; excluded frames are left out of the blend.
     Classified(GroupAnalysis),
     /// The region every frame covers; the output has its size.
@@ -217,7 +221,8 @@ fn prepare(
     {
         return Err(unreached_error(k, job.frames[kept[k]].name(), &aligned.why));
     }
-    let mut verdicts = classify_aligned(&cache, &aligned, cancel)?;
+    let checking = |p: Progress| sink.send(GroupEvent::Checking(p));
+    let mut verdicts = classify_aligned_reporting(&cache, &aligned, &checking, cancel)?;
     // A frame no link reaches is excluded whatever the chain says.
     for &k in &aligned.unreached {
         let f = &mut verdicts.frames[k];

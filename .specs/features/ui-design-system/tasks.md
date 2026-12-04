@@ -380,10 +380,10 @@ T67
 
 **Done when**:
 
-- [ ] Tests `batch_reports_checking_state_with_pair_count` pass
-- [ ] Every focus-stacker batch and session test still passes unchanged except where a state list now includes `Checking`
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `batch_reports_checking_state_with_pair_count` pass
+- [x] Every focus-stacker batch and session test still passes unchanged except where a state list now includes `Checking`
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit, integration
 **Gate**: full

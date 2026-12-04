@@ -3,7 +3,7 @@
 use super::pipeline::{GroupEvent, GroupJob, GroupRecord, fusion_method, process_group_full};
 use super::settings::StackSettings;
 use crate::Error;
-use crate::jobs::{CancelToken, EventSink};
+use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::library::GroupId;
 use crate::outlier::GroupAnalysis;
 use std::collections::HashMap;
@@ -17,9 +17,15 @@ pub type Records = Arc<Mutex<HashMap<GroupId, GroupRecord>>>;
 pub enum GroupRunState {
     Queued,
     Aligning,
+    /// The frames are classified; `GroupRun::checked` counts the pairs.
+    Checking,
     Fusing,
-    Done { output: PathBuf },
-    Failed { reason: String },
+    Done {
+        output: PathBuf,
+    },
+    Failed {
+        reason: String,
+    },
     Cancelled,
 }
 
@@ -28,7 +34,10 @@ impl GroupRunState {
     pub fn is_final(&self) -> bool {
         !matches!(
             self,
-            GroupRunState::Queued | GroupRunState::Aligning | GroupRunState::Fusing
+            GroupRunState::Queued
+                | GroupRunState::Aligning
+                | GroupRunState::Checking
+                | GroupRunState::Fusing
         )
     }
 }
@@ -38,8 +47,11 @@ pub struct GroupRun {
     pub group: GroupId,
     pub state: GroupRunState,
     /// 0.0 to 1.0 within the group: decoding the frames into the cache is the
-    /// first fifth, alignment the next three tenths, fusion the second half.
+    /// first fifth, alignment the next fifth, the frame check a tenth, fusion
+    /// the second half.
     pub progress: f32,
+    /// Neighbour pairs measured so far while the group is checked.
+    pub checked: Option<Progress>,
     /// Class and deciding metrics of every frame, once the group is classified.
     pub analysis: Option<GroupAnalysis>,
     /// Frames left out of the group because they could not be decoded.
@@ -59,6 +71,11 @@ pub enum BatchEvent {
     Note {
         group: GroupId,
         note: String,
+    },
+    /// The pairs the frame check has measured.
+    Checked {
+        group: GroupId,
+        progress: Progress,
     },
     /// The group's frames are classified; the excluded ones are left out.
     Classified {
@@ -82,6 +99,7 @@ impl BatchState {
                     group,
                     state: GroupRunState::Queued,
                     progress: 0.0,
+                    checked: None,
                     analysis: None,
                     notes: Vec::new(),
                 })
@@ -94,6 +112,7 @@ impl BatchState {
             BatchEvent::State { group, .. }
             | BatchEvent::Progress { group, .. }
             | BatchEvent::Note { group, .. }
+            | BatchEvent::Checked { group, .. }
             | BatchEvent::Classified { group, .. } => *group,
         };
         let Some(run) = self.groups.iter_mut().find(|g| g.group == group) else {
@@ -107,6 +126,7 @@ impl BatchState {
                 run.state = state;
             }
             BatchEvent::Progress { progress, .. } => run.progress = progress.clamp(0.0, 1.0),
+            BatchEvent::Checked { progress, .. } => run.checked = Some(progress),
             BatchEvent::Note { note, .. } => run.notes.push(note),
             BatchEvent::Classified { analysis, .. } => run.analysis = Some(analysis),
         }
@@ -148,12 +168,16 @@ pub fn run_batch_recording(
         }
         state(group, GroupRunState::Aligning);
         // Progress never falls back.
-        let last = Mutex::new((0.0f32, false));
+        let last = Mutex::new((0.0f32, GroupRunState::Aligning));
         let on_event = |e: GroupEvent| {
-            let (fraction, fusing) = match e {
-                GroupEvent::Preparing(p) => (0.2 * p.fraction(), false),
-                GroupEvent::Aligning(p) => (0.2 + 0.3 * p.fraction(), false),
-                GroupEvent::Fusing(p) => (0.5 + 0.5 * p.fraction(), true),
+            let (fraction, phase) = match e {
+                GroupEvent::Preparing(p) => (0.2 * p.fraction(), GroupRunState::Aligning),
+                GroupEvent::Aligning(p) => (0.2 + 0.2 * p.fraction(), GroupRunState::Aligning),
+                GroupEvent::Checking(p) => {
+                    sink.send(BatchEvent::Checked { group, progress: p });
+                    (0.4 + 0.1 * p.fraction(), GroupRunState::Checking)
+                }
+                GroupEvent::Fusing(p) => (0.5 + 0.5 * p.fraction(), GroupRunState::Fusing),
                 GroupEvent::Classified(analysis) => {
                     sink.send(BatchEvent::Classified { group, analysis });
                     return;
@@ -168,9 +192,9 @@ pub fn run_batch_recording(
                 GroupEvent::Cropped(_) => return,
             };
             let Ok(mut last) = last.lock() else { return };
-            if fusing && !last.1 {
-                last.1 = true;
-                state(group, GroupRunState::Fusing);
+            if phase != last.1 {
+                last.1 = phase.clone();
+                state(group, phase);
             }
             if fraction > last.0 {
                 last.0 = fraction;

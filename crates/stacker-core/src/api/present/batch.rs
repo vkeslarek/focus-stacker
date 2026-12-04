@@ -18,6 +18,7 @@ pub(super) fn run_chip(state: &GroupRunState) -> Option<ChipView> {
     match state {
         GroupRunState::Queued => chip(text::CHIP_QUEUED, Tone::Muted),
         GroupRunState::Aligning => chip(text::CHIP_ALIGNING, Tone::Accent),
+        GroupRunState::Checking => chip(text::CHIP_CHECKING, Tone::Accent),
         GroupRunState::Fusing => chip(text::CHIP_FUSING, Tone::Accent),
         GroupRunState::Done { .. } => chip(text::CHIP_STACKED, Tone::Success),
         GroupRunState::Failed { .. } | GroupRunState::Cancelled => None,
@@ -29,6 +30,7 @@ fn phase_label(state: &GroupRunState) -> &'static str {
     match state {
         GroupRunState::Queued => text::CHIP_QUEUED,
         GroupRunState::Aligning => text::CHIP_ALIGNING,
+        GroupRunState::Checking => text::CHIP_CHECKING,
         GroupRunState::Fusing => text::CHIP_FUSING,
         GroupRunState::Done { .. } => text::CHIP_STACKED,
         GroupRunState::Failed { .. } => text::CHIP_FAILED,
@@ -84,7 +86,11 @@ pub(in crate::api) fn batch_bar(session: &Session, shell: &Shell) -> Option<Batc
             .find(|g| !matches!(g.state, GroupRunState::Queued) && !g.state.is_final())
             .or_else(|| batch.groups.iter().find(|g| !g.state.is_final()));
         current.map_or_else(String::new, |g| {
-            text::batch_detail(&name(g.group), phase_label(&g.state), None)
+            let count = match g.state {
+                GroupRunState::Checking => g.checked.map(|p| (p.done, p.total)),
+                _ => None,
+            };
+            text::batch_detail(&name(g.group), phase_label(&g.state), count)
         })
     } else {
         let cancelled = batch

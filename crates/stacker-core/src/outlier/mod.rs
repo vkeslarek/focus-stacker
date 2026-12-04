@@ -6,7 +6,7 @@ use crate::align::pair::PairResult;
 use crate::align::{ANALYSIS_LONG_SIDE, GroupAlignment, align_link};
 use crate::image::Plane;
 use crate::io::cache::FrameCache;
-use crate::jobs::CancelToken;
+use crate::jobs::{CancelToken, Progress};
 use crate::stack::settings::AlignParams;
 use crate::{Error, Result};
 use classify::{FrameClass, LinkMetrics, MAX_SPAN, classify};
@@ -321,7 +321,21 @@ pub fn classify_aligned(
     aligned: &GroupAlignment,
     cancel: &CancelToken,
 ) -> Result<GroupAnalysis> {
+    classify_aligned_reporting(cache, aligned, &|_| {}, cancel)
+}
+
+/// [`classify_aligned`] that reports how many of the `n - 1` neighbour pairs
+/// are measured: once with 0 before the first, then after each (AD-009).
+pub fn classify_aligned_reporting(
+    cache: &FrameCache,
+    aligned: &GroupAlignment,
+    progress: &dyn Fn(Progress),
+    cancel: &CancelToken,
+) -> Result<GroupAnalysis> {
     let n = cache.len();
+    let pairs = n.saturating_sub(1);
+    progress(Progress::new(0, pairs));
+    let mut measured = 0;
     let mut st = AlignedAnalysis {
         cache,
         aligned,
@@ -337,6 +351,11 @@ pub fn classify_aligned(
         }
         for i in k..last {
             st.neighbour(i)?;
+            // The window revisits earlier pairs; the count never falls back.
+            if i + 1 > measured {
+                measured = i + 1;
+                progress(Progress::new(measured, pairs));
+            }
         }
         for j in k + 2..=last {
             if (k..j).any(|i| st.blocked(i, i + 1)) {

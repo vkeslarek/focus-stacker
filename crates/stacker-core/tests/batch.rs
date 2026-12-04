@@ -80,6 +80,7 @@ fn kind(s: &GroupRunState) -> &'static str {
     match s {
         GroupRunState::Queued => "queued",
         GroupRunState::Aligning => "aligning",
+        GroupRunState::Checking => "checking",
         GroupRunState::Fusing => "fusing",
         GroupRunState::Done { .. } => "done",
         GroupRunState::Failed { .. } => "failed",
@@ -112,7 +113,7 @@ fn batch_reports_state_and_progress_per_group() {
     for i in 0..2 {
         assert_eq!(
             seen[i],
-            vec!["queued", "aligning", "fusing", "done"],
+            vec!["queued", "aligning", "checking", "fusing", "done"],
             "group {i}"
         );
         assert!(progress[i].iter().all(|p| (0.0..=1.0).contains(p)));
@@ -140,6 +141,78 @@ fn batch_reports_state_and_progress_per_group() {
             .iter()
             .all(|e| !matches!(e, BatchEvent::State { group, .. } | BatchEvent::Progress { group, .. } if *group == ids[1])),
         "group 2 is untouched while group 1 runs"
+    );
+    assert!(state.finished());
+}
+
+/// Stack AC 10 as amended (AD-009): a "checking frames" state between
+/// aligning and fusing, with its own count of neighbour pairs.
+#[test]
+fn batch_reports_checking_state_with_pair_count() {
+    let dir = temp_dir("batch_checking");
+    let jobs = vec![job(1, &dir, "a_", &stack(3))];
+    let rec = Recorder::new(|_| {});
+    run(jobs, &rec, CancelToken::new());
+    let events = rec.events.lock().unwrap().clone();
+
+    // Four frames make three neighbour pairs: 0/3 first, then 1/3, 2/3, 3/3.
+    let counts: Vec<(usize, usize)> = events
+        .iter()
+        .filter_map(|e| match e {
+            BatchEvent::Checked { progress, .. } => Some((progress.done, progress.total)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(counts, [(0, 3), (1, 3), (2, 3), (3, 3)]);
+
+    // The state is Checking after the first count and before fusing starts.
+    let at = |f: &dyn Fn(&BatchEvent) -> bool| events.iter().position(f).unwrap();
+    let aligning = at(&|e| {
+        matches!(
+            e,
+            BatchEvent::State {
+                state: GroupRunState::Aligning,
+                ..
+            }
+        )
+    });
+    let checking = at(&|e| {
+        matches!(
+            e,
+            BatchEvent::State {
+                state: GroupRunState::Checking,
+                ..
+            }
+        )
+    });
+    let fusing = at(&|e| {
+        matches!(
+            e,
+            BatchEvent::State {
+                state: GroupRunState::Fusing,
+                ..
+            }
+        )
+    });
+    let last_count = events
+        .iter()
+        .rposition(|e| matches!(e, BatchEvent::Checked { .. }))
+        .unwrap();
+    assert!(aligning < checking && checking < fusing);
+    assert!(last_count < fusing, "the pairs are counted before fusing");
+
+    // Replayed, the run keeps the count and is not final while checking.
+    let mut state = BatchState::new(&[GroupId(1)]);
+    for e in &events[..=checking] {
+        state.apply(e.clone());
+    }
+    assert!(!state.groups[0].state.is_final());
+    for e in &events[checking + 1..] {
+        state.apply(e.clone());
+    }
+    assert_eq!(
+        state.groups[0].checked.map(|p| (p.done, p.total)),
+        Some((3, 3))
     );
     assert!(state.finished());
 }

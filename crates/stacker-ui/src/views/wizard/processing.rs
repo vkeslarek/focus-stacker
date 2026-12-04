@@ -27,6 +27,7 @@ pub fn run_state_text(state: &GroupRunState) -> String {
     match state {
         GroupRunState::Queued => "queued".to_owned(),
         GroupRunState::Aligning => "aligning".to_owned(),
+        GroupRunState::Checking => "checking frames".to_owned(),
         GroupRunState::Fusing => "fusing".to_owned(),
         GroupRunState::Done { output } => format!("done: {}", output.display()),
         GroupRunState::Failed { reason } => format!("failed: {reason}"),
