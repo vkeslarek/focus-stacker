@@ -83,7 +83,7 @@ pub fn srgb_primaries_bt709_curve() -> Vec<u8> {
             table.extend_from_slice(&(offset as u32).to_be_bytes());
             table.extend_from_slice(&(data.len() as u32).to_be_bytes());
             body.extend_from_slice(data);
-            while body.len() % 4 != 0 {
+            while !body.len().is_multiple_of(4) {
                 body.push(0);
             }
             (offset, data.len())
