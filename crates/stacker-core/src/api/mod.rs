@@ -421,6 +421,11 @@ impl Stacker {
         present::batch::batch_bar(&self.session, &self.shell)
     }
 
+    /// The stacking wizard; `None` while it is closed.
+    pub fn wizard(&self) -> Option<WizardView> {
+        present::wizard::wizard(&self.session, &self.shell)
+    }
+
     /// The Preferences modal (empty for now, AD-016).
     pub fn preferences(&self) -> PreferencesView {
         present::dialogs::preferences()
@@ -449,3 +454,5 @@ impl Stacker {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wizard_tests;

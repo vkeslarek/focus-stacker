@@ -447,9 +447,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `api_frames_step_cards_and_copy`, `api_frames_footer_count_and_next_enabled`, `api_group_below_two_frames_blocks_next`, `api_method_step_copy_and_options`, `api_pyramid_params_replace_depth_params`, `api_modified_param_dot_and_reset_enabled`, `api_reset_restores_defaults`, `api_wizard_copy_matches_spec` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 8 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `api_frames_step_cards_and_copy`, `api_frames_footer_count_and_next_enabled`, `api_group_below_two_frames_blocks_next`, `api_method_step_copy_and_options`, `api_pyramid_params_replace_depth_params`, `api_modified_param_dot_and_reset_enabled`, `api_reset_restores_defaults`, `api_wizard_copy_matches_spec` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 8 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: quick

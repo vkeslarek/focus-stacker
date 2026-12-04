@@ -6,3 +6,4 @@ pub(super) mod browser;
 pub(super) mod dialogs;
 pub(super) mod sections;
 pub(crate) mod text;
+pub(super) mod wizard;
