@@ -200,9 +200,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `view_data_is_owned_clone_partial_eq` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `view_data_is_owned_clone_partial_eq` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: quick

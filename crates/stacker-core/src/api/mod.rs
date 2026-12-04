@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use crate::library::{GroupId, ItemId, SelectMode};
-pub use view::{Confirmation, FramesOp, FusionChoice, ParamKey, ThemeChoice, TransformChoice};
+pub use view::*;
 
 /// Called from worker threads when `Stacker::pump` has work.
 pub type Waker = Arc<dyn Fn() + Send + Sync>;

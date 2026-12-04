@@ -161,3 +161,89 @@ fn api_unknown_group_changes_nothing() {
         None
     );
 }
+
+fn owned_clone_debug_eq<T: 'static + Clone + std::fmt::Debug + PartialEq>(value: T) {
+    let copy = value.clone();
+    assert_eq!(value, copy);
+    assert!(!format!("{value:?}").is_empty());
+}
+
+#[test]
+fn view_data_is_owned_clone_partial_eq() {
+    let action = ActionView {
+        label: "Delete group".into(),
+        enabled: false,
+        tooltip: Some("Locked while this group is in the stacking batch".into()),
+    };
+    let section = SectionView {
+        key: SectionKey::Group(GroupId(1)),
+        title: "Group 1".into(),
+        count_text: "3 frames".into(),
+        range_text: Some("a.cr3 – c.cr3".into()),
+        check: Some(CheckView {
+            checked: true,
+            enabled: false,
+            label: "Select Group 1".into(),
+        }),
+        chip: Some(ChipView {
+            label: "Stacked".into(),
+            tone: Tone::Success,
+        }),
+        lock_note: None,
+        reveal: Some(action.clone()),
+        delete: Some(action.clone()),
+        loading: None,
+        accepts_drop: true,
+        tiles: vec![TileView {
+            item: ItemId(0),
+            name: "a.cr3".into(),
+            state: TileState::Error {
+                badge: "!".into(),
+                title: "Couldn't decode a.cr3".into(),
+                message: "bad header".into(),
+            },
+            selected: false,
+            interactive: false,
+            accessible_label: "a.cr3".into(),
+        }],
+    };
+    let edited = SectionView {
+        title: "Group 2".into(),
+        ..section.clone()
+    };
+    assert_ne!(section, edited, "equality compares the fields");
+    owned_clone_debug_eq(section);
+    owned_clone_debug_eq(action);
+    owned_clone_debug_eq(Thumbnail {
+        width: 1,
+        height: 1,
+        rgba: Arc::from(vec![0u8; 4]),
+    });
+    owned_clone_debug_eq(WizardBody::Frames(FramesView {
+        intro: "x".into(),
+        groups: Vec::new(),
+    }));
+    owned_clone_debug_eq(RunDetail::Failure { reason: "x".into() });
+    owned_clone_debug_eq(ParamView::Segmented {
+        key: ParamKey::ActivityWindow,
+        label: "Window".into(),
+        options: vec![SegmentView {
+            label: "3".into(),
+            value: 3.0,
+            selected: true,
+        }],
+        help: String::new(),
+        modified: false,
+    });
+    owned_clone_debug_eq(ChoiceGroupView {
+        title: "t".into(),
+        description: "d".into(),
+        options: vec![ChoiceView {
+            key: FusionChoice::Pyramid,
+            label: "l".into(),
+            description: "d".into(),
+            default_label: None,
+            selected: true,
+        }],
+    });
+}
