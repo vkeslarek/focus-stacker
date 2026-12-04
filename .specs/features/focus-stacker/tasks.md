@@ -2065,7 +2065,7 @@ Proof: run core | test raster_is_converted_to_bt709_curve_16bit ... ok
 The feature's live state, written as it happens - a compaction gives no warning.
 
 **Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user).
-**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from HEAD 965f5bb - running
+**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from ad4ddb3 - running
 **Walked:** none
 
 **Before Execute (open, for the user):**
