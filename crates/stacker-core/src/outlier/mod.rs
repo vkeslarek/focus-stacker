@@ -69,6 +69,47 @@ impl Metric {
     }
 }
 
+impl Metric {
+    /// The two-word name a frame row shows next to the value (AD-014).
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Metric::Inliers => "matches",
+            Metric::InlierRatio => "match ratio",
+            Metric::InlierRmse => "residual",
+            Metric::InlierCoverage => "overlap",
+            Metric::Scale => "scale",
+            Metric::Rotation => "rotation",
+            Metric::Translation => "shift",
+            Metric::PerspectiveGain => "perspective",
+            Metric::Zncc => "scene match",
+            Metric::GradientOrientation => "edge match",
+            Metric::TileMedianResidual => "local motion",
+            Metric::TileOutlierFraction => "moved area",
+            Metric::TileCoherentCluster => "moved region",
+            Metric::AlignmentFailed => "alignment",
+        }
+    }
+
+    /// What the metric going wrong means, in plain words.
+    fn plain_reason(self) -> &'static str {
+        match self {
+            Metric::AlignmentFailed => "Could not be aligned",
+            Metric::Inliers | Metric::InlierRatio | Metric::InlierCoverage => {
+                "Too few shared details to align"
+            }
+            Metric::InlierRmse => "Does not line up with its neighbours",
+            Metric::Scale => "Zoom changed between shots",
+            Metric::Rotation => "Camera rotated between shots",
+            Metric::Translation => "Camera moved between shots",
+            Metric::PerspectiveGain => "Perspective changed between shots",
+            Metric::Zncc | Metric::GradientOrientation => "Does not match the scene",
+            Metric::TileMedianResidual
+            | Metric::TileOutlierFraction
+            | Metric::TileCoherentCluster => "Subject moved in part of the frame",
+        }
+    }
+}
+
 /// One measured value and the level its threshold gives it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MetricValue {
@@ -133,6 +174,24 @@ pub struct FrameAnalysis {
     pub deciding: Vec<MetricValue>,
     /// The decoder's message when the frame could not be decoded.
     pub decode_error: Option<String>,
+}
+
+impl FrameAnalysis {
+    /// Why the frame was flagged, from its worst deciding metric (the first
+    /// of equal levels); empty for a frame nothing decided on. AD-014: no
+    /// exposure or new-detail wording, only what the core measures.
+    pub fn plain_reason(&self) -> String {
+        if self.decode_error.is_some() {
+            return "Could not be decoded".to_owned();
+        }
+        let mut worst: Option<&MetricValue> = None;
+        for m in &self.deciding {
+            if worst.is_none_or(|w| m.level > w.level) {
+                worst = Some(m);
+            }
+        }
+        worst.map_or_else(String::new, |m| m.metric.plain_reason().to_owned())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -378,4 +437,94 @@ pub fn classify_aligned_reporting(
         })
         .collect();
     Ok(GroupAnalysis { frames, links })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn value(metric: Metric, level: Level) -> MetricValue {
+        MetricValue {
+            metric,
+            value: 0.5,
+            level,
+        }
+    }
+
+    fn frame(class: FrameClass, deciding: Vec<MetricValue>) -> FrameAnalysis {
+        FrameAnalysis {
+            class,
+            deciding,
+            decode_error: None,
+        }
+    }
+
+    /// Wizard AC 16 and AD-014: short labels for the core's metrics, and a
+    /// plain reason from the deciding ones.
+    #[test]
+    fn metric_short_labels_and_plain_reasons() {
+        assert_eq!(Metric::Zncc.short_label(), "scene match");
+        assert_eq!(Metric::TileMedianResidual.short_label(), "local motion");
+        assert_eq!(Metric::InlierRmse.short_label(), "residual");
+        assert_eq!(Metric::InlierCoverage.short_label(), "overlap");
+
+        let failed = frame(
+            FrameClass::Excluded,
+            vec![value(Metric::AlignmentFailed, Level::Exclude)],
+        );
+        assert_eq!(failed.plain_reason(), "Could not be aligned");
+
+        let scene = frame(
+            FrameClass::Excluded,
+            vec![value(Metric::Zncc, Level::Exclude)],
+        );
+        assert_eq!(scene.plain_reason(), "Does not match the scene");
+
+        let moved = frame(
+            FrameClass::Suspect,
+            vec![value(Metric::TileCoherentCluster, Level::Suspect)],
+        );
+        assert_eq!(moved.plain_reason(), "Subject moved in part of the frame");
+
+        // The worst level decides, not the first listed.
+        let mixed = frame(
+            FrameClass::Excluded,
+            vec![
+                value(Metric::TileOutlierFraction, Level::Suspect),
+                value(Metric::Zncc, Level::Exclude),
+            ],
+        );
+        assert_eq!(mixed.plain_reason(), "Does not match the scene");
+
+        let undecoded = FrameAnalysis {
+            class: FrameClass::Excluded,
+            deciding: Vec::new(),
+            decode_error: Some("bad header".to_owned()),
+        };
+        assert_eq!(undecoded.plain_reason(), "Could not be decoded");
+        assert_eq!(frame(FrameClass::Included, vec![]).plain_reason(), "");
+
+        // AD-014: every metric has a label and a reason, none about exposure
+        // or new detail.
+        for m in [
+            Metric::Inliers,
+            Metric::InlierRatio,
+            Metric::InlierRmse,
+            Metric::InlierCoverage,
+            Metric::Scale,
+            Metric::Rotation,
+            Metric::Translation,
+            Metric::PerspectiveGain,
+            Metric::Zncc,
+            Metric::GradientOrientation,
+            Metric::TileMedianResidual,
+            Metric::TileOutlierFraction,
+            Metric::TileCoherentCluster,
+            Metric::AlignmentFailed,
+        ] {
+            let reason = m.plain_reason().to_lowercase();
+            assert!(!m.short_label().is_empty() && !reason.is_empty());
+            assert!(!reason.contains("exposure") && !reason.contains("detail "));
+        }
+    }
 }
