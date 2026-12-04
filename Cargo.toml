@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["crates/stacker-core"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[profile.dev.package.stacker-core]
+opt-level = 3
+
+[profile.test.package.stacker-core]
+opt-level = 3
