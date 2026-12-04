@@ -2,7 +2,7 @@
 
 use gpui_kit::{Hsla, Rgba};
 
-use super::Mode;
+use super::{Mode, Tone};
 
 /// A colour from a `0xRRGGBB` value.
 fn hex(value: u32) -> Hsla {
@@ -154,6 +154,18 @@ impl Palette {
             tooltip_text: hex(0xF2F3F5),
             skeleton: hex(0xE1E4E8),
             track_off: hex(0xC8CCD2),
+        }
+    }
+
+    /// The text colour of a tone.
+    pub fn tone(&self, tone: Tone) -> Hsla {
+        match tone {
+            Tone::Neutral => self.text,
+            Tone::Muted => self.text_secondary,
+            Tone::Accent => self.accent,
+            Tone::Success => self.success,
+            Tone::Warning => self.warning,
+            Tone::Danger => self.danger,
         }
     }
 

@@ -4,8 +4,10 @@
 //! `gpui-kit` only and knows nothing about any application's domain.
 #![deny(missing_docs)]
 
+pub mod components;
 pub mod icon;
 pub mod theme;
 
+pub use components::{Text, TextStyle};
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};
