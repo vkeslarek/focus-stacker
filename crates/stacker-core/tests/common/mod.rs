@@ -154,3 +154,37 @@ pub fn stacked_outputs(dir: &Path) -> Vec<String> {
     names.sort();
     names
 }
+
+/// The ground truth as the pipeline sees a frame file: written as a TIFF and
+/// decoded to the working encoding (A5), which is what the output is in.
+pub fn truth_as_decoded(truth: &Rgb16, dir: &Path) -> Rgb16 {
+    // A fresh name per call: libvips caches loads by file name.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let path = dir.join(format!("truth_probe_{n}.tif"));
+    files::write_tiff(&path, truth, true, None).unwrap();
+    let decoded = stacker_core::io::raster::decode_raster(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    decoded
+}
+
+/// The best PSNR of `out` against any placement inside `truth`, since the
+/// crop's offset is the alignment's business.
+pub fn best_psnr_in(truth: &Rgb16, out: &Rgb16) -> f64 {
+    let (tw, th) = (truth.width as usize, truth.height as usize);
+    let (ow, oh) = (out.width as usize, out.height as usize);
+    assert!(ow <= tw && oh <= th && tw - ow <= 8 && th - oh <= 8);
+    let mut best = 0.0f64;
+    for oy in 0..=th - oh {
+        for ox in 0..=tw - ow {
+            let mut data = Vec::with_capacity(ow * oh * 3);
+            for y in 0..oh {
+                let from = ((oy + y) * tw + ox) * 3;
+                data.extend_from_slice(&truth.data[from..from + ow * 3]);
+            }
+            let cut = Rgb16::new(ow as u32, oh as u32, data).unwrap();
+            best = best.max(stacker_core::testkit::synth::psnr(out, &cut));
+        }
+    }
+    best
+}

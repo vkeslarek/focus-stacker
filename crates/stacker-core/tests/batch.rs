@@ -1,0 +1,215 @@
+//! The batch state machine and runner on synthetic TIFF groups (STK-01, STK-04).
+
+mod common;
+
+use common::{
+    best_psnr_in, file_sources, stacked_outputs, temp_dir, truth_as_decoded, write_group_files,
+};
+use stacker_core::image::Size;
+use stacker_core::io::raster::decode_raster;
+use stacker_core::jobs::{CancelToken, EventSink};
+use stacker_core::library::GroupId;
+use stacker_core::stack::batch::{BatchEvent, BatchState, GroupRunState, run_batch};
+use stacker_core::stack::pipeline::GroupJob;
+use stacker_core::stack::settings::StackSettings;
+use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+const SIZE: Size = Size {
+    width: 800,
+    height: 600,
+};
+
+fn stack(seed: u64) -> SynthStack {
+    build_stack(&StackSpec {
+        size: SIZE,
+        frames: 4,
+        bands: BandLayout::Diagonal,
+        blur_sigma_per_step: 1.2,
+        transforms: vec![],
+        seed,
+    })
+}
+
+fn job(id: u32, dir: &Path, prefix: &str, stack: &SynthStack) -> GroupJob {
+    let paths = write_group_files(stack, dir, prefix, 1_000 + 100 * id as i64);
+    GroupJob {
+        group: GroupId(id),
+        name: format!("Group {id}"),
+        dir: dir.to_path_buf(),
+        frames: file_sources(&paths),
+    }
+}
+
+/// Collects every event; `on_event` runs after each, for tests that react.
+struct Recorder {
+    events: Mutex<Vec<BatchEvent>>,
+    on_event: Box<dyn Fn(&BatchEvent) + Send + Sync>,
+}
+
+impl Recorder {
+    fn new(on_event: impl Fn(&BatchEvent) + Send + Sync + 'static) -> Arc<Self> {
+        Arc::new(Self {
+            events: Mutex::new(Vec::new()),
+            on_event: Box::new(on_event),
+        })
+    }
+
+    fn state(&self, groups: &[GroupId]) -> BatchState {
+        let mut state = BatchState::new(groups);
+        for e in self.events.lock().unwrap().iter() {
+            state.apply(e.clone());
+        }
+        state
+    }
+}
+
+impl EventSink<BatchEvent> for Recorder {
+    fn send(&self, e: BatchEvent) {
+        (self.on_event)(&e);
+        self.events.lock().unwrap().push(e);
+    }
+}
+
+fn run(jobs: Vec<GroupJob>, rec: &Arc<Recorder>, cancel: CancelToken) {
+    run_batch(jobs, StackSettings::default(), rec.clone(), cancel);
+}
+
+fn kind(s: &GroupRunState) -> &'static str {
+    match s {
+        GroupRunState::Queued => "queued",
+        GroupRunState::Aligning => "aligning",
+        GroupRunState::Fusing => "fusing",
+        GroupRunState::Done { .. } => "done",
+        GroupRunState::Failed { .. } => "failed",
+        GroupRunState::Cancelled => "cancelled",
+    }
+}
+
+#[test]
+fn batch_reports_state_and_progress_per_group() {
+    let dir = temp_dir("batch_states");
+    let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
+    let ids = [GroupId(1), GroupId(2)];
+    let rec = Recorder::new(|_| {});
+    run(jobs, &rec, CancelToken::new());
+
+    // Replay the events and watch each group.
+    let mut state = BatchState::new(&ids);
+    let mut seen: Vec<Vec<&'static str>> = vec![vec!["queued"], vec!["queued"]];
+    let mut progress: Vec<Vec<f32>> = vec![vec![], vec![]];
+    for e in rec.events.lock().unwrap().iter() {
+        state.apply(e.clone());
+        for (i, g) in state.groups.iter().enumerate() {
+            let k = kind(&g.state);
+            if seen[i].last() != Some(&k) {
+                seen[i].push(k);
+            }
+            progress[i].push(g.progress);
+        }
+    }
+    for i in 0..2 {
+        assert_eq!(
+            seen[i],
+            vec!["queued", "aligning", "fusing", "done"],
+            "group {i}"
+        );
+        assert!(progress[i].iter().all(|p| (0.0..=1.0).contains(p)));
+        assert!(
+            progress[i].windows(2).all(|w| w[0] <= w[1]),
+            "progress never falls: {:?}",
+            progress[i]
+        );
+        assert!(
+            progress[i].iter().any(|&p| p > 0.0 && p < 1.0),
+            "progress is reported inside the group"
+        );
+        assert_eq!(*progress[i].last().unwrap(), 1.0);
+    }
+    // One at a time: group 2 stays queued until group 1 is final.
+    let first_done = rec
+        .events
+        .lock()
+        .unwrap()
+        .iter()
+        .position(|e| matches!(e, BatchEvent::State { group, state: GroupRunState::Done { .. } } if *group == ids[0]))
+        .unwrap();
+    assert!(
+        rec.events.lock().unwrap()[..first_done]
+            .iter()
+            .all(|e| !matches!(e, BatchEvent::State { group, .. } | BatchEvent::Progress { group, .. } if *group == ids[1])),
+        "group 2 is untouched while group 1 runs"
+    );
+    assert!(state.finished());
+}
+
+#[test]
+fn batch_writes_one_tiff_per_group() {
+    let dir = temp_dir("batch_two");
+    let (s1, s2) = (stack(3), stack(4));
+    let jobs = vec![job(1, &dir, "a_", &s1), job(2, &dir, "b_", &s2)];
+    let ids = [GroupId(1), GroupId(2)];
+    let rec = Recorder::new(|_| {});
+    run(jobs, &rec, CancelToken::new());
+    let state = rec.state(&ids);
+    assert_eq!(
+        stacked_outputs(&dir),
+        vec!["a_00_stack.tif".to_string(), "b_00_stack.tif".to_string()]
+    );
+    for (run, truth) in state.groups.iter().zip([&s1, &s2]) {
+        let GroupRunState::Done { output } = &run.state else {
+            panic!("group {:?} is {:?}", run.group, run.state);
+        };
+        let out = decode_raster(output).unwrap();
+        let db = best_psnr_in(&truth_as_decoded(&truth.ground_truth, &dir), &out);
+        assert!(db >= 35.0, "group {:?}: PSNR {db:.1} dB", run.group);
+    }
+}
+
+#[test]
+fn cancel_stops_batch_without_partial_tiff() {
+    let dir = temp_dir("batch_cancel");
+    let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
+    let ids = [GroupId(1), GroupId(2)];
+    let cancel = CancelToken::new();
+    let trigger = cancel.clone();
+    // Cancel during the first group, once it reports progress.
+    let rec = Recorder::new(move |e| {
+        if matches!(e, BatchEvent::Progress { .. }) {
+            trigger.cancel();
+        }
+    });
+    run(jobs, &rec, cancel);
+    let state = rec.state(&ids);
+    assert_eq!(state.groups[0].state, GroupRunState::Cancelled);
+    assert_eq!(state.groups[1].state, GroupRunState::Cancelled);
+    assert!(state.finished());
+    assert!(
+        stacked_outputs(&dir).is_empty(),
+        "{:?}",
+        stacked_outputs(&dir)
+    );
+}
+
+#[test]
+fn failed_group_records_reason_and_batch_continues() {
+    let dir1 = temp_dir("batch_fail_1");
+    let dir2 = temp_dir("batch_fail_2");
+    // The first group cannot create its output directory.
+    std::fs::write(dir1.join("stacked"), b"in the way").unwrap();
+    let jobs = vec![
+        job(1, &dir1, "a_", &stack(3)),
+        job(2, &dir2, "b_", &stack(4)),
+    ];
+    let ids = [GroupId(1), GroupId(2)];
+    let rec = Recorder::new(|_| {});
+    run(jobs, &rec, CancelToken::new());
+    let state = rec.state(&ids);
+    match &state.groups[0].state {
+        GroupRunState::Failed { reason } => assert!(!reason.is_empty()),
+        other => panic!("group 1 is {other:?}"),
+    }
+    assert!(matches!(state.groups[1].state, GroupRunState::Done { .. }));
+    assert_eq!(stacked_outputs(&dir2), vec!["b_00_stack.tif".to_string()]);
+}

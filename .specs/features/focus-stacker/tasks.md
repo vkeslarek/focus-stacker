@@ -1425,13 +1425,13 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/batch.rs`
-- [ ] Test `batch_reports_state_and_progress_per_group`: each group is observed as queued, aligning, fusing, done in that order with progress rising within [0, 1]
-- [ ] Test `batch_writes_one_tiff_per_group`: two synthetic groups give two files, each with PSNR ≥ 35 dB against its ground truth crop
-- [ ] Test `cancel_stops_batch_without_partial_tiff`: cancelling during the first group leaves no `.tif` and no `.partial` for it and marks every later group cancelled
-- [ ] Test `failed_group_records_reason_and_batch_continues`: first group failed with a non-empty reason, second group done
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 4 new tests pass
+- [x] Tests in `tests/batch.rs`
+- [x] Test `batch_reports_state_and_progress_per_group`: each group is observed as queued, aligning, fusing, done in that order with progress rising within [0, 1]
+- [x] Test `batch_writes_one_tiff_per_group`: two synthetic groups give two files, each with PSNR ≥ 35 dB against its ground truth crop
+- [x] Test `cancel_stops_batch_without_partial_tiff`: cancelling during the first group leaves no `.tif` and no `.partial` for it and marks every later group cancelled
+- [x] Test `failed_group_records_reason_and_batch_continues`: first group failed with a non-empty reason, second group done
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 4 new tests pass
 
 **Tests**: integration
 **Gate**: full
