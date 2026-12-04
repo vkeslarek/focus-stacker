@@ -99,3 +99,58 @@ pub fn seam_errors(out: &Rgb16, truth: &Rgb16, bands: usize) -> (f64, f64) {
     }
     (near.0 / near.1 as f64, far.0 / far.1 as f64)
 }
+
+// ---- Shared by the pipeline, batch and session tests ----
+
+use stacker_core::io::source::{FileSource, FrameSource};
+use stacker_core::testkit::files;
+use std::path::{Path, PathBuf};
+
+/// An empty directory under the target temp dir.
+pub fn temp_dir(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Writes the frames of `stack` as `<prefix>NN.tif` into `dir`, one second
+/// apart from `base_time` on; returns the paths in frame order.
+pub fn write_group_files(
+    stack: &SynthStack,
+    dir: &Path,
+    prefix: &str,
+    base_time: i64,
+) -> Vec<PathBuf> {
+    stack
+        .frames
+        .iter()
+        .enumerate()
+        .map(|(k, f)| {
+            let path = dir.join(format!("{prefix}{k:02}.tif"));
+            files::write_tiff(&path, &f.image, true, None).unwrap();
+            files::set_mtime(&path, base_time + k as i64).unwrap();
+            path
+        })
+        .collect()
+}
+
+pub fn file_sources(paths: &[PathBuf]) -> Vec<Arc<dyn FrameSource>> {
+    paths
+        .iter()
+        .map(|p| Arc::new(FileSource::new(p)) as Arc<dyn FrameSource>)
+        .collect()
+}
+
+/// Every file name under `dir/stacked` ending in `.tif` or `.partial`.
+pub fn stacked_outputs(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir.join("stacked")) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tif") || n.ends_with(".partial"))
+        .collect();
+    names.sort();
+    names
+}

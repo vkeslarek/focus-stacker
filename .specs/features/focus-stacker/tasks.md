@@ -1399,14 +1399,14 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/pipeline.rs` on synthetic TIFF inputs in a temp dir
-- [ ] Test `group_output_is_written_at_a4_path_with_crop_dimensions`: the file is `<dir>/stacked/<first-stem>_stack.tif`, `tiffcheck` reads 16-bit RGB deflate with the ICC profile, and width × height equal the alignment crop
-- [ ] Test `rerun_never_overwrites_existing_output`: a second run writes `_stack-2.tif` and the first file's bytes are unchanged
-- [ ] Test `aligned_pixels_are_interpolated_exactly_once`: where one frame has weight 1 the output equals `resample_strip` of that frame with its composed transform, rounded
-- [ ] Test `frame_decode_failure_in_batch_is_excluded_and_group_continues`; test `unwritable_stacked_dir_fails_group_with_os_error`; test `unalignable_frame_fails_group_naming_the_frame`
-- [ ] Test `cancelled_group_leaves_no_tiff_and_no_partial`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 7 new tests pass
+- [x] Tests in `tests/pipeline.rs` on synthetic TIFF inputs in a temp dir
+- [x] Test `group_output_is_written_at_a4_path_with_crop_dimensions`: the file is `<dir>/stacked/<first-stem>_stack.tif`, `tiffcheck` reads 16-bit RGB deflate with the ICC profile, and width × height equal the alignment crop
+- [x] Test `rerun_never_overwrites_existing_output`: a second run writes `_stack-2.tif` and the first file's bytes are unchanged
+- [x] Test `aligned_pixels_are_interpolated_exactly_once`: where one frame has weight 1 the output equals `resample_strip` of that frame with its composed transform, rounded
+- [x] Test `frame_decode_failure_in_batch_is_excluded_and_group_continues`; test `unwritable_stacked_dir_fails_group_with_os_error`; test `unalignable_frame_fails_group_naming_the_frame`
+- [x] Test `cancelled_group_leaves_no_tiff_and_no_partial`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 7 new tests pass
 
 **Tests**: integration
 **Gate**: full
