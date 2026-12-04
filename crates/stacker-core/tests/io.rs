@@ -512,3 +512,32 @@ fn failed_write_leaves_no_file() {
     assert!(!dir.join("missing_dir").exists());
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
 }
+
+#[test]
+fn output_path_follows_a4() {
+    use stacker_core::io::output_path::output_path;
+    let dir = temp_dir("t17_a4");
+    let first = dir.join("sub").join("IMG_0042.CR3");
+    let got = output_path(&dir, &first);
+    assert_eq!(got, dir.join("stacked").join("IMG_0042_stack.tif"));
+    // Neither the output directory is created nor `dir` canonicalised.
+    assert!(!dir.join("stacked").exists());
+    let relative = Path::new("photos/day1");
+    assert_eq!(
+        output_path(relative, Path::new("a.b.jpg")),
+        Path::new("photos/day1/stacked/a.b_stack.tif")
+    );
+}
+
+#[test]
+fn existing_output_gets_numeric_suffix() {
+    use stacker_core::io::output_path::output_path;
+    let dir = temp_dir("t17_suffix");
+    let out = dir.join("stacked");
+    std::fs::create_dir_all(&out).unwrap();
+    let first = dir.join("IMG_1.CR3");
+    std::fs::write(out.join("IMG_1_stack.tif"), b"x").unwrap();
+    assert_eq!(output_path(&dir, &first), out.join("IMG_1_stack-2.tif"));
+    std::fs::write(out.join("IMG_1_stack-2.tif"), b"x").unwrap();
+    assert_eq!(output_path(&dir, &first), out.join("IMG_1_stack-3.tif"));
+}

@@ -538,10 +538,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Does not create the directory and does not canonicalise `dir`
-- [ ] Test `output_path_follows_a4`; test `existing_output_gets_numeric_suffix` (`_stack.tif` exists -> `_stack-2.tif`; both exist -> `_stack-3.tif`)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Does not create the directory and does not canonicalise `dir`
+- [x] Test `output_path_follows_a4`; test `existing_output_gets_numeric_suffix` (`_stack.tif` exists -> `_stack-2.tif`; both exist -> `_stack-3.tif`)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: quick
