@@ -1793,12 +1793,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_method.rs`
-- [ ] Test `method_step_shows_modes_methods_and_params`: defaults Auto and Depth map are selected; Depth map shows smoothing radius and transition width; switching to Pyramid shows pyramid levels and activity window instead
-- [ ] Test `reset_button_restores_method_defaults`
-- [ ] Test `back_from_method_keeps_frame_toggles_and_choices`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_method.rs`
+- [x] Test `method_step_shows_modes_methods_and_params`: defaults Auto and Depth map are selected; Depth map shows smoothing radius and transition width; switching to Pyramid shows pyramid levels and activity window instead
+- [x] Test `reset_button_restores_method_defaults`
+- [x] Test `back_from_method_keeps_frame_toggles_and_choices`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full

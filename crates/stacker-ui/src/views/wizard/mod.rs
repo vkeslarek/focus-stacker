@@ -4,6 +4,7 @@
 //! enabled state and step comes from `Wizard`.
 
 pub mod frames;
+pub mod method;
 
 use crate::bridge::CoreBridge;
 use frames::FramesStep;
@@ -15,6 +16,7 @@ use gpui_kit::{
     AnyElement, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px,
 };
+use method::MethodStep;
 use stacker_core::wizard::Step;
 
 /// Width of the dialog.
@@ -43,12 +45,14 @@ pub fn open_wizard_dialog(bridge: Entity<CoreBridge>, window: &mut Window, cx: &
 
 pub struct WizardDialog {
     bridge: Entity<CoreBridge>,
+    method: Entity<MethodStep>,
 }
 
 impl WizardDialog {
     pub fn new(bridge: Entity<CoreBridge>, cx: &mut Context<Self>) -> Self {
         cx.observe(&bridge, |_, _, cx| cx.notify()).detach();
-        WizardDialog { bridge }
+        let method = cx.new(|cx| MethodStep::new(bridge.clone(), cx));
+        WizardDialog { bridge, method }
     }
 
     fn stepper(step: Step) -> Stepper {
@@ -196,7 +200,8 @@ impl Render for WizardDialog {
         };
         let body: AnyElement = match step {
             Step::Frames => FramesStep::new(self.bridge.clone()).into_any_element(),
-            Step::Method | Step::Processing => div().into_any_element(),
+            Step::Method => self.method.clone().into_any_element(),
+            Step::Processing => div().into_any_element(),
         };
         v_flex()
             .id("wizard-dialog")
