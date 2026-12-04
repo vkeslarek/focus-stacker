@@ -1499,16 +1499,16 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/session_stack.rs` on synthetic TIFF stacks written to temp directories
-- [ ] Test `open_wizard_covers_selected_groups`: the wizard holds exactly the selected groups; with no selection it is refused
-- [ ] Test `start_blends_exactly_toggled_on_frames`: Frames -> Method -> Back -> Method -> Start with one toggle changed; a recording `FrameSource` shows full-size decodes for exactly the toggled-on frames
-- [ ] Test `closing_before_processing_writes_nothing_and_keeps_groups`: no `stacked/` directory, library groups identical
-- [ ] Test `groups_are_locked_while_queued_or_processing`: edits refused during the batch, accepted after
-- [ ] Test `navigation_during_batch_asks_to_cancel`: `ConfirmCancelBatch`; declining keeps the listing and the batch, accepting cancels and navigates
-- [ ] Test `two_selected_groups_produce_two_tiffs_end_to_end`: 16-bit, expected crop size, PSNR ≥ 35 dB
-- [ ] Test `source_files_are_never_modified`: names, sizes, modification times and content hashes of the source directory are identical before and after open, group, edit, stack and cancel
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 7 new tests pass
+- [x] Tests in `tests/session_stack.rs` on synthetic TIFF stacks written to temp directories
+- [x] Test `open_wizard_covers_selected_groups`: the wizard holds exactly the selected groups; with no selection it is refused
+- [x] Test `start_blends_exactly_toggled_on_frames`: Frames -> Method -> Back -> Method -> Start with one toggle changed; a recording `FrameSource` shows full-size decodes for exactly the toggled-on frames
+- [x] Test `closing_before_processing_writes_nothing_and_keeps_groups`: no `stacked/` directory, library groups identical
+- [x] Test `groups_are_locked_while_queued_or_processing`: edits refused during the batch, accepted after
+- [x] Test `navigation_during_batch_asks_to_cancel`: `ConfirmCancelBatch`; declining keeps the listing and the batch, accepting cancels and navigates
+- [x] Test `two_selected_groups_produce_two_tiffs_end_to_end`: 16-bit, expected crop size, PSNR ≥ 35 dB
+- [x] Test `source_files_are_never_modified`: names, sizes, modification times and content hashes of the source directory are identical before and after open, group, edit, stack and cancel
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 7 new tests pass
 
 **Tests**: integration
 **Gate**: full

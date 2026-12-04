@@ -5,11 +5,16 @@
 use crate::grouping::verify::SiftVerifier;
 use crate::grouping::{GroupingItem, group_automatically};
 use crate::image::Rgba8;
+use crate::io::source::{FileSource, FrameSource};
 use crate::io::thumb::load_thumbnail;
 use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
 use crate::library::{
     EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode, scan_dir,
 };
+use crate::outlier::{AnalysisEvent, analyze_group};
+use crate::stack::batch::{BatchEvent, run_batch};
+use crate::stack::pipeline::GroupJob;
+use crate::wizard::{Wizard, WizardError, WizardGroupInput};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,7 +30,37 @@ pub enum NavOutcome {
     Opened,
     /// The directory could not be read; the previous listing stays.
     Failed(String),
+    /// A batch is running; nothing changed. Answer with `resolve_navigation`.
+    ConfirmCancelBatch,
 }
+
+/// Why a wizard action was refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SessionError {
+    /// "Focus stacking" needs at least one selected group.
+    NoGroupSelected,
+    WizardOpen,
+    NoWizard,
+    NoDirectory,
+    /// The wizard cannot close while the batch runs.
+    BatchRunning,
+    Wizard(WizardError),
+}
+
+impl std::fmt::Display for SessionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SessionError::NoGroupSelected => write!(f, "no group is selected"),
+            SessionError::WizardOpen => write!(f, "the wizard is already open"),
+            SessionError::NoWizard => write!(f, "the wizard is not open"),
+            SessionError::NoDirectory => write!(f, "no directory is open"),
+            SessionError::BatchRunning => write!(f, "the batch is still running"),
+            SessionError::Wizard(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for SessionError {}
 
 /// What Group Automatically did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +74,24 @@ enum Event {
     Thumb(ItemId, Result<Rgba8, String>),
     GroupingProgress(Progress),
     GroupingDone(Result<Vec<Vec<ItemId>>, String>),
+    Analysis {
+        epoch: u64,
+        group: GroupId,
+        event: AnalysisEvent,
+    },
+    AnalysisFailed {
+        epoch: u64,
+        group: GroupId,
+        message: String,
+    },
+    Batch {
+        epoch: u64,
+        event: BatchEvent,
+    },
 }
+
+/// Where the frames of a path come from.
+type SourceFactory = Arc<dyn Fn(&Path) -> Arc<dyn FrameSource> + Send + Sync>;
 
 /// An event tagged with the directory it belongs to; events of a directory
 /// that was left are dropped.
@@ -61,6 +113,15 @@ pub struct Session {
     grouping_wanted: bool,
     grouping_running: bool,
     grouping_progress: Option<f32>,
+    source_factory: SourceFactory,
+    wizard: Option<Wizard>,
+    /// Tells the wizard's events from those of a wizard that was closed.
+    wizard_epoch: u64,
+    /// Cancels the analysis worker of the open wizard.
+    analysis_cancel: CancelToken,
+    batch_cancel: CancelToken,
+    /// The directory asked for while a batch runs.
+    pending_nav: Option<PathBuf>,
 }
 
 impl Session {
@@ -78,7 +139,22 @@ impl Session {
             grouping_wanted: false,
             grouping_running: false,
             grouping_progress: None,
+            source_factory: Arc::new(|path| Arc::new(FileSource::new(path))),
+            wizard: None,
+            wizard_epoch: 0,
+            analysis_cancel: CancelToken::new(),
+            batch_cancel: CancelToken::new(),
+            pending_nav: None,
         }
+    }
+
+    // SPEC_DEVIATION: design.md has no way to choose where frames come from.
+    // Reason: a test must observe which frames the batch decodes at full size
+    // (WIZ-01 Independent Test) without touching the files.
+    /// Replaces how frame files are opened for analysis and stacking; the
+    /// default is `FileSource`.
+    pub fn set_source_factory(&mut self, factory: SourceFactory) {
+        self.source_factory = factory;
     }
 
     /// Drains the worker events into the models; true when something changed.
@@ -106,18 +182,77 @@ impl Session {
                         self.grouping_progress = Some(1.0);
                     }
                 }
+                Event::Analysis {
+                    epoch,
+                    group,
+                    event,
+                } => {
+                    if epoch == self.wizard_epoch
+                        && let Some(w) = &mut self.wizard
+                    {
+                        w.apply_analysis(group, event);
+                    }
+                }
+                Event::AnalysisFailed {
+                    epoch,
+                    group,
+                    message,
+                } => {
+                    if epoch == self.wizard_epoch
+                        && let Some(w) = &mut self.wizard
+                    {
+                        w.fail_analysis(group, message);
+                    }
+                }
+                Event::Batch { epoch, event } => {
+                    if epoch == self.wizard_epoch
+                        && let Some(w) = &mut self.wizard
+                    {
+                        // A group is editable again once it has left the batch.
+                        if let BatchEvent::State { group, state } = &event
+                            && state.is_final()
+                        {
+                            self.library.unlock_group(*group);
+                        }
+                        w.apply_batch(event);
+                    }
+                }
             }
         }
         changed
     }
 
     /// Lists `dir`, discards the previous listing, its groups and its workers,
-    /// and starts the thumbnails. Paths are not canonicalised.
+    /// and starts the thumbnails. Paths are not canonicalised. While a batch
+    /// runs it changes nothing and asks first (`ConfirmCancelBatch`).
     pub fn open_dir(&mut self, dir: &Path) -> NavOutcome {
+        if self.batch_running() {
+            self.pending_nav = Some(dir.to_path_buf());
+            return NavOutcome::ConfirmCancelBatch;
+        }
+        self.navigate(dir)
+    }
+
+    // SPEC_DEVIATION: returns the outcome of the navigation instead of nothing.
+    // Reason: accepting can still fail (unreadable directory) and the caller
+    // must be able to show it; declining returns `None`.
+    /// The answer to `ConfirmCancelBatch`: accepting cancels the batch and
+    /// navigates, declining keeps the batch and the listing.
+    pub fn resolve_navigation(&mut self, cancel_batch: bool) -> Option<NavOutcome> {
+        let dir = self.pending_nav.take()?;
+        if !cancel_batch {
+            return None;
+        }
+        self.batch_cancel.cancel();
+        Some(self.navigate(&dir))
+    }
+
+    fn navigate(&mut self, dir: &Path) -> NavOutcome {
         let listing = match scan_dir(dir) {
             Ok(l) => l,
             Err(e) => return NavOutcome::Failed(e.to_string()),
         };
+        self.discard_wizard();
         self.cancel.cancel();
         self.cancel = CancelToken::new();
         self.generation += 1;
@@ -150,9 +285,9 @@ impl Session {
         self.library.select_group(group, on);
     }
 
-    // SPEC_DEVIATION: T59 owns group locking while a batch runs; these two
-    // pass-throughs exist so the group controls (T65) can be driven against a
-    // locked group before T59 lands.
+    /// Locks groups as a running batch does (the batch itself locks through
+    /// the same library calls). Exposed so group controls can be exercised
+    /// against a locked group without running a batch.
     pub fn lock_groups(&mut self, ids: &[GroupId]) {
         self.library.lock_groups(ids);
     }
@@ -190,6 +325,151 @@ impl Session {
     /// True from the request until the result is installed.
     pub fn grouping_running(&self) -> bool {
         self.grouping_wanted || self.grouping_running
+    }
+
+    /// True from the start of processing until every group is final.
+    pub fn batch_running(&self) -> bool {
+        self.wizard
+            .as_ref()
+            .and_then(Wizard::batch)
+            .is_some_and(|b| !b.finished())
+    }
+
+    pub fn wizard(&self) -> Option<&Wizard> {
+        self.wizard.as_ref()
+    }
+
+    pub fn wizard_mut(&mut self) -> Option<&mut Wizard> {
+        self.wizard.as_mut()
+    }
+
+    /// Opens the wizard for the selected groups and starts analysing them.
+    pub fn open_wizard(&mut self) -> Result<(), SessionError> {
+        if self.wizard.is_some() {
+            return Err(SessionError::WizardOpen);
+        }
+        if !self.library.stack_action_visible() {
+            return Err(SessionError::NoGroupSelected);
+        }
+        let groups: Vec<_> = self
+            .library
+            .groups()
+            .iter()
+            .filter(|g| g.selected)
+            .collect();
+        let inputs: Vec<WizardGroupInput> = groups
+            .iter()
+            .map(|g| WizardGroupInput {
+                id: g.id,
+                name: g.name.clone(),
+                items: g.members.clone(),
+            })
+            .collect();
+        let work: Vec<(GroupId, Vec<Arc<dyn FrameSource>>)> = groups
+            .iter()
+            .map(|g| (g.id, self.sources_of(&g.members)))
+            .collect();
+        self.wizard_epoch += 1;
+        self.analysis_cancel = CancelToken::new();
+        self.wizard = Some(Wizard::open(inputs));
+        let (sink, cancel) = (self.inbox.clone(), self.analysis_cancel.clone());
+        let (generation, epoch) = (self.generation, self.wizard_epoch);
+        std::thread::spawn(move || {
+            for (group, frames) in work {
+                if cancel.is_cancelled() {
+                    return;
+                }
+                let refs: Vec<&dyn FrameSource> = frames.iter().map(|f| &**f).collect();
+                let progress = |event: AnalysisEvent| {
+                    sink.send(Tagged {
+                        generation,
+                        event: Event::Analysis {
+                            epoch,
+                            group,
+                            event,
+                        },
+                    })
+                };
+                let event = match analyze_group(&refs, &progress, &cancel) {
+                    Ok(done) => Event::Analysis {
+                        epoch,
+                        group,
+                        event: AnalysisEvent::Done(done),
+                    },
+                    Err(crate::Error::Cancelled) => return,
+                    Err(e) => Event::AnalysisFailed {
+                        epoch,
+                        group,
+                        message: e.to_string(),
+                    },
+                };
+                sink.send(Tagged { generation, event });
+            }
+        });
+        Ok(())
+    }
+
+    /// Starts the batch for the wizard's plan: the toggled-on frames of every
+    /// group, which are locked until each group is final.
+    pub fn start_processing(&mut self) -> Result<(), SessionError> {
+        let dir = self.dir.clone().ok_or(SessionError::NoDirectory)?;
+        let wizard = self.wizard.as_mut().ok_or(SessionError::NoWizard)?;
+        let plan = wizard.start().map_err(SessionError::Wizard)?;
+        let settings = *wizard.settings();
+        let ids: Vec<GroupId> = plan.iter().map(|p| p.group).collect();
+        self.library.lock_groups(&ids);
+        let jobs: Vec<GroupJob> = plan
+            .iter()
+            .map(|p| GroupJob {
+                group: p.group,
+                name: p.name.clone(),
+                dir: dir.clone(),
+                frames: self.sources_of(&p.items),
+            })
+            .collect();
+        self.batch_cancel = CancelToken::new();
+        let cancel = self.batch_cancel.clone();
+        let (inbox, generation, epoch) = (self.inbox.clone(), self.generation, self.wizard_epoch);
+        let sink = Arc::new(move |event: BatchEvent| {
+            inbox.send(Tagged {
+                generation,
+                event: Event::Batch { epoch, event },
+            })
+        });
+        std::thread::spawn(move || run_batch(jobs, settings, sink, cancel));
+        Ok(())
+    }
+
+    /// Stops the batch after the current frame operation; the groups end
+    /// cancelled and no partial file is left.
+    pub fn cancel_batch(&mut self) {
+        self.batch_cancel.cancel();
+    }
+
+    /// Closes the wizard: before Processing, or after the batch has ended.
+    pub fn close_wizard(&mut self) -> Result<(), SessionError> {
+        let wizard = self.wizard.as_ref().ok_or(SessionError::NoWizard)?;
+        if !wizard.can_close() {
+            return Err(SessionError::BatchRunning);
+        }
+        self.discard_wizard();
+        Ok(())
+    }
+
+    /// Drops the wizard and whatever its workers still post.
+    fn discard_wizard(&mut self) {
+        self.analysis_cancel.cancel();
+        self.batch_cancel.cancel();
+        self.wizard_epoch += 1;
+        self.wizard = None;
+    }
+
+    fn sources_of(&self, items: &[ItemId]) -> Vec<Arc<dyn FrameSource>> {
+        items
+            .iter()
+            .filter_map(|&id| self.library.item(id))
+            .map(|item| (self.source_factory)(&item.path))
+            .collect()
     }
 
     fn start_thumbnails(&mut self) {
@@ -263,5 +543,7 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.cancel.cancel();
+        self.analysis_cancel.cancel();
+        self.batch_cancel.cancel();
     }
 }
