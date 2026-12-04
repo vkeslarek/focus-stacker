@@ -12,8 +12,11 @@ use stacker_core::outlier::classify::FrameClass;
 use stacker_core::stack::pipeline::{GroupJob, classify_group};
 use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::fabricate::displace_region;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
+
+/// The grouping ground truth, labelled by the user (spec A14).
+const GROUND_TRUTH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/groups.json");
 
 fn image_tests_dir() -> PathBuf {
     let dir = std::env::var_os("FOCUS_STACKER_IMAGE_TESTS")
@@ -30,8 +33,8 @@ fn image_tests_dir() -> PathBuf {
 /// `(name, files in capture order)` per group of `groups.json`. The file has
 /// a fixed shape, so it is read by scanning for `"name"` keys and quoted
 /// `.CR3` strings.
-fn ground_truth(dir: &Path) -> Vec<(String, Vec<String>)> {
-    let text = std::fs::read_to_string(dir.join("groups.json")).expect("groups.json");
+fn ground_truth() -> Vec<(String, Vec<String>)> {
+    let text = std::fs::read_to_string(GROUND_TRUTH).expect("tests/data/groups.json");
     let strings = |chunk: &str| -> Vec<String> {
         chunk
             .split('"')
@@ -101,7 +104,7 @@ fn print_clusters(label: &str, a: &GroupAnalysis, names: &[String]) {
 #[test]
 fn real_groups_exclude_only_img_9769() {
     let dir = image_tests_dir();
-    let groups = ground_truth(&dir);
+    let groups = ground_truth();
     assert_eq!(groups.len(), 5, "groups in groups.json");
     // Every group is analysed and reported before the assertion at the end.
     let mut failures: Vec<String> = Vec::new();
@@ -148,7 +151,7 @@ fn real_groups_exclude_only_img_9769() {
 #[test]
 fn real_group_injected_outliers_are_excluded() {
     let dir = image_tests_dir();
-    let groups = ground_truth(&dir);
+    let groups = ground_truth();
     // The smallest group hosts both fabricated outliers; the first frame of
     // the group before it is the frame from another group.
     let host = (0..groups.len())

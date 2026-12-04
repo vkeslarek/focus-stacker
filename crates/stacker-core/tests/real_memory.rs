@@ -17,6 +17,9 @@ use std::time::{Duration, Instant};
 const FULL: (u32, u32) = (6024, 4020);
 const LIMIT_KB: u64 = 5 * 1024 * 1024;
 
+/// The grouping ground truth, labelled by the user (spec A14).
+const GROUND_TRUTH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/groups.json");
+
 fn image_tests_dir() -> PathBuf {
     let dir = std::env::var_os("FOCUS_STACKER_IMAGE_TESTS")
         .map(PathBuf::from)
@@ -31,8 +34,8 @@ fn image_tests_dir() -> PathBuf {
 
 /// `(name, files)` per group of `groups.json`; the file has a fixed shape, so
 /// it is read by scanning for `"name"` keys and quoted `.CR3` strings.
-fn ground_truth(dir: &Path) -> Vec<(String, Vec<String>)> {
-    let text = std::fs::read_to_string(dir.join("groups.json")).expect("groups.json");
+fn ground_truth() -> Vec<(String, Vec<String>)> {
+    let text = std::fs::read_to_string(GROUND_TRUTH).expect("tests/data/groups.json");
     let strings = |chunk: &str| -> Vec<String> {
         chunk
             .split('"')
@@ -99,7 +102,7 @@ fn pump_until(s: &mut Session, what: &str, mut done: impl FnMut(&Session) -> boo
 fn real_groups_stack_under_5gb_peak_rss() {
     let images = image_tests_dir();
     let before = listing(&images);
-    let groups = ground_truth(&images);
+    let groups = ground_truth();
     assert_eq!(groups.len(), 5, "groups in groups.json");
 
     // A directory of symlinks: the outputs go next to the links.

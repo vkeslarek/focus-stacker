@@ -14,6 +14,9 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The grouping ground truth, labelled by the user (spec A14).
+const GROUND_TRUTH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/groups.json");
+
 fn image_tests_dir() -> PathBuf {
     let dir = std::env::var_os("FOCUS_STACKER_IMAGE_TESTS")
         .map(PathBuf::from)
@@ -28,8 +31,8 @@ fn image_tests_dir() -> PathBuf {
 
 /// `(name, files)` per group of `groups.json`. The file has a fixed shape,
 /// so it is read by scanning for `"name"` keys and quoted `.CR3` strings.
-fn ground_truth(dir: &std::path::Path) -> Vec<(String, BTreeSet<String>)> {
-    let text = std::fs::read_to_string(dir.join("groups.json")).expect("groups.json");
+fn ground_truth() -> Vec<(String, BTreeSet<String>)> {
+    let text = std::fs::read_to_string(GROUND_TRUTH).expect("tests/data/groups.json");
     let strings = |chunk: &str| -> Vec<String> {
         chunk
             .split('"')
@@ -47,7 +50,7 @@ fn ground_truth(dir: &std::path::Path) -> Vec<(String, BTreeSet<String>)> {
                 .filter(|s| s.ends_with(".CR3"))
                 .cloned()
                 .collect();
-            (all[1].clone(), files)
+            (all[0].clone(), files)
         })
         .collect()
 }
@@ -55,7 +58,7 @@ fn ground_truth(dir: &std::path::Path) -> Vec<(String, BTreeSet<String>)> {
 #[test]
 fn real_grouping_matches_ground_truth() {
     let dir = image_tests_dir();
-    let truth = ground_truth(&dir);
+    let truth = ground_truth();
     let sizes: Vec<usize> = truth.iter().map(|(_, f)| f.len()).collect();
     assert_eq!(
         sizes,
