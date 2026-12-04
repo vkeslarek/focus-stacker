@@ -8,6 +8,8 @@ pub mod components;
 pub mod icon;
 pub mod theme;
 
-pub use components::{Button, ButtonSize, ButtonVariant, IconButton, Text, TextStyle};
+pub use components::{
+    Button, ButtonSize, ButtonVariant, Checkbox, IconButton, Switch, Text, TextStyle,
+};
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};
