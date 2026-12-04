@@ -1,6 +1,7 @@
 //! Outlier detection: classifies every frame of a group as included,
 //! suspect or excluded from geometric, photometric and per-tile metrics.
 
+pub mod classify;
 pub mod geometric;
 pub mod photometric;
 pub mod tiles;

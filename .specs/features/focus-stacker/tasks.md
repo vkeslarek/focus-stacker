@@ -1104,9 +1104,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `single_bad_frame_mid_stack_is_excluded_and_neighbours_kept`; test `bad_first_or_last_frame_is_attributed_correctly`; test `two_consecutive_bad_frames_are_both_excluded`; test `weak_links_make_frames_suspect`; test `all_good_links_make_all_included`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 5 new tests pass
+- [x] Test `single_bad_frame_mid_stack_is_excluded_and_neighbours_kept`; test `bad_first_or_last_frame_is_attributed_correctly`; test `two_consecutive_bad_frames_are_both_excluded`; test `weak_links_make_frames_suspect`; test `all_good_links_make_all_included`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 5 new tests pass
 
 **Tests**: unit
 **Gate**: quick
