@@ -42,4 +42,12 @@
 - **Date**: 2026-12-03
 - **Status**: active (design approved 2026-12-03)
 
+### AD-006
+- **Decision**: v1 runs entirely on the CPU (LibRaw, OpenCV, Rust with rayon). GPU acceleration is planned after v1, preferably through wgpu compute shaders (already in the dependency tree through gpui; runs on the NVIDIA RTX 4050 and the Intel iGPU without CUDA), with the CPU path kept as the reference the tests compare against.
+- **Reason**: The 5-minute target for IMG1 (Stack AC 16) is reachable on the CPU, as config t4 already shows at the reference quality. Moving ECC and fusion to shaders now would delay the wizard and the delivery. User: "Nós depois vamos avançar a implementação para usar GPU, assumir mais features, etc... já funcionando de cara é ótimo".
+- **Trade-off**: Alignment stays at minutes per group instead of seconds until the GPU work lands.
+- **Scope**: `stacker-core` alignment and fusion.
+- **Date**: 2026-12-04
+- **Status**: active
+
 ## Handoff
