@@ -992,10 +992,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `crop_is_inside_every_warped_frame` (random similarities; every crop corner maps inside every frame)
-- [ ] Test `crop_of_identical_frames_is_full_frame`; test `crop_fails_when_frames_do_not_overlap`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `crop_is_inside_every_warped_frame` (random similarities; every crop corner maps inside every frame)
+- [x] Test `crop_of_identical_frames_is_full_frame`; test `crop_fails_when_frames_do_not_overlap`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
