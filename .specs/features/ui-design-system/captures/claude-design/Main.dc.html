@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Focus Stacker main window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: {{t.bg}}; color: {{t.text}}; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.4">
+
+  <header style="flex: 0 0 52px; display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box; background: {{t.panel}}; border-bottom: 1px solid {{t.line}}">
+    <div aria-hidden="true" style="flex: 0 0 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: {{t.accentSoft}}; color: {{t.accent}}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>
+    </div>
+    <div aria-hidden="true" style="width: 1px; height: 20px; margin: 0 4px; background: {{t.line}}"></div>
+    <button type="button" aria-label="Up one folder" title="Up one folder" onClick="{{navAttempt}}" style="display: inline-flex; {{st.icon}}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+    </button>
+    <nav aria-label="Folder path" style="flex: 1 1 auto; min-width: 0; overflow: hidden">
+      <ol style="display: flex; align-items: center; gap: 2px; list-style: none; margin: 0; padding: 0; min-width: 0">
+        <sc-for list="{{crumbs}}" as="c" hint-placeholder-count="4">
+          <li style="display: flex; align-items: center; gap: 2px; min-width: 0">
+            <sc-if value="{{c.notLast}}" hint-placeholder-val="{{true}}">
+              <button type="button" onClick="{{c.go}}" style="display: inline-flex; {{st.crumb}}">{{c.label}}</button>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text3}}; flex: 0 0 auto"><path d="M9 6l6 6-6 6"/></svg>
+            </sc-if>
+            <sc-if value="{{c.last}}" hint-placeholder-val="{{false}}">
+              <span aria-current="page" style="padding: 0 6px; font-weight: 600; color: {{t.text}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.label}}</span>
+            </sc-if>
+          </li>
+        </sc-for>
+      </ol>
+    </nav>
+    <div style="display: flex; align-items: center; gap: 8px; flex: 0 0 auto">
+      <button type="button" style="display: inline-flex; {{st.btn}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>
+        Open folder…
+      </button>
+      <sc-if value="{{groupBtnIdle}}" hint-placeholder-val="{{true}}">
+        <button type="button" onClick="{{askRegroup}}" style="display: inline-flex; {{groupBtnStyle}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>
+          Group Automatically
+        </button>
+      </sc-if>
+      <sc-if value="{{isGrouping}}" hint-placeholder-val="{{false}}">
+        <button type="button" disabled="{{true}}" aria-label="Grouping, 46 percent done" style="position: relative; overflow: hidden; display: inline-flex; {{st.btn}} cursor: default; color: {{t.text2}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color: {{t.accent}}"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+          Grouping… <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">46%</span>
+          <span aria-hidden="true" style="position: absolute; left: 0; bottom: 0; height: 2px; width: 46%; background: {{t.accent}}"></span>
+        </button>
+      </sc-if>
+      <sc-if value="{{phase2}}" hint-placeholder-val="{{false}}">
+        <button type="button" style="display: inline-flex; {{st.btn}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Queue
+          <span style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: {{t.hover}}; color: {{t.text2}}; font-size: 11px; font-weight: 600">2</span>
+        </button>
+      </sc-if>
+      <sc-if value="{{showStack}}" hint-placeholder-val="{{true}}">
+        <button type="button" onClick="{{openWiz}}" style="display: inline-flex; {{st.primary}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>
+          Focus stacking
+          <span style="min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.22); color: #FFFFFF; font-size: 11px; font-weight: 700">{{stackCount}}</span>
+        </button>
+      </sc-if>
+      <div aria-hidden="true" style="width: 1px; height: 20px; margin: 0 2px; background: {{t.line}}"></div>
+      <button type="button" aria-label="Preferences" title="Preferences" style="display: inline-flex; {{st.icon}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div style="flex: 1 1 auto; min-height: 0; display: flex">
+    <main style="flex: 1 1 auto; min-width: 0; overflow-y: auto; box-sizing: border-box; padding: 20px 28px 120px; display: flex; flex-direction: column; gap: 28px">
+
+      <sc-if value="{{isGrouping}}" hint-placeholder-val="{{false}}">
+        <div role="status" style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 12px; background: {{t.panel}}; border: 1px solid {{t.lineSoft}}">
+          <span aria-hidden="true" style="flex: 0 0 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: {{t.accentSoft}}; color: {{t.accent}}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+          </span>
+          <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; justify-content: space-between; gap: 12px">
+              <span style="font-weight: 600">Grouping 93 photos… 2 groups found so far</span>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: {{t.text2}}">46%</span>
+            </div>
+            <div style="height: 4px; border-radius: 2px; background: {{t.hover}}; overflow: hidden"><div style="width: 46%; height: 100%; border-radius: 2px; background: {{t.accent}}"></div></div>
+            <div style="font-size: 12px; color: {{t.text3}}">Comparing capture times and framing. Keep browsing: new groups appear here as they are found.</div>
+          </div>
+          <button type="button" style="display: inline-flex; {{st.btn}}">Stop</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 12px; background: {{t.panel}}; border: 1px solid {{t.lineSoft}}">
+          <span aria-hidden="true" style="flex: 0 0 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: {{t.accentSoft}}; color: {{t.accent}}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>
+          </span>
+          <div style="flex: 1 1 auto; min-width: 0">
+            <div style="font-weight: 600">93 photos, nothing grouped yet</div>
+            <div style="font-size: 12.5px; color: {{t.text2}}">Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards.</div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{showFolders}}" hint-placeholder-val="{{true}}">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 10px">
+          <sc-for list="{{folders}}" as="fo" hint-placeholder-count="3">
+            <button type="button" onClick="{{navAttempt}}" style="display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px 0 10px; box-sizing: border-box; border-radius: 10px; border: 1px solid {{t.lineSoft}}; background: {{t.panel}}; color: {{t.text}}; font: inherit; text-align: left; cursor: pointer">
+              <span aria-hidden="true" style="flex: 0 0 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: {{t.hover}}; color: {{t.text2}}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>
+              </span>
+              <span style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+                <span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{fo.name}}</span>
+                <span style="font-size: 12px; color: {{t.text3}}">{{fo.meta}}</span>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+        <div style="flex: 1 0 360px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 48px 24px">
+          <span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 32px; display: flex; align-items: center; justify-content: center; background: {{t.panel}}; border: 1px solid {{t.line}}; color: {{t.text3}}">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>
+          </span>
+          <h2 style="margin: 8px 0 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">No images in this folder</h2>
+          <p style="margin: 0; max-width: 380px; font-size: 13px; line-height: 1.55; color: {{t.text2}}">Focus Stacker shows the RAW photos in the folder you open. Open the subfolder above, or choose another folder.</p>
+          <button type="button" style="display: inline-flex; margin-top: 6px; {{st.primary}}">Open folder…</button>
+        </div>
+      </sc-if>
+
+      <sc-for list="{{sections}}" as="sec" hint-placeholder-count="2">
+        <section aria-label="{{sec.title}}" style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; margin: 0 -10px; box-sizing: border-box; border-radius: 10px; background: {{sec.hdrBg}}; border: {{sec.hdrLine}}">
+            <sc-if value="{{sec.isGroup}}" hint-placeholder-val="{{true}}">
+              <button type="button" role="checkbox" aria-checked="{{sec.checked}}" aria-label="Select {{sec.title}} for stacking" disabled="{{sec.locked}}" onClick="{{sec.toggle}}" style="flex: 0 0 18px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; box-sizing: border-box; border-radius: 5px; border: 1.5px solid {{sec.cbLine}}; background: {{sec.cbBg}}; color: #FFFFFF; cursor: pointer; opacity: {{sec.cbOp}}">
+                <sc-if value="{{sec.checked}}" hint-placeholder-val="{{false}}">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                </sc-if>
+              </button>
+            </sc-if>
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap">{{sec.title}}</h2>
+            <span style="font-size: 12px; color: {{t.text2}}; white-space: nowrap">{{sec.count}}</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: {{t.text3}}; white-space: nowrap">{{sec.range}}</span>
+            <sc-if value="{{sec.hasChip}}" hint-placeholder-val="{{false}}">
+              <span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 11px; background: {{sec.chip.bg}}; color: {{sec.chip.fg}}; font-size: 11.5px; font-weight: 600; white-space: nowrap">
+                <span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span>{{sec.chip.label}}
+              </span>
+            </sc-if>
+            <sc-if value="{{sec.locked}}" hint-placeholder-val="{{false}}">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: {{t.text2}}; white-space: nowrap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                Locked while stacking
+              </span>
+            </sc-if>
+            <sc-if value="{{sec.done}}" hint-placeholder-val="{{false}}">
+              <button type="button" style="display: inline-flex; {{st.ghost}} color: {{t.accent}}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>
+                Show {{sec.doneText}}
+              </button>
+            </sc-if>
+            <div style="flex: 1 1 auto"></div>
+            <sc-if value="{{sec.drop}}" hint-placeholder-val="{{false}}">
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: {{t.accent}}; white-space: nowrap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></svg>
+                Drop to add 3 frames to Group 4
+              </span>
+            </sc-if>
+            <sc-if value="{{sec.showLoadProg}}" hint-placeholder-val="{{false}}">
+              <span style="display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: {{t.text2}}; white-space: nowrap">
+                Loading previews <span style="font-family: 'JetBrains Mono', ui-monospace, monospace">21 / 93</span>
+                <span style="display: block; width: 120px; height: 4px; border-radius: 2px; background: {{t.hover}}; overflow: hidden"><span style="display: block; width: 23%; height: 100%; background: {{t.accent}}"></span></span>
+              </span>
+            </sc-if>
+            <sc-if value="{{sec.isGroup}}" hint-placeholder-val="{{true}}">
+              <button type="button" disabled="{{sec.locked}}" title="{{sec.delTitle}}" style="display: inline-flex; {{st.ghost}} opacity: {{sec.cbOp}}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+                Delete group
+              </button>
+            </sc-if>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax({{thumbW}}px, 1fr)); gap: 14px 12px">
+            <sc-for list="{{sec.frames}}" as="f" hint-placeholder-count="12">
+              <div style="position: relative; min-width: 0">
+                <button type="button" aria-pressed="{{f.sel}}" aria-label="{{f.label}}" disabled="{{f.disabled}}" onClick="{{f.pick}}" style="display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 4px; margin: 0; box-sizing: border-box; border: 0; border-radius: 10px; background: {{f.tileBg}}; box-shadow: {{f.shadow}}; outline: {{f.outline}}; outline-offset: -1px; opacity: {{f.op}}; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                  <span style="position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 6px; overflow: hidden; background: {{f.imgBg}}">
+                    <sc-if value="{{f.err}}" hint-placeholder-val="{{false}}">
+                      <span aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border: 1px dashed {{t.line}}; border-radius: 6px; color: {{t.text3}}">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M21 15.5V7a2 2 0 0 0-2-2H8.5"/><path d="M3 7v10a2 2 0 0 0 2 2h12"/><path d="M3 16l5-5 4 4"/></svg>
+                      </span>
+                      <span style="position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 5px; background: {{t.errSoft}}; color: {{t.err}}; font-size: 10.5px; font-weight: 600; white-space: nowrap">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.5"/></svg>
+                        Can't decode
+                      </span>
+                    </sc-if>
+                    <sc-if value="{{f.sel}}" hint-placeholder-val="{{false}}">
+                      <span aria-hidden="true" style="position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: {{t.accentFill}}; color: #FFFFFF; box-shadow: 0 0 0 2px rgba(0,0,0,0.35)">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                      </span>
+                    </sc-if>
+                  </span>
+                  <sc-if value="{{f.loading}}" hint-placeholder-val="{{false}}">
+                    <span aria-hidden="true" style="display: block; width: 62%; height: 9px; margin: 3px 2px 4px; border-radius: 4px; background: {{t.skel}}"></span>
+                  </sc-if>
+                  <sc-if value="{{f.named}}" hint-placeholder-val="{{true}}">
+                    <span style="display: block; padding: 0 2px 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: {{f.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.name}}</span>
+                  </sc-if>
+                </button>
+                <sc-if value="{{f.showTip}}" hint-placeholder-val="{{false}}">
+                  <div role="tooltip" style="position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; width: 280px; padding: 10px 12px; box-sizing: border-box; border-radius: 8px; background: {{t.tip}}; color: {{t.tipText}}; font-size: 12px; line-height: 1.45; box-shadow: {{t.shadow}}">
+                    <strong style="display: block; font-weight: 600; margin-bottom: 2px">Couldn't decode DSC04819.ARW</strong>
+                    Unexpected end of data. The file may be truncated: copy it from the card again, then reload the folder.
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+    </main>
+
+    <sc-if value="{{phase2}}" hint-placeholder-val="{{false}}">
+      <aside aria-label="Preview" style="flex: 0 0 400px; min-height: 0; display: flex; flex-direction: column; background: {{t.panel}}; border-left: 1px solid {{t.line}}">
+        <div role="tablist" aria-label="Inspector" style="flex: 0 0 44px; display: flex; align-items: stretch; gap: 4px; padding: 0 8px 0 12px; box-sizing: border-box; border-bottom: 1px solid {{t.line}}">
+          <button type="button" role="tab" aria-selected="true" style="padding: 0 10px; border: 0; border-bottom: 2px solid {{t.accent}}; background: transparent; color: {{t.text}}; font: 600 13px/1 Inter, system-ui, sans-serif; cursor: pointer">Preview</button>
+          <button type="button" role="tab" aria-selected="false" style="padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: {{t.text2}}; font: 500 13px/1 Inter, system-ui, sans-serif; cursor: pointer">Depth map</button>
+          <div style="flex: 1 1 auto"></div>
+          <button type="button" aria-label="Close panel" style="display: inline-flex; align-self: center; {{st.icon}}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+          <div role="radiogroup" aria-label="Compare" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 8px; background: {{t.sunken}}; border: 1px solid {{t.lineSoft}}">
+            <button type="button" role="radio" aria-checked="false" style="height: 28px; border: 0; border-radius: 6px; background: transparent; color: {{t.text2}}; font: 500 12px/1 Inter, system-ui, sans-serif; cursor: pointer">Before</button>
+            <button type="button" role="radio" aria-checked="true" style="height: 28px; border: 0; border-radius: 6px; background: {{t.hover}}; color: {{t.text}}; font: 600 12px/1 Inter, system-ui, sans-serif; cursor: pointer">Split</button>
+            <button type="button" role="radio" aria-checked="false" style="height: 28px; border: 0; border-radius: 6px; background: transparent; color: {{t.text2}}; font: 500 12px/1 Inter, system-ui, sans-serif; cursor: pointer">After</button>
+          </div>
+          <div role="img" aria-label="Frame 12 on the left, stacked result on the right" style="position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: {{beforeBg}}">
+            <div style="position: absolute; inset: 0; background: {{afterBg}}; clip-path: inset(0 0 0 50%)"></div>
+            <div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: rgba(255,255,255,0.85)"></div>
+            <div aria-hidden="true" style="position: absolute; top: calc(50% - 14px); left: calc(50% - 14px); width: 28px; height: 28px; border-radius: 14px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #15171B; box-shadow: 0 2px 8px rgba(0,0,0,0.4)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg>
+            </div>
+            <span style="position: absolute; left: 8px; bottom: 8px; padding: 3px 7px; border-radius: 5px; background: rgba(0,0,0,0.6); color: #FFFFFF; font-size: 11px; font-weight: 500">Frame 12</span>
+            <span style="position: absolute; right: 8px; bottom: 8px; padding: 3px 7px; border-radius: 5px; background: rgba(0,0,0,0.6); color: #FFFFFF; font-size: 11px; font-weight: 500">Stacked</span>
+          </div>
+          <dl style="margin: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; font-size: 12.5px">
+            <dt style="color: {{t.text3}}">Group</dt><dd style="margin: 0">Group 1 · 24 frames</dd>
+            <dt style="color: {{t.text3}}">Fusion</dt><dd style="margin: 0">Depth map · radius 16 px</dd>
+            <dt style="color: {{t.text3}}">Output</dt><dd style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: {{t.text2}}">stacked/Group 1.tif</dd>
+          </dl>
+        </div>
+      </aside>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{batchMin}}" hint-placeholder-val="{{false}}">
+    <div role="status" aria-label="Focus stacking progress" style="flex: 0 0 44px; display: flex; align-items: center; gap: 14px; padding: 0 12px 0 16px; box-sizing: border-box; background: {{t.panel}}; border-top: 1px solid {{t.line}}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 auto; color: {{t.accent}}"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+      <span style="font-weight: 600; white-space: nowrap">Focus stacking</span>
+      <span style="color: {{t.text2}}; white-space: nowrap">Group 2 · <span style="color: {{t.text}}; font-weight: 500">Checking frames…</span> <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">14 / 31</span></span>
+      <div style="flex: 1 1 auto; min-width: 120px; height: 4px; border-radius: 2px; background: {{t.hover}}; overflow: hidden"><div style="width: 45%; height: 100%; border-radius: 2px; background: {{t.accent}}"></div></div>
+      <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: {{t.text2}}; white-space: nowrap">1 of 3 done</span>
+      <button type="button" onClick="{{showBatch}}" style="display: inline-flex; {{st.btnSm}}">Show</button>
+      <button type="button" onClick="{{cancelBatch}}" style="display: inline-flex; {{st.ghost}}">Cancel</button>
+    </div>
+  </sc-if>
+
+  <footer style="flex: 0 0 28px; display: flex; align-items: center; gap: 16px; padding: 0 14px; box-sizing: border-box; background: {{t.panel}}; border-top: 1px solid {{t.line}}; font-size: 11.5px; color: {{t.text3}}">
+    <span style="white-space: nowrap">{{status}}</span>
+    <sc-if value="{{hasSel}}" hint-placeholder-val="{{false}}">
+      <span style="color: {{t.text2}}; white-space: nowrap">{{selText}}</span>
+    </sc-if>
+    <div style="flex: 1 1 auto"></div>
+    <sc-if value="{{phase2}}" hint-placeholder-val="{{false}}">
+      <span title="Fusion runs on the GPU" style="display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 10px; background: {{t.okSoft}}; color: {{t.ok}}; font-weight: 600; white-space: nowrap">
+        <span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span>GPU · Vulkan
+      </span>
+    </sc-if>
+    <label for="thumb-size" style="display: inline-flex; align-items: center; gap: 8px; white-space: nowrap">
+      Thumbnails
+      <input id="thumb-size" type="range" min="96" max="200" step="4" value="{{thumbW}}" onChange="{{setThumb}}" style="width: 96px; margin: 0; accent-color: {{t.accent}}">
+    </label>
+  </footer>
+
+  <sc-if value="{{showSel}}" hint-placeholder-val="{{false}}">
+    <div role="toolbar" aria-label="Selection" style="position: absolute; left: 50%; bottom: {{pillBottom}}px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; border-radius: 12px; background: {{t.raised}}; border: 1px solid {{t.line}}; box-shadow: {{t.shadow}}">
+      <span style="font-weight: 600; white-space: nowrap; margin-right: 8px">{{selText}}</span>
+      <div aria-hidden="true" style="width: 1px; height: 20px; background: {{t.line}}"></div>
+      <button type="button" style="display: inline-flex; {{st.ghost}} height: 32px; color: {{t.text}}; font-size: 13px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New group from selection
+      </button>
+      <button type="button" disabled="{{cannotRemove}}" style="display: inline-flex; {{st.ghost}} height: 32px; color: {{t.text}}; font-size: 13px; opacity: {{removeOp}}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+        Remove from group
+      </button>
+      <div aria-hidden="true" style="width: 1px; height: 20px; background: {{t.line}}"></div>
+      <button type="button" aria-label="Clear selection" title="Clear selection" onClick="{{clearSel}}" style="display: inline-flex; {{st.icon}}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isDrag}}" hint-placeholder-val="{{false}}">
+    <div aria-hidden="true" style="position: absolute; z-index: 9; top: 96px; left: 42%; pointer-events: none">
+      <div style="position: relative; width: 132px; height: 88px">
+        <span style="position: absolute; inset: 0; border-radius: 8px; transform: translate(12px, -9px) rotate(5deg); background: {{ghost3}}; opacity: 0.75"></span>
+        <span style="position: absolute; inset: 0; border-radius: 8px; transform: translate(6px, -4px) rotate(2.5deg); background: {{ghost2}}; opacity: 0.9"></span>
+        <span style="position: absolute; inset: 0; border-radius: 8px; background: {{ghost1}}; box-shadow: 0 0 0 2px {{t.accent}}, {{t.shadow}}"></span>
+        <span style="position: absolute; top: -10px; right: -16px; min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: {{t.accentFill}}; color: #FFFFFF; font-size: 12px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.4)">3</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" style="position: absolute; left: 70px; top: 58px"><path d="M5 3l14 8-6 1.5L10 19z" fill="#FFFFFF" stroke="#111317" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </div>
+      <div style="display: inline-flex; margin-top: 14px; padding: 5px 9px; border-radius: 6px; background: {{t.tip}}; color: {{t.tipText}}; font-size: 12px; font-weight: 500; white-space: nowrap">Move 3 frames to Group 4</div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showDlg}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: {{t.scrim}}">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" style="width: 452px; max-width: calc(100% - 48px); box-sizing: border-box; padding: 22px 22px 18px; border-radius: 14px; background: {{t.raised}}; border: 1px solid {{t.line}}; box-shadow: {{t.shadow}}; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; gap: 14px; align-items: flex-start">
+          <span aria-hidden="true" style="flex: 0 0 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: {{t.warnSoft}}; color: {{t.warn}}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
+          </span>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h2 id="dlg-title" style="margin: 0; font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em">{{dlg.title}}</h2>
+            <p style="margin: 0; color: {{t.text2}}; line-height: 1.55">{{dlg.body}}</p>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" onClick="{{closeDlg}}" style="display: inline-flex; {{st.btn}}">{{dlg.cancel}}</button>
+          <button type="button" onClick="{{confirmDlg}}" style="display: inline-flex; {{st.danger}}">{{dlg.confirm}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showWiz}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: {{t.scrim}}">
+      <dc-import name="Wizard" step="{{wzStep}}" preset="{{wzPreset}}" theme="{{themeName}}" on-close="{{closeWiz}}" on-minimize="{{minWiz}}" hint-size="1040px,720px"></dc-import>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["browse","drag","loading","grouping","empty","regroup","locked","navconfirm"],"default":"browse"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"wizard":{"editor":"enum","options":["none","frames","error","method","pyramid","running","done","refusing"],"default":"none"},"panel":{"editor":"enum","options":["none","preview"],"default":"none"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  tokens(light) {
+    if (light) {
+      return { bg: '#F3F4F6', panel: '#FFFFFF', raised: '#FFFFFF', sunken: '#E9EBEF', hover: '#ECEEF1', line: '#DCDFE4', lineSoft: '#E6E8EC', text: '#15171B', text2: '#4B525C', text3: '#666E78', accent: '#2E5BD6', accentFill: '#2E5BD6', accentSoft: 'rgba(46,91,214,0.10)', accentLine: 'rgba(46,91,214,0.55)', ok: '#16804D', okSoft: 'rgba(22,128,77,0.11)', warn: '#955800', warnSoft: 'rgba(214,140,20,0.15)', err: '#C2382F', errSoft: 'rgba(194,56,47,0.10)', dangerFill: '#C2382F', scrim: 'rgba(18,20,24,0.36)', shadow: '0 18px 48px rgba(16,20,28,0.16), 0 2px 6px rgba(16,20,28,0.08)', tip: '#1B1D22', tipText: '#F2F3F5', skel: '#E1E4E8' };
+    }
+    return { bg: '#0D0E10', panel: '#141518', raised: '#1B1D21', sunken: '#09090B', hover: '#23262B', line: '#272A30', lineSoft: '#1E2125', text: '#E9EBEE', text2: '#A7ADB6', text3: '#7F8690', accent: '#86A4FF', accentFill: '#3A62DE', accentSoft: 'rgba(134,164,255,0.13)', accentLine: 'rgba(134,164,255,0.6)', ok: '#52C98F', okSoft: 'rgba(82,201,143,0.13)', warn: '#F1B34D', warnSoft: 'rgba(241,179,77,0.13)', err: '#F47A73', errSoft: 'rgba(244,122,115,0.13)', dangerFill: '#C43D36', scrim: 'rgba(3,4,6,0.66)', shadow: '0 24px 64px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.35)', tip: '#EDEFF2', tipText: '#111317', skel: '#1F2226' };
+  }
+
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const light = p.theme === 'light';
+    const t = this.tokens(light);
+    const font = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
+    const screen = p.screen || 'browse';
+    const phase2 = p.panel === 'preview';
+    const isLoading = screen === 'loading';
+    const isGrouping = screen === 'grouping';
+    const isEmpty = screen === 'empty';
+    const isDrag = screen === 'drag';
+    const batchMin = s.batchMin !== undefined ? s.batchMin : (screen === 'locked' || screen === 'navconfirm');
+    const wizProp = p.wizard && p.wizard !== 'none' ? p.wizard : 'none';
+    const wiz = s.wiz !== undefined ? s.wiz : wizProp;
+    const dialog = s.dialog !== undefined ? s.dialog : (screen === 'regroup' ? 'regroup' : (screen === 'navconfirm' ? 'nav' : 'none'));
+    const thumbW = s.thumbW || 132;
+
+    const st = {
+      btn: `align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: 8px; border: 1px solid ${t.line}; background: ${t.raised}; color: ${t.text}; font: 500 13px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      btnSm: `align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; box-sizing: border-box; border-radius: 7px; border: 1px solid ${t.line}; background: ${t.raised}; color: ${t.text}; font: 500 12.5px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      primary: `align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px 0 14px; box-sizing: border-box; border-radius: 8px; border: 1px solid transparent; background: ${t.accentFill}; color: #FFFFFF; font: 600 13px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      danger: `align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 14px; box-sizing: border-box; border-radius: 8px; border: 1px solid transparent; background: ${t.dangerFill}; color: #FFFFFF; font: 600 13px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      ghost: `align-items: center; gap: 6px; height: 28px; padding: 0 8px; box-sizing: border-box; border-radius: 7px; border: 1px solid transparent; background: transparent; color: ${t.text2}; font: 500 12px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      icon: `align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; box-sizing: border-box; border-radius: 8px; border: 1px solid transparent; background: transparent; color: ${t.text2}; cursor: pointer;`,
+      crumb: `align-items: center; height: 28px; padding: 0 6px; border-radius: 6px; border: 0; background: transparent; color: ${t.text2}; font: 500 13px/1 ${font}; cursor: pointer; white-space: nowrap;`
+    };
+
+    const PAL = {
+      1: ['#0B1611', '#1C3A2A', '#2E9460', '#A6EBC4'],
+      2: ['#160F0A', '#3B2615', '#B86A2E', '#F5C590'],
+      3: ['#100D19', '#2A2142', '#7A56CC', '#D2BEFF'],
+      4: ['#0A1418', '#163240', '#2F8EAB', '#AEE7F5']
+    };
+    const UPAL = [['#121212', '#2A2A2A', '#5C5C5C', '#C4C4C4'], ['#14110B', '#33291A', '#8C6A33', '#E8CF9A'], PAL[4], PAL[4], PAL[4], ['#151015', '#35243A', '#9A5AA8', '#E9C6F0'], ['#121212', '#262626', '#545454', '#BDBDBD']];
+    const defs = [{ id: 1, n: 24, start: 4812 }, { id: 2, n: 32, start: 4836 }, { id: 3, n: 4, start: 4868 }, { id: 4, n: 26, start: 4872 }];
+    const uStart = 4898;
+    const uN = 7;
+    const total = 93;
+    const errFile = 4819;
+    const fname = (k) => 'DSC0' + k + '.ARW';
+    const art = (k, sharp) => {
+      let pal = null;
+      let i = 0;
+      let n = 1;
+      defs.forEach((d) => { if (k >= d.start && k < d.start + d.n) { pal = PAL[d.id]; i = k - d.start; n = d.n; } });
+      if (!pal) { const u = k - uStart; pal = UPAL[((u % UPAL.length) + UPAL.length) % UPAL.length]; i = (u * 5) % 9; n = 9; }
+      const y = n > 1 ? Math.round(24 + 52 * i / (n - 1)) : 50;
+      const a = Math.max(0, y - 6);
+      const b = Math.min(100, y + 6);
+      const band = sharp ? '' : `linear-gradient(180deg, transparent ${a}%, rgba(255,255,255,0.10) ${a}%, rgba(255,255,255,0.10) ${b}%, transparent ${b}%), `;
+      return `${band}radial-gradient(ellipse 27% 35% at 50% 55%, ${pal[3]} 0%, ${pal[2]} 40%, ${pal[1]} 67%, transparent 69%), radial-gradient(ellipse 130% 95% at 26% 16%, ${pal[1]} 0%, ${pal[0]} 74%)`;
+    };
+
+    const defSel = {};
+    if (screen === 'browse' && !phase2) [4814, 4815, 4816, 4822].forEach((k) => { defSel[k] = true; });
+    if (isDrag) [4900, 4901, 4902].forEach((k) => { defSel[k] = true; });
+    const sel = s.sel || defSel;
+    const selKeys = Object.keys(sel).filter((k) => sel[k]);
+    const selCount = selKeys.length;
+    const defChecked = (screen === 'browse' || screen === 'regroup') ? { 1: true, 2: true, 3: true } : {};
+    const checked = s.checked || defChecked;
+    const batchState = batchMin ? { 1: 'done', 2: 'checking', 3: 'queued' } : {};
+    const isLockedId = (id) => batchState[id] === 'checking' || batchState[id] === 'queued';
+
+    let shownIds = [1, 2, 3, 4];
+    if (isLoading || isEmpty) shownIds = [];
+    if (isGrouping) shownIds = [1, 2];
+    if (isDrag) shownIds = [4];
+
+    let uKeys = [];
+    if (isLoading) { for (let k = 4812; k < 4812 + 48; k++) uKeys.push(k); }
+    else if (isGrouping) { for (let k = 4868; k < uStart + uN; k++) uKeys.push(k); }
+    else if (!isEmpty) { for (let k = uStart; k < uStart + uN; k++) uKeys.push(k); }
+    const uCount = isLoading ? total : (isGrouping ? (uStart + uN - 4868) : (isEmpty ? 0 : uN));
+
+    const pickFor = (k, list) => (e) => {
+      const ev = e || {};
+      let next = Object.assign({}, sel);
+      const anchor = s.anchor;
+      if (ev.shiftKey && anchor !== undefined && list.indexOf(anchor) >= 0) {
+        const a = list.indexOf(anchor);
+        const b = list.indexOf(k);
+        for (let j = Math.min(a, b); j <= Math.max(a, b); j++) next[list[j]] = true;
+        this.setState({ sel: next });
+        return;
+      }
+      if (ev.ctrlKey || ev.metaKey) {
+        if (next[k]) delete next[k]; else next[k] = true;
+      } else {
+        next = {};
+        next[k] = true;
+      }
+      this.setState({ sel: next, anchor: k });
+    };
+
+    const tile = (k, list, lockedGroup) => {
+      const isErr = k === errFile;
+      const loading = isLoading && k >= 4833;
+      const selected = !!sel[k];
+      const dragging = isDrag && selected;
+      const showSelected = selected && !dragging;
+      let imgBg = art(k, false);
+      if (loading) imgBg = `linear-gradient(110deg, ${t.skel} 30%, ${t.hover} 50%, ${t.skel} 70%)`;
+      else if (isErr) imgBg = t.sunken;
+      return {
+        key: String(k),
+        name: fname(k),
+        imgBg: imgBg,
+        err: isErr && !loading,
+        loading: loading,
+        named: !loading,
+        sel: showSelected,
+        showTip: isErr && screen === 'browse' && !phase2 && !light,
+        op: dragging ? 0.38 : (lockedGroup ? 0.5 : 1),
+        shadow: showSelected ? `0 0 0 2px ${t.accent}` : 'none',
+        outline: dragging ? `1.5px dashed ${t.accentLine}` : '0 solid transparent',
+        tileBg: showSelected ? t.accentSoft : 'transparent',
+        nameColor: showSelected ? t.text : t.text2,
+        disabled: !!lockedGroup || loading,
+        pick: pickFor(k, list),
+        label: fname(k) + (isErr ? ', preview failed' : '') + (selected ? ', selected' : '')
+      };
+    };
+
+    const sections = [];
+    defs.forEach((d) => {
+      if (shownIds.indexOf(d.id) < 0) return;
+      const keys = [];
+      for (let k = d.start; k < d.start + d.n; k++) keys.push(k);
+      const bs = batchState[d.id];
+      const locked = isLockedId(d.id);
+      const isChecked = !!checked[d.id] && !locked;
+      let chip = null;
+      if (bs === 'done') chip = { label: 'Stacked', fg: t.ok, bg: t.okSoft };
+      if (bs === 'checking') chip = { label: 'Checking frames', fg: t.accent, bg: t.accentSoft };
+      if (bs === 'queued') chip = { label: 'Queued', fg: t.text2, bg: t.hover };
+      const drop = isDrag && d.id === 4;
+      sections.push({
+        key: 'g' + d.id,
+        isGroup: true,
+        title: 'Group ' + d.id,
+        count: d.n + ' frames',
+        range: fname(d.start) + ' – ' + fname(d.start + d.n - 1),
+        checked: isChecked,
+        locked: locked,
+        cbBg: isChecked ? t.accentFill : 'transparent',
+        cbLine: isChecked ? t.accentFill : t.text3,
+        cbOp: locked ? 0.35 : 1,
+        delTitle: locked ? 'Locked while this group is in the stacking batch' : 'Delete group (frames go back to Ungrouped)',
+        hasChip: !!chip,
+        chip: chip || { label: '', fg: t.text2, bg: 'transparent' },
+        done: bs === 'done',
+        doneText: 'Group ' + d.id + '.tif',
+        drop: drop,
+        hdrBg: drop ? t.accentSoft : 'transparent',
+        hdrLine: drop ? `1.5px dashed ${t.accentLine}` : '1.5px solid transparent',
+        showLoadProg: false,
+        toggle: () => {
+          const c = Object.assign({}, checked);
+          c[d.id] = !c[d.id];
+          this.setState({ checked: c });
+        },
+        frames: keys.map((k) => tile(k, keys, locked))
+      });
+    });
+    if (uKeys.length) {
+      sections.push({
+        key: 'u', isGroup: false, title: 'Ungrouped',
+        count: uCount + (uCount === 1 ? ' photo' : ' photos'),
+        range: '', checked: false, locked: false, cbBg: 'transparent', cbLine: t.text3, cbOp: 1, delTitle: '',
+        hasChip: false, chip: { label: '', fg: t.text2, bg: 'transparent' }, done: false, doneText: '', drop: false,
+        hdrBg: 'transparent', hdrLine: '1.5px solid transparent', showLoadProg: isLoading,
+        toggle: () => {},
+        frames: uKeys.map((k) => tile(k, uKeys, false))
+      });
+    }
+
+    const stackCount = defs.filter((d) => checked[d.id] && shownIds.indexOf(d.id) >= 0 && !isLockedId(d.id)).length;
+    const showStack = stackCount > 0 && !isLoading && !isGrouping && !isEmpty;
+
+    const navAttempt = () => { if (batchMin) this.setState({ dialog: 'nav' }); };
+    const crumbsRaw = ['Home', 'Pictures', 'Macro', '2026-11-28 Jewel beetles'];
+    const crumbs = crumbsRaw.map((c, i) => ({ label: c, last: i === crumbsRaw.length - 1, notLast: i < crumbsRaw.length - 1, go: navAttempt }));
+    const folders = isEmpty
+      ? [{ name: 'Session B', meta: '64 photos' }]
+      : [{ name: 'Session B', meta: '64 photos' }, { name: 'stacked', meta: '3 TIFF' }, { name: 'rejects', meta: '12 photos' }];
+
+    const groupsTotal = (isLoading || isEmpty) ? 0 : (isGrouping ? 2 : 4);
+    let status = `${total} photos · ${groupsTotal} groups · ${uCount} ungrouped`;
+    if (isDrag) status = `${total} photos · 4 groups · 7 ungrouped`;
+    if (isLoading) status = `${total} photos · not grouped yet`;
+    if (isGrouping) status = `${total} photos · grouping…`;
+    if (isEmpty) status = 'No images · 1 folder';
+
+    const dlgs = {
+      regroup: { title: 'Regroup will replace your manual edits', body: 'Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost.', cancel: 'Keep my groups', confirm: 'Regroup' },
+      nav: { title: 'Cancel the stacking batch?', body: 'Opening another folder stops the batch. Group 1 is already saved. Group 2 (checking frames) and Group 3 (queued) will be cancelled.', cancel: 'Keep stacking', confirm: 'Cancel batch and leave' }
+    };
+    const WZ = { frames: ['frames', 'frames'], error: ['frames', 'error'], method: ['method', 'depth'], pyramid: ['method', 'pyramid'], running: ['processing', 'running'], done: ['processing', 'done'], refusing: ['processing', 'refusing'] };
+    const wz = WZ[wiz] || ['frames', 'frames'];
+    const canRemove = selKeys.some((k) => Number(k) < uStart);
+    const showSel = selCount > 0 && !isDrag && dialog === 'none' && wiz === 'none';
+
+    return {
+      t: t, st: st, thumbW: thumbW, phase2: phase2,
+      isLoading: isLoading, isGrouping: isGrouping, isEmpty: isEmpty, isDrag: isDrag,
+      groupBtnIdle: !isGrouping,
+      groupBtnStyle: isLoading ? st.primary : st.btn,
+      showStack: showStack, stackCount: stackCount,
+      crumbs: crumbs, folders: folders, showFolders: !isDrag,
+      sections: sections,
+      batchMin: batchMin,
+      status: status,
+      hasSel: selCount > 0,
+      selText: selCount + (selCount === 1 ? ' frame selected' : ' frames selected'),
+      showSel: showSel,
+      pillBottom: batchMin ? 92 : 48,
+      cannotRemove: !canRemove,
+      removeOp: canRemove ? 1 : 0.4,
+      ghost1: art(4900, false), ghost2: art(4901, false), ghost3: art(4902, false),
+      beforeBg: art(4823, false), afterBg: art(4823, true),
+      showDlg: dialog !== 'none',
+      dlg: dlgs[dialog] || dlgs.regroup,
+      showWiz: wiz !== 'none',
+      wzStep: wz[0], wzPreset: wz[1], themeName: light ? 'light' : 'dark',
+      navAttempt: navAttempt,
+      askRegroup: () => { if (!isLoading && !isEmpty) this.setState({ dialog: 'regroup' }); },
+      openWiz: () => this.setState({ wiz: 'frames' }),
+      closeWiz: () => this.setState({ wiz: 'none' }),
+      minWiz: () => this.setState({ wiz: 'none', batchMin: true, checked: {} }),
+      showBatch: () => this.setState({ wiz: 'running' }),
+      cancelBatch: () => this.setState({ batchMin: false }),
+      closeDlg: () => this.setState({ dialog: 'none' }),
+      confirmDlg: () => this.setState(dialog === 'nav' ? { dialog: 'none', batchMin: false } : { dialog: 'none' }),
+      clearSel: () => this.setState({ sel: {} }),
+      setThumb: (e) => this.setState({ thumbW: Number(e && e.target ? e.target.value : 132) })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -16,7 +16,7 @@
 - **Trade-off**: The UI holds thin view-models that mirror core state instead of owning logic.
 - **Scope**: whole project.
 - **Date**: 2026-12-03
-- **Status**: active
+- **Status**: active (the two-crate layout is superseded by AD-007; the logic/presentation split stands)
 
 ### AD-003
 - **Decision**: v1 is classical only: OpenCV 4 (crate `opencv`) for feature matching, robust estimation, ECC and phase correlation; fusion and depth-map regularisation in Rust; no neural model or inference runtime.
@@ -49,5 +49,93 @@
 - **Scope**: `stacker-core` alignment and fusion.
 - **Date**: 2026-12-04
 - **Status**: active
+
+### AD-007
+- **Decision**: Three workspace crates: `ui-kit` (domain-free components and design tokens over `gpui-kit`), `stacker-core` (adds the `api` facade) and `stacker-ui` (screens and app widgets). Supersedes the "two crates" of AD-002; AD-002's split of logic and presentation stands.
+- **Reason**: A crate boundary makes "no core types, no domain words" in the component library a compile-time fact and lets a later app reuse it. User: "criar componentes reutilizáveis" (ui-design-system request); Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: One more crate to build and version inside the workspace (`publish = false`).
+- **Scope**: whole workspace.
+- **Date**: 2026-12-04
+- **Status**: active - AD-007, approved with the ui-design-system spec
+
+### AD-008
+- **Decision**: Every string, count, percentage, enabled flag and tone a screen shows is built by presenters in `stacker_core::api` and asserted by core tests; the UI only lays out view-data. The Claude Design canvas binds the look; content and behaviour come from the product spec.
+- **Reason**: The gpui-kit harness cannot read drawn text, so copy must be proven in the core; and the user's rule: "o design é focado apenas em design, nós que determinamos o conteúdo". Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: Presenters grow in the core; a copy change touches `stacker-core`.
+- **Scope**: `stacker_core::api`, `stacker-ui`.
+- **Date**: 2026-12-04
+- **Status**: active - AD-008, approved with the ui-design-system spec
+
+### AD-009
+- **Decision**: Cross-feature amendments of focus-stacker made by ui-design-system: a `GroupRunState::Checking` run state between Aligning and Fusing with its own pair count (extends Stack AC 10); the Method button reads "Start stacking" (Wizard AC 7 wording); "Focus stacking" is hidden while a batch runs (Stack AC 1 for that state).
+- **Reason**: User: "Ok" (Checking phase), "Start Stacking é melhor.", "Sim" (hide during a batch). Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: focus-stacker's spec text is not edited; the amendments live in ui-design-system's spec and this decision.
+- **Scope**: `stack::batch`, `wizard`, toolbar.
+- **Date**: 2026-12-04
+- **Status**: active - AD-009, approved with the ui-design-system spec
+
+### AD-010
+- **Decision**: In "Frames left out" only excluded frames can be switched on for a re-fuse; suspect frames stay used, their switch shown on and disabled. Departs from the canvas, which lets a suspect frame be switched to "Left out".
+- **Reason**: User: "Seguir o que nós determinamos, o design pode errar." Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: A user cannot drop a suspect frame after the run; they switch it off in Frames and run again.
+- **Scope**: Processing step.
+- **Date**: 2026-12-04
+- **Status**: active - AD-010, approved with the ui-design-system spec
+
+### AD-011
+- **Decision**: Output files keep focus-stacker A4: `stacked/<first-file-stem>_stack.tif`. Departs from the canvas's `stacked/Group <n>.tif`.
+- **Reason**: User: "Manter o atual." Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: Screens show longer file names than the canvas.
+- **Scope**: output path, every screen that names it.
+- **Date**: 2026-12-04
+- **Status**: active - AD-011, approved with the ui-design-system spec
+
+### AD-012
+- **Decision**: Groups are installed when automatic grouping ends; the grouping card reads "Grouping `<n>` photos…" and "Comparing capture times and framing. Keep browsing while the folder is grouped.". Departs from the canvas's groups appearing as they are found ("2 groups found so far").
+- **Reason**: User: "Manter como hoje". Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: No partial results while grouping runs.
+- **Scope**: grouping card, Browser screen.
+- **Date**: 2026-12-04
+- **Status**: active - AD-012, approved with the ui-design-system spec
+
+### AD-013
+- **Decision**: Method parameters keep the core's ranges and defaults (smoothing radius 2-64 default 16; transition width 1.0-4.0 step 0.1 default 1.0; pyramid levels 3-8 default 6; activity window 3/5/7 default 3). Departs from the canvas's values.
+- **Reason**: User: "Sim, o design é focado apenas em design, nós que determinamos o conteúdo." Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: Slider labels differ from the canvas.
+- **Scope**: Method step.
+- **Date**: 2026-12-04
+- **Status**: active - AD-013, approved with the ui-design-system spec
+
+### AD-014
+- **Decision**: Left-out rows show the core's real deciding metrics with short labels and a plain-language reason built from them; the canvas's exposure and new-detail measures are not shown.
+- **Reason**: User: "Mesma coisa, nós faremos do nosso jeito." Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: Metric lines differ from the canvas.
+- **Scope**: Processing step.
+- **Date**: 2026-12-04
+- **Status**: active - AD-014, approved with the ui-design-system spec
+
+### AD-015
+- **Decision**: The phase 2 slots of `Phase2.dc.html` and `Mapping.dc.html` (preview panel, depth map tab, batch queue, GPU tag) are not built; the layout leaves room for them.
+- **Reason**: User: "Não, isso fica pra depois." Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: None now.
+- **Scope**: Browser screen.
+- **Date**: 2026-12-04
+- **Status**: active - AD-015, approved with the ui-design-system spec
+
+### AD-016
+- **Decision**: The toolbar's Preferences button opens an empty Preferences modal (title and Close), kept for later settings such as parallelism. No theme control in it for now; the app starts dark and the light theme is reachable through `Command::SetTheme` (gallery, fixtures).
+- **Reason**: User: "Muito util ter o preferences para depois ajustar o nivel de paralelismo, etc... Pode fazer um modal vazio por enquanto mas deixa ele ali." Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: The user has no way to pick the light theme in this feature.
+- **Scope**: Preferences, theme.
+- **Date**: 2026-12-04
+- **Status**: active - AD-016, approved with the ui-design-system spec
+
+### AD-017
+- **Decision**: Minor visual departures accepted: folder tiles read "`<n>` photos" instead of "3 TIFF"; the wizard uses the Foundations greys; the drag ghost's back images are offset without the 2.5°/5° tilt (gpui rotates only `svg`).
+- **Reason**: User: "12 e 13. Aceito, vou instalar o grim." Approval of the ui-design-system spec, user: "Instalado o grim, aprovo o design, quebra em tasks por favor".
+- **Trade-off**: Small visible differences from the canvas.
+- **Scope**: Browser screen, wizard, drag ghost.
+- **Date**: 2026-12-04
+- **Status**: active - AD-017, approved with the ui-design-system spec
 
 ## Handoff

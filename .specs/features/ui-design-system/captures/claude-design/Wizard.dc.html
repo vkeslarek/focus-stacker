@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Focus stacking wizard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div role="dialog" aria-modal="true" aria-labelledby="wiz-title" style="width: 1040px; height: 720px; display: flex; flex-direction: column; box-sizing: border-box; border-radius: 16px; overflow: hidden; background: {{t.panel}}; border: 1px solid {{t.line}}; box-shadow: {{t.shadow}}; color: {{t.text}}; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.4">
+
+  <header style="flex: 0 0 72px; display: flex; align-items: center; gap: 24px; padding: 0 16px 0 24px; box-sizing: border-box; border-bottom: 1px solid {{t.line}}">
+    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+      <h2 id="wiz-title" style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Focus stacking</h2>
+      <span style="font-size: 12px; color: {{t.text2}}">3 groups · 60 frames · 16-bit TIFF</span>
+    </div>
+    <div style="flex: 1 1 auto; display: flex; justify-content: center">
+      <ol aria-label="Steps" style="display: flex; align-items: center; gap: 10px; list-style: none; margin: 0; padding: 0">
+        <sc-for list="{{steps}}" as="sp" hint-placeholder-count="3">
+          <li style="display: flex; align-items: center; gap: 10px">
+            <sc-if value="{{sp.notFirst}}" hint-placeholder-val="{{true}}">
+              <span aria-hidden="true" style="width: 44px; height: 2px; border-radius: 1px; background: {{sp.lineColor}}"></span>
+            </sc-if>
+            <span aria-current="{{sp.aria}}" style="display: flex; align-items: center; gap: 8px">
+              <span style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: {{sp.dotBg}}; color: {{sp.dotFg}}; border: 1.5px solid {{sp.dotLine}}">
+                <sc-if value="{{sp.done}}" hint-placeholder-val="{{false}}">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                </sc-if>
+                <sc-if value="{{sp.notDone}}" hint-placeholder-val="{{true}}">{{sp.num}}</sc-if>
+              </span>
+              <span style="font-size: 13px; font-weight: {{sp.weight}}; color: {{sp.labelColor}}; white-space: nowrap">{{sp.label}}</span>
+            </span>
+          </li>
+        </sc-for>
+      </ol>
+    </div>
+    <sc-if value="{{running}}" hint-placeholder-val="{{false}}">
+      <button type="button" aria-label="Minimize to progress bar" title="Minimize to progress bar" onClick="{{minimize}}" style="display: inline-flex; {{st.icon}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M7 9l5 5 5-5"/><path d="M5 20h14"/></svg>
+      </button>
+    </sc-if>
+    <sc-if value="{{notRunning}}" hint-placeholder-val="{{true}}">
+      <button type="button" aria-label="Close" title="Close" onClick="{{close}}" style="display: inline-flex; {{st.icon}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </sc-if>
+  </header>
+
+  <div ref="{{bodyRef}}" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 24px; box-sizing: border-box; background: {{t.bg}}">
+
+    <sc-if value="{{isFrames}}" hint-placeholder-val="{{true}}">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <p style="margin: 0; font-size: 12.5px; color: {{t.text2}}">Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment.</p>
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+          <section aria-label="{{g.title}}" style="display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 12px; border-radius: 12px; background: {{t.panel}}; border: 1px solid {{g.line}}">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 28px; flex-wrap: wrap">
+              <h3 style="margin: 0; font-size: 14px; font-weight: 600">{{g.title}}</h3>
+              <span style="font-size: 12px; color: {{t.text2}}">{{g.summary}}</span>
+              <sc-if value="{{g.error}}" hint-placeholder-val="{{false}}">
+                <span role="alert" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: {{t.err}}">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.5"/></svg>
+                  {{g.title}} needs at least 2 frames
+                </span>
+              </sc-if>
+              <div style="flex: 1 1 auto"></div>
+              <div role="group" aria-label="Quick actions for {{g.title}}" style="display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; background: {{t.sunken}}; border: 1px solid {{t.lineSoft}}">
+                <button type="button" onClick="{{g.allOn}}" style="display: inline-flex; {{st.seg}}">All on</button>
+                <button type="button" onClick="{{g.allOff}}" style="display: inline-flex; {{st.seg}}">All off</button>
+                <button type="button" onClick="{{g.invert}}" style="display: inline-flex; {{st.seg}}">Invert</button>
+              </div>
+            </div>
+            <div role="list" style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px">
+              <sc-for list="{{g.frames}}" as="f" hint-placeholder-count="7">
+                <div role="listitem" style="flex: 0 0 124px; display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 8px; box-sizing: border-box; border-radius: 10px; background: {{t.raised}}; border: 1px solid {{t.lineSoft}}">
+                  <div style="position: relative; height: 80px; border-radius: 6px; overflow: hidden; background: {{f.bg}}; opacity: {{f.thumbOp}}">
+                    <sc-if value="{{f.broken}}" hint-placeholder-val="{{false}}">
+                      <span aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border: 1px dashed {{t.line}}; border-radius: 6px; color: {{t.text3}}">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M21 15.5V7a2 2 0 0 0-2-2H8.5"/><path d="M3 7v10a2 2 0 0 0 2 2h12"/><path d="M3 16l5-5 4 4"/></svg>
+                      </span>
+                    </sc-if>
+                    <span style="position: absolute; left: 5px; bottom: 5px; padding: 2px 5px; border-radius: 4px; background: rgba(0,0,0,0.6); color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; font-weight: 500">{{f.idx}}</span>
+                  </div>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px">
+                    <span style="display: flex; flex-direction: column; min-width: 0">
+                      <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; color: {{f.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.name}}</span>
+                      <sc-if value="{{f.broken}}" hint-placeholder-val="{{false}}"><span style="font-size: 10.5px; font-weight: 600; color: {{t.err}}">Can't decode</span></sc-if>
+                    </span>
+                    <button type="button" role="switch" aria-checked="{{f.on}}" aria-label="Use {{f.name}} in {{g.title}}" disabled="{{f.broken}}" onClick="{{f.toggle}}" style="position: relative; flex: 0 0 32px; width: 32px; height: 18px; padding: 0; border: 0; border-radius: 9px; background: {{f.track}}; opacity: {{f.swOp}}; cursor: pointer">
+                      <span aria-hidden="true" style="position: absolute; top: 2px; left: {{f.knobX}}px; width: 14px; height: 14px; border-radius: 7px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.35)"></span>
+                    </button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isMethod}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="font-size: 12.5px; color: {{t.text2}}">These settings apply to all 3 groups in this batch.</span>
+          <div style="flex: 1 1 auto"></div>
+          <button type="button" onClick="{{reset}}" disabled="{{isDefault}}" style="display: inline-flex; {{st.btnSm}} opacity: {{resetOp}}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>
+            Reset to defaults
+          </button>
+        </div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 16px; align-items: start">
+          <section style="display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 12px; background: {{t.panel}}; border: 1px solid {{t.lineSoft}}">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <h3 id="tf-title" style="margin: 0; font-size: 14px; font-weight: 600">Alignment</h3>
+              <p style="margin: 0; font-size: 12.5px; line-height: 1.5; color: {{t.text2}}">How frames are lined up before fusing. Refocusing makes each frame slightly larger or smaller, so some correction is almost always needed.</p>
+            </div>
+            <div role="radiogroup" aria-labelledby="tf-title" style="display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{transforms}}" as="o" hint-placeholder-count="5">
+                <button type="button" role="radio" aria-checked="{{o.sel}}" onClick="{{o.pick}}" style="display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 10px 12px; box-sizing: border-box; border-radius: 10px; border: 1px solid {{o.line}}; background: {{o.bg}}; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                  <span aria-hidden="true" style="flex: 0 0 16px; height: 16px; margin-top: 1px; box-sizing: border-box; border-radius: 8px; border: 1.5px solid {{o.ring}}; display: flex; align-items: center; justify-content: center">
+                    <span style="width: 8px; height: 8px; border-radius: 4px; background: {{o.dot}}"></span>
+                  </span>
+                  <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                    <span style="display: flex; align-items: center; gap: 8px; font-weight: 500">{{o.label}}<sc-if value="{{o.isDefault}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; font-weight: 500; color: {{t.text3}}">Default</span></sc-if></span>
+                    <span style="font-size: 12px; line-height: 1.45; color: {{t.text2}}">{{o.desc}}</span>
+                  </span>
+                </button>
+              </sc-for>
+            </div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 16px; padding: 18px; border-radius: 12px; background: {{t.panel}}; border: 1px solid {{t.lineSoft}}">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <h3 id="fu-title" style="margin: 0; font-size: 14px; font-weight: 600">Fusion</h3>
+              <p style="margin: 0; font-size: 12.5px; line-height: 1.5; color: {{t.text2}}">How the sharp parts of each frame are combined into one image.</p>
+            </div>
+            <div role="radiogroup" aria-labelledby="fu-title" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+              <sc-for list="{{methods}}" as="m" hint-placeholder-count="2">
+                <button type="button" role="radio" aria-checked="{{m.sel}}" onClick="{{m.pick}}" style="display: flex; flex-direction: column; gap: 4px; padding: 12px; box-sizing: border-box; border-radius: 10px; border: 1.5px solid {{m.line}}; background: {{m.bg}}; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                  <span style="display: flex; align-items: center; gap: 8px; font-weight: 600">{{m.label}}<sc-if value="{{m.isDefault}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; font-weight: 500; color: {{t.text3}}">Default</span></sc-if></span>
+                  <span style="font-size: 12px; line-height: 1.45; color: {{t.text2}}">{{m.desc}}</span>
+                </button>
+              </sc-for>
+            </div>
+            <div aria-hidden="true" style="height: 1px; background: {{t.lineSoft}}"></div>
+            <sc-for list="{{sliders}}" as="sl" hint-placeholder-count="2">
+              <div style="display: flex; flex-direction: column; gap: 8px">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+                  <label for="{{sl.id}}" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500">
+                    {{sl.label}}
+                    <sc-if value="{{sl.mod}}" hint-placeholder-val="{{false}}"><span title="Changed from default" style="display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: {{t.accent}}"></span></sc-if>
+                  </label>
+                  <span style="padding: 4px 8px; border-radius: 6px; background: {{t.hover}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500">{{sl.valText}}</span>
+                </div>
+                <div style="position: relative; height: 20px">
+                  <span aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: {{t.trackOff}}"></span>
+                  <span aria-hidden="true" style="position: absolute; left: 0; top: 8px; height: 4px; width: {{sl.pct}}%; border-radius: 2px; background: {{t.accentFill}}"></span>
+                  <span aria-hidden="true" style="position: absolute; top: 2px; left: calc({{sl.pct}}% - 8px); width: 16px; height: 16px; border-radius: 8px; background: #FFFFFF; box-shadow: 0 0 0 4px {{t.accentSoft}}, 0 1px 3px rgba(0,0,0,0.4)"></span>
+                  <input id="{{sl.id}}" type="range" min="{{sl.min}}" max="{{sl.max}}" step="1" value="{{sl.val}}" onChange="{{sl.set}}" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer">
+                </div>
+                <div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: {{t.text3}}"><span>{{sl.minText}}</span><span>{{sl.maxText}}</span></div>
+                <p style="margin: 0; font-size: 12px; line-height: 1.5; color: {{t.text2}}">{{sl.help}}</p>
+              </div>
+            </sc-for>
+            <sc-if value="{{isPyramid}}" hint-placeholder-val="{{false}}">
+              <div style="display: flex; flex-direction: column; gap: 8px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <span id="win-label" style="font-weight: 500">Activity window</span>
+                  <sc-if value="{{winMod}}" hint-placeholder-val="{{false}}"><span title="Changed from default" style="display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: {{t.accent}}"></span></sc-if>
+                </div>
+                <div role="radiogroup" aria-labelledby="win-label" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 8px; background: {{t.sunken}}; border: 1px solid {{t.lineSoft}}">
+                  <sc-for list="{{windows}}" as="w" hint-placeholder-count="3">
+                    <button type="button" role="radio" aria-checked="{{w.sel}}" onClick="{{w.pick}}" style="height: 28px; border: 0; border-radius: 6px; background: {{w.bg}}; color: {{w.fg}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: {{w.weight}}; cursor: pointer">{{w.label}}</button>
+                  </sc-for>
+                </div>
+                <p style="margin: 0; font-size: 12px; line-height: 1.5; color: {{t.text2}}">The area used to judge which frame is sharpest at each point. Larger is steadier on noisy frames; smaller keeps the finest texture.</p>
+              </div>
+            </sc-if>
+          </section>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isProc}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+            <h3 style="margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap">{{proc.heading}}</h3>
+            <span style="font-size: 12.5px; color: {{t.text2}}; white-space: nowrap">{{proc.summary}}</span>
+            <div style="flex: 1 1 auto"></div>
+            <span style="display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: {{t.text3}}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: {{t.text2}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">~/Pictures/Macro/2026-11-28 Jewel beetles/stacked</span>
+            </span>
+          </div>
+          <div role="progressbar" aria-label="Batch progress" aria-valuenow="{{proc.pct}}" aria-valuemin="0" aria-valuemax="100" style="height: 4px; border-radius: 2px; background: {{t.hover}}; overflow: hidden"><div style="width: {{proc.pct}}%; height: 100%; border-radius: 2px; background: {{proc.barColor}}"></div></div>
+        </div>
+
+        <div role="list" style="display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; border: 1px solid {{t.lineSoft}}; background: {{t.panel}}">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+            <div role="listitem" style="display: flex; flex-direction: column; border-top: 1px solid {{r.topLine}}">
+              <div style="display: grid; grid-template-columns: 72px minmax(0, 0.8fr) 132px minmax(0, 2fr) 132px; align-items: center; gap: 16px; padding: 14px 16px">
+                <div aria-hidden="true" style="height: 48px; border-radius: 6px; background: {{r.bg}}; opacity: {{r.thumbOp}}"></div>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <span style="font-weight: 600">{{r.title}}</span>
+                  <span style="font-size: 12px; color: {{t.text3}}">{{r.frames}}</span>
+                </div>
+                <span style="justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 11px; background: {{r.chipBg}}; color: {{r.chipFg}}; font-size: 11.5px; font-weight: 600; white-space: nowrap">
+                  <span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span>{{r.state}}
+                </span>
+                <div style="display: flex; flex-direction: column; gap: 7px; min-width: 0">
+                  <ol aria-label="Phases of {{r.title}}" style="display: flex; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0">
+                    <sc-for list="{{r.phases}}" as="ph" hint-placeholder-count="3">
+                      <li style="display: flex; align-items: center; gap: 6px">
+                        <sc-if value="{{ph.notFirst}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="width: 14px; height: 1.5px; background: {{ph.lineColor}}"></span></sc-if>
+                        <span aria-hidden="true" style="flex: 0 0 14px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: {{ph.dotBg}}; border: 1.5px solid {{ph.dotLine}}; color: {{ph.dotFg}}">
+                          <sc-if value="{{ph.isDone}}" hint-placeholder-val="{{false}}"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></sc-if>
+                          <sc-if value="{{ph.isFail}}" hint-placeholder-val="{{false}}"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></sc-if>
+                          <sc-if value="{{ph.isCur}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span></sc-if>
+                        </span>
+                        <span style="font-size: 11.5px; font-weight: {{ph.weight}}; color: {{ph.color}}; white-space: nowrap">{{ph.label}}</span>
+                      </li>
+                    </sc-for>
+                  </ol>
+                  <sc-if value="{{r.hasBar}}" hint-placeholder-val="{{false}}">
+                    <div style="display: flex; flex-direction: column; gap: 5px">
+                      <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: {{t.text2}}">
+                        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.detail}}</span>
+                        <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap">{{r.pctText}}</span>
+                      </div>
+                      <div style="height: 4px; border-radius: 2px; background: {{t.hover}}; overflow: hidden"><div style="width: {{r.pct}}%; height: 100%; border-radius: 2px; background: {{t.accent}}"></div></div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{r.showSummary}}" hint-placeholder-val="{{false}}">
+                    <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: {{t.text2}}">
+                      Frame check:
+                      <span style="color: {{t.err}}; font-weight: 600">{{r.nExc}} excluded</span>·<span style="color: {{t.warn}}; font-weight: 600">{{r.nSus}} suspect</span>
+                    </span>
+                  </sc-if>
+                  <sc-if value="{{r.isDone}}" hint-placeholder-val="{{false}}">
+                    <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: {{t.text2}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.path}}</span>
+                  </sc-if>
+                  <sc-if value="{{r.hasLeftOut}}" hint-placeholder-val="{{false}}">
+                    <button type="button" aria-expanded="{{r.open}}" onClick="{{r.toggleOpen}}" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 4px; margin-left: -4px; border: 0; border-radius: 6px; background: {{r.discBg}}; color: {{t.text}}; font: 500 12px/1 Inter, system-ui, sans-serif; cursor: pointer">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{t.text2}}; transform: rotate({{r.chevRot}}deg)"><path d="M9 6l6 6-6 6"/></svg>
+                      Frames left out
+                      <span style="color: {{t.err}}; font-weight: 600">{{r.nExc}} excluded</span><span style="color: {{t.text3}}">·</span><span style="color: {{t.warn}}; font-weight: 600">{{r.nSus}} suspect</span>
+                    </button>
+                  </sc-if>
+                  <sc-if value="{{r.isFailed}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 12.5px; line-height: 1.45; color: {{t.err}}">{{r.reason}}</span>
+                  </sc-if>
+                  <sc-if value="{{r.isIdle}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 12.5px; color: {{t.text3}}">{{r.detail}}</span>
+                  </sc-if>
+                </div>
+                <div style="display: flex; justify-content: flex-end">
+                  <sc-if value="{{r.isDone}}" hint-placeholder-val="{{false}}">
+                    <button type="button" title="{{r.path}}" style="display: inline-flex; {{st.btnSm}}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></svg>
+                      Show in folder
+                    </button>
+                  </sc-if>
+                </div>
+              </div>
+
+              <sc-if value="{{r.panelOpen}}" hint-placeholder-val="{{false}}">
+                <div style="margin: -4px 16px 14px 104px; border-radius: 10px; border: 1px solid {{t.lineSoft}}; background: {{t.raised}}; overflow: hidden">
+                  <div role="list" aria-label="Frames left out of {{r.title}}">
+                    <sc-for list="{{r.leftOut}}" as="lo" hint-placeholder-count="3">
+                      <div role="listitem" style="display: grid; grid-template-columns: 56px 116px 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 12px; border-top: 1px solid {{lo.topLine}}">
+                        <div aria-hidden="true" style="height: 37px; border-radius: 5px; background: {{lo.bg}}; opacity: {{lo.thumbOp}}"></div>
+                        <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+                          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{lo.name}}</span>
+                          <span style="font-size: 11px; color: {{t.text3}}">{{lo.idx}}</span>
+                        </div>
+                        <span style="justify-self: start; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; background: {{lo.cls.bg}}; color: {{lo.cls.fg}}; font-size: 11px; font-weight: 600">{{lo.cls.label}}</span>
+                        <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                          <span style="font-size: 12.5px">{{lo.reason}}</span>
+                          <sc-if value="{{lo.isSuspect}}" hint-placeholder-val="{{false}}">
+                            <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: {{t.warn}}">
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
+                              Used in the fusion. Check this area in the result.
+                            </span>
+                          </sc-if>
+                          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; color: {{t.text3}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{lo.why}}</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px">
+                          <span style="font-size: 12px; color: {{lo.labelColor}}">{{lo.toggleLabel}}</span>
+                          <button type="button" role="switch" aria-checked="{{lo.on}}" aria-label="Use {{lo.name}} in {{r.title}}" disabled="{{r.refusing}}" onClick="{{lo.toggle}}" style="position: relative; flex: 0 0 32px; width: 32px; height: 18px; padding: 0; border: 0; border-radius: 9px; background: {{lo.track}}; opacity: {{r.swOp}}; cursor: pointer">
+                            <span aria-hidden="true" style="position: absolute; top: 2px; left: {{lo.knobX}}px; width: 14px; height: 14px; border-radius: 7px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.35)"></span>
+                          </button>
+                        </div>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid {{t.lineSoft}}; background: {{t.panel}}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 auto; color: {{t.text3}}"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+                    <span style="flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; color: {{t.text2}}">{{r.refuseNote}}</span>
+                    <button type="button" onClick="{{r.doRefuse}}" disabled="{{r.refuseDisabled}}" style="display: inline-flex; flex: 0 0 auto; {{r.refuseStyle}}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/></svg>
+                      {{r.refuseLabel}}
+                    </button>
+                  </div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <footer style="flex: 0 0 68px; display: flex; align-items: center; gap: 12px; padding: 0 20px 0 24px; box-sizing: border-box; border-top: 1px solid {{t.line}}; background: {{t.panel}}">
+    <sc-if value="{{msg.show}}" hint-placeholder-val="{{true}}">
+      <span role="status" style="display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; font-weight: {{msg.weight}}; color: {{msg.fg}}">
+        <sc-if value="{{msg.isErr}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 auto"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.5"/></svg></sc-if>
+        <sc-if value="{{msg.isBusy}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: 0 0 auto; color: {{t.accent}}"><path d="M12 3a9 9 0 1 0 9 9"/></svg></sc-if>
+        {{msg.text}}
+      </span>
+    </sc-if>
+    <div style="flex: 1 1 auto"></div>
+    <sc-if value="{{showBack}}" hint-placeholder-val="{{false}}">
+      <button type="button" onClick="{{back}}" style="display: inline-flex; {{st.btn}}">Back</button>
+    </sc-if>
+    <sc-if value="{{showNext}}" hint-placeholder-val="{{true}}">
+      <button type="button" onClick="{{next}}" disabled="{{nextDisabled}}" style="display: inline-flex; {{nextStyle}}">{{nextLabel}}</button>
+    </sc-if>
+    <sc-if value="{{running}}" hint-placeholder-val="{{false}}">
+      <button type="button" onClick="{{minimize}}" style="display: inline-flex; {{st.btn}}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M7 9l5 5 5-5"/><path d="M5 20h14"/></svg>
+        Minimize
+      </button>
+      <button type="button" onClick="{{cancel}}" style="display: inline-flex; {{st.btn}} color: {{t.err}}">Cancel</button>
+    </sc-if>
+    <sc-if value="{{finished}}" hint-placeholder-val="{{false}}">
+      <button type="button" style="display: inline-flex; {{st.btn}}">Open output folder</button>
+      <button type="button" onClick="{{close}}" style="display: inline-flex; {{st.primary}}">Close</button>
+    </sc-if>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["frames","method","processing"],"default":"frames"},"preset":{"editor":"enum","options":["frames","error","depth","pyramid","running","done","refusing"],"default":"frames"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"onClose":{"editor":null},"onMinimize":{"editor":null},"$preview":{"width":1040,"height":720}}'>
+class Component extends DCLogic {
+  tokens(light) {
+    if (light) {
+      return { bg: '#F3F4F6', panel: '#FFFFFF', raised: '#FFFFFF', sunken: '#E9EBEF', hover: '#ECEEF1', line: '#DCDFE4', lineSoft: '#E6E8EC', text: '#15171B', text2: '#4B525C', text3: '#666E78', accent: '#2E5BD6', accentFill: '#2E5BD6', accentSoft: 'rgba(46,91,214,0.10)', accentLine: 'rgba(46,91,214,0.55)', ok: '#16804D', okSoft: 'rgba(22,128,77,0.11)', warn: '#955800', warnSoft: 'rgba(214,140,20,0.15)', warnLine: 'rgba(214,140,20,0.55)', err: '#C2382F', errSoft: 'rgba(194,56,47,0.10)', errLine: 'rgba(194,56,47,0.6)', trackOff: '#C8CCD2', shadow: '0 18px 48px rgba(16,20,28,0.16), 0 2px 6px rgba(16,20,28,0.08)' };
+    }
+    return { bg: '#0F1012', panel: '#16171A', raised: '#1C1E22', sunken: '#09090B', hover: '#25282D', line: '#2A2D33', lineSoft: '#212428', text: '#E9EBEE', text2: '#A7ADB6', text3: '#7F8690', accent: '#86A4FF', accentFill: '#3A62DE', accentSoft: 'rgba(134,164,255,0.13)', accentLine: 'rgba(134,164,255,0.6)', ok: '#52C98F', okSoft: 'rgba(82,201,143,0.13)', warn: '#F1B34D', warnSoft: 'rgba(241,179,77,0.13)', warnLine: 'rgba(241,179,77,0.5)', err: '#F47A73', errSoft: 'rgba(244,122,115,0.13)', errLine: 'rgba(244,122,115,0.6)', trackOff: '#3A3E45', shadow: '0 24px 64px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.35)' };
+  }
+
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const light = p.theme === 'light';
+    const t = this.tokens(light);
+    const font = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
+    const preset = p.preset || 'frames';
+    const step = s.step || p.step || 'frames';
+
+    const st = {
+      btn: `align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px; box-sizing: border-box; border-radius: 8px; border: 1px solid ${t.line}; background: ${t.raised}; color: ${t.text}; font: 500 13px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      btnSm: `align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; box-sizing: border-box; border-radius: 7px; border: 1px solid ${t.line}; background: ${t.raised}; color: ${t.text}; font: 500 12.5px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      primarySm: `align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; box-sizing: border-box; border-radius: 7px; border: 1px solid transparent; background: ${t.accentFill}; color: #FFFFFF; font: 600 12.5px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      offSm: `align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; box-sizing: border-box; border-radius: 7px; border: 1px solid ${t.line}; background: ${t.hover}; color: ${t.text3}; font: 600 12.5px/1 ${font}; cursor: not-allowed; white-space: nowrap;`,
+      primary: `align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 16px; box-sizing: border-box; border-radius: 8px; border: 1px solid transparent; background: ${t.accentFill}; color: #FFFFFF; font: 600 13px/1 ${font}; cursor: pointer; white-space: nowrap;`,
+      primaryOff: `align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 16px; box-sizing: border-box; border-radius: 8px; border: 1px solid ${t.line}; background: ${t.hover}; color: ${t.text3}; font: 600 13px/1 ${font}; cursor: not-allowed; white-space: nowrap;`,
+      icon: `align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; box-sizing: border-box; border-radius: 8px; border: 1px solid transparent; background: transparent; color: ${t.text2}; cursor: pointer;`,
+      seg: `align-items: center; justify-content: center; height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 6px; border: 0; background: transparent; color: ${t.text2}; font: 500 12px/1 ${font}; cursor: pointer; white-space: nowrap;`
+    };
+
+    const PAL = {
+      1: ['#0B1611', '#1C3A2A', '#2E9460', '#A6EBC4'],
+      2: ['#160F0A', '#3B2615', '#B86A2E', '#F5C590'],
+      3: ['#100D19', '#2A2142', '#7A56CC', '#D2BEFF']
+    };
+    const art = (pal, i, n, sharp) => {
+      const y = n > 1 ? Math.round(24 + 52 * i / (n - 1)) : 50;
+      const a = Math.max(0, y - 6);
+      const b = Math.min(100, y + 6);
+      const band = sharp ? '' : `linear-gradient(180deg, transparent ${a}%, rgba(255,255,255,0.10) ${a}%, rgba(255,255,255,0.10) ${b}%, transparent ${b}%), `;
+      return `${band}radial-gradient(ellipse 27% 35% at 50% 55%, ${pal[3]} 0%, ${pal[2]} 40%, ${pal[1]} 67%, transparent 69%), radial-gradient(ellipse 130% 95% at 26% 16%, ${pal[1]} 0%, ${pal[0]} 74%)`;
+    };
+    const G = [{ id: 1, n: 24, start: 4812 }, { id: 2, n: 32, start: 4836 }, { id: 3, n: 4, start: 4868 }];
+    const fname = (k) => 'DSC0' + k + '.ARW';
+
+    // ---------- Step 1: frames (no analysis; everything on) ----------
+    const BROKEN = { '1-7': true };
+    const ov = s.ov || (preset === 'error' ? { '3-0': false, '3-1': false, '3-3': false } : {});
+    let totalOn = 0;
+    let firstBad = null;
+    const groups = G.map((g) => {
+      const keys = [];
+      for (let i = 0; i < g.n; i++) keys.push(g.id + '-' + i);
+      const setAll = (fn) => () => {
+        const next = Object.assign({}, ov);
+        keys.forEach((k) => { if (!BROKEN[k]) next[k] = fn(k); });
+        this.setState({ ov: next });
+      };
+      const isOnKey = (k) => (BROKEN[k] ? false : (ov[k] !== undefined ? ov[k] : true));
+      let on = 0;
+      const frames = keys.map((key, i) => {
+        const broken = !!BROKEN[key];
+        const isOn = isOnKey(key);
+        if (isOn) on++;
+        return {
+          idx: '#' + String(i + 1).padStart(2, '0'),
+          name: fname(g.start + i),
+          broken: broken,
+          bg: broken ? t.sunken : art(PAL[g.id], i, g.n, false),
+          thumbOp: isOn || broken ? 1 : 0.38,
+          nameColor: isOn ? t.text2 : t.text3,
+          on: isOn,
+          track: isOn ? t.accentFill : t.trackOff,
+          knobX: isOn ? 16 : 2,
+          swOp: broken ? 0.4 : 1,
+          toggle: () => {
+            const next = Object.assign({}, ov);
+            next[key] = !isOn;
+            this.setState({ ov: next });
+          }
+        };
+      });
+      totalOn += on;
+      const bad = on < 2;
+      if (bad && !firstBad) firstBad = 'Group ' + g.id;
+      return {
+        title: 'Group ' + g.id,
+        summary: `${g.n} frames · ${on} on`,
+        error: bad,
+        line: bad ? t.errLine : t.lineSoft,
+        allOn: setAll(() => true),
+        allOff: setAll(() => false),
+        invert: setAll((k) => !isOnKey(k)),
+        frames: frames
+      };
+    });
+
+    // ---------- Step 2: method ----------
+    const DEF = { method: 'depth', transform: 'auto', radius: 16, width: 2, levels: 7, win: 5 };
+    const pick = (k, d) => (s[k] !== undefined ? s[k] : d);
+    const method = pick('method', preset === 'pyramid' ? 'pyramid' : 'depth');
+    const transform = pick('transform', preset === 'pyramid' ? 'scale' : 'auto');
+    const radius = pick('radius', preset === 'depth' ? 24 : 16);
+    const width = pick('width', 2);
+    const levels = pick('levels', preset === 'pyramid' ? 8 : 7);
+    const win = pick('win', 5);
+    const isDefault = method === DEF.method && transform === DEF.transform && radius === DEF.radius && width === DEF.width && levels === DEF.levels && win === DEF.win;
+    const TF = [
+      ['auto', 'Auto', 'Starts with the simplest model and steps up only when frames don’t line up.'],
+      ['reposition', 'Reposition', 'Shift only. For a rail or stage that moves without any focus breathing.'],
+      ['scale', 'Scale + translation', 'Shift and zoom. Corrects focus breathing on a still subject; the usual pick for macro.'],
+      ['similarity', 'Similarity', 'Adds rotation. For handheld sequences or a stage that twists slightly.'],
+      ['perspective', 'Perspective', 'Full perspective correction for tilted setups. Slowest, and can bend the edges.']
+    ];
+    const transforms = TF.map((o) => {
+      const on = o[0] === transform;
+      return { label: o[1], desc: o[2], sel: on, isDefault: o[0] === 'auto', line: on ? t.accentLine : t.lineSoft, bg: on ? t.accentSoft : 'transparent', ring: on ? t.accent : t.text3, dot: on ? t.accent : 'transparent', pick: () => this.setState({ transform: o[0] }) };
+    });
+    const MT = [
+      ['depth', 'Depth map', 'Takes each pixel from its sharpest frame. Clean, natural colour; best for solid subjects.'],
+      ['pyramid', 'Pyramid', 'Blends detail from all frames at several scales. Keeps hairs and bristles, may add halos.']
+    ];
+    const methods = MT.map((o) => {
+      const on = o[0] === method;
+      return { label: o[1], desc: o[2], sel: on, isDefault: o[0] === 'depth', line: on ? t.accent : t.lineSoft, bg: on ? t.accentSoft : t.raised, pick: () => this.setState({ method: o[0] }) };
+    });
+    const mk = (id, label, val, min, max, unit, unitMin, unitMax, def, help, keyName) => ({
+      id: id, label: label, val: val, min: min, max: max,
+      pct: Math.round(100 * (val - min) / (max - min)),
+      valText: val + ' ' + (val === 1 ? unit.replace(/s$/, '') : unit),
+      minText: min + ' ' + unitMin, maxText: max + ' ' + unitMax,
+      mod: val !== def, help: help,
+      set: (e) => { const o = {}; o[keyName] = Number(e && e.target ? e.target.value : val); this.setState(o); }
+    });
+    const sliders = method === 'depth'
+      ? [
+        mk('sl-radius', 'Smoothing radius', radius, 2, 64, 'px', 'px', 'px', 16, 'Evens out the depth map so stray pixels don’t jump between frames. Raise it if you see speckles; lower it to keep fine edges.', 'radius'),
+        mk('sl-width', 'Transition width', width, 1, 4, 'frames', 'frame', 'frames', 2, 'How many neighbouring frames are blended where focus changes. Wider hides seams; narrower keeps edges crisp.', 'width')
+      ]
+      : [
+        mk('sl-levels', 'Levels', levels, 3, 10, 'levels', 'levels', 'levels', 7, 'How many scales each frame is split into. More levels cope with large out-of-focus areas; fewer are faster.', 'levels')
+      ];
+    const windows = [3, 5, 7].map((w) => {
+      const on = w === win;
+      return { label: w + ' × ' + w, sel: on, bg: on ? t.hover : 'transparent', fg: on ? t.text : t.text2, weight: on ? 600 : 500, pick: () => this.setState({ win: w }) };
+    });
+
+    // ---------- Step 3: processing ----------
+    const finishedPreset = preset === 'done' || preset === 'refusing';
+    const procMode = s.cancelled ? 'cancelled' : (finishedPreset ? 'done' : 'running');
+    const refusingId = s.refusing !== undefined ? s.refusing : (preset === 'refusing' ? 1 : null);
+    const plan = { running: ['done', 'checking', 'queued'], done: ['done', 'done', 'failed'], cancelled: ['done', 'cancelled', 'cancelled'] }[procMode];
+    const framesIn = { 1: 23, 2: 32, 3: 4 };
+    const LO = {
+      1: [
+        { i: 0, cls: 'excluded', reason: 'Does not match the scene', why: 'scene match 0.41 · exposure −1.3 EV' },
+        { i: 17, cls: 'excluded', reason: 'Subject moved in part of the frame', why: 'local motion 7.2% of area · new detail 0.1%' },
+        { i: 9, cls: 'suspect', reason: 'Adds very little new detail', why: 'new detail 0.6% · residual 0.4 px' }
+      ],
+      2: [
+        { i: 31, cls: 'excluded', reason: 'Could not be aligned', why: 'residual 9.4 px · overlap 71%' },
+        { i: 5, cls: 'suspect', reason: 'Adds very little new detail', why: 'new detail 0.5% · residual 0.3 px' },
+        { i: 20, cls: 'suspect', reason: 'Brighter than its neighbours', why: 'exposure +0.6 EV · scene match 0.88' }
+      ]
+    };
+    const CLS = {
+      excluded: { label: 'Excluded', fg: t.err, bg: t.errSoft },
+      suspect: { label: 'Suspect', fg: t.warn, bg: t.warnSoft }
+    };
+    const lo = s.lo || (preset === 'refusing' ? { '1-0': true } : {});
+    const open = s.open || (finishedPreset ? { 1: true } : {});
+    const PH = [['align', 'Align'], ['check', 'Check frames'], ['fuse', 'Fuse']];
+    const phaseState = {
+      queued: ['pend', 'pend', 'pend'],
+      aligning: ['cur', 'pend', 'pend'],
+      checking: ['done', 'cur', 'pend'],
+      fusing: ['done', 'done', 'cur'],
+      done: ['done', 'done', 'done'],
+      failed: ['fail', 'pend', 'pend'],
+      cancelled: ['done', 'pend', 'pend'],
+      refusing: ['done', 'done', 'cur']
+    };
+    const R = {
+      queued: { state: 'Queued', fg: t.text2, bg: t.hover },
+      aligning: { state: 'Aligning', fg: t.accent, bg: t.accentSoft },
+      checking: { state: 'Checking frames', fg: t.accent, bg: t.accentSoft },
+      fusing: { state: 'Fusing', fg: t.accent, bg: t.accentSoft },
+      done: { state: 'Done', fg: t.ok, bg: t.okSoft },
+      failed: { state: 'Failed', fg: t.err, bg: t.errSoft },
+      cancelled: { state: 'Cancelled', fg: t.text3, bg: t.hover },
+      refusing: { state: 'Re-fusing', fg: t.accent, bg: t.accentSoft }
+    };
+    const rows = G.map((g, gi) => {
+      let k = plan[gi];
+      if (refusingId === g.id && k === 'done') k = 'refusing';
+      const r = R[k];
+      const isRefusing = k === 'refusing';
+      const list = LO[g.id] || [];
+      let changed = false;
+      let offCount = 0;
+      const leftOut = list.map((x, li) => {
+        const key = g.id + '-' + x.i;
+        const def = x.cls === 'suspect';
+        const on = lo[key] !== undefined ? lo[key] : def;
+        if (on !== def) changed = true;
+        if (!on) offCount++;
+        return {
+          name: fname(g.start + x.i),
+          idx: 'Frame #' + String(x.i + 1).padStart(2, '0'),
+          bg: art(PAL[g.id], x.i, g.n, false),
+          thumbOp: on ? 1 : 0.45,
+          cls: CLS[x.cls],
+          isSuspect: x.cls === 'suspect',
+          reason: x.reason,
+          why: x.why,
+          on: on,
+          toggleLabel: on ? 'Used' : 'Left out',
+          labelColor: on !== def ? t.accent : t.text3,
+          track: on ? t.accentFill : t.trackOff,
+          knobX: on ? 16 : 2,
+          topLine: li === 0 ? 'transparent' : t.lineSoft,
+          toggle: () => {
+            const next = Object.assign({}, lo);
+            next[key] = !on;
+            this.setState({ lo: next });
+          }
+        };
+      });
+      const nExc = list.filter((x) => x.cls === 'excluded').length;
+      const nSus = list.filter((x) => x.cls === 'suspect').length;
+      const checked = k === 'done' || k === 'fusing' || k === 'refusing';
+      const hasLeftOut = (k === 'done' || k === 'refusing') && list.length > 0;
+      const isOpen = !!open[g.id];
+      const ps = phaseState[k];
+      const phases = PH.map((ph, pi) => {
+        const v = ps[pi];
+        const label = (isRefusing && ph[0] === 'align') ? 'Align · reused' : ph[1];
+        return {
+          label: label, notFirst: pi > 0,
+          isDone: v === 'done', isCur: v === 'cur', isFail: v === 'fail',
+          dotBg: v === 'done' ? t.okSoft : (v === 'cur' ? t.accentSoft : (v === 'fail' ? t.errSoft : 'transparent')),
+          dotLine: v === 'done' ? t.ok : (v === 'cur' ? t.accent : (v === 'fail' ? t.err : t.line)),
+          dotFg: v === 'done' ? t.ok : (v === 'cur' ? t.accent : t.err),
+          color: v === 'cur' ? t.text : (v === 'done' ? t.text2 : (v === 'fail' ? t.err : t.text3)),
+          weight: v === 'cur' || v === 'fail' ? 600 : 500,
+          lineColor: (pi > 0 && ps[pi - 1] === 'done') ? t.text3 : t.line
+        };
+      });
+      const fused = framesIn[g.id] - offCount;
+      let framesText = framesIn[g.id] + ' frames in';
+      if (k === 'done' || k === 'refusing') framesText = `${fused} of ${framesIn[g.id]} fused`;
+      let detail = '';
+      let pct = 0;
+      let pctText = '';
+      if (k === 'checking') { detail = 'Checking frames for outliers'; pct = 45; pctText = '14 / 31'; }
+      if (k === 'aligning') { detail = 'Aligning frames'; pct = 44; pctText = '14 / 32'; }
+      if (k === 'fusing') { detail = 'Fusing with the depth map'; pct = 62; pctText = '62%'; }
+      if (k === 'refusing') { detail = 'Re-fusing with the saved alignment'; pct = 40; pctText = '40%'; }
+      if (k === 'queued') detail = 'Waiting for Group ' + (g.id - 1);
+      if (k === 'cancelled') detail = 'Cancelled. Nothing was written.';
+      let refuseNote = `Re-fuse reuses this group’s alignment and only redoes the fusion. It’s quick and overwrites Group ${g.id}.tif.`;
+      if (changed) refuseNote = `Changes ready. ${refuseNote}`;
+      if (isRefusing) refuseNote = `Re-fusing with the saved alignment. Group ${g.id}.tif is replaced when it finishes; the other groups are untouched.`;
+      const canRefuse = changed && !isRefusing;
+      return {
+        title: 'Group ' + g.id,
+        frames: framesText,
+        state: r.state, chipFg: r.fg, chipBg: r.bg,
+        bg: art(PAL[g.id], Math.floor(g.n / 2), g.n, k === 'done' || k === 'refusing'),
+        thumbOp: (k === 'failed' || k === 'cancelled' || k === 'queued') ? 0.45 : 1,
+        topLine: gi === 0 ? 'transparent' : t.lineSoft,
+        phases: phases,
+        hasBar: k === 'checking' || k === 'aligning' || k === 'fusing' || k === 'refusing',
+        detail: detail, pct: pct, pctText: pctText,
+        showSummary: checked && !hasLeftOut,
+        nExc: nExc, nSus: nSus,
+        isDone: k === 'done',
+        path: `stacked/Group ${g.id}.tif`,
+        isFailed: k === 'failed',
+        reason: 'Could not be aligned: frame #04 overlaps frame #03 by less than 60%. Try Similarity, or switch #04 off in Frames.',
+        isIdle: k === 'queued' || k === 'cancelled',
+        hasLeftOut: hasLeftOut,
+        open: isOpen,
+        panelOpen: hasLeftOut && isOpen,
+        chevRot: isOpen ? 90 : 0,
+        discBg: isOpen ? t.hover : 'transparent',
+        toggleOpen: () => {
+          const next = Object.assign({}, open);
+          next[g.id] = !isOpen;
+          this.setState({ open: next });
+        },
+        leftOut: leftOut,
+        refusing: isRefusing,
+        swOp: isRefusing ? 0.4 : 1,
+        refuseNote: refuseNote,
+        refuseDisabled: !canRefuse,
+        refuseStyle: canRefuse ? st.primarySm : st.offSm,
+        refuseLabel: isRefusing ? 'Re-fusing…' : 'Re-fuse group',
+        doRefuse: () => { if (canRefuse) this.setState({ refusing: g.id }); }
+      };
+    });
+    const procInfo = {
+      running: { heading: 'Stacking 3 groups', summary: '1 of 3 done · Group 2 checking frames', pct: 45, barColor: t.accent },
+      done: { heading: 'Batch finished', summary: refusingId ? '2 stacked · 1 failed · re-fusing Group ' + refusingId : '2 stacked · 1 failed', pct: 100, barColor: t.ok },
+      cancelled: { heading: 'Batch cancelled', summary: '1 stacked · 2 cancelled', pct: 33, barColor: t.text3 }
+    }[procMode];
+
+    // ---------- chrome ----------
+    const order = ['frames', 'method', 'processing'];
+    const cur = order.indexOf(step);
+    const steps = [['Frames', 1], ['Method', 2], ['Processing', 3]].map((x, i) => {
+      const done = i < cur || (step === 'processing' && procMode !== 'running' && i === cur);
+      const current = i === cur && !done;
+      return {
+        label: x[0], num: String(x[1]), notFirst: i > 0, done: done, notDone: !done,
+        aria: i === cur ? 'step' : 'false',
+        dotBg: done ? t.accentFill : (current ? t.accentSoft : 'transparent'),
+        dotFg: done ? '#FFFFFF' : (current ? t.accent : t.text3),
+        dotLine: done ? t.accentFill : (current ? t.accent : t.line),
+        labelColor: i <= cur ? t.text : t.text3,
+        weight: current ? 600 : 500,
+        lineColor: i <= cur ? t.accentFill : t.line
+      };
+    });
+
+    const running = step === 'processing' && procMode === 'running';
+    const finished = step === 'processing' && procMode !== 'running';
+    let msg = { show: false, text: '', fg: t.text2, weight: 500, isErr: false, isBusy: false };
+    let nextDisabled = false;
+    if (step === 'frames') {
+      if (firstBad) { msg = { show: true, text: firstBad + ' needs at least 2 frames', fg: t.err, weight: 600, isErr: true, isBusy: false }; nextDisabled = true; }
+      else { msg = { show: true, text: totalOn + ' frames will be stacked.', fg: t.text2, weight: 500, isErr: false, isBusy: false }; }
+    } else if (step === 'method') {
+      msg = { show: true, text: 'Output: one 16-bit TIFF per group, saved in the stacked folder.', fg: t.text2, weight: 500, isErr: false, isBusy: false };
+    } else if (running) {
+      msg = { show: true, text: 'Groups in the batch stay locked in the main window until they finish.', fg: t.text2, weight: 500, isErr: false, isBusy: false };
+    } else if (finished && refusingId) {
+      msg = { show: true, text: 'Re-fusing Group ' + refusingId + '. You can close; it keeps running in the main window.', fg: t.text2, weight: 500, isErr: false, isBusy: true };
+    }
+
+    const close = () => { if (p.onClose) p.onClose(); };
+    const minimize = () => { if (p.onMinimize) p.onMinimize(); };
+
+    return {
+      t: t, st: st, steps: steps,
+      isFrames: step === 'frames', isMethod: step === 'method', isProc: step === 'processing',
+      groups: groups,
+      transforms: transforms, methods: methods, sliders: sliders, windows: windows,
+      isPyramid: method === 'pyramid', winMod: win !== DEF.win,
+      isDefault: isDefault, resetOp: isDefault ? 0.45 : 1,
+      reset: () => this.setState(Object.assign({}, DEF)),
+      proc: procInfo, rows: rows,
+      running: running, notRunning: !running, finished: finished,
+      msg: msg,
+      showBack: step === 'method',
+      showNext: step !== 'processing',
+      nextLabel: step === 'method' ? 'Start stacking' : 'Next',
+      nextDisabled: nextDisabled,
+      nextStyle: nextDisabled ? st.primaryOff : st.primary,
+      back: () => this.setState({ step: 'frames' }),
+      next: () => { if (!nextDisabled) this.setState({ step: step === 'frames' ? 'method' : 'processing' }); },
+      cancel: () => this.setState({ cancelled: true }),
+      close: close, minimize: minimize,
+      bodyRef: (el) => {
+        if (el && preset === 'error' && step === 'frames' && !this._scrolled) {
+          this._scrolled = true;
+          setTimeout(() => { el.scrollTop = el.scrollHeight; }, 0);
+        }
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

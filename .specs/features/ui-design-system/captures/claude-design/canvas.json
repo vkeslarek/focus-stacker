@@ -1,0 +1,322 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-04T16:12:00Z"
+  },
+  "title": "Focus Stacker",
+  "launch": {
+    "view": "canvas",
+    "page": "main"
+  },
+  "pages": [
+    {
+      "id": "main",
+      "name": "Main window"
+    },
+    {
+      "id": "wizard",
+      "name": "Focus stacking wizard"
+    },
+    {
+      "id": "system",
+      "name": "System & components"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Browse: selection and decode error (1440×900)"
+    },
+    "Drag.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Drag frames into a group (1440×900)"
+    },
+    "Locked.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Batch running: locked groups, minimized wizard (1440×900)"
+    },
+    "Loading.dc.html": {
+      "x": 0,
+      "y": 1400,
+      "w": 1280,
+      "h": 800,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Folder just opened: everything ungrouped (1280×800)"
+    },
+    "Grouping.dc.html": {
+      "x": 1360,
+      "y": 1400,
+      "w": 1280,
+      "h": 800,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Grouping in progress, UI stays live (1280×800)"
+    },
+    "Empty.dc.html": {
+      "x": 2720,
+      "y": 1400,
+      "w": 1280,
+      "h": 800,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Empty folder (1280×800)"
+    },
+    "Regroup.dc.html": {
+      "x": 0,
+      "y": 2700,
+      "w": 1440,
+      "h": 900,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Regroup confirmation (1440×900)"
+    },
+    "NavConfirm.dc.html": {
+      "x": 1520,
+      "y": 2700,
+      "w": 1280,
+      "h": 800,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Leaving the folder during a batch (1280×800)"
+    },
+    "Light.dc.html": {
+      "x": 2880,
+      "y": 2700,
+      "w": 1440,
+      "h": 900,
+      "page": "main",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Light theme (1440×900)"
+    },
+    "WizError.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "page": "wizard",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Frames: group below 2 frames (1280×800)"
+    },
+    "WizMethod.dc.html": {
+      "x": 0,
+      "y": 1400,
+      "w": 1440,
+      "h": 900,
+      "page": "wizard",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Method: depth map (1440×900)"
+    },
+    "WizPyramid.dc.html": {
+      "x": 1520,
+      "y": 1400,
+      "w": 1280,
+      "h": 800,
+      "page": "wizard",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Method: pyramid (1280×800)"
+    },
+    "WizProcessing.dc.html": {
+      "x": 0,
+      "y": 2800,
+      "w": 1440,
+      "h": 900,
+      "page": "wizard",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Processing with phases, checking frames (1440×900)"
+    },
+    "WizDone.dc.html": {
+      "x": 1520,
+      "y": 2800,
+      "w": 1440,
+      "h": 900,
+      "page": "wizard",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Finished: frames left out, one failure (1440×900)"
+    },
+    "Foundations.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1200,
+      "page": "system",
+      "title": "Foundations: palette, type, spacing"
+    },
+    "Components.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2280,
+      "page": "system",
+      "title": "Components and their states"
+    },
+    "Mapping.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1600,
+      "page": "system",
+      "title": "gpui-component mapping and phase 2 slots"
+    },
+    "Phase2.dc.html": {
+      "x": 0,
+      "y": 2780,
+      "w": 1440,
+      "h": 900,
+      "page": "system",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Phase 2 slots filled: preview panel, queue, GPU (1440×900)"
+    },
+    "Wizard.dc.html": {
+      "x": 1520,
+      "y": 2780,
+      "w": 1040,
+      "h": 720,
+      "page": "system",
+      "is_interactive": true,
+      "radius": 16,
+      "title": "Wizard modal (shared component)"
+    },
+    "WizFrames.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "page": "wizard",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Frames: ready, all on (1440×900)"
+    },
+    "WizRefuse.dc.html": {
+      "x": 3040,
+      "y": 2800,
+      "w": 1280,
+      "h": 800,
+      "page": "wizard",
+      "expand": "fill",
+      "is_interactive": true,
+      "title": "Re-fusing one group (1280×800)"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Drag.dc.html",
+    "Locked.dc.html",
+    "Loading.dc.html",
+    "Grouping.dc.html",
+    "Empty.dc.html",
+    "Regroup.dc.html",
+    "NavConfirm.dc.html",
+    "Light.dc.html",
+    "WizFrames.dc.html",
+    "WizError.dc.html",
+    "WizMethod.dc.html",
+    "WizPyramid.dc.html",
+    "WizProcessing.dc.html",
+    "WizDone.dc.html",
+    "WizRefuse.dc.html",
+    "Foundations.dc.html",
+    "Components.dc.html",
+    "Mapping.dc.html",
+    "Phase2.dc.html",
+    "Wizard.dc.html"
+  ],
+  "notes": {
+    "t-main1": {
+      "x": 0,
+      "y": -300,
+      "text": "Main window: browse, drag, batch",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "main"
+    },
+    "t-main2": {
+      "x": 0,
+      "y": 1140,
+      "text": "Opening, grouping, empty",
+      "kind": "title1",
+      "maxW": 4000,
+      "page": "main"
+    },
+    "t-main3": {
+      "x": 0,
+      "y": 2440,
+      "text": "Confirmations and light theme",
+      "kind": "title1",
+      "maxW": 4320,
+      "page": "main"
+    },
+    "t-wiz1": {
+      "x": 0,
+      "y": -300,
+      "text": "Step 1 · Frames",
+      "kind": "title1",
+      "maxW": 2800,
+      "page": "wizard"
+    },
+    "t-wiz2": {
+      "x": 0,
+      "y": 1140,
+      "text": "Step 2 · Method",
+      "kind": "title1",
+      "maxW": 2800,
+      "page": "wizard"
+    },
+    "t-wiz3": {
+      "x": 0,
+      "y": 2540,
+      "text": "Step 3 · Processing",
+      "kind": "title1",
+      "maxW": 4320,
+      "page": "wizard"
+    },
+    "t-sys1": {
+      "x": 0,
+      "y": -300,
+      "text": "System, components, gpui mapping",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "system"
+    },
+    "t-sys2": {
+      "x": 0,
+      "y": 2520,
+      "text": "Phase 2 slots and shared modal",
+      "kind": "title1",
+      "maxW": 2560,
+      "page": "system"
+    }
+  },
+  "designSystems": []
+}
