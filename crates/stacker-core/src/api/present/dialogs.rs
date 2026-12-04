@@ -1,0 +1,66 @@
+//! The two questions of the browser and the Preferences modal (Browser AC 9,
+//! 14, 17). The safe answer is the cancel button: Escape and "Dismiss" pick it,
+//! and the confirm button is the destructive one.
+
+use super::text;
+use crate::api::view::*;
+use crate::session::Session;
+use crate::stack::batch::GroupRunState;
+
+pub(in crate::api) fn regroup() -> Confirmation {
+    Confirmation {
+        kind: ConfirmKind::Regroup,
+        title: text::REGROUP_TITLE.into(),
+        body: text::REGROUP_BODY.into(),
+        cancel_label: text::KEEP_MY_GROUPS.into(),
+        confirm_label: text::REGROUP.into(),
+        destructive: true,
+    }
+}
+
+/// The groups already stacked are saved; the others are cancelled.
+pub(in crate::api) fn leave_during_batch(session: &Session) -> Confirmation {
+    let (mut saved, mut cancelled) = (Vec::new(), Vec::new());
+    if let Some(wizard) = session.wizard()
+        && let Some(batch) = wizard.batch()
+    {
+        for run in &batch.groups {
+            let name = wizard
+                .groups()
+                .iter()
+                .find(|g| g.id == run.group)
+                .map_or_else(String::new, |g| g.name.clone());
+            let phase = match &run.state {
+                GroupRunState::Done { .. } => {
+                    saved.push(name);
+                    continue;
+                }
+                GroupRunState::Failed { .. } | GroupRunState::Cancelled => continue,
+                GroupRunState::Queued => "queued",
+                GroupRunState::Aligning => "aligning",
+                GroupRunState::Fusing => "fusing",
+            };
+            cancelled.push((name, phase.to_owned()));
+        }
+    }
+    Confirmation {
+        kind: ConfirmKind::LeaveDuringBatch,
+        title: text::NAV_TITLE.into(),
+        body: text::nav_body(&saved, &cancelled),
+        cancel_label: text::KEEP_STACKING.into(),
+        confirm_label: text::CANCEL_BATCH_AND_LEAVE.into(),
+        destructive: true,
+    }
+}
+
+/// Empty for now (AD-016): a title and Close; settings are added as fields.
+pub(in crate::api) fn preferences() -> PreferencesView {
+    PreferencesView {
+        title: text::PREFERENCES_TITLE.into(),
+        close: ActionView {
+            label: text::CLOSE.into(),
+            enabled: true,
+            tooltip: None,
+        },
+    }
+}

@@ -758,3 +758,85 @@ fn api_minimized_batch_end_bar() {
         "1 stacked · 2 cancelled"
     );
 }
+
+#[test]
+fn api_regroup_confirmation_copy() {
+    let dir = temp_dir("api_regroup_copy");
+    let mut stacker = open_with_group(&dir);
+    assert_eq!(
+        stacker.execute(Command::GroupAutomatically),
+        Ok(Outcome::NeedsConfirmation(Confirmation {
+            kind: ConfirmKind::Regroup,
+            title: "Regroup will replace your manual edits".into(),
+            body: "Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost.".into(),
+            cancel_label: "Keep my groups".into(),
+            confirm_label: "Regroup".into(),
+            destructive: true,
+        }))
+    );
+}
+
+#[test]
+fn api_nav_confirm_copy() {
+    use crate::stack::batch::BatchEvent;
+    let dir = temp_dir("api_nav_copy");
+    let mut stacker = started_batch_of_three(&dir);
+    let other = temp_dir("api_nav_copy_other");
+    let state = |n: u32, state| BatchEvent::State {
+        group: GroupId(n),
+        state,
+    };
+
+    // Nothing saved yet: every group is cancelled.
+    run_event(&mut stacker, state(1, GroupRunState::Aligning));
+    let Ok(Outcome::NeedsConfirmation(asked)) = stacker.execute(Command::OpenFolder(other.clone()))
+    else {
+        panic!("leaving during a batch asks first");
+    };
+    assert_eq!(asked.kind, ConfirmKind::LeaveDuringBatch);
+    assert_eq!(asked.title, "Cancel the stacking batch?");
+    assert_eq!(
+        asked.body,
+        "Opening another folder stops the batch. Group 1 (aligning), Group 2 (queued) and Group 3 (queued) will be cancelled."
+    );
+    assert_eq!(asked.cancel_label, "Keep stacking");
+    assert_eq!(asked.confirm_label, "Cancel batch and leave");
+    assert!(asked.destructive, "the confirm button is the danger one");
+    stacker.execute(Command::Dismiss).unwrap();
+
+    // Group 1 saved, Group 2 running, Group 3 queued.
+    run_event(
+        &mut stacker,
+        state(
+            1,
+            GroupRunState::Done {
+                output: PathBuf::from("stacked/f0_stack.tif"),
+            },
+        ),
+    );
+    run_event(&mut stacker, state(2, GroupRunState::Fusing));
+    let Ok(Outcome::NeedsConfirmation(asked)) = stacker.execute(Command::OpenFolder(other)) else {
+        panic!("leaving during a batch asks first");
+    };
+    assert_eq!(
+        asked.body,
+        "Opening another folder stops the batch. Group 1 is already saved. Group 2 (fusing) and Group 3 (queued) will be cancelled."
+    );
+    stacker.session.cancel_batch();
+}
+
+#[test]
+fn api_preferences_view_is_empty() {
+    let stacker = Stacker::new(Arc::new(|| {}));
+    // Destructuring names every field: a setting added later breaks this test.
+    let PreferencesView { title, close } = stacker.preferences();
+    assert_eq!(title, "Preferences");
+    assert_eq!(
+        close,
+        ActionView {
+            label: "Close".into(),
+            enabled: true,
+            tooltip: None
+        }
+    );
+}

@@ -271,7 +271,7 @@ impl Stacker {
                 }
                 match self.session.group_automatically() {
                     GroupOutcome::Started => Ok(Outcome::Done),
-                    GroupOutcome::NeedsConfirmation => self.ask(shell::regroup_confirmation()),
+                    GroupOutcome::NeedsConfirmation => self.ask(present::dialogs::regroup()),
                 }
             }
             Command::StopGrouping => {
@@ -339,7 +339,9 @@ impl Stacker {
 
     fn open_folder(&mut self, dir: &std::path::Path) -> Result<Outcome, ApiError> {
         match self.session.open_dir(dir) {
-            NavOutcome::ConfirmCancelBatch => self.ask(self.leave_confirmation()),
+            NavOutcome::ConfirmCancelBatch => {
+                self.ask(present::dialogs::leave_during_batch(&self.session))
+            }
             nav => {
                 self.shell.confirmation = None;
                 self.navigated_to(nav, dir)
@@ -386,29 +388,6 @@ impl Stacker {
         Ok(Outcome::NeedsConfirmation(confirmation))
     }
 
-    /// The question while the user is leaving a folder with a batch running:
-    /// the groups already stacked are saved, the others are cancelled.
-    fn leave_confirmation(&self) -> Confirmation {
-        let (mut saved, mut cancelled) = (Vec::new(), Vec::new());
-        if let Some(wizard) = self.session.wizard()
-            && let Some(batch) = wizard.batch()
-        {
-            for run in &batch.groups {
-                let name = wizard
-                    .groups()
-                    .iter()
-                    .find(|g| g.id == run.group)
-                    .map_or_else(String::new, |g| g.name.clone());
-                match run.state {
-                    GroupRunState::Done { .. } => saved.push(name),
-                    _ if !run.state.is_final() => cancelled.push(name),
-                    _ => {}
-                }
-            }
-        }
-        shell::leave_confirmation(&saved, &cancelled)
-    }
-
     /// A group whose members changed no longer shows "Stacked" (U12).
     fn forget_stale_outputs(&mut self) {
         let library = self.session.library();
@@ -440,6 +419,11 @@ impl Stacker {
     /// The progress bar of the batch; `Some` while the wizard is minimized.
     pub fn batch_bar(&self) -> Option<BatchBarView> {
         present::batch::batch_bar(&self.session, &self.shell)
+    }
+
+    /// The Preferences modal (empty for now, AD-016).
+    pub fn preferences(&self) -> PreferencesView {
+        present::dialogs::preferences()
     }
 
     /// The question waiting for `Command::Confirm` or `Command::Dismiss`.

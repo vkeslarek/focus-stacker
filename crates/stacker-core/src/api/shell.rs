@@ -2,7 +2,7 @@
 //! answer, the theme and thumbnail size, the last output of each group and
 //! the alert of a failed navigation (design.md "Data Models").
 
-use super::view::{AlertView, ConfirmKind, Confirmation, ThemeChoice};
+use super::view::{AlertView, Confirmation, ThemeChoice};
 use super::{Effect, GroupId, ItemId};
 use crate::io::meta::kind_of;
 use std::collections::{HashMap, HashSet};
@@ -99,35 +99,4 @@ fn count_photos(dir: &Path) -> usize {
             .filter(|e| e.path().is_file() && kind_of(&e.path()).is_some())
             .count()
     })
-}
-
-// The copy of the two questions; Browser AC 9 and 14.
-pub(super) fn regroup_confirmation() -> Confirmation {
-    Confirmation {
-        kind: ConfirmKind::Regroup,
-        title: "Regroup will replace your manual edits".into(),
-        body: "Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost.".into(),
-        cancel_label: "Keep my groups".into(),
-        confirm_label: "Regroup".into(),
-        destructive: true,
-    }
-}
-
-pub(super) fn leave_confirmation(saved: &[String], cancelled: &[String]) -> Confirmation {
-    let saved_text = if saved.is_empty() {
-        "No group is saved yet.".to_owned()
-    } else {
-        format!("Saved: {}.", saved.join(", "))
-    };
-    Confirmation {
-        kind: ConfirmKind::LeaveDuringBatch,
-        title: "Cancel the stacking batch?".into(),
-        body: format!(
-            "{saved_text} Cancelled: {}. Nothing is written for them.",
-            cancelled.join(", ")
-        ),
-        cancel_label: "Keep stacking".into(),
-        confirm_label: "Cancel batch and leave".into(),
-        destructive: true,
-    }
 }
