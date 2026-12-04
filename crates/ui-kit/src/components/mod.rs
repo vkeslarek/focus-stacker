@@ -2,6 +2,7 @@
 
 pub mod button;
 pub mod choice_cards;
+pub mod progress;
 pub mod segmented;
 pub mod slider;
 pub mod tag;
@@ -11,6 +12,7 @@ pub mod tooltip;
 
 pub use button::{Button, ButtonColors, ButtonSize, ButtonVariant, IconButton};
 pub use choice_cards::{ChoiceCardGroup, ChoiceOption, RadioCardGroup};
+pub use progress::{ProgressBar, ProgressSize, Skeleton, SkeletonShape, Spinner};
 pub use segmented::{Segment, SegmentedControl};
 pub use slider::{Slider, SliderField};
 pub use tag::{Badge, BadgeSize, BadgeTone, Indicator, Tag, TagColors, TagSize};
