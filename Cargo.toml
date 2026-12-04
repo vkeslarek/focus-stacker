@@ -6,6 +6,7 @@ members = ["crates/stacker-core", "crates/stacker-ui"]
 edition = "2024"
 version = "0.1.0"
 publish = false
+license = "LGPL-3.0-or-later"
 
 [profile.dev.package.stacker-core]
 opt-level = 3
