@@ -149,6 +149,16 @@ fn view(m: &Mmap) -> &[u16] {
     body
 }
 
+static DECODE_NS: AtomicU64 = AtomicU64::new(0);
+static WRITE_NS: AtomicU64 = AtomicU64::new(0);
+
+/// Seconds spent decoding and writing the cache files since the last call,
+/// summed over the decode threads (so it can exceed the wall time).
+pub fn take_build_times() -> (f64, f64) {
+    let secs = |a: &AtomicU64| Duration::from_nanos(a.swap(0, Ordering::Relaxed)).as_secs_f64();
+    (secs(&DECODE_NS), secs(&WRITE_NS))
+}
+
 static RUN: AtomicU64 = AtomicU64::new(0);
 static CLEANED: Once = Once::new();
 
@@ -408,11 +418,14 @@ fn decode_to_files(
     source: &dyn FrameSource,
     flush: &Mutex<std::sync::mpsc::Sender<File>>,
 ) -> Result<Outcome> {
+    let began = std::time::Instant::now();
     let image = match source.decode(false) {
         Ok(image) => image,
         Err(Error::Cancelled) => return Err(Error::Cancelled),
         Err(e) => return Ok(Outcome::Failed(e.to_string())),
     };
+    DECODE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
+    let began = std::time::Instant::now();
     let size = image.size();
     let rgb_path = dir.join(format!("{k}.rgb"));
     let file = write_raw(&rgb_path, size, &image.data)?;
@@ -420,6 +433,7 @@ fn decode_to_files(
     if let Ok(tx) = flush.lock() {
         let _ = tx.send(file);
     }
+    WRITE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
     Ok(Outcome::Frame(Cached {
         size,
         rgb: map(&rgb_path)?,

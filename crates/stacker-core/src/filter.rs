@@ -49,48 +49,139 @@ fn map_rows(p: &Plane, out_width: u32, f: impl Fn(&[f32], &mut [f32]) + Sync) ->
     }
 }
 
+/// The value an empty `Iterator::sum` starts from, so sums built by hand keep
+/// the bits of the iterator sums they replace.
+fn zero32() -> f32 {
+    std::iter::empty::<f32>().sum()
+}
+
+fn zero64() -> f64 {
+    std::iter::empty::<f64>().sum()
+}
+
+/// `out[x] = sum_k kernel[k] * row[clamp(x + k - r)]`, taps added in order of
+/// `k`. The interior needs no clamping and runs as whole-row loops the
+/// compiler can vectorise; the borders clamp.
+fn convolve_row(row: &[f32], kernel: &[f32], out: &mut [f32]) {
+    let (w, r) = (row.len(), kernel.len() / 2);
+    let (lo, hi) = if w > 2 * r { (r, w - r) } else { (0, 0) };
+    for (x, o) in out.iter_mut().enumerate() {
+        if x < lo || x >= hi {
+            let mut acc = zero32();
+            for (k, wk) in kernel.iter().enumerate() {
+                acc += wk * sample_clamped(row, x as isize + k as isize - r as isize);
+            }
+            *o = acc;
+        }
+    }
+    if hi > lo {
+        let inner = &mut out[lo..hi];
+        inner.iter_mut().for_each(|o| *o = zero32());
+        for (k, &wk) in kernel.iter().enumerate() {
+            let src = &row[lo + k - r..hi + k - r];
+            for (o, &v) in inner.iter_mut().zip(src) {
+                *o += wk * v;
+            }
+        }
+    }
+}
+
 /// Gaussian blur with edge replication. `sigma <= 0` returns a copy.
 pub fn gaussian_blur(p: &Plane, sigma: f32) -> Plane {
     if sigma <= 0.0 || p.width == 0 || p.height == 0 {
         return p.clone();
     }
     let kernel = gaussian_kernel(sigma);
-    let r = (kernel.len() / 2) as isize;
-    let pass = |src: &Plane| {
-        map_rows(src, src.width, |row, out| {
-            for (x, o) in out.iter_mut().enumerate() {
-                *o = kernel
-                    .iter()
-                    .enumerate()
-                    .map(|(k, w)| w * sample_clamped(row, x as isize + k as isize - r))
-                    .sum();
+    let r = kernel.len() / 2;
+    let (w, h) = (p.width as usize, p.height as usize);
+    // Horizontal pass, then vertical: the order of the transposing version.
+    let horizontal = map_rows(p, p.width, |row, out| convolve_row(row, &kernel, out));
+    let mut data = vec![0.0f32; w * h];
+    data.par_chunks_mut(w).enumerate().for_each(|(y, out)| {
+        out.iter_mut().for_each(|o| *o = zero32());
+        for (k, &wk) in kernel.iter().enumerate() {
+            let yy = (y as isize + k as isize - r as isize).clamp(0, h as isize - 1) as usize;
+            let src = &horizontal.data[yy * w..][..w];
+            for (o, &v) in out.iter_mut().zip(src) {
+                *o += wk * v;
             }
-        })
-    };
-    transpose(&pass(&transpose(&pass(p))))
+        }
+    });
+    Plane {
+        width: p.width,
+        height: p.height,
+        data,
+    }
 }
 
 /// Sum over the `(2 * radius + 1)` square window around each pixel. Window
 /// parts outside the image are left out of the sum.
 pub fn box_sum(p: &Plane, radius: u32) -> Plane {
     let r = radius as usize;
-    let pass = |src: &Plane| {
-        map_rows(src, src.width, |row, out| {
-            // Running sum in f64 so long rows do not drift.
-            let w = row.len();
-            let mut acc: f64 = row[..(r + 1).min(w)].iter().map(|&v| v as f64).sum();
-            for (x, o) in out.iter_mut().enumerate() {
-                *o = acc as f32;
-                if x + r + 1 < w {
-                    acc += row[x + r + 1] as f64;
+    let (w, h) = (p.width as usize, p.height as usize);
+    let horizontal = map_rows(p, p.width, |row, out| {
+        // Running sum in f64 so long rows do not drift.
+        let w = row.len();
+        let mut acc: f64 = row[..(r + 1).min(w)].iter().map(|&v| v as f64).sum();
+        for (x, o) in out.iter_mut().enumerate() {
+            *o = acc as f32;
+            if x + r + 1 < w {
+                acc += row[x + r + 1] as f64;
+            }
+            if x >= r {
+                acc -= row[x - r] as f64;
+            }
+        }
+    });
+    if w == 0 || h == 0 {
+        return horizontal;
+    }
+    // Vertical pass: a running sum per column, columns in parallel blocks.
+    const BLOCK: usize = 256;
+    let blocks: Vec<(usize, Vec<f32>)> = (0..w)
+        .step_by(BLOCK)
+        .collect::<Vec<_>>()
+        .into_par_iter()
+        .map(|x0| {
+            let bw = BLOCK.min(w - x0);
+            let src = |y: usize| &horizontal.data[y * w + x0..][..bw];
+            let mut acc: Vec<f64> = vec![zero64(); bw];
+            for y in 0..(r + 1).min(h) {
+                acc.iter_mut()
+                    .zip(src(y))
+                    .for_each(|(a, &v)| *a += v as f64);
+            }
+            let mut out = vec![0.0f32; bw * h];
+            for y in 0..h {
+                for (o, a) in out[y * bw..][..bw].iter_mut().zip(&acc) {
+                    *o = *a as f32;
                 }
-                if x >= r {
-                    acc -= row[x - r] as f64;
+                if y + r + 1 < h {
+                    acc.iter_mut()
+                        .zip(src(y + r + 1))
+                        .for_each(|(a, &v)| *a += v as f64);
+                }
+                if y >= r {
+                    acc.iter_mut()
+                        .zip(src(y - r))
+                        .for_each(|(a, &v)| *a -= v as f64);
                 }
             }
+            (x0, out)
         })
-    };
-    transpose(&pass(&transpose(&pass(p))))
+        .collect();
+    let mut data = vec![0.0f32; w * h];
+    for (x0, out) in blocks {
+        let bw = BLOCK.min(w - x0);
+        for y in 0..h {
+            data[y * w + x0..][..bw].copy_from_slice(&out[y * bw..][..bw]);
+        }
+    }
+    Plane {
+        width: p.width,
+        height: p.height,
+        data,
+    }
 }
 
 /// Sum of each 2 x 2 block; an odd trailing row or column is dropped.
@@ -171,6 +262,94 @@ mod tests {
             })
             .collect();
         Plane::new(width, height, data).unwrap()
+    }
+
+    /// The transposing implementation this module used before, kept as the
+    /// reference the fast filters must equal bit for bit.
+    fn reference_gaussian_blur(p: &Plane, sigma: f32) -> Plane {
+        if sigma <= 0.0 || p.width == 0 || p.height == 0 {
+            return p.clone();
+        }
+        let kernel = gaussian_kernel(sigma);
+        let r = (kernel.len() / 2) as isize;
+        let pass = |src: &Plane| {
+            map_rows(src, src.width, |row, out| {
+                for (x, o) in out.iter_mut().enumerate() {
+                    *o = kernel
+                        .iter()
+                        .enumerate()
+                        .map(|(k, w)| w * sample_clamped(row, x as isize + k as isize - r))
+                        .sum();
+                }
+            })
+        };
+        transpose(&pass(&transpose(&pass(p))))
+    }
+
+    fn reference_box_sum(p: &Plane, radius: u32) -> Plane {
+        let r = radius as usize;
+        let pass = |src: &Plane| {
+            map_rows(src, src.width, |row, out| {
+                let w = row.len();
+                let mut acc: f64 = row[..(r + 1).min(w)].iter().map(|&v| v as f64).sum();
+                for (x, o) in out.iter_mut().enumerate() {
+                    *o = acc as f32;
+                    if x + r + 1 < w {
+                        acc += row[x + r + 1] as f64;
+                    }
+                    if x >= r {
+                        acc -= row[x - r] as f64;
+                    }
+                }
+            })
+        };
+        transpose(&pass(&transpose(&pass(p))))
+    }
+
+    fn bits(p: &Plane) -> Vec<u32> {
+        p.data.iter().map(|v| v.to_bits()).collect()
+    }
+
+    /// Odd sizes, among them below the kernel radius of the largest filters.
+    const SIZES: [(u32, u32); 8] = [
+        (1, 1),
+        (3, 5),
+        (7, 2),
+        (13, 9),
+        (33, 17),
+        (64, 3),
+        (101, 67),
+        (300, 41),
+    ];
+
+    #[test]
+    fn fast_gaussian_blur_is_bit_identical_to_reference() {
+        for (i, &(w, h)) in SIZES.iter().enumerate() {
+            // Signed values too, as the Laplacian feeds the blur.
+            let mut p = noise(w, h, 7 + i as u32);
+            p.data.iter_mut().for_each(|v| *v -= 0.4);
+            for sigma in [1.0f32, 2.0, 2.5] {
+                assert_eq!(
+                    bits(&gaussian_blur(&p, sigma)),
+                    bits(&reference_gaussian_blur(&p, sigma)),
+                    "{w}x{h} sigma {sigma}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fast_box_sum_is_bit_identical_to_reference() {
+        for (i, &(w, h)) in SIZES.iter().enumerate() {
+            let p = noise(w, h, 31 + i as u32);
+            for radius in [1u32, 4, 16] {
+                assert_eq!(
+                    bits(&box_sum(&p, radius)),
+                    bits(&reference_box_sum(&p, radius)),
+                    "{w}x{h} radius {radius}"
+                );
+            }
+        }
     }
 
     #[test]
