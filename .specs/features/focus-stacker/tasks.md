@@ -809,9 +809,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `verifier_accepts_same_scene_with_5_percent_scale`; test `verifier_rejects_different_scene`; test `verifier_rejects_large_reframing` (translation of 20% of the diagonal)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `verifier_accepts_same_scene_with_5_percent_scale`; test `verifier_rejects_different_scene`; test `verifier_rejects_large_reframing` (translation of 20% of the diagonal)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
