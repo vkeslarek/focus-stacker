@@ -1,3 +1,4 @@
+pub mod icc;
 pub mod meta;
 pub mod raster;
 pub mod raw;

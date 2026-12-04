@@ -470,10 +470,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `icc_profile_has_matrix_trc_tags`: header size field equals the byte length, signature `acsp`, class `mntr`, tags `desc`, `wtpt`, `rXYZ`, `gXYZ`, `bXYZ`, `rTRC`, `gTRC`, `bTRC`, `cprt` present
-- [ ] Test `icc_curve_is_inverse_bt709`: the `curv` entries match the formula within 1/65535 at 0, 0.081, 0.5, 1.0
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `icc_profile_has_matrix_trc_tags`: header size field equals the byte length, signature `acsp`, class `mntr`, tags `desc`, `wtpt`, `rXYZ`, `gXYZ`, `bXYZ`, `rTRC`, `gTRC`, `bTRC`, `cprt` present
+- [x] Test `icc_curve_is_inverse_bt709`: the `curv` entries match the formula within 1/65535 at 0, 0.081, 0.5, 1.0
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: quick
