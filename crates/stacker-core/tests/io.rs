@@ -293,3 +293,45 @@ fn memory_source_returns_its_image() {
     let half = src.decode(true).unwrap();
     assert_eq!((half.width, half.height), (2, 1));
 }
+
+#[test]
+fn thumbnail_fits_max_side_for_jpeg_png_tiff() {
+    use stacker_core::io::thumb::load_thumbnail;
+    let dir = temp_dir("t13_fit");
+    for ext in ["jpg", "png", "tif"] {
+        let landscape = dir.join(format!("l.{ext}"));
+        files::write_image(&landscape, &ramp(40, 20)).unwrap();
+        let t = load_thumbnail(&landscape, 16).unwrap();
+        assert_eq!((t.width, t.height), (16, 8), "{ext} landscape");
+        assert_eq!(t.data.len(), 16 * 8 * 4);
+
+        let portrait = dir.join(format!("p.{ext}"));
+        files::write_image(&portrait, &ramp(20, 40)).unwrap();
+        let t = load_thumbnail(&portrait, 16).unwrap();
+        assert_eq!((t.width, t.height), (8, 16), "{ext} portrait");
+        assert!(t.data.chunks(4).all(|p| p[3] == 255), "{ext} opaque");
+
+        // An image smaller than max_px is not enlarged.
+        let t = load_thumbnail(&landscape, 100).unwrap();
+        assert_eq!((t.width, t.height), (40, 20), "{ext} small");
+    }
+}
+
+#[test]
+fn corrupt_file_yields_decoder_message() {
+    use stacker_core::Error;
+    use stacker_core::io::thumb::load_thumbnail;
+    let dir = temp_dir("t13_corrupt");
+    let jpg = dir.join("bad.jpg");
+    let cr3 = dir.join("bad.cr3");
+    files::corrupt_file(&jpg).unwrap();
+    files::corrupt_file(&cr3).unwrap();
+    match load_thumbnail(&jpg, 64) {
+        Err(Error::Vips(m)) => assert!(!m.is_empty()),
+        other => panic!("jpg: expected a libvips error, got ok={}", other.is_ok()),
+    }
+    match load_thumbnail(&cr3, 64) {
+        Err(Error::Raw(m)) => assert!(!m.is_empty()),
+        other => panic!("cr3: expected a LibRaw error, got ok={}", other.is_ok()),
+    }
+}

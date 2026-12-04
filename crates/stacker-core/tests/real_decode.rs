@@ -87,3 +87,19 @@ fn real_cr3_meta_has_camera_lens_and_capture_time() {
     assert!(meta.capture_time > 0);
     assert!(meta.width > 0 && meta.height > 0);
 }
+
+#[test]
+fn real_cr3_embedded_thumbnail_loads() {
+    let thumb = stacker_core::io::thumb::load_thumbnail(&first_cr3(), 256).expect("thumbnail");
+    assert_eq!(thumb.width.max(thumb.height), 256);
+    assert!(thumb.width > 0 && thumb.height > 0);
+    assert_eq!(
+        thumb.data.len(),
+        thumb.width as usize * thumb.height as usize * 4
+    );
+    let first = &thumb.data[..3];
+    assert!(
+        thumb.data.chunks(4).any(|p| &p[..3] != first),
+        "thumbnail is a flat colour"
+    );
+}

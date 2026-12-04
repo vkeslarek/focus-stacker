@@ -446,12 +446,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Longest side of the result equals `max_px` for inputs larger than `max_px`
-- [ ] Test `thumbnail_fits_max_side_for_jpeg_png_tiff`
-- [ ] Test `corrupt_file_yields_decoder_message`: a `.jpg` and a `.cr3` holding random bytes each return an error whose text is non-empty and comes from libvips / LibRaw
-- [ ] Test `real_cr3_embedded_thumbnail_loads` added to `tests/real_decode.rs`
-- [ ] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
-- [ ] Test count: 3 new tests pass
+- [x] Longest side of the result equals `max_px` for inputs larger than `max_px`
+- [x] Test `thumbnail_fits_max_side_for_jpeg_png_tiff`
+- [x] Test `corrupt_file_yields_decoder_message`: a `.jpg` and a `.cr3` holding random bytes each return an error whose text is non-empty and comes from libvips / LibRaw
+- [x] Test `real_cr3_embedded_thumbnail_loads` added to `tests/real_decode.rs`
+- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
