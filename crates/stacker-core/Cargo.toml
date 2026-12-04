@@ -12,3 +12,7 @@ real-data = ["testkit"]
 
 [dev-dependencies]
 stacker-core = { path = ".", features = ["testkit"] }
+
+[build-dependencies]
+bindgen = "0.71"
+pkg-config = "0.3"

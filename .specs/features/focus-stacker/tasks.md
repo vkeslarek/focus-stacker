@@ -196,10 +196,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Bindings generate with the allowlist `libraw_.*` / `LIBRAW_.*`
-- [ ] Test `libraw_runtime_version_matches_headers` in `tests/ffi.rs` asserts `libraw_version()` equals the header's `LIBRAW_VERSION_STR`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 1 new test passes
+- [x] Bindings generate with the allowlist `libraw_.*` / `LIBRAW_.*`
+- [x] Test `libraw_runtime_version_matches_headers` in `tests/ffi.rs` asserts `libraw_version()` equals the header's `LIBRAW_VERSION_STR`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 1 new test passes
 
 **Tests**: integration
 **Gate**: full
