@@ -83,10 +83,14 @@ pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Op
         (text::BATCH_FINISHED.to_owned(), summary, 1.0, Tone::Success)
     };
 
+    // The first done group that left frames out opens by itself (design.md).
     let first_done = batch
         .groups
         .iter()
-        .find(|r| matches!(r.state, GroupRunState::Done { .. }) || refusing(r))
+        .find(|r| {
+            (matches!(r.state, GroupRunState::Done { .. }) || refusing(r))
+                && !wizard.flagged_frames(r.group).is_empty()
+        })
         .map(|r| r.group);
     let rows = batch
         .groups

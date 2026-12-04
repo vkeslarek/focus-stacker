@@ -4,6 +4,7 @@
 mod present;
 mod shell;
 pub mod view;
+mod wizard_commands;
 
 use crate::library::{EditError, EditOp};
 use crate::session::{GroupOutcome, NavOutcome, Session};
@@ -186,6 +187,7 @@ impl Stacker {
         let changed = self.session.pump();
         if changed {
             self.remember_outputs();
+            self.forget_finished_refuses();
             self.forget_stale_outputs();
             self.revision += 1;
         }
@@ -200,6 +202,7 @@ impl Stacker {
     /// A refused command returns its error and changes nothing.
     pub fn execute(&mut self, command: Command) -> Result<Outcome, ApiError> {
         let outcome = self.run(command)?;
+        self.forget_finished_refuses();
         self.forget_stale_outputs();
         self.revision += 1;
         Ok(outcome)
@@ -332,8 +335,23 @@ impl Stacker {
                 self.shell.theme = theme;
                 Ok(Outcome::Done)
             }
-            // Routed with the grouping stop and the wizard.
-            _ => Err(ApiError::Blocked("Not available yet".into())),
+            wizard @ (Command::OpenWizard
+            | Command::CloseWizard
+            | Command::MinimizeWizard
+            | Command::RestoreWizard
+            | Command::SetFrameOn { .. }
+            | Command::Next
+            | Command::Back
+            | Command::SetTransform(_)
+            | Command::SetFusion(_)
+            | Command::SetParam { .. }
+            | Command::ResetParams
+            | Command::StartStacking
+            | Command::CancelBatch
+            | Command::SetGroupFrames { .. }
+            | Command::ToggleLeftOut(_)
+            | Command::SetFrameUsed { .. }
+            | Command::Refuse(_)) => self.run_wizard(wizard),
         }
     }
 

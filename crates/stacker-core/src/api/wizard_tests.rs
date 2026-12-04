@@ -1263,3 +1263,78 @@ fn api_refusing_row_and_footer() {
     // The other rows are untouched.
     assert_eq!(p.rows[1].chip.label, "Done");
 }
+
+#[test]
+fn api_close_while_refusing_hides_the_wizard_and_keeps_the_bar() {
+    let dir = temp_dir("api_wiz_close_refusing");
+    let mut stacker = started_batch(&dir);
+    for g in 1..=3 {
+        post(&mut stacker, state(g, done(&dir, g)));
+    }
+    // Nothing runs: there is nothing to minimize.
+    assert_eq!(
+        stacker.execute(Command::MinimizeWizard),
+        Err(ApiError::WrongStep)
+    );
+    assert_eq!(
+        stacker.execute(Command::CancelBatch),
+        Err(ApiError::WrongStep)
+    );
+
+    // A re-fuse runs (what `Session::refuse` posts): Close hides the wizard.
+    stacker.shell.refusing.insert(GroupId(2));
+    post(&mut stacker, state(2, GroupRunState::Fusing));
+    assert_eq!(stacker.execute(Command::CloseWizard), Ok(Outcome::Done));
+    let view = stacker.wizard().expect("the wizard keeps existing");
+    assert!(view.minimized);
+    let bar = stacker.batch_bar().expect("the bar shows the re-fuse");
+    assert!(bar.running);
+    assert_eq!(bar.detail, "Group 2 · Fusing…");
+
+    // The re-fuse ends: the group is done again and Close really closes.
+    post(&mut stacker, state(2, done(&dir, 2)));
+    assert_eq!(stacker.execute(Command::RestoreWizard), Ok(Outcome::Done));
+    assert!(!stacker.wizard().unwrap().minimized);
+    assert!(stacker.shell.refusing.is_empty());
+    assert_eq!(stacker.execute(Command::CloseWizard), Ok(Outcome::Done));
+    assert_eq!(stacker.wizard(), None);
+    assert_eq!(
+        stacker.execute(Command::RestoreWizard),
+        Err(ApiError::NoWizard)
+    );
+}
+
+#[test]
+fn api_first_done_group_with_left_out_frames_opens() {
+    let dir = temp_dir("api_wiz_first_open");
+    let mut stacker = started_batch(&dir);
+    post(&mut stacker, flagged_analysis(2));
+    for g in 1..=3 {
+        post(&mut stacker, state(g, done(&dir, g)));
+    }
+    let (_, p) = processing_view(&stacker);
+    assert!(p.rows[0].left_out.is_none(), "Group 1 left nothing out");
+    assert!(p.rows[1].left_out.as_ref().unwrap().expanded);
+
+    // A flipped disclosure closes it, and flipping again opens it.
+    stacker.execute(Command::ToggleLeftOut(GroupId(2))).unwrap();
+    assert!(
+        !processing_view(&stacker).1.rows[1]
+            .left_out
+            .as_ref()
+            .unwrap()
+            .expanded
+    );
+    stacker.execute(Command::ToggleLeftOut(GroupId(2))).unwrap();
+    assert!(
+        processing_view(&stacker).1.rows[1]
+            .left_out
+            .as_ref()
+            .unwrap()
+            .expanded
+    );
+    assert_eq!(
+        stacker.execute(Command::ToggleLeftOut(GroupId(9))),
+        Err(ApiError::UnknownGroup(GroupId(9)))
+    );
+}
