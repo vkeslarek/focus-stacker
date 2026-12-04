@@ -38,7 +38,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 | A4 | Output path and compression | `<dir>/stacked/<first-file-stem>_stack.tif`, deflate + predictor | Proposed and accepted | y - user: "Ok!" |
 | A5 | Mixed RAW / non-RAW groups | Allowed; non-RAW frames are converted by libvips to the same encoding as LibRaw output (sRGB primaries, BT.709 curve, 16-bit) before alignment | User: "Por enquanto permite, sem restrição"; one working encoding keeps blending consistent | y (allowance) / n (conversion detail) |
 | A6 | Group persistence | Groups live only for the app session; closing the app or changing directory discards them | Smallest v1; persistence adds a sidecar format | n |
-| A7 | Automatic outlier exclusion and manual override | The batch aligns and classifies every selected group first, then opens a review dialog with one toggle per frame, pre-set on for `included`/`suspect` and off for `excluded`; the user may change any toggle; fusion uses the frames toggled on | User: "se tiver um popup e um toogle selecionado por similaridade e tirando os outliers, eu aceito que o user também possa tirar ... deixo para tu decidir" - agent chose to include it | y - user delegated |
+| A7 | Automatic outlier exclusion and manual override | Amended 2026-12-04: the "Frames" step only offers manual toggles (all on); during processing each group is aligned at full resolution, classified from that alignment, and `excluded` frames are left out of the blend automatically; at the end the wizard lists per group the excluded and suspect frames with their deciding metrics, and the user may re-include excluded frames, which re-fuses that group reusing its alignment | User 2026-12-04: "Eu estava pensando em deixar a detecção de outliers para pós etapa de align, aí remove outliers e avisa apenas no final com opção no wizard de desmarcar os outliers" / "Faz ammend nessa feature o que decidimos antes do verifier final" | y - user |
 | A8 | "Auto" transform mode | Fits Scale+translation, Similarity and Perspective; keeps the lowest-DOF model whose reprojection RMSE is within 10% of Perspective's | Avoids fitting parallax with a homography unless it clearly explains the data | n |
 | A9 | Reference frame and borders | Reference = frame with the narrowest field of view; output cropped to the region covered by every included frame | Research §2 recommendation | n |
 | A10 | Existing output file | Never overwritten: a numeric suffix is added (`_stack-2.tif`, `_stack-3.tif`, ...) | Re-running must not destroy previous results | n |
@@ -46,7 +46,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 | A12 | Minimum window size | 1024 × 700 logical px | Desktop photo tool | n |
 | A13 | Re-running "Group Automatically" after manual edits | Asks for confirmation, then replaces all groups | Manual work must not vanish silently | n |
 | A14 | Test fixtures | Synthetic stacks generated in tests for alignment/outlier/fusion criteria; real stacks in `image_tests/` (133 Canon CR3, 1.9 GB, git-ignored, never committed) for grouping and end-to-end checks; `image_tests/groups.json` (5 brackets, IMG_9712-IMG_9844, no singles, labelled by the user) is the grouping ground truth | Real brackets are needed to calibrate grouping | y - user: "deixei em image_tests no root do projeto" / "Não comite elas" / "IMG1 -> 9844 a 9816, IMG2 -> 9815 a 9792, IMG3 -> 9791 a 9770, IMG4 -> 9769 a 9743 e IMG5 -> 9742 a 9712" |
-| A16 | Analysis in the "Frames" step | Aligns with the Similarity model at ~2000 px to classify, whatever transform mode is chosen later; processing re-estimates with the chosen mode at full resolution | "Frames" comes before "Method", and deviation from Similarity is itself an outlier signal | n |
+| A16 | No analysis in the "Frames" step | Amended 2026-12-04: classification runs on the processing alignment (chosen transform mode, full resolution), not on a separate reduced-resolution pass before "Method" | User 2026-12-04: "Eu estava pensando em deixar a detecção de outliers para pós etapa de align, aí remove outliers e avisa apenas no final com opção no wizard de desmarcar os outliers" / "Faz ammend nessa feature o que decidimos antes do verifier final" | y - user |
 | A17 | Parameters on the "Method" step | Transform mode, fusion method, and per method: Depth map - smoothing radius and transition width; Pyramid - pyramid levels and activity window; each with a "Reset to defaults" | Enough control without exposing internals; final set fixed in Design | n |
 | A18 | Real-data outliers | `image_tests` has no known outliers; tests fabricate them from real frames at run time (a frame from another group inserted mid-stack; a real frame with a displaced region), never written into `image_tests/` | User: "Creio que não tem outliers mas pode fabricar algum" | y |
 | A19 | Memory target | v1 SHALL stack on this machine (7.8 GB RAM total): fusion processes images in horizontal strips so peak memory stays bounded regardless of megapixels | User: "Ok!" to running on this machine with strip processing | y |
@@ -139,7 +139,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 13. WHILE a group is queued or processing the system SHALL refuse edits to that group's membership.
 14. WHILE fusing a group the system SHALL keep the process's peak resident memory under 5 GB for any group of `image_tests` (A19).
 15. On the synthetic stack of criterion 8, for each fusion method, the mean absolute error against the ground truth within 16 px of every depth-band boundary SHALL be at most 0.5% of full scale (no visible seam at transitions). Amended 2026-12-04, user: "Sim, ok, recomendo" (the ratio form was ill-posed on a noise-free fixture, where the error away from boundaries is near zero).
-16. On this machine (12 CPUs, 7.8 GB), stacking group IMG1 of `image_tests/groups.json` (29 frames, 6024×4020) with default settings SHALL finish in at most 5 minutes wall time, with the final alignment refinement at full resolution and the memory bound of criterion 14 held. Added 2026-12-04 after a measured 15.6 min (alignment 13.4 min); user: "Ok, eu topo os seus ajustes".
+16. On this machine (12 CPUs, 7.8 GB), stacking group IMG1 of `image_tests/groups.json` (29 frames, 6024×4020) with default settings SHALL finish in at most 90 seconds wall time (tightened from 5 minutes 2026-12-04, user: "Performance dele não tá legal de verdade!"), with the final alignment refinement at full resolution and the memory bound of criterion 14 held. Added 2026-12-04 after a measured 15.6 min (alignment 13.4 min); user: "Ok, eu topo os seus ajustes".
 17. The alignment's tuning values (ECC iterations and rounds per pyramid level, convergence threshold, pyramid depth, links aligned in parallel, pyramid level at which skip links stop refining) SHALL live in one settings structure with documented defaults, carried by the stack settings, so that changing a default is a one-line change. Added 2026-12-04; user: "Vamos deixar isso configurável, pode ser? Facilmente modificável no futuro".
 
 **Independent Test**: Select two synthetic groups, run the batch, find two 16-bit TIFFs with the expected size and PSNR.
@@ -155,7 +155,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 **Acceptance Criteria**:
 
 1. WHEN a group is aligned THEN the system SHALL classify every frame as `included`, `suspect` or `excluded` from geometric, focus-insensitive photometric and per-tile residual-displacement metrics.
-2. The system SHALL pre-select `included` and `suspect` frames for the blend and leave `excluded` frames out unless the user toggles them on in the wizard (A7).
+2. WHEN a group's frames are classified during processing THEN the system SHALL blend its `included` and `suspect` frames and leave its `excluded` frames out, and SHALL let the user re-include excluded frames at the end of processing (A7, amended 2026-12-04).
 3. On a synthetic stack where one frame has a region of at least 10% of the image area displaced by 40 px relative to its neighbours, the system SHALL classify that frame `excluded`.
 4. On a synthetic stack where one frame is from a different scene, the system SHALL classify that frame `excluded`.
 5. On a clean synthetic stack (only focus and the transforms of criterion 4.7) the system SHALL classify every frame `included`.
@@ -175,14 +175,15 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 **Acceptance Criteria**:
 
 1. WHEN the wizard opens THEN the system SHALL show three steps in this order - "Frames", "Method", "Processing" - with the current step highlighted.
-2. WHILE the "Frames" step analyses the selected groups (alignment with Similarity at reduced resolution and classification, A16) the system SHALL show analysis progress per group.
-3. WHEN analysis of a group finishes THEN the "Frames" step SHALL list that group's frames with thumbnail, classification, deciding metric values and an include toggle, pre-set on for `included` and `suspect` and off for `excluded` (A7).
+2. WHEN the wizard opens THEN the "Frames" step SHALL be usable at once, with no alignment or classification run before "Method" (A16, amended 2026-12-04).
+3. The "Frames" step SHALL list each selected group's frames with thumbnail, file name and an include toggle, all toggled on (A7, amended 2026-12-04).
 4. IF fewer than 2 frames of any group are toggled on THEN the system SHALL disable "Next" and show "<group name> needs at least 2 frames" (for example "Group 2 needs at least 2 frames"; group names already read "Group N", amended 2026-12-04 under the AFK delegation).
 5. WHEN the user presses "Next" on "Frames" THEN the "Method" step SHALL show transform mode (A2, default Auto), fusion method (A3, default Depth map) and the parameters of the selected fusion method with their defaults (A17), applied to the whole batch.
 6. WHEN the user presses "Back" THEN the system SHALL show the previous step with every toggle and choice kept.
-7. WHEN the user presses "Start" on "Method" THEN the system SHALL move to "Processing" and blend, per group, exactly the frames toggled on.
+7. WHEN the user presses "Start" on "Method" THEN the system SHALL move to "Processing" and, per group, align exactly the frames toggled on and blend those of them not classified `excluded`.
 8. WHEN the user closes the wizard before "Processing" THEN the system SHALL write no TIFF and leave the groups unchanged.
-9. WHEN processing ends THEN the "Processing" step SHALL show each group's final state (done with its output path, failed with its reason, or cancelled) and a "Close" button.
+9. WHEN processing ends THEN the "Processing" step SHALL show each group's final state (done with its output path, failed with its reason, or cancelled), for each done group its `excluded` and `suspect` frames with their deciding metrics, and a "Close" button.
+10. WHEN the user re-includes excluded frames of a done group and confirms THEN the system SHALL re-fuse that group with them, reusing its alignment, and overwrite its output TIFF. Added 2026-12-04 (A7).
 
 **Independent Test**: Drive the core wizard state machine through Frames → Method → Back → Method → Start with one toggle changed and assert the blend receives exactly the toggled-on frames.
 
@@ -213,7 +214,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 | STK-04 | P1: Focus-stack (AC 3, 4) export | Tasks | In Tasks |
 | RAW-01 | A1 / AD-001 decode parameters, A5 non-RAW encoding | Tasks | In Tasks |
 | OUT-01 | P1: Exclude frames (AC 1-7) | Tasks | In Tasks |
-| WIZ-01 | P1: Stacking wizard (AC 1-9) | Tasks | In Tasks |
+| WIZ-01 | P1: Stacking wizard (AC 1-10) | Tasks | In Tasks |
 
 **Coverage:** 13 total, 13 mapped to tasks, 0 unmapped (task and check IDs per requirement: `tasks.md` "Requirement Coverage")
 

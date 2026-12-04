@@ -735,3 +735,33 @@ Defaults below are what the tasks implement unless the user answers otherwise. N
 | Outlier attribution | Longest consistent chain over neighbour and skip links | Decides which frame of a bad pair is the outlier |
 
 ---
+
+## Amendment 2026-12-04: one decode, sparse ECC, outliers after alignment
+
+Measured on IMG1 (29 frames): alignment ~180 s (OpenCV ECC at full resolution, ~0.55 s per iteration, single-threaded, memory-bound), fusion ~95 s, 83 full decodes (3 per frame), plus a separate reduced-resolution alignment in the wizard's analysis. Stack AC 16 now asks for 90 s. User decisions: outlier detection moves after the processing alignment, excluded frames are left out automatically and reported at the end with a re-include option (A7, A16 amended); GPU stays out of v1 (AD-006).
+
+### Frame cache (`io::cache`)
+- `FrameCache::build(sources, threads, cancel)` decodes each frame **once**, `decode_threads` at a time (default 3; LibRaw is single-threaded per image), and writes two raw files per frame into a per-group directory under `$XDG_CACHE_HOME/focus-stacker/` (fallback `~/.cache`): interleaved RGB u16 and luminance u16, native endian, with a small header (width, height). Never under the source directory.
+- Reads go through `mmap` (`memmap2`): `rgb_rows(k, y0, rows)`, `luma(k)` (borrowed u16 view), `luma_reduced(k, long_side)` (area-resampled f32 for the analysis scale). Page cache pages are reclaimable, so the process RSS stays near the working set.
+- The directory is removed when the group ends (done, failed or cancelled) and when a re-fuse finishes; at start-up, leftover directories older than one day are removed.
+- `CachedFrames` implements `AlignedFrames` (fusion input) and `FrameSource`-like access for alignment, so fusion and alignment never decode.
+
+### Sparse direct refinement (`align::sparse`)
+- Replaces OpenCV ECC at the finest pyramid levels (from `AlignParams::sparse_from_level`, default: every level whose long side exceeds 1000 px). Coarse levels keep OpenCV ECC on small images.
+- Sample selection on the reference plane: split into a `sparse_grid` × `sparse_grid` grid (default 16 × 16) and keep, per cell, the `sparse_fraction` (default 5%) of pixels with the largest gradient magnitude, so samples cover the whole frame (scale and rotation need the borders; a central window failed with 0.8-3.5 px error).
+- Objective: the ECC criterion (zero-mean normalised correlation) over the samples, maximised by Gauss-Newton on the model's parameters (Reposition 2, Scale+translation 3, Similarity 4, Perspective 8; affine is not offered), bilinear sampling of the moving plane, analytic Jacobians, per-iteration reductions with `rayon` across samples. Stops when the corner displacement of an update is below `convergence_px` or after `full_res_iterations`.
+- The model is solved natively, so the affine-then-project rounds disappear for Similarity and Scale+translation.
+- Links run in parallel (`parallel_links`, default 4 now that planes are mmap views and samples are small).
+- Accuracy: every existing synthetic alignment test unchanged, plus `sparse_refinement_matches_dense_ecc_on_synthetic` (≤ 0.05 px corner difference to the dense OpenCV result) and the real neighbour-registration guard (C86).
+
+### Pipeline order per group (`stack::pipeline`)
+1. Build the frame cache (parallel decode).
+2. Align at full resolution from the cache: SIFT on the reduced plane, coarse ECC, sparse refinement; skip links only on failure.
+3. Classify from that alignment: `outlier::classify_aligned(cache, alignment, links)` computes the same metric families as today at the analysis scale (2000 px long side) from `luma_reduced` and each link's transform rescaled. Thresholds stay calibrated at that scale, so OUT-01 AC 3-7 keep their meaning. Bridging links (span 2-3) where a neighbour link is bad are measured at the analysis scale, as today.
+4. Exclude `excluded` frames; if an excluded frame was an inner chain node, add its full-resolution bridging link and re-solve the chain without it.
+5. Fuse from the cache with one-frame prefetch (the next frame's strips are resampled on a worker while the current one is folded).
+6. Write the TIFF; keep the group's `Alignment` and classification in the session for a re-fuse until the wizard closes. Remove the cache directory after the write; a re-fuse rebuilds it (decode only, no alignment).
+- New `GroupEvent::Classified(GroupAnalysis)` reaches the wizard; `Wizard` drops the pre-"Method" analysis (`AnalysisState` goes), `Frames` is plain toggles, `Processing` end lists each done group's excluded and suspect frames with deciding metrics, and `reinclude(group, items)` + `refuse(group)` re-run fusion only.
+
+### Memory
+Peak = cache-backed mmap working set + sparse samples (tens of MB per link) + fusion accumulators (as today, ~3.3 GB at full resolution). The 5 GB bound (Stack AC 14) is checked by C84/C85 runs.

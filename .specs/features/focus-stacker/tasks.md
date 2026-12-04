@@ -163,1595 +163,15 @@ T67 → T70 → T71
 
 ---
 
-## Task Breakdown
+### Phase 10: Amendment 2026-12-04 - one decode, sparse ECC, outliers after alignment
 
-### Phase 1: Foundation spike
-
-#### T1: Create the workspace and the stacker-core skeleton
-
-**What**: Root `Cargo.toml` (workspace, resolver 3, `opt-level = 3` for `stacker-core` in dev and test profiles), `crates/stacker-core` with `lib.rs`, `error.rs` (`Error`, `Result`), features `testkit` and `real-data`, and the self dev-dependency that enables `testkit` for the crate's tests.
-**Where**: `Cargo.toml`
-**Depends on**: None
-**Reuses**: Layout in design.md "Workspace Layout"
-**Requirement**: all (foundation)
-
-**Done when**:
-
-- [x] `cargo build --workspace --all-targets` succeeds
-- [x] `Error` has the variants `Io`, `Raw`, `Vips`, `Cv`, `Cancelled`, `Invalid` and implements `std::error::Error`
-- [x] `.gitignore` still ignores `/target/` and `/image_tests/`
-- [x] Gate check passes: Build gate
-
-**Tests**: none
-**Gate**: build
-
-**Commit**: `chore(workspace): create cargo workspace and stacker-core skeleton`
-
----
-
-#### T2: Bind LibRaw with bindgen
-
-**What**: `build.rs` probing `libraw_r >= 0.21` with pkg-config and generating bindings from `cpp/wrapper_libraw.h`; module `ffi::libraw` with `version()` and `strerror(code)`.
-**Where**: `crates/stacker-core/src/ffi/libraw.rs`
-**Depends on**: T1
-**Reuses**: chromors `chromors-backend-raw/build.rs`, `cpp/wrapper_libraw.h`
-**Requirement**: RAW-01
-
-**Done when**:
-
-- [x] Bindings generate with the allowlist `libraw_.*` / `LIBRAW_.*`
-- [x] Test `libraw_runtime_version_matches_headers` in `tests/ffi.rs` asserts `libraw_version()` equals the header's `LIBRAW_VERSION_STR`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 1 new test passes
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): bind LibRaw through bindgen`
-
----
-
-#### T3: Bind libvips with bindgen and the call-by-name helper
-
-**What**: Extend `build.rs` to probe `vips >= 8.6`; module `ffi::vips` with `init()`, `last_error()`, an owned `VipsImage` handle (unref on drop) and `call(op, args)` built on `vips_operation_new` + GObject properties + `vips_cache_operation_buildp`.
-**Where**: `crates/stacker-core/src/ffi/vips.rs`
-**Depends on**: T2
-**Reuses**: chromors `chromors-backend-vips/build.rs`, `src/gobject.rs`, `cpp/wrapper.h`
-**Requirement**: RAW-01, STK-04, BROW-01
-
-**Done when**:
-
-- [x] `init()` is idempotent and safe to call from any thread
-- [x] Test `vips_call_by_name_creates_image` runs the `black` operation and reads back width, height and bands
-- [x] Test `vips_error_text_is_returned` asserts a failing operation yields `Error::Vips` with a non-empty message
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 2 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): bind libvips and add call-by-name helper`
-
----
-
-#### T4: Add OpenCV and the Mat helpers
-
-**What**: Dependency `opencv = 0.102.0` (`default-features = false`, features `features2d`, `calib3d`, `video`, `imgproc`); module `cv` converting `Plane` to and from `Mat` (`CV_32FC1`) without copying where the borrow allows, and `Error::Cv` conversion.
-**Where**: `crates/stacker-core/src/cv.rs`
-**Depends on**: T1
-**Reuses**: Design spike: these four features compile and link against OpenCV 4.10 on this machine
-**Requirement**: STK-02, OUT-01, GRP-01
-
-**Done when**:
-
-- [x] Test `plane_roundtrips_through_mat` asserts identical values after `Plane -> Mat -> Plane`
-- [x] Test `opencv_sift_detects_blobs` asserts SIFT returns keypoints and 128-D descriptors on a blob image
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add opencv dependency and Mat helpers`
-
----
-
-#### T5: Create the pixel containers
-
-**What**: `Rgb16`, `Rgba8`, `Plane`, `StripF32`, `Size`, `Rect`, `luma()`, and u16 <-> f32 conversion helpers.
-**Where**: `crates/stacker-core/src/image.rs`
-**Depends on**: T1
-**Reuses**: design.md component "image"
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Constructors reject a data length that does not match width × height × channels
-- [x] Test `luma_uses_bt709_weights`; test `u16_f32_roundtrip_is_exact` over all 65536 values
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add pixel container types`
-
----
-
-#### T6: Decode a RAW file with the AD-001 parameters
-
-**What**: `io::raw::decode_raw(path, half_size)`, `applied_params(path)`, `raw_meta(path)`, `embedded_preview(path)` with an RAII LibRaw handle.
-**Where**: `crates/stacker-core/src/io/raw.rs`
-**Depends on**: T2, T5
-**Reuses**: chromors `chromors-backend-raw/src/decode.rs`, `handle.rs`, `params.rs`
-**Requirement**: RAW-01
-
-**Done when**:
-
-- [x] `tests/real_decode.rs` exists behind `#![cfg(feature = "real-data")]` and fails with a clear message when `image_tests/` is missing
-- [x] Test `real_cr3_decodes_to_16bit_rgb` decodes `IMG_9712.CR3`: 3 channels, u16, dimensions equal `raw_meta`, more than 256 distinct values (not 8-bit data), and `half_size` halves both sides
-- [x] Test `raw_decode_applies_ad001_parameters` reads LibRaw's own `params` after configuration: `output_bps == 16`, `no_auto_bright == 1`, `use_camera_wb == 1`, `gamm == [0.45, 4.5]`, `output_color == 1`
-- [x] The decoded pixel dimensions are written into tasks.md `## Handoff`
-- [x] Gate check passes: `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
-- [x] Test count: 2 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): decode RAW with AD-001 LibRaw parameters`
-
----
-
-#### T7: Create the stacker-ui crate with a headless window test
-
-**What**: `crates/stacker-ui` with `gpui-kit = "=0.12.0"`, a `main.rs` that opens one window (minimum size 1024 × 700, A12) with a `Root` and an empty `AppView`, and `window_options()` returning the options used.
-**Where**: `crates/stacker-ui/src/main.rs`
-**Depends on**: T1
-**Reuses**: gpui-kit `README` hello-world, `tests/ui.rs`, `TESTING.md`
-**Requirement**: BROW-01 (A12)
-
-**Done when**:
-
-- [x] `cargo build -p stacker-ui` succeeds
-- [x] Test `app_window_opens_headless` (`#[gpui_kit::test]`) opens the view in a headless window and finds the element `app-root`
-- [x] Test `window_minimum_size_is_1024_by_700` asserts `window_options().window_min_size`
-- [x] If `#[gpui_kit::test]` cannot run without a display on this machine, STOP and report (design risk R1)
-- [x] Gate check passes: `cargo test -p stacker-ui`
-- [x] Test count: 2 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(ui): create stacker-ui with headless window test`
-
----
-
-#### T8: Add cancellation and the event inbox
-
-**What**: `CancelToken`, `EventSink<E>`, `Inbox<E>` with waker, `Progress`.
-**Where**: `crates/stacker-core/src/jobs.rs`
-**Depends on**: T1
-**Reuses**: design.md component "jobs"
-**Requirement**: STK-01, BROW-03, GRP-02
-
-**Done when**:
-
-- [x] Test `cancel_token_is_shared_across_clones`; test `inbox_delivers_in_order_and_calls_waker`; test `check_returns_cancelled_error`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add cancel token and event inbox`
-
----
-
-### Phase 2: File I/O
-
-#### T9: Add test-kit file writers
-
-**What**: `testkit::files::write_image(path, &Rgb16)` (TIFF 16-bit, PNG 16-bit or JPEG 8-bit by extension, through libvips), `set_mtime(path, secs)`, `corrupt_file(path)`.
-**Where**: `crates/stacker-core/src/testkit/files.rs`
-**Depends on**: T3, T5
-**Reuses**: `ffi::vips::call`
-**Requirement**: A14
-
-**Done when**:
-
-- [x] Compiled only with feature `testkit`
-- [x] Test `testkit_writes_tiff_png_jpeg` reopens each written file with libvips and compares size and bit depth
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 1 new test passes
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `test(core): add test-kit image file writers`
-
----
-
-#### T10: Read file metadata and the supported-extension table
-
-**What**: `io::meta::kind_of(path)`, `read_meta(path) -> FrameMeta`, `FrameMeta`, `FileKind`, `TimeSource`.
-**Where**: `crates/stacker-core/src/io/meta.rs`
-**Depends on**: T3, T6, T9
-**Reuses**: `io::raw::raw_meta`; `vipsheader -a` to confirm the EXIF date field name (design risk R11)
-**Requirement**: BROW-01, GRP-01
-
-**Done when**:
-
-- [x] `kind_of` accepts cr2, cr3, nef, arw, raf, orf, rw2, dng, pef, srw, jpg, jpeg, tif, tiff, png in any letter case and nothing else
-- [x] Test `supported_extensions_are_case_insensitive` (table-driven over all 15 plus `.txt`, `.xmp`, no extension)
-- [x] Test `raster_without_exif_uses_modification_time` asserts `TimeSource::FileModified` and the mtime value
-- [x] Test `real_cr3_meta_has_camera_lens_and_capture_time` added to `tests/real_decode.rs`: non-empty camera and lens, capture time from the RAW, dimensions > 0
-- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): read frame metadata and supported extensions`
-
----
-
-#### T11: Convert non-RAW files to the working encoding
-
-**What**: `io::raster::decode_raster(path) -> Rgb16`: libvips load, ICC transform to sRGB when a profile is embedded, alpha dropped, grey expanded, sRGB curve decoded, BT.709 curve encoded, 16-bit.
-**Where**: `crates/stacker-core/src/io/raster.rs`
-**Depends on**: T3, T5, T9
-**Reuses**: `ffi::vips::call`; formulas in design.md "io::raster"
-**Requirement**: RAW-01
-
-**Done when**:
-
-- [x] Test `raster_is_converted_to_bt709_curve_16bit`: for sRGB-encoded patches 0, 0.2, 0.5, 0.8, 1.0 in an 8-bit PNG and a 16-bit TIFF the output equals `bt709(srgb_to_linear(v))` within 1/65535 (16-bit input) or 1/255 of input step (8-bit input)
-- [x] Test `raster_grey_and_alpha_inputs_become_rgb` asserts 3 channels and R = G = B for a grey input
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 2 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): convert non-RAW images to the working encoding`
-
----
-
-#### T12: Add frame sources
-
-**What**: `FrameSource` trait, `FileSource`, and under `testkit` `MemorySource` and `MappedSource`.
-**Where**: `crates/stacker-core/src/io/source.rs`
-**Depends on**: T6, T10, T11
-**Reuses**: `decode_raw`, `decode_raster`, `kind_of`
-**Requirement**: OUT-01, STK-03 (A18)
-
-**Done when**:
-
-- [x] `FileSource::decode` dispatches on `kind_of` and returns `Error::Invalid` for an unsupported extension
-- [x] Test `file_source_decodes_raster_by_extension`; test `mapped_source_applies_function_after_decode`; test `memory_source_returns_its_image`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add frame sources`
-
----
-
-#### T13: Load thumbnails
-
-**What**: `io::thumb::load_thumbnail(path, max_px) -> Result<Rgba8>`: embedded preview + `thumbnail_buffer` for RAW, `thumbnail` for raster; the error carries the decoder's message.
-**Where**: `crates/stacker-core/src/io/thumb.rs`
-**Depends on**: T3, T6, T10
-**Reuses**: `io::raw::embedded_preview`, `ffi::vips::call`
-**Requirement**: BROW-01, BROW-03
-
-**Done when**:
-
-- [x] Longest side of the result equals `max_px` for inputs larger than `max_px`
-- [x] Test `thumbnail_fits_max_side_for_jpeg_png_tiff`
-- [x] Test `corrupt_file_yields_decoder_message`: a `.jpg` and a `.cr3` holding random bytes each return an error whose text is non-empty and comes from libvips / LibRaw
-- [x] Test `real_cr3_embedded_thumbnail_loads` added to `tests/real_decode.rs`
-- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): load thumbnails from embedded previews and rasters`
-
----
-
-#### T14: Build the ICC profile
-
-**What**: `io::icc::srgb_primaries_bt709_curve() -> Vec<u8>`: ICC v2.4 display matrix/TRC profile, D50-adapted sRGB colorants, one shared 4096-entry `curv` for the inverse BT.709 curve.
-**Where**: `crates/stacker-core/src/io/icc.rs`
-**Depends on**: T1
-**Reuses**: design.md "io::icc"
-**Requirement**: STK-04
-
-**Done when**:
-
-- [x] Test `icc_profile_has_matrix_trc_tags`: header size field equals the byte length, signature `acsp`, class `mntr`, tags `desc`, `wtpt`, `rXYZ`, `gXYZ`, `bXYZ`, `rTRC`, `gTRC`, `bTRC`, `cprt` present
-- [x] Test `icc_curve_is_inverse_bt709`: the `curv` entries match the formula within 1/65535 at 0, 0.081, 0.5, 1.0
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): generate sRGB-primaries BT.709-curve ICC profile`
-
----
-
-#### T15: Add the test-kit TIFF tag reader
-
-**What**: `testkit::tiffcheck::read_tags(path) -> TiffTags` reading ImageWidth, ImageLength, BitsPerSample, SamplesPerPixel, Compression, Predictor, PhotometricInterpretation and the ICC tag (34675) from the first IFD, both byte orders, classic TIFF.
-**Where**: `crates/stacker-core/src/testkit/tiffcheck.rs`
-**Depends on**: T9
-**Reuses**: TIFF 6.0 IFD layout
-**Requirement**: STK-04
-
-**Done when**:
-
-- [x] Does not call libvips
-- [x] Test `tiffcheck_reads_tags_of_known_files`: on files written by `testkit::files` with and without compression the tags match what was requested
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 1 new test passes
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `test(core): add independent TIFF tag reader`
-
----
-
-#### T16: Write the 16-bit TIFF
-
-**What**: `io::tiff::write_tiff16(path, &Rgb16, icc)`: `vips_image_new_from_memory` (USHORT, 3 bands), `icc-profile-data`, `tiffsave` with deflate + horizontal predictor, written to `<path>.partial` and renamed.
-**Where**: `crates/stacker-core/src/io/tiff.rs`
-**Depends on**: T3, T5, T14, T15
-**Reuses**: `ffi::vips::call`
-**Requirement**: STK-04
-
-**Done when**:
-
-- [x] Test `tiff_is_rgb16_deflate_with_icc`: `tiffcheck` reads BitsPerSample 16,16,16, SamplesPerPixel 3, Compression 8 (deflate), Predictor 2, the requested width and height, and ICC bytes equal to `srgb_primaries_bt709_curve()`
-- [x] Test `tiff_pixels_roundtrip_exactly`: reloading gives the same u16 values
-- [x] Test `icc_profile_maps_bt709_ramp_to_srgb`: libvips `icc_transform` of a written BT.709-encoded grey ramp to `srgb` matches `srgb_encode(bt709_decode(v))` within 2/255
-- [x] Test `failed_write_leaves_no_file`: writing into a missing directory returns `Error::Io`/`Error::Vips` and leaves neither the file nor a `.partial`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 4 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): write 16-bit deflate TIFF with ICC profile`
-
----
-
-#### T17: Resolve the output path
-
-**What**: `io::output_path::output_path(dir, first_file)`: `<dir>/stacked/<stem>_stack.tif`, numeric suffix from 2 while the name exists.
-**Where**: `crates/stacker-core/src/io/output_path.rs`
-**Depends on**: T1
-**Reuses**: spec A4, A10
-**Requirement**: STK-04
-
-**Done when**:
-
-- [x] Does not create the directory and does not canonicalise `dir`
-- [x] Test `output_path_follows_a4`; test `existing_output_gets_numeric_suffix` (`_stack.tif` exists -> `_stack-2.tif`; both exist -> `_stack-3.tif`)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): resolve stacked output path with numeric suffix`
-
----
-
-### Phase 3: Library model, geometry and synthetic scenes
-
-#### T18: Build the library listing
-
-**What**: `library::scan_dir`, `Library::open`, `Item`, `ItemState`, sorting by (capture time, natural file name), `subdirs()`, `empty_message()`, `set_thumb()`.
-**Where**: `crates/stacker-core/src/library/mod.rs`
-**Depends on**: T9, T10
-**Reuses**: `io::meta`, `testkit::files`
-**Requirement**: BROW-01, BROW-03
-
-**Done when**:
-
-- [x] Test `listing_filters_supported_extensions_and_sorts_by_capture_time` in `tests/library.rs`: a directory with jpg, TIF, png, a corrupt `.cr3`, `.txt` and a subfolder lists exactly the 4 supported files, all ungrouped, ordered by capture time with modification time as fallback, and reports the subfolder separately
-- [x] Test `empty_directory_reports_no_images_message`: `empty_message()` is `Some("No images in this folder")` for a directory with only `.txt` and `None` otherwise
-- [x] Test `undecodable_file_keeps_error_state_with_message`: the corrupt file is listed with `ItemState::Error(msg)`, `msg` non-empty
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add library listing model`
-
----
-
-#### T19: Add group editing operations
-
-**What**: `Group`, `EditOp::{MoveToGroup, RemoveFromGroup, CreateGroup, DeleteGroup}`, `Library::apply`, `replace_groups`, `manually_edited`, group naming `Group N`.
-**Where**: `crates/stacker-core/src/library/groups.rs`
-**Depends on**: T18
-**Reuses**: design.md component "library" rules
-**Requirement**: EDIT-01, BROW-03
-
-**Done when**:
-
-- [x] Tests in `tests/library.rs`: `move_items_changes_group_and_orders_by_capture_time`, `removed_items_become_ungrouped`, `create_group_contains_exactly_selection`, `delete_group_ungroups_members_and_keeps_files`, `group_emptied_by_edit_is_removed`
-- [x] Test `error_item_is_never_placed_in_a_group`: `MoveToGroup`, `CreateGroup` and `replace_groups` reject or skip an `Error` item
-- [x] Test `edits_set_manually_edited_and_replace_groups_clears_it`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 7 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add manual group editing`
-
----
-
-#### T20: Add selection, action visibility and group locks
-
-**What**: `select_item`, `select_group`, `selected_groups`, `stack_action_visible`, `lock_groups`, `unlock_group`, `EditError::GroupLocked`.
-**Where**: `crates/stacker-core/src/library/selection.rs`
-**Depends on**: T19
-**Reuses**: design.md component "library"
-**Requirement**: STK-01
-
-**Done when**:
-
-- [x] Test `stack_action_visible_only_with_selected_group` in `tests/library.rs`: false with no group selected, true with one, false again after deselecting or deleting it
-- [x] Test `locked_group_refuses_membership_edits`: every `EditOp` touching a locked group returns `GroupLocked` and membership is unchanged; the same op succeeds after `unlock_group`
-- [x] Test `item_selection_supports_single_toggle_and_range`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add selection, stack action visibility and group locks`
-
----
-
-#### T21: Add separable filters
-
-**What**: `filter::gaussian_blur(&Plane, sigma)`, `box_sum`, `downsample2x2_sum`, `resize_area` on `Plane`, rayon over rows.
-**Where**: `crates/stacker-core/src/filter.rs`
-**Depends on**: T5
-**Reuses**: `image::Plane`
-**Requirement**: STK-03, OUT-01, GRP-01
-
-**Done when**:
-
-- [x] Test `gaussian_blur_preserves_mean_and_matches_analytic_sigma` (impulse response variance within 2%)
-- [x] Test `box_sum_matches_naive`; test `downsample2x2_sum_is_exact`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add separable filters on planes`
-
----
-
-#### T22: Add the transform model
-
-**What**: `align::model`: `Transform`, `Model`, `TransformMode`, `compose`, `inverse`, `apply`, `scaled`, `fit(model, pairs)` for translation, scale+translation and similarity, `decompose()` to (scale, rotation, tx, ty).
-**Where**: `crates/stacker-core/src/align/model.rs`
-**Depends on**: T5
-**Reuses**: design.md component "align"
-**Requirement**: STK-02
-
-**Done when**:
-
-- [x] Test `fit_recovers_exact_similarity_from_points`; test `fit_scale_translation_has_zero_rotation`; test `fit_translation_has_unit_scale`
-- [x] Test `compose_and_inverse_are_consistent`; test `scaled_transform_maps_scaled_points`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 5 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add transform model and least-squares fits`
-
----
-
-#### T23: Add the strip resampler
-
-**What**: `align::resample::resample_strip(src: &Rgb16, t, crop, y0, rows) -> StripF32`: Catmull-Rom bicubic from u16 to f32, any `Transform`, rayon over rows.
-**Where**: `crates/stacker-core/src/align/resample.rs`
-**Depends on**: T5, T22
-**Reuses**: design.md "One resample"
-**Requirement**: STK-02, STK-03
-
-**Done when**:
-
-- [x] Test `identity_resample_is_exact`; test `integer_shift_resample_is_exact`
-- [x] Test `subpixel_shift_of_smooth_signal_is_accurate` (band-limited sinusoid, error < 1e-3)
-- [x] Test `strips_concatenate_to_whole_image` (strip-wise equals one call, bit for bit)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 4 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add single-pass bicubic strip resampler`
-
----
-
-#### T24: Add the analytic test scene
-
-**What**: `testkit::scene::Scene { seed }` with `sample(x, y)` and `render(scene, size, &Transform) -> Rgb16`.
-**Where**: `crates/stacker-core/src/testkit/scene.rs`
-**Depends on**: T5, T22
-**Reuses**: design.md component "testkit"
-**Requirement**: A14
-
-**Done when**:
-
-- [x] Deterministic for a seed; different seeds give ZNCC < 0.3 at 256 px
-- [x] Test `scene_render_is_deterministic`; test `scene_render_under_shift_matches_shifted_sampling`; test `different_seeds_are_uncorrelated`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `test(core): add analytic synthetic scene`
-
----
-
-#### T25: Add the synthetic stack builder
-
-**What**: `testkit::synth`: `StackSpec`, `BandLayout`, `build_stack`, `random_similarities`, `psnr`, `corner_error`, `write_stack_as_tiffs`.
-**Where**: `crates/stacker-core/src/testkit/synth.rs`
-**Depends on**: T9, T12, T21, T24
-**Reuses**: `Scene`, `filter::gaussian_blur`, `testkit::files`
-**Requirement**: A14
-
-**Done when**:
-
-- [x] Frame k is bit-identical to the ground truth inside band k (identity geometry) and blurred elsewhere
-- [x] Test `stack_frame_is_sharp_only_in_its_band`; test `random_similarities_respect_requested_ranges`; test `psnr_of_identical_images_is_infinite_and_known_noise_matches`; test `corner_error_of_known_offset`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 4 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `test(core): add synthetic focus stack builder`
-
----
-
-#### T26: Add outlier fabrication
-
-**What**: `testkit::fabricate::displace_region(&Rgb16, area_fraction, dx, dy) -> Rgb16`.
-**Where**: `crates/stacker-core/src/testkit/fabricate.rs`
-**Depends on**: T5
-**Reuses**: spec A18
-**Requirement**: A18
-
-**Done when**:
-
-- [x] The displaced rectangle covers at least `area_fraction` of the image and the input is not modified
-- [x] Test `displace_region_moves_at_least_requested_area`: with 0.10 and 40 px, at least 10% of pixels differ from the input and the moved block equals the source block 40 px away
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 1 new test passes
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `test(core): add displaced-region outlier fabrication`
-
----
-
-### Phase 4: Automatic grouping
-
-#### T27: Add the grouping descriptor
-
-**What**: `grouping::descriptor::{descriptor, zncc, Descriptor}`.
-**Where**: `crates/stacker-core/src/grouping/descriptor.rs`
-**Depends on**: T5, T21
-**Reuses**: `filter::gaussian_blur`, `filter::resize_area`
-**Requirement**: GRP-01
-
-**Done when**:
-
-- [x] Test `zncc_is_one_for_identical_and_gain_invariant`; test `zncc_is_high_for_same_scene_with_different_blur`; test `zncc_is_low_for_different_scenes`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add focus-insensitive thumbnail descriptor`
-
----
-
-#### T28: Add the metadata grouping rules
-
-**What**: `grouping::rules::{hard_cut, time_gap_cut, CutReason, Thresholds}` with the starting values of design.md.
-**Where**: `crates/stacker-core/src/grouping/rules.rs`
-**Depends on**: T10
-**Reuses**: design.md grouping table
-**Requirement**: GRP-01
-
-**Done when**:
-
-- [x] Test `hard_cut_on_camera_lens_focal_and_dimensions` (one case per field plus the 1% focal tolerance)
-- [x] Test `time_gap_cut_uses_floor_and_relative_term`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add metadata grouping rules`
-
----
-
-#### T29: Add the SIFT pair verifier
-
-**What**: `grouping::verify::{PairVerifier, PairVerdict, SiftVerifier}`: SIFT at long side 1024 px, ratio test 0.75, `estimateAffinePartial2D` RANSAC 3 px, acceptance rules of design.md step 4.
-**Where**: `crates/stacker-core/src/grouping/verify.rs`
-**Depends on**: T4, T24, T28
-**Reuses**: `cv` helpers, `testkit::scene`
-**Requirement**: GRP-01
-
-**Done when**:
-
-- [x] Test `verifier_accepts_same_scene_with_5_percent_scale`; test `verifier_rejects_different_scene`; test `verifier_rejects_large_reframing` (translation of 20% of the diagonal)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add SIFT similarity pair verifier`
-
----
-
-#### T30: Add automatic grouping
-
-**What**: `grouping::group_automatically(items, verifier, sink, cancel)` implementing the six-step cascade with look-back, progress events and cancellation.
-**Where**: `crates/stacker-core/src/grouping/mod.rs`
-**Depends on**: T8, T13, T25, T27, T29
-**Reuses**: `testkit::synth`, `testkit::files`
-**Requirement**: GRP-01
-
-**Done when**:
-
-- [x] Tests in `tests/grouping.rs` build small image files from synthetic scenes
-- [x] Test `auto_grouping_separates_scenes_and_keeps_brackets_together`: three brackets of different scenes shot back to back come out as exactly three groups with the right members
-- [x] Test `unmatched_item_stays_ungrouped`: a single frame of its own scene between two brackets is in no group
-- [x] Test `focus_sweep_with_5_percent_magnification_stays_one_group`: 10 frames differing only in focus band and a cumulative 5% magnification form one group
-- [x] Test `camera_lens_focal_or_size_change_splits_groups`: one visually continuous sweep is split at each of the four metadata changes
-- [x] Test `grouping_reports_progress_and_honours_cancel`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 5 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add automatic focus-bracket grouping`
-
----
-
-#### T31: Calibrate grouping against the ground truth
-
-**What**: Real-data test over all of `image_tests/` plus threshold calibration in `grouping::rules::Thresholds` until the produced groups equal `groups.json`.
-**Where**: `crates/stacker-core/tests/real_grouping.rs`
-**Depends on**: T12, T13, T30
-**Reuses**: `image_tests/groups.json`, `FileSource`, `load_thumbnail`
-**Requirement**: GRP-01
-
-**Done when**:
-
-- [x] Test `real_grouping_matches_ground_truth`: the partition of the 133 files equals the five groups of `groups.json` (IMG1 29, IMG2 24, IMG3 22, IMG4 27, IMG5 31 files) with no item left ungrouped
-- [x] Threshold changes are made only in `Thresholds` and the synthetic tests of `tests/grouping.rs` still pass
-- [x] The values that changed and why are noted in tasks.md `## Handoff`
-- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_grouping -- --test-threads=1`
-- [x] Test count: 1 new test passes
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `test(core): calibrate grouping on real brackets`
-
----
-
-### Phase 5: Alignment
-
-#### T32: Add feature matching and robust estimation
-
-**What**: `align::features::{match_features, estimate, Matches, Estimate}`: SIFT + ratio test; `estimateAffinePartial2D` for similarity, RANSAC + `fit` for translation and scale+translation, `findHomography` for perspective; inliers, ratio, RMSE, 4 × 4 coverage.
-**Where**: `crates/stacker-core/src/align/features.rs`
-**Depends on**: T4, T22, T24
-**Reuses**: `cv` helpers, `align::model::fit`, `testkit::scene`
-**Requirement**: STK-02
-
-**Done when**:
-
-- [x] Test `estimate_recovers_similarity_from_features` (corner error < 1 px before refinement at 2000 px)
-- [x] Test `estimate_respects_model_degrees_of_freedom` (translation has unit scale and no rotation; scale+translation has no rotation)
-- [x] Test `estimate_reports_inlier_statistics`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add feature matching and robust model estimation`
-
----
-
-#### T33: Add constrained ECC refinement
-
-**What**: `align::refine::refine(a, b, init, model)`: `findTransformECC` with `MOTION_TRANSLATION` / `MOTION_HOMOGRAPHY`, and for the 3- and 4-DOF models `MOTION_AFFINE` with the projected alternation of design.md.
-**Where**: `crates/stacker-core/src/align/refine.rs`
-**Depends on**: T25, T32
-**Reuses**: design.md "ECC and the missing similarity mode"
-**Requirement**: STK-02
-
-**Done when**:
-
-- [x] The returned transform is always a member of the requested model (never the raw affine)
-- [x] Test `refine_improves_similarity_to_subpixel` (start 2 px off, end with corner error ≤ 0.3 px at 2000 px on frames of different defocus)
-- [x] Test `refine_keeps_result_inside_model` for scale+translation and similarity
-- [x] Test `refine_reports_non_convergence_on_unrelated_images`
-- [x] If 0.3 px cannot be reached with projected alternation, implement the Gauss-Newton fallback of design risk R3 behind the same signature and record it in `## Handoff`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add model-constrained ECC refinement`
-
----
-
-#### T34: Add pair alignment
-
-**What**: `align::pair::align_pair(a, b, model) -> PairResult` combining the pre-blur, matching, estimation, refinement and the perspective RMSE used by Auto and by the outlier metrics; ECC-only fallback below 12 inliers.
-**Where**: `crates/stacker-core/src/align/pair.rs`
-**Depends on**: T21, T33
-**Reuses**: `match_features`, `estimate`, `refine`
-**Requirement**: STK-02, OUT-01
-
-**Done when**:
-
-- [x] Test `align_pair_returns_transform_and_metrics`; test `align_pair_falls_back_to_ecc_with_few_features` (strongly defocused pair still within 1 px)
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 2 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add pair alignment with metrics`
-
----
-
-#### T35: Add Auto mode selection
-
-**What**: `align::auto::choose_auto(&Matches) -> (Model, Estimate)`: lowest-DOF of scale+translation, similarity, perspective whose inlier RMSE is within 1.10 × the perspective RMSE (A8).
-**Where**: `crates/stacker-core/src/align/auto.rs`
-**Depends on**: T32
-**Reuses**: `estimate`
-**Requirement**: STK-02
-
-**Done when**:
-
-- [x] Test `auto_picks_scale_translation_for_pure_breathing`; test `auto_picks_similarity_when_rotation_present`; test `auto_picks_perspective_only_when_it_explains_the_data` (synthetic homography)
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add Auto transform mode selection`
-
----
-
-#### T36: Add the chain solver and reference selection
-
-**What**: `align::chain::{Link, solve_chain, ChainSolution}`: least-squares adjustment over neighbour and skip links for the similarity family, composition for perspective, reference = narrowest field of view (A9).
-**Where**: `crates/stacker-core/src/align/chain.rs`
-**Depends on**: T22
-**Reuses**: `align::model`
-**Requirement**: STK-02
-
-**Done when**:
-
-- [x] Test `chain_composes_links_to_reference`; test `reference_is_narrowest_field_of_view`; test `skip_links_reduce_accumulated_drift` (noisy links, 30 frames); test `chain_relinks_across_missing_frame`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 4 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add alignment chain solver and reference selection`
-
----
-
-#### T37: Add the common crop
-
-**What**: `align::crop::common_crop(frames, reference) -> Result<Rect>`: region covered by every included frame, rounded inwards.
-**Where**: `crates/stacker-core/src/align/crop.rs`
-**Depends on**: T22
-**Reuses**: `align::model`
-**Requirement**: STK-02, STK-04
-
-**Done when**:
-
-- [x] Test `crop_is_inside_every_warped_frame` (random similarities; every crop corner maps inside every frame)
-- [x] Test `crop_of_identical_frames_is_full_frame`; test `crop_fails_when_frames_do_not_overlap`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add common crop of aligned frames`
-
----
-
-#### T38: Add stack alignment
-
-**What**: `align::align_stack(sources, mode, res, sink, cancel) -> Alignment`: decode, working-resolution planes, neighbour and skip links, Auto, chain, reference, crop; `WorkRes::Analysis` (half-size decode, 2000 px) and `WorkRes::Full`.
-**Where**: `crates/stacker-core/src/align/mod.rs`
-**Depends on**: T6, T8, T12, T25, T34, T35, T36, T37
-**Reuses**: `testkit::synth`, `FrameSource`
-**Requirement**: STK-02
-
-**Done when**:
-
-- [x] Tests in `tests/align.rs`
-- [x] Test `similarity_recovery_within_half_pixel_at_2000px`: 8 frames at 2000 px wide with scale 1.00-1.05, rotation ≤ 1°, shift ≤ 50 px; every frame's recovered transform maps the reference corners within 0.5 px of the truth
-- [x] Test `each_frame_gets_transform_of_chosen_mode`: for each of the four explicit modes every returned transform decomposes inside that model, and one transform per frame is returned relative to the narrowest-field-of-view reference
-- [x] Test `frames_of_different_pixel_dimensions_align`: a stack mixing 2000 × 1333 and 1600 × 1066 renders of one scene aligns within 1 px of the truth
-- [x] Test `align_stack_stops_on_cancel`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 4 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add stack alignment against the reference frame`
-
----
-
-### Phase 6: Outlier detection
-
-#### T39: Add geometric outlier metrics
-
-**What**: `outlier::geometric::geometric(&PairResult) -> Vec<MetricValue>` with `Metric`, `Level`, `MetricValue` and the threshold table of design.md.
-**Where**: `crates/stacker-core/src/outlier/geometric.rs`
-**Depends on**: T34
-**Reuses**: `align::pair::PairResult`
-**Requirement**: OUT-01
-
-**Done when**:
-
-- [x] Test `geometric_levels_follow_threshold_table` (table-driven: one Ok, one Suspect and one Exclude value per metric)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 1 new test passes
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add geometric outlier metrics`
-
----
-
-#### T40: Add focus-insensitive photometric metrics
-
-**What**: `outlier::photometric::photometric(a, b_aligned) -> Vec<MetricValue>`: ZNCC of blur-equalised low-pass luma at 1/8 scale and gradient-orientation correlation.
-**Where**: `crates/stacker-core/src/outlier/photometric.rs`
-**Depends on**: T21, T24, T39
-**Reuses**: `filter`, `testkit::scene`
-**Requirement**: OUT-01
-
-**Done when**:
-
-- [x] Test `photometric_is_ok_for_same_scene_with_different_focus`; test `photometric_excludes_different_scene`; test `photometric_is_gain_invariant`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add focus-insensitive photometric metrics`
-
----
-
-#### T41: Add per-tile residual displacement
-
-**What**: `outlier::tiles::tile_residuals(a, b_aligned) -> Vec<MetricValue>`: 16 × 12 grid, 50% overlap, `cv::phaseCorrelate` on valid tiles, median residual and fraction above the limit.
-**Where**: `crates/stacker-core/src/outlier/tiles.rs`
-**Depends on**: T4, T26, T39
-**Reuses**: `cv` helpers, `testkit::fabricate`
-**Requirement**: OUT-01
-
-**Done when**:
-
-- [x] Test `tile_residuals_are_ok_for_aligned_pair`; test `tile_residuals_flag_displaced_region` (10% area moved 40 px reaches Exclude on the fraction metric); test `textureless_tiles_are_not_counted`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 3 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add per-tile residual displacement metrics`
-
----
-
-#### T42: Add classification and attribution
-
-**What**: `outlier::classify::{classify, LinkMetrics, FrameVerdict, FrameClass}`: link levels and the longest-consistent-chain attribution of design.md.
-**Where**: `crates/stacker-core/src/outlier/classify.rs`
-**Depends on**: T39
-**Reuses**: design.md "Attribution"
-**Requirement**: OUT-01
-
-**Done when**:
-
-- [x] Test `single_bad_frame_mid_stack_is_excluded_and_neighbours_kept`; test `bad_first_or_last_frame_is_attributed_correctly`; test `two_consecutive_bad_frames_are_both_excluded`; test `weak_links_make_frames_suspect`; test `all_good_links_make_all_included`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 5 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add outlier classification with chain attribution`
-
----
-
-#### T43: Add group analysis
-
-**What**: `outlier::analyze_group(sources, sink, cancel) -> GroupAnalysis`: analysis-resolution alignment with Similarity (A16), the three metric families per link, classification, per-frame deciding metrics, decode failures as `Excluded`.
-**Where**: `crates/stacker-core/src/outlier/mod.rs`
-**Depends on**: T8, T25, T26, T38, T40, T41, T42
-**Reuses**: `align_stack` at `WorkRes::Analysis`, `testkit`
-**Requirement**: OUT-01
-
-**Done when**:
-
-- [x] Tests in `tests/outlier.rs`
-- [x] Test `every_frame_classified_with_three_metric_families`: each frame of a 6-frame stack has a class and its link metrics contain at least one geometric, one photometric and one tile value
-- [x] Test `displaced_region_frame_is_excluded` (10% area, 40 px)
-- [x] Test `different_scene_frame_is_excluded`
-- [x] Test `clean_stack_is_all_included` (focus bands and the similarity ranges of STK-02 AC 7)
-- [x] Test `undecodable_frame_is_excluded_with_decoder_message`
-- [x] Test `analysis_emits_progress_per_frame`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 6 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add group analysis and frame classification`
-
----
-
-#### T44: Calibrate outlier thresholds on real groups
-
-**What**: Real-data tests over the five groups plus threshold calibration in the `outlier` threshold table.
-**Where**: `crates/stacker-core/tests/real_outliers.rs`
-**Depends on**: T12, T26, T43
-**Reuses**: `image_tests/groups.json`, `MappedSource`, `displace_region`
-**Requirement**: OUT-01
-
-**Done when**:
-
-- [x] Test `real_groups_exclude_only_img_9769`: IMG_9769.CR3 is `Excluded` and every other frame of every group of `groups.json` is `Included` or `Suspect` (amended 2026-12-04)
-- [x] Test `real_group_injected_outliers_are_excluded`: in one group, a frame of another group inserted mid-stack and one of the group's own frames with 10% of its area displaced by 40 px are both `Excluded`; nothing is written under `image_tests/`
-- [x] Synthetic tests of `tests/outlier.rs` still pass after calibration; changed thresholds are noted in `## Handoff`
-- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_outliers -- --test-threads=1`
-- [x] Test count: 2 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `test(core): calibrate outlier thresholds on real groups`
-
----
-
-### Phase 7: Fusion
-
-#### T45: Add strip scheduling and the aligned-frame interface
-
-**What**: `fusion::strips::{StripPlan, StripSpan}` and the traits `AlignedFrames`, `AlignedFrame`, `FusionMethod`.
-**Where**: `crates/stacker-core/src/fusion/strips.rs`
-**Depends on**: T5, T8
-**Reuses**: design.md component "fusion"
-**Requirement**: STK-03 (A19)
-
-**Done when**:
-
-- [x] Strips cover every row once; halos are clamped to the image; `strip_rows` is a multiple of the requested alignment
-- [x] Test `strips_cover_image_exactly_once`; test `halo_is_clamped_at_borders`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add strip scheduling for fusion`
-
----
-
-#### T46: Add the focus measure
-
-**What**: `fusion::focus::focus_measure(&StripF32) -> StripF32` (max over σ 1.0 and 2.0 of aggregated squared LoG) and `noise_floor`.
-**Where**: `crates/stacker-core/src/fusion/focus.rs`
-**Depends on**: T21, T45
-**Reuses**: `filter`
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Test `focus_measure_is_higher_on_sharp_than_blurred`; test `focus_measure_is_strip_invariant` (strip-wise equals whole image inside the halo rule)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add multi-scale LoG focus measure`
-
----
-
-#### T47: Add the depth accumulators
-
-**What**: `fusion::dmap::accum::DepthAccum`: half-resolution best value, best index, neighbours' values, sum and guide, updated one frame at a time.
-**Where**: `crates/stacker-core/src/fusion/dmap/accum.rs`
-**Depends on**: T46
-**Reuses**: design.md "Depth map" pass A
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Test `accumulator_tracks_argmax_and_neighbours`; test `accumulator_result_is_independent_of_strip_size`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add half-resolution depth accumulators`
-
----
-
-#### T48: Add the regulariser interface and depth-map preparation
-
-**What**: `fusion::dmap::regularise`: `DepthRegulariser` trait, sub-frame index by parabola, confidence, 5 × 5 confidence-weighted median, and `apply_normalised(reg, depth, confidence, guide, radius)`.
-**Where**: `crates/stacker-core/src/fusion/dmap/regularise.rs`
-**Depends on**: T47
-**Reuses**: design.md "Between passes"
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Test `subframe_index_interpolates_parabola`; test `weighted_median_removes_isolated_speckle`; test `confidence_is_zero_on_flat_regions`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add depth-map preparation and regulariser trait`
-
----
-
-#### T49: Add the FGS/WLS regulariser
-
-**What**: `fusion::dmap::fgs::FgsRegulariser`: alternating horizontal and vertical tridiagonal solves with guide-driven edge weights, 3 iterations, rayon.
-**Where**: `crates/stacker-core/src/fusion/dmap/fgs.rs`
-**Depends on**: T48
-**Reuses**: Min et al. 2014; sota-addendum §4.3
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Test `fgs_preserves_constant_input`; test `fgs_fills_zero_confidence_hole_from_surroundings`; test `fgs_keeps_step_at_guide_edge_and_smooths_inside` (step across a guide edge keeps ≥ 80% of its height; noise variance inside falls ≥ 5×)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add FGS/WLS depth regulariser`
-
----
-
-#### T50: Add the guided-filter regulariser
-
-**What**: `fusion::dmap::guided::GuidedRegulariser`: pull-push hole fill then guided filter with box filters.
-**Where**: `crates/stacker-core/src/fusion/dmap/guided.rs`
-**Depends on**: T21, T48
-**Reuses**: He, Sun & Tang 2013; research §5.2 steps 8-9
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Same three behaviours as the FGS tests: `guided_preserves_constant_input`, `guided_fills_zero_confidence_hole_from_surroundings`, `guided_keeps_step_at_guide_edge_and_smooths_inside`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add guided-filter depth regulariser`
-
----
-
-#### T51: Add the Depth map fusion method
-
-**What**: `fusion::dmap::DepthMap` implementing `FusionMethod`: pass A, preparation, regulariser, pass B convex tent blend with `transition_width`, strip-wise, cancel between strips.
-**Where**: `crates/stacker-core/src/fusion/dmap/mod.rs`
-**Depends on**: T25, T49, T50
-**Reuses**: `testkit::synth`, `DepthAccum`, `apply_normalised`
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Tests in `tests/fusion_dmap.rs` on the 1200 × 800, 6-band stack of design.md
-- [x] Test `depth_map_fusion_psnr_at_least_35db` with the default regulariser and parameters
-- [x] Test `depth_map_output_within_input_min_max`: every output channel value lies within the min and max of the input frames at that pixel, with both regularisers
-- [x] Test `fusion_matches_float_reference_within_rounding`: output equals the rounding of an independent f64 tent-blend reference on ≥ 99.9% of values and differs by at most 1 LSB elsewhere
-- [x] Test `depth_map_is_strip_size_invariant`; test `depth_map_stops_on_cancel`
-- [x] Test `depth_map_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 0.5% of full scale (Stack AC 15)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 6 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add depth-map fusion with convex blend`
-
----
-
-#### T52: Add Laplacian pyramid primitives
-
-**What**: `fusion::pyramid`: 5-tap binomial `reduce`, `expand`, `build_laplacian(strip, levels)`, `collapse`.
-**Where**: `crates/stacker-core/src/fusion/pyramid.rs`
-**Depends on**: T21, T45
-**Reuses**: Burt & Adelson 1983
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Test `laplacian_collapse_reconstructs_input` (max error < 1e-5); test `strip_pyramid_equals_whole_image_pyramid` with the halo rule of design.md
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add Laplacian pyramid primitives`
-
----
-
-#### T53: Add the Pyramid fusion method
-
-**What**: `fusion::pmax::Pyramid` implementing `FusionMethod`: per-level activity selection with tie blending, activity-weighted base, collapse, clamp to input min/max, strip-wise.
-**Where**: `crates/stacker-core/src/fusion/pmax.rs`
-**Depends on**: T25, T52
-**Reuses**: `testkit::synth`; research §5.3
-**Requirement**: STK-03
-
-**Done when**:
-
-- [x] Tests in `tests/fusion_pmax.rs` on the same stack
-- [x] Test `pyramid_fusion_psnr_at_least_35db` with default parameters
-- [x] Test `pyramid_output_is_clamped_to_input_range`; test `pyramid_is_strip_size_invariant`; test `pyramid_stops_on_cancel`
-- [x] Test `pyramid_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 0.5% of full scale (Stack AC 15)
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 5 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add PMax-style pyramid fusion`
-
----
-
-### Phase 8: Pipeline, batch, wizard and session
-
-#### T54: Add stack settings
-
-**What**: `stack::settings::{StackSettings, MethodChoice, DepthMapParams, PyramidParams}` with defaults, ranges, validation and `reset_method_params()` (A2, A3, A17).
-**Where**: `crates/stacker-core/src/stack/settings.rs`
-**Depends on**: T22
-**Reuses**: design.md parameter table
-**Requirement**: WIZ-01
-
-**Done when**:
-
-- [x] Test `default_settings_are_auto_depth_map_with_a17_defaults`: Auto, Depth map, smoothing radius 16, transition width 1.0, pyramid levels 6, activity window 3
-- [x] Test `reset_restores_method_defaults_only`; test `out_of_range_parameters_are_rejected`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 3 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add stack settings with defaults and reset`
-
----
-
-#### T55: Add the per-group pipeline
-
-**What**: `stack::pipeline::{GroupJob, GroupEvent, process_group}`: full-resolution `align_stack`, `AlignedFrames` over `resample_strip`, the chosen `FusionMethod`, `output_path`, `write_tiff16`; drops frames that fail to decode, fails on alignment failure or fewer than 2 frames.
-**Where**: `crates/stacker-core/src/stack/pipeline.rs`
-**Depends on**: T12, T15, T16, T17, T23, T25, T38, T51, T53, T54
-**Reuses**: `align_stack`, `DepthMap`, `Pyramid`, `write_tiff16`, `testkit`
-**Requirement**: STK-03, STK-04, STK-02
-
-**Done when**:
-
-- [x] Tests in `tests/pipeline.rs` on synthetic TIFF inputs in a temp dir
-- [x] Test `group_output_is_written_at_a4_path_with_crop_dimensions`: the file is `<dir>/stacked/<first-stem>_stack.tif`, `tiffcheck` reads 16-bit RGB deflate with the ICC profile, and width × height equal the alignment crop
-- [x] Test `rerun_never_overwrites_existing_output`: a second run writes `_stack-2.tif` and the first file's bytes are unchanged
-- [x] Test `aligned_pixels_are_interpolated_exactly_once`: where one frame has weight 1 the output equals `resample_strip` of that frame with its composed transform, rounded
-- [x] Test `frame_decode_failure_in_batch_is_excluded_and_group_continues`; test `unwritable_stacked_dir_fails_group_with_os_error`; test `unalignable_frame_fails_group_naming_the_frame`
-- [x] Test `cancelled_group_leaves_no_tiff_and_no_partial`
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 7 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add per-group stacking pipeline`
-
----
-
-#### T56: Add the batch state machine and runner
-
-**What**: `stack::batch::{GroupRunState, GroupRun, BatchState, BatchEvent, run_batch}`: sequential groups, progress, failure continues, cancel marks the rest cancelled.
-**Where**: `crates/stacker-core/src/stack/batch.rs`
-**Depends on**: T8, T25, T55
-**Reuses**: `process_group`, `jobs`
-**Requirement**: STK-01, STK-04
-
-**Done when**:
-
-- [x] Tests in `tests/batch.rs`
-- [x] Test `batch_reports_state_and_progress_per_group`: each group is observed as queued, aligning, fusing, done in that order with progress rising within [0, 1]
-- [x] Test `batch_writes_one_tiff_per_group`: two synthetic groups give two files, each with PSNR ≥ 35 dB against its ground truth crop
-- [x] Test `cancel_stops_batch_without_partial_tiff`: cancelling during the first group leaves no `.tif` and no `.partial` for it and marks every later group cancelled
-- [x] Test `failed_group_records_reason_and_batch_continues`: first group failed with a non-empty reason, second group done
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 4 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add batch state machine and runner`
-
----
-
-#### T57: Add the wizard state machine
-
-**What**: `wizard::{Wizard, Step, WizardGroup, WizardFrame, AnalysisState, WizardError}` per design.md.
-**Where**: `crates/stacker-core/src/wizard.rs`
-**Depends on**: T43, T54, T56
-**Reuses**: `GroupAnalysis`, `StackSettings`, `BatchState`
-**Requirement**: WIZ-01, OUT-01
-
-**Done when**:
-
-- [x] Tests in `tests/wizard.rs` drive the machine with fabricated analysis and batch events (no pixels)
-- [x] Tests: `wizard_steps_are_frames_method_processing`, `analysis_progress_is_tracked_per_group`, `analysed_group_lists_frames_with_class_metrics_and_preset_toggle`, `excluded_frames_are_preset_off_others_on`, `next_blocked_below_two_frames_with_message` (exact text `<group name> needs at least 2 frames`, e.g. `Group 2 needs at least 2 frames`), `method_step_exposes_modes_methods_and_default_params`, `back_keeps_toggles_and_choices`, `start_plans_exactly_toggled_on_frames`, `close_is_allowed_only_before_processing_or_after_the_batch`, `processing_end_exposes_final_states_and_close`
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 10 new tests pass
-
-**Tests**: unit
-**Gate**: quick
-
-**Commit**: `feat(core): add stacking wizard state machine`
-
----
-
-#### T58: Add the session: browsing, thumbnails and grouping
-
-**What**: `session::Session` with `new`, `pump`, `open_dir`, `library`, `edit`, selection, the thumbnail worker, `group_automatically`, `confirm_regroup`, `grouping_progress`.
-**Where**: `crates/stacker-core/src/session.rs`
-**Depends on**: T8, T13, T18, T19, T20, T30
-**Reuses**: `Library`, `load_thumbnail`, `group_automatically`, `Inbox`
-**Requirement**: BROW-01, BROW-02, BROW-03, GRP-02
-
-**Done when**:
-
-- [x] Tests in `tests/session.rs` on temp directories of small synthetic image files
-- [x] Test `thumbnails_arrive_for_every_listed_item`: after pumping, every decodable item is `Ready` with a thumbnail and keeps its file name
-- [x] Test `thumbnails_pending_until_worker_delivers`: right after `open_dir` items are `Pending`; selection and edits succeed while thumbnails are still pending
-- [x] Test `undecodable_file_keeps_error_and_is_never_grouped`: after thumbnails and automatic grouping the corrupt file is listed with its message and is in no group
-- [x] Test `navigation_replaces_listing_and_discards_groups` (subdirectory and parent)
-- [x] Test `regroup_after_manual_edit_requires_confirmation`: `NeedsConfirmation`, groups unchanged until `confirm_regroup`, replaced after
-- [x] Test `grouping_reports_progress_and_session_stays_usable`: progress rises from 0 to 1 across pumps and a selection made mid-run is kept
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 6 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add session with browsing, thumbnails and grouping`
-
----
-
-#### T59: Add the session: wizard and batch
-
-**What**: `Session::open_wizard`, `wizard`, `wizard_mut`, the analysis worker, `start_processing`, `cancel_batch`, `close_wizard`, group locking, navigation guard.
-**Where**: `crates/stacker-core/src/session.rs` (modify)
-**Depends on**: T25, T43, T57, T58
-**Reuses**: `Wizard`, `analyze_group`, `run_batch`
-**Requirement**: STK-01, WIZ-01, EDIT-01
-
-**Done when**:
-
-- [x] Tests in `tests/session_stack.rs` on synthetic TIFF stacks written to temp directories
-- [x] Test `open_wizard_covers_selected_groups`: the wizard holds exactly the selected groups; with no selection it is refused
-- [x] Test `start_blends_exactly_toggled_on_frames`: Frames -> Method -> Back -> Method -> Start with one toggle changed; a recording `FrameSource` shows full-size decodes for exactly the toggled-on frames
-- [x] Test `closing_before_processing_writes_nothing_and_keeps_groups`: no `stacked/` directory, library groups identical
-- [x] Test `groups_are_locked_while_queued_or_processing`: edits refused during the batch, accepted after
-- [x] Test `navigation_during_batch_asks_to_cancel`: `ConfirmCancelBatch`; declining keeps the listing and the batch, accepting cancels and navigates
-- [x] Test `two_selected_groups_produce_two_tiffs_end_to_end`: 16-bit, expected crop size, PSNR ≥ 35 dB
-- [x] Test `source_files_are_never_modified`: names, sizes, modification times and content hashes of the source directory are identical before and after open, group, edit, stack and cancel
-- [x] Gate check passes: `cargo test --workspace`
-- [x] Test count: 7 new tests pass
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `feat(core): add wizard and batch to the session`
-
----
-
-#### T72: Make alignment tuning configurable
-
-**What**: `stack::settings::AlignParams` (one struct, `Default` with documented values, `validate()` with ranges) holding every alignment tuning value: ECC iterations per coarse level and at full resolution, rounds of the similarity/scale projection per level, convergence threshold in pixels, coarsest pyramid side and maximum levels, links aligned in parallel, pyramid level at which skip links stop refining. `StackSettings` gains `align: AlignParams`; `align_stack` and `refine` read it instead of module constants. Defaults reproduce today's behaviour exactly (no speed change in this task).
-**Where**: `crates/stacker-core/src/stack/settings.rs`, `crates/stacker-core/src/align/{mod,refine,pair}.rs`
-**Depends on**: T38, T54
-**Reuses**: `StackSettings`, existing constants in `align/refine.rs`
-**Requirement**: STK-02 (Stack AC 17)
-
-**Done when**:
-
-- [x] No alignment tuning constant remains outside `AlignParams` (grep of `align/` for the former `const` names finds none)
-- [x] Test `align_params_live_in_stack_settings_with_documented_defaults`: `StackSettings::default().align` equals `AlignParams::default()`, every field has a doc comment, and `validate()` rejects each out-of-range field with a message naming it
-- [x] Test `align_params_change_alignment_behaviour`: on a synthetic pair, `full_res_iterations = 0` (or the minimum) gives a measurably different transform than the default, proving the value is read
-- [x] Every existing alignment test still passes unchanged
-- [x] Gate check passes: `cargo test -p stacker-core`
-- [x] Test count: 2 new tests pass
-
-**Tests**: unit
-**Gate**: full
-
-**Commit**: `refactor(core): gather alignment tuning in AlignParams`
-
----
-
-#### T73: Speed up full-resolution alignment
-
-**What**: Align links in parallel (bounded by `AlignParams::parallel_links`, planes shared, memory under the 5 GB bound); at full resolution run few ECC iterations and stop the projection rounds when the correction falls below the convergence threshold; refine skip links (k, k + 2) only down to `AlignParams::skip_link_min_level`. New defaults chosen from measurements on IMG1 and recorded in `## Handoff` with the before/after times.
-**Where**: `crates/stacker-core/src/align/{mod,refine}.rs`, `crates/stacker-core/src/stack/settings.rs`, `crates/stacker-core/tests/real_speed.rs`
-**Depends on**: T72
-**Reuses**: `rayon`, `AlignParams`
-**Requirement**: STK-02 (Stack AC 7, 16), STK-03 (Stack AC 14)
-
-**Done when**:
-
-- [x] Test `parallel_links_match_serial_links`: on a synthetic stack, `parallel_links = 1` and `parallel_links = 3` give transforms equal within 1e-9
-- [x] Every existing alignment accuracy test (corner error, 0.5 px criterion, the 0.02 px synthetic checks) still passes unchanged
-- [ ] Test `real_img1_stacks_within_5_minutes` in its own test binary `tests/real_speed.rs`: stacking IMG1 through `process_group` with default settings (Depth map) from a symlink directory under `CARGO_TARGET_TMPDIR` takes at most 300 s wall time and `VmHWM` stays below 5 GB; prints the alignment and fusion times
-- [ ] Test `real_img1_fast_alignment_matches_reference` in `tests/real_speed.rs`: for every neighbour pair of IMG1 the relative transform from the final per-frame transforms maps the four frame corners within 0.25 px of an independent reference link computed with 20 iterations, 4 rounds, full resolution, serial; the absolute drift against `target/diag/out/ref.txt` is printed, not asserted
-- [x] Skip links at full resolution are bridges only (`SkipLinks::OnFailure`); `WorkRes::Analysis` keeps `Always`; unit test `failed_neighbour_link_is_bridged_by_a_skip_link_on_failure`
-- [ ] Before/after per-stage times for IMG1 written into tasks.md `## Handoff`
-- [ ] Gate check passes: `cargo test -p stacker-core` and `cargo test --release -p stacker-core --features real-data --test real_speed -- --test-threads=1`
-- [ ] Test count: 3 new tests pass
-
-**Tests**: unit, integration
-**Gate**: full
-
-**Commit**: `perf(core): parallel links and bounded full-resolution ECC`
-
----
-
-#### T60: Prove real stacks and the memory bound
-
-**What**: Real-data end-to-end test stacking every group of `groups.json` with each fusion method from a symlink directory under `CARGO_TARGET_TMPDIR`, asserting outputs and peak resident memory.
-**Where**: `crates/stacker-core/tests/real_memory.rs`
-**Depends on**: T31, T59, T73
-**Reuses**: `Session`, `/proc/self/status` `VmHWM`
-**Requirement**: STK-03 (A19)
-
-**Done when**:
-
-- [x] One test function in its own test binary: `real_groups_stack_under_5gb_peak_rss`
-- [ ] For each of the 5 groups and each of Depth map and Pyramid: the group ends `done`, the TIFF exists under the symlink directory's `stacked/`, is 16-bit RGB with the crop's dimensions
-- [ ] `VmHWM` read after the last group is below 5 GB
-- [ ] Nothing is created under `image_tests/` (directory listing compared before and after)
-- [ ] Wall time per group and the peak are written into tasks.md `## Handoff`
-- [ ] Gate check passes: `cargo test -p stacker-core --features real-data --test real_memory -- --test-threads=1`
-- [ ] Test count: 1 new test passes
-
-**Tests**: integration
-**Gate**: full
-
-**Commit**: `test(core): prove real stacks stay under 5 GB`
-
----
-
-
----
-
-**Design**: `.specs/features/focus-stacker/design.md`
-**Status**: Draft
-**Approved**: 2026-12-03 - user: "Aprovo o design, pode disparar agents para impl"
-**Build**: `cargo build --workspace --all-targets`; `cargo clippy --workspace --all-targets --all-features -- -D warnings`; `cargo fmt --all -- --check`
-**Run core**: `cargo test -p stacker-core`
-**Run ui**: `cargo test -p stacker-ui`
-**Run real**: `cargo test -p stacker-core --features real-data --test real_decode --test real_grouping --test real_outliers -- --test-threads=1`
-**Run realmem**: `cargo test -p stacker-core --features real-data --test real_memory -- --test-threads=1`
-**Run realspeed**: `cargo test --release -p stacker-core --features real-data --test real_speed -- --test-threads=1`
-
-How the test runs divide:
-
-- `core` and `ui` need nothing but the repository. Synthetic images are generated by `stacker_core::testkit`.
-- `real` and `realmem` need the 133 CR3 files in `image_tests/` (git-ignored, never committed) or the directory named by `FOCUS_STACKER_IMAGE_TESTS`. They are compiled only with `--features real-data`; without the files they fail with a message, they do not skip. `#[ignore]` is not used anywhere. They run single-threaded because each test decodes full frames on a 7.8 GB machine.
-- No test writes inside `image_tests/`. End-to-end real tests work in a directory of symlinks under `CARGO_TARGET_TMPDIR`.
-- Proof lines are matched word by word on one output line, so a proof's test name must not be a substring of another test's name. New tests must keep that true.
-
----
-
-## Test Coverage Matrix
-
-> Generated from the spec and design; the repository has no code, tests or guideline files yet - confirm before Execute. Guidelines found: none - strong defaults applied. The test types and commands below are this document's proposal for the user to confirm with the tasks.
-
-| Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
-| ---------- | ------------------ | -------------------- | ---------------- | ----------- |
-| State models (`library`, `wizard`, `stack::batch`, `stack::settings`, `session`, `jobs`, `grouping::rules`, `outlier::classify`, `io::output_path`) | unit (session and batch: integration, they run workers and files) | All branches; 1:1 to spec ACs; every listed edge case | `crates/stacker-core/tests/{library,wizard,batch,session,session_stack}.rs`, `#[cfg(test)]` modules | `cargo test -p stacker-core` |
-| Imaging algorithms (`image`, `filter`, `align`, `outlier` metrics, `fusion`, `io::icc`, `testkit`) | unit on synthetic data; integration where OpenCV is called | Every AC with a number (0.5 px, 35 dB, min/max, 10% / 40 px) asserted at that number; strip invariance for strip code | `crates/stacker-core/tests/{align,outlier,fusion_dmap,fusion_pmax,grouping}.rs`, `#[cfg(test)]` modules | `cargo test -p stacker-core` |
-| FFI / file I/O (`ffi`, `cv`, `io::raw`, `io::raster`, `io::meta`, `io::thumb`, `io::tiff`, `io::source`, `stack::pipeline`) | integration (real files in temp dirs) | Happy path + every error path the spec names (corrupt file, unwritable directory, existing output) | `crates/stacker-core/tests/{ffi,io,pipeline}.rs` | `cargo test -p stacker-core` |
-| Real-data (`tests/real_*.rs`) | integration, feature `real-data` | Grouping equals `groups.json`; OUT-01 AC 6-7; AD-001 parameters; peak RSS < 5 GB | `crates/stacker-core/tests/real_*.rs` | `cargo test -p stacker-core --features real-data --test <file> -- --test-threads=1` |
-| UI views (`stacker-ui`) | integration (headless `#[gpui_kit::test]`) | Every screen state a criterion names: element present, label from core, disabled state, click reaches core | `crates/stacker-ui/tests/*.rs` | `cargo test -p stacker-ui` |
-| Workspace / config (`Cargo.toml`, `build.rs`, `cpp/*.h`) | none | - (build gate only) | - | build gate only |
-| Dev tool / example (`examples/ab_regulariser.rs`) | none | - (build gate only; its output is judged by the user's eye) | - | build gate only |
-
-## Gate Check Commands
-
-> Proposed for a repository with no existing commands - confirm before Execute.
-
-| Gate Level | When to Use | Command |
-| ---------- | ----------- | ------- |
-| Quick | After tasks with unit tests only | `cargo test -p stacker-core` |
-| Full | After tasks with integration tests | `cargo test --workspace`, plus the task's `--features real-data --test <file> -- --test-threads=1` command when its Done-when names one |
-| Build | After phase completion or config-only tasks | `cargo build --workspace --all-targets` + `cargo clippy --workspace --all-targets --all-features -- -D warnings` + `cargo fmt --all -- --check` + `cargo test --workspace` |
-
-The last task of every phase also runs the Build gate before its commit.
-
----
-
-## Execution Plan
-
-Phases are ordered and run sequentially - each phase completes before the next begins, and tasks within a phase execute in order. Arrows show dependencies inside a phase; dependencies on earlier phases are in each task's `Depends on`.
-
-### Phase 1: Foundation spike
-
-Workspace, the three native bindings, one real CR3 decoded with AD-001 parameters, and a headless gpui-kit window. Nothing else starts until this phase is green: it retires the build risks R1, R2 and R9 of the design.
+Design: design.md "Amendment 2026-12-04". Stack AC 16 tightened to 90 s; A7, A16, Exclude AC 2, Wizard AC 2, 3, 7, 9, 10 amended.
 
 ```
-T1 → T2 → T3
-T1 → T4
-T1 → T5 → T6
-T2 → T6
-T1 → T7
-T1 → T8
+T73 → T74 → T76
+T73 → T75 → T76 → T77 → T78
+T76 → T79
 ```
-
-### Phase 2: File I/O
-
-Everything that touches a file: metadata, non-RAW conversion, frame sources, thumbnails, ICC, TIFF, output paths, and the file-writing half of the test kit.
-
-```
-T9 → T10 → T12
-T9 → T11 → T12
-T10 → T13
-T9 → T15 → T16
-T14 → T16
-T17   (no dependency inside this phase)
-```
-
-### Phase 3: Library model, geometry and synthetic scenes
-
-The browser and group-editing state machine, then the geometry primitives and the synthetic stack generator every later algorithm test depends on.
-
-```
-T18 → T19 → T20
-T22 → T23
-T22 → T24 → T25
-T21 → T25
-T26   (no dependency inside this phase)
-```
-
-### Phase 4: Automatic grouping
-
-Metadata cuts, the focus-insensitive descriptor, SIFT verification and the calibration against the user's ground truth.
-
-```
-T28 → T29 → T30 → T31
-T27 → T30
-```
-
-### Phase 5: Alignment
-
-Feature matching, robust estimation, constrained ECC refinement, Auto mode, the chain solver, the crop, and the stack-level API held to 0.5 px.
-
-```
-T32 → T33 → T34 → T38
-T32 → T35 → T38
-T36 → T38
-T37 → T38
-```
-
-### Phase 6: Outlier detection
-
-Three metric families, attribution, classification, and calibration on the real groups.
-
-```
-T39 → T40 → T43 → T44
-T39 → T41 → T43
-T39 → T42 → T43
-```
-
-### Phase 7: Fusion
-
-Strip scheduling, the focus measure, the Depth map method with two regularisers, and the Pyramid method.
-
-```
-T45 → T46 → T47 → T48 → T49 → T51
-T48 → T50 → T51
-T45 → T52 → T53
-```
-
-### Phase 8: Pipeline, batch, wizard and session
-
-The state machines the UI binds to, the per-group pipeline, and the end-to-end and memory proofs.
-
-```
-T54 → T55 → T56 → T57 → T59 → T60
-T38 → T72 → T73 → T60
-T54 → T72
-T54 → T57
-T58 → T59 → T61
-```
-
-### Phase 9: User interface
-
-Views bound to core state. Every test is a headless `#[gpui_kit::test]` that clicks real elements and reads accessibility labels produced from core values.
-
-```
-T62 → T64 → T65 → T71
-T63 → T64
-T62 → T66 → T67 → T68 → T71
-T67 → T69 → T71
-T67 → T70 → T71
-```
-
----
 
 ## Task Breakdown
 
@@ -3448,6 +1868,144 @@ T67 → T70 → T71
 
 ---
 
+### Phase 10: Amendment 2026-12-04 - one decode, sparse ECC, outliers after alignment
+
+#### T74: Add the frame cache
+
+**What**: `io::cache::FrameCache` per design.md "Frame cache": decode each frame once, `decode_threads` at a time, into raw RGB u16 + luminance u16 files under `$XDG_CACHE_HOME/focus-stacker/<group-run>/`, read through `memmap2`; `rgb_rows`, `luma`, `luma_reduced`; removal on drop/cancel and stale clean-up; `CachedFrames: AlignedFrames`.
+**Where**: `crates/stacker-core/src/io/cache.rs`
+**Depends on**: T73
+**Reuses**: `FrameSource::decode`, `filter::resize_area`, `fusion::strips::AlignedFrames`
+**Requirement**: STK-02, STK-03 (Stack AC 14, 16)
+
+**Done when**:
+
+- [ ] Test `cache_decodes_each_frame_once`: a counting source over 6 synthetic frames sees exactly 6 full decodes after building the cache and reading every frame's rows and luminance twice
+- [ ] Test `cache_rows_equal_direct_decode`: `rgb_rows` and `luma` equal a direct decode bit for bit
+- [ ] Test `cache_directory_is_removed_on_drop_and_cancel`: the directory exists while the cache lives and is gone after drop and after a cancelled build
+- [ ] Test `cache_never_writes_next_to_sources`: no file appears in the source directory
+- [ ] Gate check passes: `cargo test -p stacker-core`
+- [ ] Test count: 4 new tests pass
+
+**Tests**: unit, integration
+**Gate**: full
+
+**Commit**: `perf(core): decode each frame once into an mmap frame cache`
+
+---
+
+#### T75: Add sparse direct refinement
+
+**What**: `align::sparse` per design.md "Sparse direct refinement": gradient-ranked samples per grid cell, Gauss-Newton on the ECC criterion for Reposition, Scale+translation, Similarity and Perspective, rayon reductions; used from `AlignParams::sparse_from_level`; new `AlignParams` fields `sparse_grid`, `sparse_fraction`, `sparse_from_level` with documented defaults; `parallel_links` default raised once memory allows.
+**Where**: `crates/stacker-core/src/align/sparse.rs`
+**Depends on**: T73
+**Reuses**: `align::refine` pyramid driver, `AlignParams`, `rayon`
+**Requirement**: STK-02 (Stack AC 7, 16, 17)
+
+**Done when**:
+
+- [ ] Test `sparse_refinement_matches_dense_ecc_on_synthetic`: on synthetic pairs for each model the corner difference to the dense OpenCV result is ≤ 0.05 px
+- [ ] Test `sparse_samples_cover_every_grid_cell`: every cell with texture contributes samples
+- [ ] Every existing alignment test passes unchanged (including the 0.5 px criterion and `parallel_links_match_serial_links`)
+- [ ] `align_params_live_in_stack_settings_with_documented_defaults` covers the new fields
+- [ ] Gate check passes: `cargo test -p stacker-core`
+- [ ] Test count: 2 new tests pass
+
+**Tests**: unit
+**Gate**: full
+
+**Commit**: `perf(core): sparse direct refinement at full resolution`
+
+---
+
+#### T76: Restructure the group pipeline: cache, classify after alignment, prefetch
+
+**What**: Pipeline order per design.md "Pipeline order per group": cache → align from cache → `outlier::classify_aligned` at the analysis scale → exclude and re-bridge → fuse from the cache with one-frame prefetch → write; `GroupEvent::Classified`; keep `Alignment` and classification for a re-fuse; real outlier tests go through this path.
+**Where**: `crates/stacker-core/src/stack/pipeline.rs`, `crates/stacker-core/src/outlier/mod.rs`
+**Depends on**: T74, T75
+**Reuses**: `outlier` metrics and thresholds, `solve_chain`, `FusionMethod`
+**Requirement**: OUT-01 (Exclude AC 1-7), STK-02, STK-03
+
+**Done when**:
+
+- [ ] Test `processing_leaves_excluded_frames_out_of_blend`: a synthetic group with a displaced-region frame is stacked; the event stream classifies it `excluded` and the fusion input lacks it while `suspect` and `included` frames are fused
+- [ ] Test `excluded_inner_frame_is_bridged_and_chain_resolved`: excluding a middle frame keeps every other frame's transform within 0.5 px of the truth
+- [ ] Every OUT-01 synthetic test (AC 1, 3, 4, 5) passes through `classify_aligned`; `real_groups_exclude_only_img_9769` and `real_group_injected_outliers_are_excluded` classify through the pipeline's path (compiled with `--features real-data`, run once by the final proofs)
+- [ ] Gate check passes: `cargo test -p stacker-core`
+- [ ] Test count: 2 new tests pass
+
+**Tests**: integration
+**Gate**: full
+
+**Commit**: `perf(core): classify outliers after full-resolution alignment`
+
+---
+
+#### T77: Rework the wizard and session for post-alignment outliers and re-fuse
+
+**What**: `Wizard` loses the pre-"Method" analysis; `Frames` lists every frame toggled on; `Processing` end exposes per done group the excluded and suspect frames with deciding metrics; `Session::reinclude(group, items)` and `Session::refuse(group)` re-run fusion only from the kept alignment and overwrite the TIFF.
+**Where**: `crates/stacker-core/src/wizard.rs`, `crates/stacker-core/src/session.rs`
+**Depends on**: T76
+**Reuses**: `Batch`, `process_group` fusion half
+**Requirement**: WIZ-01 (Wizard AC 2, 3, 7, 9, 10), OUT-01 (Exclude AC 2)
+
+**Done when**:
+
+- [ ] Tests `frames_step_runs_no_analysis`, `frames_step_lists_all_frames_toggled_on`, `start_aligns_toggled_on_and_blends_non_excluded`, `processing_end_exposes_final_states_outliers_and_close`, `reinclude_refuses_group_reusing_alignment` (no alignment runs during the re-fuse; the TIFF is overwritten; the re-included frame is in the fusion input)
+- [ ] Tests that asserted the removed analysis behaviour are replaced by these, as the amended criteria require; none is weakened for an unchanged criterion
+- [ ] Gate check passes: `cargo test --workspace`
+- [ ] Test count: 5 new tests pass
+
+**Tests**: integration
+**Gate**: full
+
+**Commit**: `feat(core): report outliers after processing and re-fuse on re-include`
+
+---
+
+#### T78: Update the wizard views
+
+**What**: Frames step: plain toggles, no analysis progress; Processing step end: per done group the excluded and suspect frames with deciding metrics, toggles to re-include excluded frames and a "Re-fuse" button bound to core.
+**Where**: `crates/stacker-ui/src/views/wizard/{frames,processing}.rs`
+**Depends on**: T77
+**Reuses**: existing wizard views, `CoreBridge`
+**Requirement**: WIZ-01 (Wizard AC 2, 3, 9, 10)
+
+**Done when**:
+
+- [ ] Tests `frames_step_is_ready_at_once`, `frames_step_lists_frames_with_toggles` (all on), `processing_step_shows_final_states_outliers_and_close`, `processing_step_reinclude_refuses_group`
+- [ ] Gate check passes: `cargo test -p stacker-ui`
+- [ ] Test count: 2 new tests pass (2 rewritten)
+
+**Tests**: integration
+**Gate**: full
+
+**Commit**: `feat(ui): show outliers after processing with re-include and re-fuse`
+
+---
+
+#### T79: Tighten the speed proof to 90 seconds
+
+**What**: `tests/real_speed.rs`: rename and tighten the speed test to 90 s; print per-stage times; defaults chosen by one measured run (no sweeps; user: "Não precisa ficar retestando").
+**Where**: `crates/stacker-core/tests/real_speed.rs`
+**Depends on**: T76
+**Reuses**: existing real_speed harness
+**Requirement**: STK-02 (Stack AC 16)
+
+**Done when**:
+
+- [ ] Test `real_img1_stacks_within_90_seconds` replaces `real_img1_stacks_within_5_minutes`; `real_img1_fast_alignment_matches_reference` unchanged
+- [ ] One run of `realspeed` after T76, with per-stage times and VmHWM recorded in `## Handoff`
+- [ ] Gate check passes: `cargo test -p stacker-core` and the `realspeed` Run line
+- [ ] Test count: 0 new tests (1 renamed)
+
+**Tests**: integration
+**Gate**: full
+
+**Commit**: `test(core): bound IMG1 stacking at 90 seconds`
+
+---
+
 ## Checks
 
 One claim per acceptance criterion; a criterion with a rule in core and a screen state has one check for each. Every proof reads a `Run` group above.
@@ -3581,8 +2139,8 @@ Proof: run core | test pyramid_fusion_psnr_at_least_35db ... ok
 **C43** - Every Depth map output value lies within the per-channel minimum and maximum of the aligned input frames at that pixel (STK-03, Stack AC 9)
 Proof: run core | test depth_map_output_within_input_min_max ... ok
 
-**C84** - Stacking IMG1 (29 frames, 6024×4020) with default settings finishes within 5 minutes with full-resolution final refinement and peak RSS under 5 GB (STK-02, Stack AC 16)
-Proof: run realspeed | test real_img1_stacks_within_5_minutes ... ok
+**C84** - Stacking IMG1 (29 frames, 6024×4020) with default settings finishes within 90 seconds with full-resolution final refinement and peak RSS under 5 GB (STK-02, Stack AC 16)
+Proof: run realspeed | test real_img1_stacks_within_90_seconds ... ok
 
 **C86** - IMG1 neighbour registration of the fast alignment matches an independent high-effort reference link within 0.25 px at full resolution (STK-02, Stack AC 16)
 Proof: run realspeed | test real_img1_fast_alignment_matches_reference ... ok
@@ -3620,8 +2178,8 @@ Proof: run realmem | test real_groups_stack_under_5gb_peak_rss ... ok
 **C51** - Every frame of an analysed group receives one of the three classes from geometric, photometric and per-tile metrics (OUT-01, Exclude AC 1)
 Proof: run core | test every_frame_classified_with_three_metric_families ... ok
 
-**C52** - Toggles are preset on for included and suspect frames and off for excluded frames (OUT-01, Exclude AC 2)
-Proof: run core | test excluded_frames_are_preset_off_others_on ... ok
+**C52** - During processing, included and suspect frames are blended and excluded frames are left out (OUT-01, Exclude AC 2)
+Proof: run core | test processing_leaves_excluded_frames_out_of_blend ... ok
 
 **C53** - A frame with 10% of its area displaced by 40 px is classified excluded (OUT-01, Exclude AC 3)
 Proof: run core | test displaced_region_frame_is_excluded ... ok
@@ -3644,16 +2202,16 @@ Proof: run core | test wizard_steps_are_frames_method_processing ... ok
 **C59** - The dialog shows the three steps in order and highlights the current one (WIZ-01, Wizard AC 1)
 Proof: run ui | test wizard_stepper_highlights_current_step ... ok
 
-**C60** - Analysis progress is tracked separately for each group (WIZ-01, Wizard AC 2)
-Proof: run core | test analysis_progress_is_tracked_per_group ... ok
+**C60** - The Frames step runs no alignment or classification before Method (WIZ-01, Wizard AC 2)
+Proof: run core | test frames_step_runs_no_analysis ... ok
 
-**C61** - The Frames step shows a progress element per group while its analysis runs (WIZ-01, Wizard AC 2)
-Proof: run ui | test frames_step_shows_analysis_progress ... ok
+**C61** - The Frames step is usable as soon as the wizard opens (WIZ-01, Wizard AC 2)
+Proof: run ui | test frames_step_is_ready_at_once ... ok
 
-**C62** - An analysed group lists each frame with classification, deciding metric values and an include toggle with the A7 preset (WIZ-01, Wizard AC 3)
-Proof: run core | test analysed_group_lists_frames_with_class_metrics_and_preset_toggle ... ok
+**C62** - Each selected group lists all its frames with an include toggle, all on (WIZ-01, Wizard AC 3)
+Proof: run core | test frames_step_lists_all_frames_toggled_on ... ok
 
-**C63** - The Frames step draws each frame row with its classification, metrics and a switch in the preset position (WIZ-01, Wizard AC 3)
+**C63** - The Frames step draws each frame row with thumbnail, file name and a switch, all on (WIZ-01, Wizard AC 3)
 Proof: run ui | test frames_step_lists_frames_with_toggles ... ok
 
 **C64** - With fewer than 2 frames on in a group, Next is blocked with `<group name> needs at least 2 frames` (WIZ-01, Wizard AC 4)
@@ -3671,17 +2229,23 @@ Proof: run ui | test method_step_shows_modes_methods_and_params ... ok
 **C68** - Back returns to the previous step with every toggle and choice kept (WIZ-01, Wizard AC 6)
 Proof: run core | test back_keeps_toggles_and_choices ... ok
 
-**C69** - Start moves to Processing and the blend decodes at full size exactly the frames toggled on (WIZ-01, Wizard AC 7)
-Proof: run core | test start_blends_exactly_toggled_on_frames ... ok
+**C69** - Start moves to Processing, aligns exactly the frames toggled on and blends those not classified excluded (WIZ-01, Wizard AC 7)
+Proof: run core | test start_aligns_toggled_on_and_blends_non_excluded ... ok
 
 **C70** - Closing the wizard before Processing writes no file and leaves the groups unchanged (WIZ-01, Wizard AC 8)
 Proof: run core | test closing_before_processing_writes_nothing_and_keeps_groups ... ok
 
-**C71** - When processing ends, each group exposes its final state (output path, reason, or cancelled) and closing becomes possible (WIZ-01, Wizard AC 9)
-Proof: run core | test processing_end_exposes_final_states_and_close ... ok
+**C71** - When processing ends, each group exposes its final state, each done group its excluded and suspect frames with deciding metrics, and closing becomes possible (WIZ-01, Wizard AC 9)
+Proof: run core | test processing_end_exposes_final_states_outliers_and_close ... ok
 
-**C72** - The Processing step shows the final states and a Close button once the batch has finished (WIZ-01, Wizard AC 9)
-Proof: run ui | test processing_step_shows_final_states_and_close ... ok
+**C72** - The Processing step shows the final states, the outliers per done group and a Close button once the batch has finished (WIZ-01, Wizard AC 9)
+Proof: run ui | test processing_step_shows_final_states_outliers_and_close ... ok
+
+**C87** - Re-including excluded frames of a done group re-fuses it from the kept alignment and overwrites its TIFF (WIZ-01, Wizard AC 10)
+Proof: run core | test reinclude_refuses_group_reusing_alignment ... ok
+
+**C88** - The Processing step's re-include toggles and Re-fuse button re-fuse the group (WIZ-01, Wizard AC 10)
+Proof: run ui | test processing_step_reinclude_refuses_group ... ok
 
 **C73** - A frame that fails to decode during the batch is excluded with the decoder's message and the group still completes (STK-01, Edge case 1)
 Proof: run core | test frame_decode_failure_in_batch_is_excluded_and_group_continues ... ok
@@ -3716,8 +2280,8 @@ Proof: run core | test raster_is_converted_to_bt709_curve_16bit ... ok
 
 The feature's live state, written as it happens - a compaction gives no warning.
 
-**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user). 2026-12-03: user AFK, delegated decisions - "Vou ficar AFK, tu pode tomar decisões por mim, o que for mais razoável para nosso objetivo ok?"; every decision taken under it is listed here. Decision 1 (AFK): accept monotonic drift for the clean synthetic stack of OUT-01 AC 5 (a focus bracket drifts monotonically; independent random 5%/2° jumps between neighbours are legitimately Suspect). Decision 2 (AFK): after diagnosis D1, outlier tiles are gated by phaseCorrelate response ≥ 0.3 and tile limits drop to 6 px residual / 3-6 px median; the real AC 7 test displaces 40 px at FULL resolution (20 px in the half-size decode), as the criterion means. 2026-12-04, user "Sim, ok, recomendo": Stack AC 15 becomes an absolute bound (near-boundary MAE ≤ 0.5% of full scale) and OUT-01 AC 6 expects IMG_9769.CR3 excluded. Same day the user asked to try the app ("pode rodar o app para eu poder testar?"): T62, T64, T65, T66 run before T55-T61 (T62 needs only `Session::new`/`pump` from T58; its T59 dependency is for wizard methods it does not call), and `AppView` mounts toolbar, browser and group sections as an interim wiring that T71 completes. 2026-12-04 speed: IMG1 measured at 15.6 min (alignment 13.4 min, ~26 s of full-resolution ECC per link, single thread; fusion 1.5 min; 83 full decodes 63 s; VmHWM 3.26 GB). User asked to measure first ("Mas primeiro mede o tempo pq 22 minutos é demais"), then accepted the fixes and asked them configurable ("Ok, eu topo os seus ajustes. Vamos deixar isso configurável"): Stack AC 16 (IMG1 ≤ 5 min) and AC 17 (`AlignParams`) added, tasks T72-T73 before T60. A decoded-frame cache (user idea, RAW→TIFF once) is not taken now: decoding is 7% of the time; revisit if T73 leaves decoding dominant. Wizard AC 4 message reads `<group name> needs at least 2 frames` (names already read "Group N"; AFK decision).
-**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from 72bacb5 - returned (114ff5c); B3 (Phase 3, T18-T26, Sonnet) from e525048 - returned (4e925bb); B4 (Phase 4, T27-T31, Sonnet) from fdb2ee7 - returned (728999a); B5 (Phase 5, T32-T38, Sonnet) from 4a41348 - returned (c5811b9); B6 (Phase 6, T39-T44, Sonnet) from 12d3f8b - returned (7d94ebf); D1 diagnosis (Opus, read-only) from 7d94ebf - returned: phaseCorrelate false peaks on defocused tiles, no alignment/scale bug; F1 tile response gate + coherent-cluster metric + AC7 test fix (Sonnet) from 7d94ebf - returned (907e794); B7 (Phase 7, T45-T53, Sonnet) from 942d470 - returned (6261138; T51 blocked on C82 seam criterion, WIP patch in scratchpad t51_wip); B8a (T54, T58, T63, Sonnet) from 79e64cd - returned (738db42); user answered 2026-12-04 (AC 15 absolute bound, AC 6 IMG_9769 excluded); B8b (AC 6 test rename, T51, T62, T64, T65, T66 + interim AppView, Sonnet) from 0b8cc56 - returned (a03cd0e); B8c (T55-T57, T59-T61, Sonnet) from a03cd0e - returned partial (60b2e9d; T60/T61 uncommitted in tree, real run stopped by orchestrator for profiling); B8d (wizard message, T72, T73, T60, T61, Sonnet) from 533fc57; B9 (T67-T71, Sonnet, git worktree branch, in parallel with B8d) from HEAD at dispatch
+**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user). 2026-12-03: user AFK, delegated decisions - "Vou ficar AFK, tu pode tomar decisões por mim, o que for mais razoável para nosso objetivo ok?"; every decision taken under it is listed here. Decision 1 (AFK): accept monotonic drift for the clean synthetic stack of OUT-01 AC 5 (a focus bracket drifts monotonically; independent random 5%/2° jumps between neighbours are legitimately Suspect). Decision 2 (AFK): after diagnosis D1, outlier tiles are gated by phaseCorrelate response ≥ 0.3 and tile limits drop to 6 px residual / 3-6 px median; the real AC 7 test displaces 40 px at FULL resolution (20 px in the half-size decode), as the criterion means. 2026-12-04, user "Sim, ok, recomendo": Stack AC 15 becomes an absolute bound (near-boundary MAE ≤ 0.5% of full scale) and OUT-01 AC 6 expects IMG_9769.CR3 excluded. Same day the user asked to try the app ("pode rodar o app para eu poder testar?"): T62, T64, T65, T66 run before T55-T61 (T62 needs only `Session::new`/`pump` from T58; its T59 dependency is for wizard methods it does not call), and `AppView` mounts toolbar, browser and group sections as an interim wiring that T71 completes. 2026-12-04 speed: IMG1 measured at 15.6 min (alignment 13.4 min, ~26 s of full-resolution ECC per link, single thread; fusion 1.5 min; 83 full decodes 63 s; VmHWM 3.26 GB). User asked to measure first ("Mas primeiro mede o tempo pq 22 minutos é demais"), then accepted the fixes and asked them configurable ("Ok, eu topo os seus ajustes. Vamos deixar isso configurável"): Stack AC 16 (IMG1 ≤ 5 min) and AC 17 (`AlignParams`) added, tasks T72-T73 before T60. A decoded-frame cache (user idea, RAW→TIFF once) is not taken now: decoding is 7% of the time; revisit if T73 leaves decoding dominant. Wizard AC 4 message reads `<group name> needs at least 2 frames` (names already read "Group N"; AFK decision). 2026-12-04 amendment before the final Verifier (user: "Faz ammend nessa feature o que decidimos antes do verifier final. Performance dele não tá legal de verdade!"): outliers classified after the processing alignment and reported at the end with re-include + re-fuse ("deixar a detecção de outliers para pós etapa de align, aí remove outliers e avisa apenas no final com opção no wizard de desmarcar os outliers"); Stack AC 16 tightened to 90 s; Phase 10 (T74-T79) per design.md "Amendment 2026-12-04". GPU stays out (AD-006; user: "deixa GPU para depois mesmo"). tasks.md had a duplicated 1590-line block from a broken tick script in commit 60fd5dd; removed by the orchestrator. Workers must tick boxes with the Edit tool, not scratchpad/tick.py.
+**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from 72bacb5 - returned (114ff5c); B3 (Phase 3, T18-T26, Sonnet) from e525048 - returned (4e925bb); B4 (Phase 4, T27-T31, Sonnet) from fdb2ee7 - returned (728999a); B5 (Phase 5, T32-T38, Sonnet) from 4a41348 - returned (c5811b9); B6 (Phase 6, T39-T44, Sonnet) from 12d3f8b - returned (7d94ebf); D1 diagnosis (Opus, read-only) from 7d94ebf - returned: phaseCorrelate false peaks on defocused tiles, no alignment/scale bug; F1 tile response gate + coherent-cluster metric + AC7 test fix (Sonnet) from 7d94ebf - returned (907e794); B7 (Phase 7, T45-T53, Sonnet) from 942d470 - returned (6261138; T51 blocked on C82 seam criterion, WIP patch in scratchpad t51_wip); B8a (T54, T58, T63, Sonnet) from 79e64cd - returned (738db42); user answered 2026-12-04 (AC 15 absolute bound, AC 6 IMG_9769 excluded); B8b (AC 6 test rename, T51, T62, T64, T65, T66 + interim AppView, Sonnet) from 0b8cc56 - returned (a03cd0e); B8c (T55-T57, T59-T61, Sonnet) from a03cd0e - returned partial (60b2e9d; T60/T61 uncommitted in tree, real run stopped by orchestrator for profiling); B8d (wizard message, T72, T73, T60, T61, Sonnet) from 533fc57; B9 (T67-T71, Sonnet, git worktree branch, in parallel with B8d) from HEAD at dispatch - returned (ab57b29, merged dc7e963); B8d returned (9339192); B10 (Phase 10: T74-T79, Sonnet, sequential, heavy jobs under flock) from the amendment commit
 **Walked:** none
 
 **Before Execute (open, for the user):**
@@ -3793,12 +2357,12 @@ Total: 71 tasks in 9 phases. Execution is strictly sequential: one task at a tim
 | GRP-02 | T8, T58, T62, T66 | C17, C18, C19, C20 |
 | EDIT-01 | T19, T59, T65 | C21, C22, C23, C24, C25, C26, C27 |
 | STK-01 | T8, T20, T56, T59, T65, T66, T67, T70, T71 | C28, C29, C30, C31, C44, C45, C46, C47, C48, C49, C73, C77, C78 |
-| STK-02 | T4, T22, T23, T32, T33, T34, T35, T36, T37, T38, T55, T72, T73 | C38, C39, C40, C76, C84, C85 |
-| STK-03 | T5, T12, T21, T23, T45, T46, T47, T48, T49, T50, T51, T52, T53, T55, T60, T61 | C37, C41, C42, C43, C50, C82, C83 |
+| STK-02 | T4, T22, T23, T32, T33, T34, T35, T36, T37, T38, T55, T72, T73, T74, T75, T76, T79 | C38, C39, C40, C76, C84, C85, C86 |
+| STK-03 | T5, T12, T21, T23, T45, T46, T47, T48, T49, T50, T51, T52, T53, T55, T60, T61, T74, T76 | C37, C41, C42, C43, C50, C82, C83 |
 | STK-04 | T3, T14, T15, T16, T17, T37, T55, T56 | C32, C33, C34, C35, C36, C75 |
 | RAW-01 | T2, T3, T6, T11 | C79, C80, C81 |
-| OUT-01 | T4, T12, T21, T34, T39, T40, T41, T42, T43, T44, T57, T68 | C51, C52, C53, C54, C55, C56, C57, C74 |
-| WIZ-01 | T54, T57, T59, T67, T68, T69, T70 | C58, C59, C60, C61, C62, C63, C64, C65, C66, C67, C68, C69, C70, C71, C72 |
+| OUT-01 | T4, T12, T21, T34, T39, T40, T41, T42, T43, T44, T57, T68, T76, T77 | C51, C52, C53, C54, C55, C56, C57, C74 |
+| WIZ-01 | T54, T57, T59, T67, T68, T69, T70, T77, T78 | C58, C59, C60, C61, C62, C63, C64, C65, C66, C67, C68, C69, C70, C71, C72, C87, C88 |
 
 ---
 
