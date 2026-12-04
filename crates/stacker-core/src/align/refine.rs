@@ -9,6 +9,7 @@
 use super::model::{Model, Point, Transform, fit};
 use crate::filter::resize_area;
 use crate::image::Plane;
+use crate::stack::settings::AlignParams;
 use crate::{Error, Result, cv};
 use opencv::core::{Mat, TermCriteria, TermCriteria_COUNT, TermCriteria_EPS};
 use opencv::prelude::*;
@@ -16,12 +17,6 @@ use opencv::video;
 
 /// Below this correlation the images are taken as unrelated.
 const MIN_CORRELATION: f64 = 0.3;
-/// Longest side of the coarsest pyramid level, at least.
-const COARSEST_SIDE: u32 = 400;
-const MAX_LEVELS: u32 = 4;
-const MAX_ROUNDS: usize = 4;
-/// The projection has settled when no corner moves more than this.
-const SETTLED_PX: f64 = 0.05;
 const GRID: usize = 5;
 
 pub struct Refined {
@@ -33,26 +28,45 @@ pub struct Refined {
 /// Refines `init`, a transform from `a` to `b`, against the pixels of both
 /// planes. The result is a member of `model`.
 pub fn refine(a: &Plane, b: &Plane, init: &Transform, model: Model) -> Result<Transform> {
-    Ok(refine_with_correlation(a, b, init, model)?.transform)
+    refine_with(a, b, init, model, &AlignParams::default())
 }
 
-/// [`refine`] that also reports the correlation reached.
+/// [`refine`] with the tuning of `params`.
+pub fn refine_with(
+    a: &Plane,
+    b: &Plane,
+    init: &Transform,
+    model: Model,
+    params: &AlignParams,
+) -> Result<Transform> {
+    Ok(refine_with_correlation(a, b, init, model, params, 0)?.transform)
+}
+
+/// [`refine_with`] that also reports the correlation reached. The pyramid
+/// is walked from its coarsest level down to `min_level` (0 = full resolution).
 pub fn refine_with_correlation(
     a: &Plane,
     b: &Plane,
     init: &Transform,
     model: Model,
+    params: &AlignParams,
+    min_level: u32,
 ) -> Result<Refined> {
     let long = a.width.max(a.height).max(b.width.max(b.height));
     let mut levels = 1;
-    while levels < MAX_LEVELS && long >> levels >= COARSEST_SIDE {
+    while levels < params.max_levels && long >> levels >= params.coarsest_side {
         levels += 1;
     }
+    let min_level = min_level.min(levels - 1);
     let mut current = project(model, init, a)?;
     let mut correlation = 0.0;
-    for level in (0..levels).rev() {
+    for level in (min_level..levels).rev() {
         let factor = 1.0 / (1u32 << level) as f64;
-        let iterations = if level == 0 { 20 } else { 50 };
+        let iterations = if level == 0 {
+            params.full_res_iterations
+        } else {
+            params.coarse_iterations
+        } as i32;
         let (la, lb);
         let (pa, pb) = if level == 0 {
             (a, b)
@@ -63,7 +77,7 @@ pub fn refine_with_correlation(
             (&la, &lb)
         };
         let start = current.scaled(factor, factor);
-        let (t, cc) = ecc_level(pa, pb, &start, model, iterations)?;
+        let (t, cc) = ecc_level(pa, pb, &start, model, iterations, params)?;
         current = t.scaled(1.0 / factor, 1.0 / factor);
         correlation = cc;
     }
@@ -144,6 +158,7 @@ fn ecc_level(
     start: &Transform,
     model: Model,
     iterations: i32,
+    params: &AlignParams,
 ) -> Result<(Transform, f64)> {
     match model {
         Model::Translation => {
@@ -154,13 +169,13 @@ fn ecc_level(
         Model::ScaleTranslation | Model::Similarity => {
             let mut current = project(model, start, a)?;
             let mut cc = 0.0;
-            for _ in 0..MAX_ROUNDS {
+            for _ in 0..params.projection_rounds {
                 let (affine, c) = ecc_run(a, b, &current, video::MOTION_AFFINE, iterations)?;
                 cc = c;
                 let next = project(model, &affine, a)?;
                 let moved = corner_shift(&current, &next, a);
                 current = next;
-                if moved < SETTLED_PX {
+                if moved < params.convergence_px {
                     break;
                 }
             }
@@ -283,5 +298,33 @@ mod tests {
             let r = refine(&a, &b, &Transform::identity(), model);
             assert!(r.is_err(), "{model:?} claimed to converge");
         }
+    }
+
+    #[test]
+    fn align_params_change_alignment_behaviour() {
+        let truth = truth();
+        let (a, b) = pair(&truth);
+        let init = Transform::translation(2.0, -1.0).compose(&truth);
+        // Full resolution only, so the iteration count is the whole search.
+        let few = AlignParams {
+            max_levels: 1,
+            full_res_iterations: 1,
+            projection_rounds: 1,
+            ..AlignParams::default()
+        };
+        let many = AlignParams {
+            max_levels: 1,
+            ..AlignParams::default()
+        };
+        let t_few = refine_with(&a, &b, &init, Model::Similarity, &few).unwrap();
+        let t_many = refine_with(&a, &b, &init, Model::Similarity, &many).unwrap();
+        let (e_few, e_many) = (
+            corner_error(&t_few, &truth, SIZE),
+            corner_error(&t_many, &truth, SIZE),
+        );
+        assert!(
+            (e_few - e_many).abs() > 0.01,
+            "one iteration {e_few} px, default {e_many} px"
+        );
     }
 }

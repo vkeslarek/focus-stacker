@@ -7,6 +7,7 @@ use crate::align::{WorkRes, align_link, work_plane};
 use crate::image::Plane;
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
+use crate::stack::settings::AlignParams;
 use crate::{Error, Result};
 use classify::{FrameClass, LinkMetrics, MAX_SPAN, classify};
 use rayon::prelude::*;
@@ -225,7 +226,14 @@ impl Analysis<'_> {
             return Ok(());
         };
         self.cancel.check()?;
-        let metrics = match align_link(a, b, TransformMode::Similarity, self.prior.as_ref()) {
+        let metrics = match align_link(
+            a,
+            b,
+            TransformMode::Similarity,
+            self.prior.as_ref(),
+            &AlignParams::default(),
+            0,
+        ) {
             Ok(pair) => {
                 if j == i + 1 && pair.model == Model::Similarity {
                     self.prior = Some(pair.transform);

@@ -1530,12 +1530,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] No alignment tuning constant remains outside `AlignParams` (grep of `align/` for the former `const` names finds none)
-- [ ] Test `align_params_live_in_stack_settings_with_documented_defaults`: `StackSettings::default().align` equals `AlignParams::default()`, every field has a doc comment, and `validate()` rejects each out-of-range field with a message naming it
-- [ ] Test `align_params_change_alignment_behaviour`: on a synthetic pair, `full_res_iterations = 0` (or the minimum) gives a measurably different transform than the default, proving the value is read
-- [ ] Every existing alignment test still passes unchanged
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] No alignment tuning constant remains outside `AlignParams` (grep of `align/` for the former `const` names finds none)
+- [x] Test `align_params_live_in_stack_settings_with_documented_defaults`: `StackSettings::default().align` equals `AlignParams::default()`, every field has a doc comment, and `validate()` rejects each out-of-range field with a message naming it
+- [x] Test `align_params_change_alignment_behaviour`: on a synthetic pair, `full_res_iterations = 0` (or the minimum) gives a measurably different transform than the default, proving the value is read
+- [x] Every existing alignment test still passes unchanged
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: full

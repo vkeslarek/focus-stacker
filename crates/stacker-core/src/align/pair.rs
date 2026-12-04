@@ -11,6 +11,7 @@ use super::refine::refine_with_correlation;
 use crate::Result;
 use crate::filter::{gaussian_blur, resize_area};
 use crate::image::Plane;
+use crate::stack::settings::AlignParams;
 
 /// Long side at which features are matched.
 pub const MATCH_LONG_SIDE: u32 = 2000;
@@ -105,17 +106,20 @@ pub fn align_pair_from(
     prior: Option<&Transform>,
 ) -> Result<PairResult> {
     let m = pair_matches(a, b)?;
-    align_matched(a, b, &m, model, prior)
+    align_matched(a, b, &m, model, prior, &AlignParams::default(), 0)
 }
 
 /// The estimation and refinement half of [`align_pair_from`], for callers
-/// that look at the matches first (Auto).
+/// that look at the matches first (Auto). ECC refines down to pyramid level
+/// `min_level` (0 = full resolution) with the tuning of `params`.
 pub fn align_matched(
     a: &Plane,
     b: &Plane,
     m: &PairMatches,
     model: Model,
     prior: Option<&Transform>,
+    params: &AlignParams,
+    min_level: u32,
 ) -> Result<PairResult> {
     let est = estimate(model, &m.matches).ok();
     let similarity_rmse = match &est {
@@ -144,7 +148,7 @@ pub fn align_matched(
         }
     };
     let (transform, ecc_converged, ecc_correlation) =
-        match refine_with_correlation(a, b, &init, model) {
+        match refine_with_correlation(a, b, &init, model, params, min_level) {
             Ok(r) => (r.transform, true, r.correlation),
             Err(e) if ecc_only => return Err(e),
             // The feature estimate is already a member of the model.

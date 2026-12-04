@@ -13,6 +13,7 @@ use crate::filter::resize_area;
 use crate::image::{Plane, Rect, Size};
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
+use crate::stack::settings::AlignParams;
 use crate::{Error, Result};
 use chain::{Link, solve_chain};
 use model::{Model, Transform, TransformMode};
@@ -80,6 +81,8 @@ pub(crate) fn align_link(
     b: &Plane,
     mode: TransformMode,
     prior: Option<&Transform>,
+    params: &AlignParams,
+    min_level: u32,
 ) -> Result<PairResult> {
     let m = pair_matches(a, b)?;
     let model = match model_of(mode) {
@@ -89,7 +92,7 @@ pub(crate) fn align_link(
             .map(|(model, _)| model)
             .unwrap_or(Model::Similarity),
     };
-    align_matched(a, b, &m, model, prior)
+    align_matched(a, b, &m, model, prior, params, min_level)
 }
 
 /// Aligns every frame to the narrowest-field-of-view reference.
@@ -101,6 +104,18 @@ pub fn align_stack(
     sources: &[&dyn FrameSource],
     mode: TransformMode,
     res: WorkRes,
+    sink: &dyn EventSink<Progress>,
+    cancel: &CancelToken,
+) -> Result<Alignment> {
+    align_stack_with(sources, mode, res, &AlignParams::default(), sink, cancel)
+}
+
+/// [`align_stack`] with the tuning of `params`.
+pub fn align_stack_with(
+    sources: &[&dyn FrameSource],
+    mode: TransformMode,
+    res: WorkRes,
+    params: &AlignParams,
     sink: &dyn EventSink<Progress>,
     cancel: &CancelToken,
 ) -> Result<Alignment> {
@@ -129,7 +144,7 @@ pub fn align_stack(
         for (j, b) in planes.iter().enumerate().take((k + 3).min(n)).skip(k + 1) {
             cancel.check()?;
             let b = b.as_ref().expect("decoded above");
-            let result = match align_link(a, b, mode, prior.as_ref()) {
+            let result = match align_link(a, b, mode, prior.as_ref(), params, 0) {
                 Ok(r) => Some(r),
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(e) => {

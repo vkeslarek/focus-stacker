@@ -4,7 +4,7 @@
 use super::settings::{MethodChoice, StackSettings};
 use crate::align::model::Transform;
 use crate::align::resample::resample_strip;
-use crate::align::{Alignment, WorkRes, align_stack};
+use crate::align::{Alignment, WorkRes, align_stack_with};
 use crate::fusion::dmap::fgs::FgsRegulariser;
 use crate::fusion::dmap::{DepthMap, DepthMapParams};
 use crate::fusion::pmax::Pyramid;
@@ -171,7 +171,14 @@ fn align_dropping_undecodable(
             return Err(too_few(&job.name));
         }
         let refs: Vec<&dyn FrameSource> = active.iter().map(|f| &**f as &dyn FrameSource).collect();
-        match align_stack(&refs, settings.transform, WorkRes::Full, &progress, cancel) {
+        match align_stack_with(
+            &refs,
+            settings.transform,
+            WorkRes::Full,
+            &settings.align,
+            &progress,
+            cancel,
+        ) {
             Ok(alignment) => {
                 let frames = active.into_iter().map(|f| f as Arc<dyn FrameSource>);
                 return Ok((frames.collect(), alignment));

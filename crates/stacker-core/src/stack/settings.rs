@@ -74,12 +74,111 @@ impl PyramidParams {
     }
 }
 
+/// Tuning of the alignment search (A16). Every number the alignment reads
+/// lives here; the defaults are the values measured on real stacks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AlignParams {
+    /// ECC iterations per coarse pyramid level (every level but full resolution).
+    pub coarse_iterations: u32,
+    /// ECC iterations at full resolution, the last pyramid level.
+    pub full_res_iterations: u32,
+    /// Most rounds of the similarity/scale projection per pyramid level.
+    pub projection_rounds: u32,
+    /// The projection rounds stop once no frame corner moves more than this many pixels.
+    pub convergence_px: f64,
+    /// Smallest long side the coarsest pyramid level may have, in pixels.
+    pub coarsest_side: u32,
+    /// Most pyramid levels, full resolution included.
+    pub max_levels: u32,
+    /// Links aligned at the same time; 1 aligns them one after the other.
+    pub parallel_links: u32,
+    /// Pyramid level (0 = full resolution) down to which skip links (k, k + 2)
+    /// refine; neighbour links always refine at full resolution.
+    pub skip_link_min_level: u32,
+}
+
+impl AlignParams {
+    pub const ITERATIONS_RANGE: RangeInclusive<u32> = 1..=200;
+    pub const ROUNDS_RANGE: RangeInclusive<u32> = 1..=10;
+    pub const CONVERGENCE_RANGE: RangeInclusive<f64> = 0.001..=1.0;
+    pub const COARSEST_SIDE_RANGE: RangeInclusive<u32> = 100..=1000;
+    pub const LEVELS_RANGE: RangeInclusive<u32> = 1..=6;
+    pub const PARALLEL_RANGE: RangeInclusive<u32> = 1..=8;
+    pub const SKIP_LEVEL_RANGE: RangeInclusive<u32> = 0..=3;
+
+    /// Checks every value against its range; the message names the field.
+    pub fn validate(&self) -> Result<()> {
+        fn check<T: PartialOrd + std::fmt::Display + Copy>(
+            name: &str,
+            v: T,
+            r: &RangeInclusive<T>,
+        ) -> Result<()> {
+            if r.contains(&v) {
+                return Ok(());
+            }
+            Err(invalid(format!(
+                "Alignment setting {name} must be between {} and {}, got {v}",
+                r.start(),
+                r.end()
+            )))
+        }
+        check(
+            "coarse_iterations",
+            self.coarse_iterations,
+            &Self::ITERATIONS_RANGE,
+        )?;
+        check(
+            "full_res_iterations",
+            self.full_res_iterations,
+            &Self::ITERATIONS_RANGE,
+        )?;
+        check(
+            "projection_rounds",
+            self.projection_rounds,
+            &Self::ROUNDS_RANGE,
+        )?;
+        check(
+            "convergence_px",
+            self.convergence_px,
+            &Self::CONVERGENCE_RANGE,
+        )?;
+        check(
+            "coarsest_side",
+            self.coarsest_side,
+            &Self::COARSEST_SIDE_RANGE,
+        )?;
+        check("max_levels", self.max_levels, &Self::LEVELS_RANGE)?;
+        check("parallel_links", self.parallel_links, &Self::PARALLEL_RANGE)?;
+        check(
+            "skip_link_min_level",
+            self.skip_link_min_level,
+            &Self::SKIP_LEVEL_RANGE,
+        )
+    }
+}
+
+impl Default for AlignParams {
+    fn default() -> Self {
+        Self {
+            coarse_iterations: 50,
+            full_res_iterations: 20,
+            projection_rounds: 4,
+            convergence_px: 0.05,
+            coarsest_side: 400,
+            max_levels: 4,
+            parallel_links: 1,
+            skip_link_min_level: 0,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StackSettings {
     pub transform: TransformMode,
     pub method: MethodChoice,
     pub depth_map: DepthMapParams,
     pub pyramid: PyramidParams,
+    pub align: AlignParams,
 }
 
 impl Default for StackSettings {
@@ -89,6 +188,7 @@ impl Default for StackSettings {
             method: MethodChoice::DepthMap,
             depth_map: DepthMapParams::default(),
             pyramid: PyramidParams::default(),
+            align: AlignParams::default(),
         }
     }
 }
@@ -104,7 +204,8 @@ impl StackSettings {
     /// Checks the parameters of every method against their ranges.
     pub fn validate(&self) -> Result<()> {
         self.depth_map.validate()?;
-        self.pyramid.validate()
+        self.pyramid.validate()?;
+        self.align.validate()
     }
 }
 
@@ -141,6 +242,7 @@ mod tests {
                 levels: 4,
                 activity_window: 7,
             },
+            align: AlignParams::default(),
         };
         s.reset_method_params();
         assert_eq!(s.depth_map, DepthMapParams::default());
@@ -191,5 +293,109 @@ mod tests {
         edge.depth_map.transition_width = 1.0;
         edge.pyramid.levels = 3;
         assert!(edge.validate().is_ok());
+    }
+
+    #[test]
+    fn align_params_live_in_stack_settings_with_documented_defaults() {
+        assert_eq!(StackSettings::default().align, AlignParams::default());
+        // Every field carries a doc comment.
+        let src = include_str!("settings.rs");
+        let body = src
+            .split("pub struct AlignParams {")
+            .nth(1)
+            .and_then(|s| s.split("\n}\n").next())
+            .unwrap();
+        let fields: Vec<&str> = body.lines().map(str::trim).collect();
+        let mut count = 0;
+        for (i, l) in fields.iter().enumerate() {
+            if l.starts_with("pub ") {
+                count += 1;
+                assert!(
+                    (0..i)
+                        .rev()
+                        .take_while(|&j| fields[j].starts_with("///"))
+                        .count()
+                        > 0,
+                    "{l} lacks a doc comment"
+                );
+            }
+        }
+        assert_eq!(count, 8);
+        let ok = AlignParams::default();
+        assert!(ok.validate().is_ok());
+        let cases: Vec<(&str, AlignParams)> = vec![
+            (
+                "coarse_iterations",
+                AlignParams {
+                    coarse_iterations: 0,
+                    ..ok
+                },
+            ),
+            (
+                "full_res_iterations",
+                AlignParams {
+                    full_res_iterations: 201,
+                    ..ok
+                },
+            ),
+            (
+                "projection_rounds",
+                AlignParams {
+                    projection_rounds: 0,
+                    ..ok
+                },
+            ),
+            (
+                "convergence_px",
+                AlignParams {
+                    convergence_px: 0.0,
+                    ..ok
+                },
+            ),
+            (
+                "convergence_px",
+                AlignParams {
+                    convergence_px: f64::NAN,
+                    ..ok
+                },
+            ),
+            (
+                "coarsest_side",
+                AlignParams {
+                    coarsest_side: 50,
+                    ..ok
+                },
+            ),
+            (
+                "max_levels",
+                AlignParams {
+                    max_levels: 7,
+                    ..ok
+                },
+            ),
+            (
+                "parallel_links",
+                AlignParams {
+                    parallel_links: 0,
+                    ..ok
+                },
+            ),
+            (
+                "skip_link_min_level",
+                AlignParams {
+                    skip_link_min_level: 4,
+                    ..ok
+                },
+            ),
+        ];
+        for (name, p) in cases {
+            let msg = p.validate().unwrap_err().to_string();
+            assert!(msg.contains(name), "{name}: {msg}");
+            let s = StackSettings {
+                align: p,
+                ..StackSettings::default()
+            };
+            assert!(s.validate().is_err());
+        }
     }
 }
