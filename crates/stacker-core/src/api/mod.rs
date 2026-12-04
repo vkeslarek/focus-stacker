@@ -268,6 +268,13 @@ impl Stacker {
                     GroupOutcome::NeedsConfirmation => self.ask(shell::regroup_confirmation()),
                 }
             }
+            Command::StopGrouping => {
+                if !self.session.grouping_running() {
+                    return Err(ApiError::Blocked("Grouping is not running".into()));
+                }
+                self.session.stop_grouping();
+                Ok(Outcome::Done)
+            }
             Command::Confirm => {
                 let held = self
                     .shell

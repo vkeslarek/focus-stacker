@@ -419,3 +419,21 @@ fn reveal_and_open_return_effects() {
     );
     assert_eq!(stacker.revision(), revision);
 }
+
+#[test]
+fn api_stop_grouping_command_reaches_the_session() {
+    let dir = temp_dir("api_stop_grouping");
+    let mut stacker = open_with_group(&dir);
+    assert_eq!(
+        stacker.execute(Command::StopGrouping),
+        Err(ApiError::Blocked("Grouping is not running".into()))
+    );
+    let Ok(Outcome::NeedsConfirmation(_)) = stacker.execute(Command::GroupAutomatically) else {
+        panic!("manual edits ask first");
+    };
+    stacker.execute(Command::Confirm).unwrap();
+    assert!(stacker.session.grouping_running());
+    assert_eq!(stacker.execute(Command::StopGrouping), Ok(Outcome::Done));
+    assert!(!stacker.session.grouping_running());
+    assert_eq!(stacker.session.library().groups().len(), 1);
+}

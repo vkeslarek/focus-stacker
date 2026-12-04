@@ -277,3 +277,48 @@ fn grouping_reports_progress_and_session_stays_usable() {
     assert_eq!(s.library().selected_items(), [ItemId(2)]);
     assert_eq!(s.library().groups().len(), 1);
 }
+
+#[test]
+fn stop_grouping_keeps_groups() {
+    let dir = temp_dir("sess_stop_grouping");
+    bracket(&dir, "f", 4, 1_000_000);
+    let mut s = session();
+    s.open_dir(&dir);
+    // A hand-made group that automatic grouping would replace.
+    s.edit(EditOp::CreateGroup {
+        items: vec![ItemId(0), ItemId(1)],
+    })
+    .unwrap();
+    let manual = group_names(&s);
+    assert_eq!(manual, [["f0.png", "f1.png"]]);
+
+    // Stopped while it waits for the thumbnails.
+    s.confirm_regroup();
+    assert!(s.grouping_running());
+    s.stop_grouping();
+    assert!(!s.grouping_running());
+    pump_until(&mut s, "thumbnails", all_thumbs_settled);
+    std::thread::sleep(Duration::from_millis(300));
+    s.pump();
+    assert!(
+        !s.grouping_running(),
+        "stopping before the start means it never starts"
+    );
+    assert_eq!(group_names(&s), manual);
+
+    // Stopped right after the worker started: whatever it computes is dropped.
+    s.confirm_regroup();
+    assert!(s.grouping_running());
+    s.stop_grouping();
+    assert!(!s.grouping_running());
+    assert_eq!(s.grouping_progress(), None);
+    std::thread::sleep(Duration::from_millis(300));
+    s.pump();
+    assert!(!s.grouping_running());
+    assert_eq!(group_names(&s), manual, "the groups stay as they were");
+
+    // Grouping works again afterwards.
+    s.confirm_regroup();
+    pump_until(&mut s, "grouping", |s| !s.grouping_running());
+    assert_eq!(group_names(&s), [["f0.png", "f1.png", "f2.png", "f3.png"]]);
+}

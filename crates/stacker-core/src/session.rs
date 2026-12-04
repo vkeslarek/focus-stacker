@@ -77,8 +77,8 @@ pub enum GroupOutcome {
 
 enum Event {
     Thumb(ItemId, Result<Rgba8, String>),
-    GroupingProgress(Progress),
-    GroupingDone(Result<Vec<Vec<ItemId>>, String>),
+    GroupingProgress(u64, Progress),
+    GroupingDone(u64, Result<Vec<Vec<ItemId>>, String>),
     Batch { epoch: u64, event: BatchEvent },
 }
 
@@ -105,6 +105,10 @@ pub struct Session {
     grouping_wanted: bool,
     grouping_running: bool,
     grouping_progress: Option<f32>,
+    /// Which grouping run the events belong to; a stopped run's events are dropped.
+    grouping_run: u64,
+    /// Cancels the running grouping job only (the thumbnails go on).
+    grouping_cancel: CancelToken,
     source_factory: SourceFactory,
     wizard: Option<Wizard>,
     /// Tells the wizard's events from those of a wizard that was closed.
@@ -131,6 +135,8 @@ impl Session {
             grouping_wanted: false,
             grouping_running: false,
             grouping_progress: None,
+            grouping_run: 0,
+            grouping_cancel: CancelToken::new(),
             source_factory: Arc::new(|path| Arc::new(FileSource::new(path))),
             wizard: None,
             wizard_epoch: 0,
@@ -163,10 +169,12 @@ impl Session {
                     self.pending_thumbs = self.pending_thumbs.saturating_sub(1);
                     self.start_grouping_when_ready();
                 }
-                Event::GroupingProgress(p) => {
+                Event::GroupingProgress(run, _) | Event::GroupingDone(run, _)
+                    if run != self.grouping_run => {}
+                Event::GroupingProgress(_, p) => {
                     self.grouping_progress = Some(p.fraction());
                 }
-                Event::GroupingDone(result) => {
+                Event::GroupingDone(_, result) => {
                     self.grouping_running = false;
                     // A failed or cancelled run leaves the groups as they are.
                     if let Ok(groups) = result {
@@ -225,6 +233,8 @@ impl Session {
         self.discard_wizard();
         self.cancel.cancel();
         self.cancel = CancelToken::new();
+        self.grouping_cancel.cancel();
+        self.grouping_run += 1;
         self.generation += 1;
         self.library = Library::open(listing);
         self.dir = Some(dir.to_path_buf());
@@ -288,6 +298,16 @@ impl Session {
         self.grouping_wanted = true;
         self.grouping_progress = Some(0.0);
         self.start_grouping_when_ready();
+    }
+
+    /// Cancels automatic grouping, whether it waits for the thumbnails or
+    /// runs; the groups stay as they were and nothing it computed is applied.
+    pub fn stop_grouping(&mut self) {
+        self.grouping_cancel.cancel();
+        self.grouping_run += 1;
+        self.grouping_wanted = false;
+        self.grouping_running = false;
+        self.grouping_progress = None;
     }
 
     /// 0.0 to 1.0 once grouping was started in this directory; 1.0 after it
@@ -539,6 +559,9 @@ impl Session {
         }
         self.grouping_wanted = false;
         self.grouping_running = true;
+        self.grouping_run += 1;
+        self.grouping_cancel = CancelToken::new();
+        let (run, grouping_cancel) = (self.grouping_run, self.grouping_cancel.clone());
         let items: Vec<GroupingItem> = self
             .library
             .items()
@@ -553,14 +576,14 @@ impl Session {
                 _ => None,
             })
             .collect();
-        let (sink, cancel, generation) = (self.inbox.clone(), self.cancel.clone(), self.generation);
+        let (sink, cancel, generation) = (self.inbox.clone(), grouping_cancel, self.generation);
         std::thread::spawn(move || {
             let progress = {
                 let sink = sink.clone();
                 move |p: Progress| {
                     sink.send(Tagged {
                         generation,
-                        event: Event::GroupingProgress(p),
+                        event: Event::GroupingProgress(run, p),
                     })
                 }
             };
@@ -568,7 +591,7 @@ impl Session {
                 .map_err(|e| e.to_string());
             sink.send(Tagged {
                 generation,
-                event: Event::GroupingDone(result),
+                event: Event::GroupingDone(run, result),
             });
         });
     }
@@ -577,6 +600,7 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.cancel.cancel();
+        self.grouping_cancel.cancel();
         self.batch_cancel.cancel();
     }
 }
