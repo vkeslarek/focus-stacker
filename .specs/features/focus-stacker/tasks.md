@@ -929,9 +929,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `align_pair_returns_transform_and_metrics`; test `align_pair_falls_back_to_ecc_with_few_features` (strongly defocused pair still within 1 px)
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 2 new tests pass
+- [x] Test `align_pair_returns_transform_and_metrics`; test `align_pair_falls_back_to_ecc_with_few_features` (strongly defocused pair still within 1 px)
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full
