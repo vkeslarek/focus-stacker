@@ -138,7 +138,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 12. IF a group fails THEN the system SHALL mark it failed with the reason and continue with the next group.
 13. WHILE a group is queued or processing the system SHALL refuse edits to that group's membership.
 14. WHILE fusing a group the system SHALL keep the process's peak resident memory under 5 GB for any group of `image_tests` (A19).
-15. On the synthetic stack of criterion 8, for each fusion method, the mean absolute error against the ground truth within 16 px of every depth-band boundary SHALL be at most 1.5 × the mean absolute error over the rest of the image (no visible seam at transitions).
+15. On the synthetic stack of criterion 8, for each fusion method, the mean absolute error against the ground truth within 16 px of every depth-band boundary SHALL be at most 0.5% of full scale (no visible seam at transitions). Amended 2026-12-04, user: "Sim, ok, recomendo" (the ratio form was ill-posed on a noise-free fixture, where the error away from boundaries is near zero).
 
 **Independent Test**: Select two synthetic groups, run the batch, find two 16-bit TIFFs with the expected size and PSNR.
 
@@ -157,7 +157,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 3. On a synthetic stack where one frame has a region of at least 10% of the image area displaced by 40 px relative to its neighbours, the system SHALL classify that frame `excluded`.
 4. On a synthetic stack where one frame is from a different scene, the system SHALL classify that frame `excluded`.
 5. On a clean synthetic stack (only focus and the transforms of criterion 4.7) the system SHALL classify every frame `included`.
-6. On every real group of `image_tests/groups.json` without injected frames, the system SHALL classify every frame `included` or `suspect`.
+6. On every real group of `image_tests/groups.json` without injected frames, the system SHALL classify IMG_9769.CR3 `excluded` (the locket moved in that capture) and every other frame `included` or `suspect`. Amended 2026-12-04, user: "Sim, ok".
 7. On a real group with fabricated outliers injected by the test (A18) - one frame taken from another group, and one of the group's own frames with a region of at least 10% of its area displaced by 40 px - the system SHALL classify both injected frames `excluded`.
 
 **Independent Test**: Run the three synthetic stacks of criteria 3-5 through the core and assert the classifications.

@@ -1152,7 +1152,7 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [x] Test `real_groups_have_no_excluded_frames`: every frame of every group of `groups.json` is `Included` or `Suspect`
+- [ ] Test `real_groups_exclude_only_img_9769`: IMG_9769.CR3 is `Excluded` and every other frame of every group of `groups.json` is `Included` or `Suspect` (amended 2026-12-04)
 - [x] Test `real_group_injected_outliers_are_excluded`: in one group, a frame of another group inserted mid-stack and one of the group's own frames with 10% of its area displaced by 40 px are both `Excluded`; nothing is written under `image_tests/`
 - [x] Synthetic tests of `tests/outlier.rs` still pass after calibration; changed thresholds are noted in `## Handoff`
 - [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_outliers -- --test-threads=1`
@@ -1309,7 +1309,7 @@ T67 → T70 → T71
 - [ ] Test `depth_map_output_within_input_min_max`: every output channel value lies within the min and max of the input frames at that pixel, with both regularisers
 - [ ] Test `fusion_matches_float_reference_within_rounding`: output equals the rounding of an independent f64 tent-blend reference on ≥ 99.9% of values and differs by at most 1 LSB elsewhere
 - [ ] Test `depth_map_is_strip_size_invariant`; test `depth_map_stops_on_cancel`
-- [ ] Test `depth_map_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 1.5 × MAE elsewhere (Stack AC 15)
+- [ ] Test `depth_map_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 0.5% of full scale (Stack AC 15)
 - [ ] Gate check passes: `cargo test -p stacker-core`
 - [ ] Test count: 6 new tests pass
 
@@ -1354,7 +1354,7 @@ T67 → T70 → T71
 - [x] Tests in `tests/fusion_pmax.rs` on the same stack
 - [x] Test `pyramid_fusion_psnr_at_least_35db` with default parameters
 - [x] Test `pyramid_output_is_clamped_to_input_range`; test `pyramid_is_strip_size_invariant`; test `pyramid_stops_on_cancel`
-- [x] Test `pyramid_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 1.5 × MAE elsewhere (Stack AC 15)
+- [x] Test `pyramid_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 0.5% of full scale (Stack AC 15)
 - [x] Gate check passes: `cargo test -p stacker-core`
 - [x] Test count: 5 new tests pass
 
@@ -1938,10 +1938,10 @@ Proof: run core | test pyramid_fusion_psnr_at_least_35db ... ok
 **C43** - Every Depth map output value lies within the per-channel minimum and maximum of the aligned input frames at that pixel (STK-03, Stack AC 9)
 Proof: run core | test depth_map_output_within_input_min_max ... ok
 
-**C82** - Depth map fusion shows no seam: error within 16 px of band boundaries ≤ 1.5 × error elsewhere (STK-03, Stack AC 15)
+**C82** - Depth map fusion shows no seam: error within 16 px of band boundaries ≤ 0.5% of full scale (STK-03, Stack AC 15)
 Proof: run core | test depth_map_has_no_seam_at_band_boundaries ... ok
 
-**C83** - Pyramid fusion shows no seam: error within 16 px of band boundaries ≤ 1.5 × error elsewhere (STK-03, Stack AC 15)
+**C83** - Pyramid fusion shows no seam: error within 16 px of band boundaries ≤ 0.5% of full scale (STK-03, Stack AC 15)
 Proof: run core | test pyramid_has_no_seam_at_band_boundaries ... ok
 
 **C44** - Each group is reported as queued, aligning, fusing and done in order with progress inside [0, 1] (STK-01, Stack AC 10)
@@ -1980,8 +1980,8 @@ Proof: run core | test different_scene_frame_is_excluded ... ok
 **C55** - Every frame of a clean synthetic stack is classified included (OUT-01, Exclude AC 5)
 Proof: run core | test clean_stack_is_all_included ... ok
 
-**C56** - No frame of any real group of `groups.json` is classified excluded (OUT-01, Exclude AC 6)
-Proof: run real | test real_groups_have_no_excluded_frames ... ok
+**C56** - In the real groups of `groups.json` only IMG_9769.CR3 is classified excluded; every other frame is included or suspect (OUT-01, Exclude AC 6)
+Proof: run real | test real_groups_exclude_only_img_9769 ... ok
 
 **C57** - In a real group, an injected frame of another group and an own frame with a displaced region are both classified excluded (OUT-01, Exclude AC 7)
 Proof: run real | test real_group_injected_outliers_are_excluded ... ok
@@ -2064,8 +2064,8 @@ Proof: run core | test raster_is_converted_to_bt709_curve_16bit ... ok
 
 The feature's live state, written as it happens - a compaction gives no warning.
 
-**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user). 2026-12-03: user AFK, delegated decisions - "Vou ficar AFK, tu pode tomar decisões por mim, o que for mais razoável para nosso objetivo ok?"; every decision taken under it is listed here. Decision 1 (AFK): accept monotonic drift for the clean synthetic stack of OUT-01 AC 5 (a focus bracket drifts monotonically; independent random 5%/2° jumps between neighbours are legitimately Suspect). Decision 2 (AFK): after diagnosis D1, outlier tiles are gated by phaseCorrelate response ≥ 0.3 and tile limits drop to 6 px residual / 3-6 px median; the real AC 7 test displaces 40 px at FULL resolution (20 px in the half-size decode), as the criterion means.
-**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from 72bacb5 - returned (114ff5c); B3 (Phase 3, T18-T26, Sonnet) from e525048 - returned (4e925bb); B4 (Phase 4, T27-T31, Sonnet) from fdb2ee7 - returned (728999a); B5 (Phase 5, T32-T38, Sonnet) from 4a41348 - returned (c5811b9); B6 (Phase 6, T39-T44, Sonnet) from 12d3f8b - returned (7d94ebf); D1 diagnosis (Opus, read-only) from 7d94ebf - returned: phaseCorrelate false peaks on defocused tiles, no alignment/scale bug; F1 tile response gate + coherent-cluster metric + AC7 test fix (Sonnet) from 7d94ebf - returned (907e794); B7 (Phase 7, T45-T53, Sonnet) from 942d470 - returned (6261138; T51 blocked on C82 seam criterion, WIP patch in scratchpad t51_wip); B8a (T54, T58, T63, Sonnet) from 79e64cd - returned (738db42); waiting on user: Stack AC 15 seam criterion (T51) and OUT-01 AC 6 IMG_9769
+**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user). 2026-12-03: user AFK, delegated decisions - "Vou ficar AFK, tu pode tomar decisões por mim, o que for mais razoável para nosso objetivo ok?"; every decision taken under it is listed here. Decision 1 (AFK): accept monotonic drift for the clean synthetic stack of OUT-01 AC 5 (a focus bracket drifts monotonically; independent random 5%/2° jumps between neighbours are legitimately Suspect). Decision 2 (AFK): after diagnosis D1, outlier tiles are gated by phaseCorrelate response ≥ 0.3 and tile limits drop to 6 px residual / 3-6 px median; the real AC 7 test displaces 40 px at FULL resolution (20 px in the half-size decode), as the criterion means. 2026-12-04, user "Sim, ok, recomendo": Stack AC 15 becomes an absolute bound (near-boundary MAE ≤ 0.5% of full scale) and OUT-01 AC 6 expects IMG_9769.CR3 excluded. Same day the user asked to try the app ("pode rodar o app para eu poder testar?"): T62, T64, T65, T66 run before T55-T61 (T62 needs only `Session::new`/`pump` from T58; its T59 dependency is for wizard methods it does not call), and `AppView` mounts toolbar, browser and group sections as an interim wiring that T71 completes.
+**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from 72bacb5 - returned (114ff5c); B3 (Phase 3, T18-T26, Sonnet) from e525048 - returned (4e925bb); B4 (Phase 4, T27-T31, Sonnet) from fdb2ee7 - returned (728999a); B5 (Phase 5, T32-T38, Sonnet) from 4a41348 - returned (c5811b9); B6 (Phase 6, T39-T44, Sonnet) from 12d3f8b - returned (7d94ebf); D1 diagnosis (Opus, read-only) from 7d94ebf - returned: phaseCorrelate false peaks on defocused tiles, no alignment/scale bug; F1 tile response gate + coherent-cluster metric + AC7 test fix (Sonnet) from 7d94ebf - returned (907e794); B7 (Phase 7, T45-T53, Sonnet) from 942d470 - returned (6261138; T51 blocked on C82 seam criterion, WIP patch in scratchpad t51_wip); B8a (T54, T58, T63, Sonnet) from 79e64cd - returned (738db42); user answered 2026-12-04 (AC 15 absolute bound, AC 6 IMG_9769 excluded)
 **Walked:** none
 
 **Before Execute (open, for the user):**
