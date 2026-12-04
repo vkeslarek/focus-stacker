@@ -787,10 +787,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `hard_cut_on_camera_lens_focal_and_dimensions` (one case per field plus the 1% focal tolerance)
-- [ ] Test `time_gap_cut_uses_floor_and_relative_term`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `hard_cut_on_camera_lens_focal_and_dimensions` (one case per field plus the 1% focal tolerance)
+- [x] Test `time_gap_cut_uses_floor_and_relative_term`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: quick
