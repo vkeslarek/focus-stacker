@@ -3,6 +3,7 @@
 //! the frames the user re-includes - and never touches the library or the disk.
 
 use crate::align::model::TransformMode;
+use crate::api::view::FramesOp;
 use crate::library::{GroupId, ItemId};
 use crate::outlier::MetricValue;
 use crate::outlier::classify::FrameClass;
@@ -157,6 +158,25 @@ impl Wizard {
             .and_then(|g| g.frames.iter_mut().find(|f| f.item == item));
         if let Some(frame) = frame {
             frame.included = on;
+        }
+    }
+
+    /// A quick action on the frames of a group: all on, all off or invert.
+    /// Frames that could not be decoded stay as they are; only on the Frames
+    /// step (Wizard AC 3).
+    pub fn set_group_frames(&mut self, group: GroupId, op: FramesOp) {
+        if self.step != Step::Frames {
+            return;
+        }
+        let Some(g) = self.groups.iter_mut().find(|g| g.id == group) else {
+            return;
+        };
+        for f in g.frames.iter_mut().filter(|f| f.decode_error.is_none()) {
+            f.included = match op {
+                FramesOp::AllOn => true,
+                FramesOp::AllOff => false,
+                FramesOp::Invert => !f.included,
+            };
         }
     }
 
@@ -343,5 +363,28 @@ impl Wizard {
             Step::Frames | Step::Method => true,
             Step::Processing => self.batch.as_ref().is_none_or(BatchState::finished),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame that could not be decoded is untouched by the quick actions.
+    #[test]
+    fn set_group_frames_skips_undecodable_frames() {
+        let mut w = Wizard::open(vec![WizardGroupInput {
+            id: GroupId(1),
+            name: "Group 1".to_owned(),
+            items: (0..3).map(ItemId).collect(),
+        }]);
+        w.groups[0].frames[1].decode_error = Some("bad header".to_owned());
+        w.groups[0].frames[1].included = false;
+        let state =
+            |w: &Wizard| -> Vec<bool> { w.groups()[0].frames.iter().map(|f| f.included).collect() };
+        w.set_group_frames(GroupId(1), FramesOp::AllOn);
+        assert_eq!(state(&w), [true, false, true]);
+        w.set_group_frames(GroupId(1), FramesOp::Invert);
+        assert_eq!(state(&w), [false, false, false]);
     }
 }

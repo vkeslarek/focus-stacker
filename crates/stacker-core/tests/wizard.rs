@@ -2,6 +2,7 @@
 //! OUT-01). No pixels are involved.
 
 use stacker_core::align::model::TransformMode;
+use stacker_core::api::view::FramesOp;
 use stacker_core::library::{GroupId, ItemId};
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::outlier::{FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue};
@@ -119,6 +120,39 @@ fn frames_step_lists_all_frames_toggled_on() {
     assert_eq!(on(&w, 1), [true, false, true, true]);
     w.toggle(GroupId(1), ItemId(1), true);
     assert_eq!(on(&w, 1), [true; 4]);
+}
+
+/// Wizard AC 3: All on, All off and Invert act on one group's frames.
+#[test]
+fn set_group_frames_all_on_off_invert() {
+    let mut w = two_groups();
+    w.toggle(GroupId(1), ItemId(1), false);
+    w.toggle(GroupId(1), ItemId(3), false);
+    assert_eq!(on(&w, 1), [true, false, true, false]);
+
+    w.set_group_frames(GroupId(1), FramesOp::Invert);
+    assert_eq!(on(&w, 1), [false, true, false, true]);
+    w.set_group_frames(GroupId(1), FramesOp::AllOff);
+    assert_eq!(on(&w, 1), [false, false, false, false]);
+    assert_eq!(
+        w.next_blocked().as_deref(),
+        Some("Group 1 needs at least 2 frames")
+    );
+    w.set_group_frames(GroupId(1), FramesOp::AllOn);
+    assert_eq!(on(&w, 1), [true, true, true, true]);
+
+    // Another group is untouched, and so is an unknown one.
+    assert_eq!(on(&w, 2), [true, true, true]);
+    w.set_group_frames(GroupId(2), FramesOp::AllOff);
+    w.set_group_frames(GroupId(9), FramesOp::Invert);
+    assert_eq!(on(&w, 1), [true, true, true, true]);
+    assert_eq!(on(&w, 2), [false, false, false]);
+
+    // The Method step has no frame switches.
+    w.set_group_frames(GroupId(2), FramesOp::AllOn);
+    w.next().unwrap();
+    w.set_group_frames(GroupId(2), FramesOp::AllOff);
+    assert_eq!(on(&w, 2), [true, true, true]);
 }
 
 #[test]
