@@ -2,6 +2,7 @@
 //! suspect or excluded from geometric, photometric and per-tile metrics.
 
 pub mod geometric;
+pub mod photometric;
 
 /// How bad one metric value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -22,6 +23,8 @@ pub enum Metric {
     Rotation,
     Translation,
     PerspectiveGain,
+    Zncc,
+    GradientOrientation,
 }
 
 impl Metric {
@@ -35,6 +38,8 @@ impl Metric {
             Metric::Rotation => "rotation (deg)",
             Metric::Translation => "translation (fraction of diagonal)",
             Metric::PerspectiveGain => "perspective RMSE gain",
+            Metric::Zncc => "low-pass ZNCC",
+            Metric::GradientOrientation => "gradient orientation correlation",
         }
     }
 }
@@ -63,4 +68,8 @@ pub mod limits {
     pub const TRANSLATION_SUSPECT: f64 = 0.03;
     pub const TRANSLATION_EXCLUDE: f64 = 0.10;
     pub const PERSPECTIVE_GAIN_SUSPECT: f64 = 0.30;
+    pub const ZNCC_SUSPECT: f64 = 0.97;
+    pub const ZNCC_EXCLUDE: f64 = 0.90;
+    pub const ORIENTATION_SUSPECT: f64 = 0.85;
+    pub const ORIENTATION_EXCLUDE: f64 = 0.60;
 }

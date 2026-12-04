@@ -1062,9 +1062,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `photometric_is_ok_for_same_scene_with_different_focus`; test `photometric_excludes_different_scene`; test `photometric_is_gain_invariant`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `photometric_is_ok_for_same_scene_with_different_focus`; test `photometric_excludes_different_scene`; test `photometric_is_gain_invariant`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
