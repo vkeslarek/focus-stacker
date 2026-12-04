@@ -1619,14 +1619,14 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/browser.rs`
-- [ ] Test `browser_tile_shows_thumbnail_and_file_name`: each listed item has a tile `item-<id>` whose label is its file name and an image child once ready
-- [ ] Test `pending_tiles_show_placeholder_and_window_handles_clicks`: with thumbnails held back, tiles expose `placeholder-<id>` and a click on another tile changes the selection
-- [ ] Test `error_tile_shows_badge_with_decoder_message`: element `error-<id>` carries the core message as label
-- [ ] Test `empty_folder_shows_no_images_message`: element `empty-message` has label `No images in this folder`
-- [ ] Test `clicking_subfolder_tile_navigates`: the listing is replaced by the subfolder's
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 5 new tests pass
+- [x] Tests in `tests/browser.rs`
+- [x] Test `browser_tile_shows_thumbnail_and_file_name`: each listed item has a tile `item-<id>` whose label is its file name and an image child once ready
+- [x] Test `pending_tiles_show_placeholder_and_window_handles_clicks`: with thumbnails held back, tiles expose `placeholder-<id>` and a click on another tile changes the selection
+- [x] Test `error_tile_shows_badge_with_decoder_message`: element `error-<id>` carries the core message as label
+- [x] Test `empty_folder_shows_no_images_message`: element `empty-message` has label `No images in this folder`
+- [x] Test `clicking_subfolder_tile_navigates`: the listing is replaced by the subfolder's
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 5 new tests pass
 
 **Tests**: integration
 **Gate**: full
