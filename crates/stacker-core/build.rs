@@ -24,4 +24,30 @@ fn main() {
         .expect("libraw bindgen failed")
         .write_to_file(out_path.join("libraw_ffi.rs"))
         .expect("failed to write libraw bindings");
+
+    let vips = pkg_config::Config::new()
+        .atleast_version("8.6")
+        .probe("vips")
+        .expect("libvips >= 8.6 not found via pkg-config; install libvips-dev");
+    bindgen::Builder::default()
+        .header("../../cpp/wrapper_vips.h")
+        .clang_args(
+            vips.include_paths
+                .iter()
+                .map(|p| format!("-I{}", p.display())),
+        )
+        .allowlist_function(
+            "(vips_.*|g_free|g_strfreev|g_object_ref|g_object_unref|g_object_get_property\
+             |g_object_set_property|g_value_init|g_value_unset|g_value_dup_object\
+             |g_value_set_object|g_value_set_double|g_value_set_int|g_value_set_string\
+             |g_value_set_boolean|g_value_get_int|g_value_get_double|g_value_get_string\
+             |g_value_get_boolean)",
+        )
+        .allowlist_type("(Vips.*|GValue|GObject|GType)")
+        .allowlist_var("VIPS_.*")
+        .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
+        .generate()
+        .expect("vips bindgen failed")
+        .write_to_file(out_path.join("vips_ffi.rs"))
+        .expect("failed to write vips bindings");
 }

@@ -218,11 +218,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] `init()` is idempotent and safe to call from any thread
-- [ ] Test `vips_call_by_name_creates_image` runs the `black` operation and reads back width, height and bands
-- [ ] Test `vips_error_text_is_returned` asserts a failing operation yields `Error::Vips` with a non-empty message
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 2 new tests pass
+- [x] `init()` is idempotent and safe to call from any thread
+- [x] Test `vips_call_by_name_creates_image` runs the `black` operation and reads back width, height and bands
+- [x] Test `vips_error_text_is_returned` asserts a failing operation yields `Error::Vips` with a non-empty message
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full
