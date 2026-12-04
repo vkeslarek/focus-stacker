@@ -109,6 +109,84 @@ impl VipsImage {
     pub fn bands(&self) -> i32 {
         unsafe { sys::vips_image_get_bands(self.0) }
     }
+
+    /// The band format (`VipsBandFormat` value).
+    pub fn format(&self) -> i32 {
+        unsafe { sys::vips_image_get_format(self.0) as i32 }
+    }
+
+    /// Copy `data` into a new image of `width` x `height` x `bands` samples.
+    pub fn from_u16(data: &[u16], width: i32, height: i32, bands: i32) -> Result<Self> {
+        init()?;
+        let expected = width as usize * height as usize * bands as usize;
+        if width <= 0 || height <= 0 || bands <= 0 || data.len() != expected {
+            return Err(Error::Invalid(format!(
+                "{} samples do not fill {width} x {height} x {bands}",
+                data.len()
+            )));
+        }
+        // SAFETY: the buffer is valid for `size` bytes and is copied.
+        let ptr = unsafe {
+            sys::vips_image_new_from_memory_copy(
+                data.as_ptr() as *const c_void,
+                std::mem::size_of_val(data),
+                width,
+                height,
+                bands,
+                sys::VipsBandFormat_VIPS_FORMAT_USHORT,
+            )
+        };
+        if ptr.is_null() {
+            return Err(Error::Vips(last_error()));
+        }
+        Ok(VipsImage(ptr))
+    }
+
+    /// Attach a binary metadata field (a copy of `data`).
+    pub fn set_blob(&self, name: &str, data: &[u8]) -> Result<()> {
+        let c_name = CString::new(name).map_err(|_| Error::Invalid("field name".into()))?;
+        // SAFETY: name and data are valid for the call; libvips copies the data.
+        unsafe {
+            sys::vips_image_set_blob_copy(
+                self.0,
+                c_name.as_ptr(),
+                data.as_ptr() as *const c_void,
+                data.len(),
+            )
+        };
+        Ok(())
+    }
+
+    /// Evaluate the image and return its raw pixel bytes.
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        let mut size = 0usize;
+        // SAFETY: the returned buffer is `size` bytes, owned by us, freed with g_free.
+        unsafe {
+            let ptr = sys::vips_image_write_to_memory(self.0, &mut size);
+            if ptr.is_null() {
+                return Err(Error::Vips(last_error()));
+            }
+            let bytes = std::slice::from_raw_parts(ptr as *const u8, size).to_vec();
+            sys::g_free(ptr);
+            Ok(bytes)
+        }
+    }
+
+    /// A metadata field rendered as text, `None` when the field is absent.
+    pub fn field_as_string(&self, name: &str) -> Option<String> {
+        let c_name = CString::new(name).ok()?;
+        let mut out: *mut std::ffi::c_char = std::ptr::null_mut();
+        // SAFETY: on success `out` is a g_malloc'd NUL-terminated string.
+        unsafe {
+            if sys::vips_image_get_as_string(self.0, c_name.as_ptr(), &mut out) != 0 {
+                sys::vips_error_clear();
+                return None;
+            }
+            let text = CStr::from_ptr(out).to_string_lossy().into_owned();
+            sys::g_free(out as *mut c_void);
+            Some(text)
+        }
+    }
 }
 
 impl Clone for VipsImage {
@@ -131,6 +209,10 @@ pub enum Arg<'a> {
     Bool(bool),
     Str(&'a str),
     Image(&'a VipsImage),
+    /// An enum property given by its nick (for example `"deflate"`).
+    Enum(&'a str),
+    /// A binary buffer (copied).
+    Blob(&'a [u8]),
 }
 
 /// A built operation; outputs are read by property name.
@@ -236,6 +318,20 @@ unsafe fn set_property(op: *mut sys::VipsOperation, name: &str, arg: &Arg) -> Re
                 sys::g_value_init(&mut value, G_TYPE_STRING);
                 sys::g_value_set_string(&mut value, c.as_ptr());
                 _c_str = Some(c);
+            }
+            Arg::Enum(nick) => {
+                let text = CString::new(format!("{name}={nick}"))
+                    .map_err(|_| Error::Invalid("enum argument".into()))?;
+                if sys::vips_object_set_from_string(op as *mut _, text.as_ptr()) != 0 {
+                    return Err(Error::Vips(last_error()));
+                }
+                return Ok(());
+            }
+            Arg::Blob(bytes) => {
+                let blob = sys::vips_blob_copy(bytes.as_ptr() as *const c_void, bytes.len());
+                sys::g_value_init(&mut value, sys::vips_blob_get_type());
+                sys::g_value_set_boxed(&mut value, blob as *const c_void);
+                sys::vips_area_unref(blob as *mut sys::VipsArea);
             }
             Arg::Image(img) => {
                 sys::g_value_init(&mut value, sys::vips_image_get_type());

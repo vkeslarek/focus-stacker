@@ -4,5 +4,7 @@ pub mod ffi;
 pub mod image;
 pub mod io;
 pub mod jobs;
+#[cfg(feature = "testkit")]
+pub mod testkit;
 
 pub use error::{Error, Result};

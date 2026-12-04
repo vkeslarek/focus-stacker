@@ -356,10 +356,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Compiled only with feature `testkit`
-- [ ] Test `testkit_writes_tiff_png_jpeg` reopens each written file with libvips and compares size and bit depth
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 1 new test passes
+- [x] Compiled only with feature `testkit`
+- [x] Test `testkit_writes_tiff_png_jpeg` reopens each written file with libvips and compares size and bit depth
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 1 new test passes
 
 **Tests**: integration
 **Gate**: full
