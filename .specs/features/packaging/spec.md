@@ -1,6 +1,7 @@
 # Packaging Specification
 
-**Status**: Draft. Questions Q1-Q9 are answered (`context.md`); waiting for the user's approval of the spec.
+**Status**: Approved
+**Approved**: 2026-12-04 - user: "O empacotamento está aprovado, já quebrou em tasks"
 **Decisions**: `context.md` (the user's words), AD-018 to AD-022 in `.specs/STATE.md`.
 
 ## Problem Statement

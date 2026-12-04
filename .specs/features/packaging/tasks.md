@@ -9,7 +9,8 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/packaging/design.md`
-**Status**: Draft
+**Status**: Approved
+**Approved**: 2026-12-04 - user: "O empacotamento está aprovado, já quebrou em tasks"
 **Build**: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo build --workspace --all-targets`; `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`; `cargo fmt --all -- --check`
 **Run core**: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo test -p stacker-core -- --test-threads=1`
 **Run ui**: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
@@ -769,7 +770,7 @@ Proof: `sh -c 'for w in glibc Vulkan "Windows 10 22H2" "Windows 11" "Direct3D 11
 
 The feature's live state, written as it happens - a compaction gives no warning.
 
-**Settled mid-build:** none
+**Settled mid-build:** 2026-12-04, the toolchain is installed by the user ("comandos executados"): mingw-w64 GCC 14, meson 1.7.0, ninja 1.12.1, NASM 2.16.03, and the rustup target x86_64-pc-windows-gnu. The default `x86_64-w64-mingw32-gcc` uses the win32 thread model; the C++ vendors (OpenCV, LibRaw) and the Rust linker must use the `-posix` variants (`x86_64-w64-mingw32-gcc-posix`, `x86_64-w64-mingw32-g++-posix`), so the toolchain files name those explicitly.
 **Dispatched:** none
 **Walked:** none
 
