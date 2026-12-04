@@ -1125,15 +1125,15 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/outlier.rs`
-- [ ] Test `every_frame_classified_with_three_metric_families`: each frame of a 6-frame stack has a class and its link metrics contain at least one geometric, one photometric and one tile value
-- [ ] Test `displaced_region_frame_is_excluded` (10% area, 40 px)
-- [ ] Test `different_scene_frame_is_excluded`
-- [ ] Test `clean_stack_is_all_included` (focus bands and the similarity ranges of STK-02 AC 7)
-- [ ] Test `undecodable_frame_is_excluded_with_decoder_message`
-- [ ] Test `analysis_emits_progress_per_frame`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 6 new tests pass
+- [x] Tests in `tests/outlier.rs`
+- [x] Test `every_frame_classified_with_three_metric_families`: each frame of a 6-frame stack has a class and its link metrics contain at least one geometric, one photometric and one tile value
+- [x] Test `displaced_region_frame_is_excluded` (10% area, 40 px)
+- [x] Test `different_scene_frame_is_excluded`
+- [x] Test `clean_stack_is_all_included` (focus bands and the similarity ranges of STK-02 AC 7)
+- [x] Test `undecodable_frame_is_excluded_with_decoder_message`
+- [x] Test `analysis_emits_progress_per_frame`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 6 new tests pass
 
 **Tests**: integration
 **Gate**: full

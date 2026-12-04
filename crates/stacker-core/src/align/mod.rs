@@ -59,7 +59,7 @@ fn model_of(mode: TransformMode) -> Option<Model> {
     }
 }
 
-fn work_plane(source: &dyn FrameSource, res: WorkRes) -> Result<Plane> {
+pub(crate) fn work_plane(source: &dyn FrameSource, res: WorkRes) -> Result<Plane> {
     let image = source.decode(res == WorkRes::Analysis)?;
     let plane = features::luminance(&image);
     drop(image);
@@ -75,7 +75,7 @@ fn work_plane(source: &dyn FrameSource, res: WorkRes) -> Result<Plane> {
     Ok(plane)
 }
 
-fn align_link(
+pub(crate) fn align_link(
     a: &Plane,
     b: &Plane,
     mode: TransformMode,

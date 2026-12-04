@@ -1,13 +1,23 @@
 //! Outlier detection on synthetic data (OUT-01).
 
+use stacker_core::Error;
 use stacker_core::align::features::luminance;
 use stacker_core::align::model::Transform;
 use stacker_core::filter::gaussian_blur;
-use stacker_core::image::{Plane, Size};
+use stacker_core::image::{Plane, Rgb16, Size};
+use stacker_core::io::meta::FrameMeta;
+use stacker_core::io::source::{FrameSource, MemorySource};
+use stacker_core::jobs::{CancelToken, Progress};
+use stacker_core::outlier::classify::FrameClass;
 use stacker_core::outlier::tiles::tile_residuals;
-use stacker_core::outlier::{Level, Metric, MetricValue};
+use stacker_core::outlier::{
+    AnalysisEvent, GroupAnalysis, Level, Metric, MetricValue, analyze_group,
+};
 use stacker_core::testkit::fabricate::displace_region;
 use stacker_core::testkit::scene::{Scene, render};
+use stacker_core::testkit::synth::{BandLayout, StackSpec, build_stack};
+use std::sync::Arc;
+use std::sync::Mutex;
 
 const SIZE: Size = Size {
     width: 2000,
@@ -71,4 +81,169 @@ fn textureless_tiles_are_not_counted() {
     )
     .unwrap();
     assert!(tile_residuals(&flat, &flat).unwrap().is_empty());
+}
+
+const FRAMES: usize = 6;
+const BAD: usize = 3;
+
+/// A clean stack: focus bands, and similarities that drift from frame to
+/// frame within the ranges of STK-02 AC 7 (scale 1.00-1.05, rotation up to
+/// 1 degree, shift up to 50 px at 2000 px width).
+fn clean_stack() -> Vec<MemorySource> {
+    let n = FRAMES;
+    let centre = Transform::translation(1000.0, 666.5);
+    let transforms = (0..n)
+        .map(|k| {
+            let f = k as f64 / (n - 1) as f64;
+            Transform::translation(50.0 * f, -40.0 * f)
+                .compose(&centre)
+                .compose(&Transform::similarity(
+                    1.0 + 0.05 * f,
+                    (1.0 * f).to_radians(),
+                    0.0,
+                    0.0,
+                ))
+                .compose(&centre.inverse())
+        })
+        .collect();
+    build_stack(&StackSpec {
+        size: SIZE,
+        frames: n,
+        bands: BandLayout::Diagonal,
+        blur_sigma_per_step: 0.8,
+        transforms,
+        seed: 5,
+    })
+    .frames
+}
+
+fn replace_frame(frames: &mut [MemorySource], k: usize, image: Rgb16) {
+    frames[k].image = Arc::new(image);
+}
+
+fn run(frames: &[MemorySource]) -> GroupAnalysis {
+    let refs: Vec<&dyn FrameSource> = frames.iter().map(|s| s as &dyn FrameSource).collect();
+    analyze_group(&refs, &|_: AnalysisEvent| {}, &CancelToken::new()).unwrap()
+}
+
+fn classes(a: &GroupAnalysis) -> Vec<FrameClass> {
+    a.frames.iter().map(|f| f.class).collect()
+}
+
+fn only_bad_excluded(a: &GroupAnalysis) {
+    let excluded: Vec<usize> = (0..FRAMES)
+        .filter(|&k| a.frames[k].class == FrameClass::Excluded)
+        .collect();
+    assert_eq!(excluded, vec![BAD], "classes {:?}", classes(a));
+    assert!(!a.frames[BAD].deciding.is_empty());
+}
+
+#[test]
+fn every_frame_classified_with_three_metric_families() {
+    let a = run(&clean_stack());
+    assert_eq!(a.frames.len(), FRAMES);
+    let geometric = |m: Metric| {
+        matches!(
+            m,
+            Metric::Inliers | Metric::InlierRatio | Metric::Scale | Metric::Rotation
+        )
+    };
+    let photometric = |m: Metric| matches!(m, Metric::Zncc | Metric::GradientOrientation);
+    let tile = |m: Metric| matches!(m, Metric::TileMedianResidual | Metric::TileOutlierFraction);
+    for k in 0..FRAMES {
+        let metrics: Vec<Metric> = a
+            .links
+            .iter()
+            .filter(|l| l.from == k || l.to == k)
+            .flat_map(|l| l.metrics.iter().map(|m| m.metric))
+            .collect();
+        assert!(metrics.iter().any(|&m| geometric(m)), "frame {k}");
+        assert!(metrics.iter().any(|&m| photometric(m)), "frame {k}");
+        assert!(metrics.iter().any(|&m| tile(m)), "frame {k}");
+    }
+}
+
+#[test]
+fn displaced_region_frame_is_excluded() {
+    let mut frames = clean_stack();
+    let moved = displace_region(&frames[BAD].image, 0.10, 40, 0);
+    replace_frame(&mut frames, BAD, moved);
+    only_bad_excluded(&run(&frames));
+}
+
+#[test]
+fn different_scene_frame_is_excluded() {
+    let mut frames = clean_stack();
+    let other = render(&Scene::new(404), SIZE, &Transform::identity());
+    replace_frame(&mut frames, BAD, other);
+    only_bad_excluded(&run(&frames));
+}
+
+#[test]
+fn clean_stack_is_all_included() {
+    let a = run(&clean_stack());
+    assert_eq!(
+        classes(&a),
+        vec![FrameClass::Included; FRAMES],
+        "{:?}",
+        a.links
+    );
+    assert!(a.frames.iter().all(|f| f.deciding.is_empty()));
+}
+
+struct Undecodable(&'static str);
+
+impl FrameSource for Undecodable {
+    fn name(&self) -> &str {
+        "broken.CR3"
+    }
+
+    fn meta(&self) -> stacker_core::Result<FrameMeta> {
+        Err(Error::Raw(self.0.into()))
+    }
+
+    fn decode(&self, _half_size: bool) -> stacker_core::Result<Rgb16> {
+        Err(Error::Raw(self.0.into()))
+    }
+}
+
+#[test]
+fn undecodable_frame_is_excluded_with_decoder_message() {
+    let frames = clean_stack();
+    let broken = Undecodable("Corrupt CR3: unexpected end of file");
+    let mut refs: Vec<&dyn FrameSource> = frames.iter().map(|s| s as &dyn FrameSource).collect();
+    refs.insert(2, &broken);
+    let a = analyze_group(&refs, &|_: AnalysisEvent| {}, &CancelToken::new()).unwrap();
+    assert_eq!(a.frames.len(), FRAMES + 1);
+    assert_eq!(a.frames[2].class, FrameClass::Excluded);
+    let message = a.frames[2].decode_error.as_deref().unwrap();
+    assert!(
+        message.contains("Corrupt CR3: unexpected end of file"),
+        "{message}"
+    );
+    // The others are compared across the gap and stay included.
+    for (k, f) in a.frames.iter().enumerate().filter(|(k, _)| *k != 2) {
+        assert_eq!(f.class, FrameClass::Included, "frame {k}");
+        assert!(f.decode_error.is_none());
+    }
+}
+
+#[test]
+fn analysis_emits_progress_per_frame() {
+    let frames = clean_stack();
+    let refs: Vec<&dyn FrameSource> = frames.iter().map(|s| s as &dyn FrameSource).collect();
+    let seen = Mutex::new(Vec::new());
+    let sink = |e: AnalysisEvent| {
+        if let AnalysisEvent::Progress(p) = e {
+            seen.lock().unwrap().push(p);
+        }
+    };
+    analyze_group(&refs, &sink, &CancelToken::new()).unwrap();
+    let want: Vec<Progress> = (1..=FRAMES).map(|k| Progress::new(k, FRAMES)).collect();
+    assert_eq!(*seen.lock().unwrap(), want);
+    // A cancelled analysis stops with the cancel error.
+    let token = CancelToken::new();
+    token.cancel();
+    let r = analyze_group(&refs, &|_: AnalysisEvent| {}, &token);
+    assert!(matches!(r, Err(Error::Cancelled)));
 }
