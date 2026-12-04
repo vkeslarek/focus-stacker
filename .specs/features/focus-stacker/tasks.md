@@ -1377,10 +1377,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `default_settings_are_auto_depth_map_with_a17_defaults`: Auto, Depth map, smoothing radius 16, transition width 1.0, pyramid levels 6, activity window 3
-- [ ] Test `reset_restores_method_defaults_only`; test `out_of_range_parameters_are_rejected`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `default_settings_are_auto_depth_map_with_a17_defaults`: Auto, Depth map, smoothing radius 16, transition width 1.0, pyramid levels 6, activity window 3
+- [x] Test `reset_restores_method_defaults_only`; test `out_of_range_parameters_are_rejected`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick

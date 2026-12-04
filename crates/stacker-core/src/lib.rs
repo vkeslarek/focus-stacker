@@ -10,6 +10,7 @@ pub mod io;
 pub mod jobs;
 pub mod library;
 pub mod outlier;
+pub mod stack;
 #[cfg(feature = "testkit")]
 pub mod testkit;
 
