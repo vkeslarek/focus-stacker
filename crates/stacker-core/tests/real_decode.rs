@@ -73,3 +73,17 @@ fn raw_decode_applies_ad001_parameters() {
     assert_eq!(p.gamm, [0.45, 4.5]);
     assert_eq!(p.output_color, 1);
 }
+
+#[test]
+fn real_cr3_meta_has_camera_lens_and_capture_time() {
+    use stacker_core::io::meta::{FileKind, TimeSource, read_meta};
+    let path = first_cr3();
+    let meta = read_meta(&path).expect("read_meta");
+    eprintln!("{meta:?}");
+    assert_eq!(meta.kind, FileKind::Raw);
+    assert!(!meta.camera.is_empty(), "camera is empty");
+    assert!(!meta.lens.is_empty(), "lens is empty");
+    assert_eq!(meta.time_source, TimeSource::Exif);
+    assert!(meta.capture_time > 0);
+    assert!(meta.width > 0 && meta.height > 0);
+}

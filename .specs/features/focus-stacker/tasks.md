@@ -378,12 +378,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] `kind_of` accepts cr2, cr3, nef, arw, raf, orf, rw2, dng, pef, srw, jpg, jpeg, tif, tiff, png in any letter case and nothing else
-- [ ] Test `supported_extensions_are_case_insensitive` (table-driven over all 15 plus `.txt`, `.xmp`, no extension)
-- [ ] Test `raster_without_exif_uses_modification_time` asserts `TimeSource::FileModified` and the mtime value
-- [ ] Test `real_cr3_meta_has_camera_lens_and_capture_time` added to `tests/real_decode.rs`: non-empty camera and lens, capture time from the RAW, dimensions > 0
-- [ ] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
-- [ ] Test count: 3 new tests pass
+- [x] `kind_of` accepts cr2, cr3, nef, arw, raf, orf, rw2, dng, pef, srw, jpg, jpeg, tif, tiff, png in any letter case and nothing else
+- [x] Test `supported_extensions_are_case_insensitive` (table-driven over all 15 plus `.txt`, `.xmp`, no extension)
+- [x] Test `raster_without_exif_uses_modification_time` asserts `TimeSource::FileModified` and the mtime value
+- [x] Test `real_cr3_meta_has_camera_lens_and_capture_time` added to `tests/real_decode.rs`: non-empty camera and lens, capture time from the RAW, dimensions > 0
+- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_decode -- --test-threads=1`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full

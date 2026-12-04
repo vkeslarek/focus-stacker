@@ -50,3 +50,48 @@ fn testkit_writes_tiff_png_jpeg() {
         assert_eq!(reopen(loader, &path), (13, 7, 3, format), "{file}");
     }
 }
+
+#[test]
+fn supported_extensions_are_case_insensitive() {
+    use stacker_core::io::meta::{FileKind, kind_of};
+    let raw = [
+        "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "dng", "pef", "srw",
+    ];
+    let raster = ["jpg", "jpeg", "tif", "tiff", "png"];
+    for ext in raw {
+        for e in [ext.to_string(), ext.to_uppercase()] {
+            assert_eq!(
+                kind_of(Path::new(&format!("a.{e}"))),
+                Some(FileKind::Raw),
+                "{e}"
+            );
+        }
+    }
+    for ext in raster {
+        for e in [ext.to_string(), ext.to_uppercase()] {
+            assert_eq!(
+                kind_of(Path::new(&format!("a.{e}"))),
+                Some(FileKind::Raster),
+                "{e}"
+            );
+        }
+    }
+    assert_eq!(kind_of(Path::new("Img.JpG")), Some(FileKind::Raster));
+    assert_eq!(kind_of(Path::new("a.txt")), None);
+    assert_eq!(kind_of(Path::new("a.xmp")), None);
+    assert_eq!(kind_of(Path::new("noext")), None);
+}
+
+#[test]
+fn raster_without_exif_uses_modification_time() {
+    use stacker_core::io::meta::{FileKind, TimeSource, read_meta};
+    let dir = temp_dir("t10");
+    let path = dir.join("plain.png");
+    files::write_image(&path, &ramp(9, 5)).unwrap();
+    files::set_mtime(&path, 1_600_000_000).unwrap();
+    let meta = read_meta(&path).unwrap();
+    assert_eq!(meta.time_source, TimeSource::FileModified);
+    assert_eq!(meta.capture_time, 1_600_000_000);
+    assert_eq!(meta.kind, FileKind::Raster);
+    assert_eq!((meta.width, meta.height), (9, 5));
+}
