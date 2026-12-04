@@ -1,0 +1,164 @@
+//! Group sections, the Ungrouped section and the floating selection bar
+//! (Browser AC 12, 18, 21, 23).
+
+use super::text;
+use crate::api::ItemId;
+use crate::api::shell::Shell;
+use crate::api::view::*;
+use crate::library::{Group, Item, ItemState, Library};
+use crate::session::Session;
+
+pub(in crate::api) fn sections(session: &Session, shell: &Shell) -> Vec<SectionView> {
+    let library = session.library();
+    let mut sections: Vec<SectionView> = library
+        .groups()
+        .iter()
+        .map(|g| group_section(library, shell, g))
+        .collect();
+    if let Some(ungrouped) = ungrouped_section(library) {
+        sections.push(ungrouped);
+    }
+    sections
+}
+
+fn group_section(library: &Library, shell: &Shell, group: &Group) -> SectionView {
+    let name_of = |id: &ItemId| library.item(*id).map(|i| i.file_name.as_str());
+    let range_text = match (group.members.first(), group.members.last()) {
+        (Some(first), Some(last)) => name_of(first)
+            .zip(name_of(last))
+            .map(|(a, b)| text::range(a, b)),
+        _ => None,
+    };
+    let output = shell.outputs.get(&group.id);
+    let stacked = output.is_some() && !group.locked;
+    SectionView {
+        key: SectionKey::Group(group.id),
+        title: group.name.clone(),
+        count_text: text::frames(group.members.len()),
+        range_text,
+        check: Some(CheckView {
+            checked: group.selected,
+            enabled: !group.locked,
+            label: text::select_group(&group.name),
+        }),
+        chip: stacked.then(|| ChipView {
+            label: text::CHIP_STACKED.into(),
+            tone: Tone::Success,
+        }),
+        lock_note: group.locked.then(|| text::LOCKED_NOTE.to_owned()),
+        reveal: output.filter(|_| stacked).map(|o| ActionView {
+            label: text::show_file(
+                &o.path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            ),
+            enabled: true,
+            tooltip: None,
+        }),
+        delete: Some(ActionView {
+            label: text::DELETE_GROUP.into(),
+            enabled: !group.locked,
+            tooltip: Some(
+                if group.locked {
+                    text::LOCKED_DELETE_TOOLTIP
+                } else {
+                    text::DELETE_GROUP_TOOLTIP
+                }
+                .to_owned(),
+            ),
+        }),
+        loading: None,
+        accepts_drop: !group.locked,
+        tiles: group
+            .members
+            .iter()
+            .filter_map(|&id| library.item(id))
+            .map(|item| tile(library, item, group.locked))
+            .collect(),
+    }
+}
+
+fn ungrouped_section(library: &Library) -> Option<SectionView> {
+    let items: Vec<&Item> = library
+        .items()
+        .iter()
+        .filter(|i| i.group.is_none())
+        .collect();
+    let total = library.items().len();
+    let ready = library
+        .items()
+        .iter()
+        .filter(|i| !matches!(i.state, ItemState::Pending))
+        .count();
+    let loading = (ready < total).then(|| ProgressView {
+        label: text::LOADING_PREVIEWS.into(),
+        value_text: text::counter(ready, total),
+        fraction: ready as f32 / total as f32,
+    });
+    if items.is_empty() && loading.is_none() {
+        return None;
+    }
+    Some(SectionView {
+        key: SectionKey::Ungrouped,
+        title: text::UNGROUPED.into(),
+        count_text: text::photos(items.len()),
+        range_text: None,
+        check: None,
+        chip: None,
+        lock_note: None,
+        reveal: None,
+        delete: None,
+        loading,
+        accepts_drop: false,
+        tiles: items.iter().map(|i| tile(library, i, false)).collect(),
+    })
+}
+
+fn tile(library: &Library, item: &Item, locked: bool) -> TileView {
+    let state = match &item.state {
+        ItemState::Pending => TileState::Loading,
+        ItemState::Ready(_) => TileState::Ready,
+        ItemState::Error(message) => TileState::Error {
+            badge: text::CANT_DECODE.into(),
+            title: text::couldnt_decode(&item.file_name),
+            message: message.clone(),
+        },
+    };
+    let accessible_label = match &state {
+        TileState::Error { title, .. } => title.clone(),
+        _ => item.file_name.clone(),
+    };
+    TileView {
+        item: item.id,
+        name: item.file_name.clone(),
+        state,
+        selected: library.selected_items().contains(&item.id),
+        interactive: !locked,
+        accessible_label,
+    }
+}
+
+/// The floating bar; hidden while a dialog or the wizard is open.
+pub(in crate::api) fn selection(session: &Session, shell: &Shell) -> Option<SelectionView> {
+    let library = session.library();
+    let selected = library.selected_items();
+    let wizard_open = session.wizard().is_some() && !shell.wizard_minimized;
+    if selected.is_empty() || shell.confirmation.is_some() || wizard_open {
+        return None;
+    }
+    let any_grouped = selected
+        .iter()
+        .any(|&id| library.item(id).is_some_and(|i| i.group.is_some()));
+    let action = |label: &str, enabled: bool| ActionView {
+        label: label.to_owned(),
+        enabled,
+        tooltip: None,
+    };
+    Some(SelectionView {
+        text: text::frames_selected(selected.len()),
+        new_group: action(text::NEW_GROUP_FROM_SELECTION, true),
+        remove: action(text::REMOVE_FROM_GROUP, any_grouped),
+        clear: action(text::CLEAR_SELECTION, true),
+    })
+}

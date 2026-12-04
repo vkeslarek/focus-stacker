@@ -186,6 +186,7 @@ impl Stacker {
         let changed = self.session.pump();
         if changed {
             self.remember_outputs();
+            self.forget_stale_outputs();
             self.revision += 1;
         }
         changed
@@ -199,6 +200,7 @@ impl Stacker {
     /// A refused command returns its error and changes nothing.
     pub fn execute(&mut self, command: Command) -> Result<Outcome, ApiError> {
         let outcome = self.run(command)?;
+        self.forget_stale_outputs();
         self.revision += 1;
         Ok(outcome)
     }
@@ -407,14 +409,25 @@ impl Stacker {
         shell::leave_confirmation(&saved, &cancelled)
     }
 
+    /// A group whose members changed no longer shows "Stacked" (U12).
+    fn forget_stale_outputs(&mut self) {
+        let library = self.session.library();
+        self.shell
+            .outputs
+            .retain(|id, o| library.group(*id).is_some_and(|g| g.members == o.members));
+    }
+
     /// Keeps the output of every group whose run is done.
     fn remember_outputs(&mut self) {
         let Some(batch) = self.session.wizard().and_then(|w| w.batch()) else {
             return;
         };
         for run in &batch.groups {
-            if let GroupRunState::Done { output } = &run.state {
-                self.shell.outputs.insert(run.group, output.clone());
+            if let GroupRunState::Done { output } = &run.state
+                && let Some(group) = self.session.library().group(run.group)
+            {
+                self.shell
+                    .record_output(run.group, output.clone(), group.members.clone());
             }
         }
     }

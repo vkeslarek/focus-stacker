@@ -230,3 +230,168 @@ fn api_status_bar_copy() {
         (96, 200, 4, 132)
     );
 }
+
+#[test]
+fn api_group_header_copy() {
+    let dir = temp_dir("apib_header");
+    bracket(&dir, 5);
+    let broken = dir.join("broken.cr3");
+    files::corrupt_file(&broken).unwrap();
+    files::set_mtime(&broken, 2_000_000).unwrap();
+    let mut s = stacker();
+    s.execute(Command::OpenFolder(dir)).unwrap();
+    for (item, mode) in [(0, SelectMode::Single), (2, SelectMode::Range)] {
+        s.execute(Command::SelectItem {
+            item: ItemId(item),
+            mode,
+        })
+        .unwrap();
+    }
+    s.execute(Command::NewGroupFromSelection).unwrap();
+
+    let view = s.browser();
+    let [group, ungrouped] = &view.sections[..] else {
+        panic!("a group and Ungrouped, got {:?}", view.sections);
+    };
+    assert_eq!(group.title, "Group 1");
+    assert_eq!(group.count_text, "3 frames");
+    assert_eq!(group.range_text.as_deref(), Some("f0.png – f2.png"));
+    assert_eq!(
+        group.check,
+        Some(CheckView {
+            checked: false,
+            enabled: true,
+            label: "Select Group 1".into()
+        })
+    );
+    assert_eq!(
+        group.delete,
+        Some(ActionView {
+            label: "Delete group".into(),
+            enabled: true,
+            tooltip: Some("Delete group (frames go back to Ungrouped)".into())
+        })
+    );
+    assert_eq!(
+        (
+            group.chip.clone(),
+            group.lock_note.clone(),
+            group.reveal.clone()
+        ),
+        (None, None, None)
+    );
+    assert!(group.accepts_drop);
+    assert_eq!(group.tiles.len(), 3);
+
+    // Ungrouped: a title, a count, no checkbox, no delete, the decode error.
+    assert_eq!(ungrouped.key, SectionKey::Ungrouped);
+    assert_eq!(ungrouped.title, "Ungrouped");
+    assert_eq!(ungrouped.count_text, "3 photos");
+    assert_eq!(
+        (ungrouped.check.clone(), ungrouped.delete.clone()),
+        (None, None)
+    );
+    let error = ungrouped
+        .tiles
+        .iter()
+        .find(|t| t.name == "broken.cr3")
+        .unwrap();
+    match &error.state {
+        TileState::Error {
+            badge,
+            title,
+            message,
+        } => {
+            assert_eq!(badge, "Can't decode");
+            assert_eq!(title, "Couldn't decode broken.cr3");
+            assert!(!message.is_empty(), "the decoder's message");
+        }
+        other => panic!("expected the error state, got {other:?}"),
+    }
+    assert_eq!(error.accessible_label, "Couldn't decode broken.cr3");
+
+    // Ticking the group's box shows in the next snapshot.
+    s.execute(Command::SetGroupChecked {
+        group: GroupId(1),
+        checked: true,
+    })
+    .unwrap();
+    assert!(s.browser().sections[0].check.as_ref().unwrap().checked);
+
+    // The Ungrouped header counts thumbnails while they load, then stops.
+    pump_until(&mut s, "previews", |s| {
+        let view = s.browser();
+        match &view.sections.last().unwrap().loading {
+            Some(p) => {
+                assert_eq!(p.label, "Loading previews");
+                assert!(p.value_text.ends_with(" / 6"), "{}", p.value_text);
+                false
+            }
+            None => true,
+        }
+    });
+    assert!(s.browser().sections.iter().all(|sec| {
+        sec.tiles
+            .iter()
+            .all(|t| t.name == "broken.cr3" || t.state == TileState::Ready)
+    }));
+}
+
+#[test]
+fn api_selection_bar_copy_and_enabled() {
+    let dir = temp_dir("apib_selection");
+    bracket(&dir, 5);
+    let mut s = stacker();
+    s.execute(Command::OpenFolder(dir)).unwrap();
+    assert_eq!(s.browser().selection, None, "nothing selected, no bar");
+    for (item, mode) in [(0, SelectMode::Single), (1, SelectMode::Range)] {
+        s.execute(Command::SelectItem {
+            item: ItemId(item),
+            mode,
+        })
+        .unwrap();
+    }
+    s.execute(Command::NewGroupFromSelection).unwrap();
+
+    // Only ungrouped frames are selected: Remove is disabled.
+    s.execute(Command::SelectItem {
+        item: ItemId(3),
+        mode: SelectMode::Single,
+    })
+    .unwrap();
+    let bar = s.browser().selection.expect("the bar shows");
+    let action = |label: &str, enabled| ActionView {
+        label: label.into(),
+        enabled,
+        tooltip: None,
+    };
+    assert_eq!(
+        bar,
+        SelectionView {
+            text: "1 frame selected".into(),
+            new_group: action("New group from selection", true),
+            remove: action("Remove from group", false),
+            clear: action("Clear selection", true),
+        }
+    );
+
+    // A grouped frame in the selection enables Remove.
+    s.execute(Command::SelectItem {
+        item: ItemId(0),
+        mode: SelectMode::Toggle,
+    })
+    .unwrap();
+    let bar = s.browser().selection.unwrap();
+    assert_eq!(bar.text, "2 frames selected");
+    assert_eq!(bar.remove, action("Remove from group", true));
+
+    // A dialog hides the bar until it is answered.
+    s.execute(Command::GroupAutomatically).unwrap();
+    assert!(s.confirmation().is_some());
+    assert_eq!(s.browser().selection, None);
+    s.execute(Command::Dismiss).unwrap();
+    assert!(s.browser().selection.is_some());
+
+    s.execute(Command::ClearSelection).unwrap();
+    assert_eq!(s.browser().selection, None);
+}

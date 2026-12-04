@@ -353,7 +353,11 @@ fn platform_actions_return_effects() {
     let dir = temp_dir("api_effects");
     let mut stacker = open_with_group(&dir);
     let output = dir.join("stacked").join("f0_stack.tif");
-    stacker.shell.outputs.insert(GroupId(1), output.clone());
+    stacker.shell.record_output(
+        GroupId(1),
+        output.clone(),
+        vec![ItemId(0), ItemId(1), ItemId(2)],
+    );
 
     assert_eq!(
         stacker.execute(Command::RevealGroupOutput(GroupId(1))),
@@ -400,7 +404,11 @@ fn reveal_and_open_return_effects() {
     let dir = temp_dir("api_reveal");
     let mut stacker = open_with_group(&dir);
     let output = dir.join("stacked").join("f0_stack.tif");
-    stacker.shell.outputs.insert(GroupId(1), output.clone());
+    stacker.shell.record_output(
+        GroupId(1),
+        output.clone(),
+        vec![ItemId(0), ItemId(1), ItemId(2)],
+    );
     assert_eq!(
         stacker.execute(Command::RevealOutput(GroupId(1))),
         Ok(Outcome::Effect(Effect::RevealPath(output)))
@@ -467,4 +475,113 @@ fn api_focus_stacking_hidden_during_batch() {
     // The checked group is still checked, and the action is gone.
     assert!(stacker.session.library().groups()[0].selected);
     assert_eq!(stacker.browser().toolbar.stack_action, None);
+}
+
+#[test]
+fn api_done_group_header_shows_stacked_and_show_file() {
+    let dir = temp_dir("api_done_header");
+    let mut stacker = open_with_group(&dir);
+    assert_eq!(stacker.browser().sections[0].chip, None);
+    let output = dir.join("stacked").join("f0_stack.tif");
+    stacker.shell.record_output(
+        GroupId(1),
+        output.clone(),
+        vec![ItemId(0), ItemId(1), ItemId(2)],
+    );
+
+    let header = stacker.browser().sections.remove(0);
+    assert_eq!(
+        header.chip,
+        Some(ChipView {
+            label: "Stacked".into(),
+            tone: Tone::Success
+        })
+    );
+    assert_eq!(
+        header.reveal,
+        Some(ActionView {
+            label: "Show f0_stack.tif".into(),
+            enabled: true,
+            tooltip: None
+        })
+    );
+    assert_eq!(
+        stacker.execute(Command::RevealGroupOutput(GroupId(1))),
+        Ok(Outcome::Effect(Effect::RevealPath(output)))
+    );
+
+    // Changing the group's members takes the chip and the button away (U12).
+    stacker
+        .execute(Command::SelectItem {
+            item: ItemId(2),
+            mode: SelectMode::Single,
+        })
+        .unwrap();
+    stacker.execute(Command::RemoveSelectionFromGroup).unwrap();
+    let header = stacker.browser().sections.remove(0);
+    assert_eq!((header.chip, header.reveal), (None, None));
+    assert_eq!(
+        stacker.execute(Command::RevealGroupOutput(GroupId(1))),
+        Err(ApiError::NoOutput(GroupId(1)))
+    );
+}
+
+#[test]
+fn api_locked_group_tooltip_and_flags() {
+    let dir = temp_dir("api_locked_flags");
+    let mut stacker = open_with_group(&dir);
+    stacker
+        .execute(Command::SetGroupChecked {
+            group: GroupId(1),
+            checked: true,
+        })
+        .unwrap();
+    stacker.session.open_wizard().unwrap();
+    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.start_processing().unwrap();
+
+    let view = stacker.browser();
+    let group = &view.sections[0];
+    assert_eq!(group.lock_note.as_deref(), Some("Locked while stacking"));
+    assert_eq!(
+        group.check,
+        Some(CheckView {
+            checked: true,
+            enabled: false,
+            label: "Select Group 1".into()
+        })
+    );
+    assert_eq!(
+        group.delete,
+        Some(ActionView {
+            label: "Delete group".into(),
+            enabled: false,
+            tooltip: Some("Locked while this group is in the stacking batch".into())
+        })
+    );
+    assert!(!group.accepts_drop);
+    assert_eq!(group.tiles.len(), 3);
+    assert!(group.tiles.iter().all(|t| !t.interactive));
+
+    // The commands the controls would send are refused.
+    assert_eq!(
+        stacker.execute(Command::SelectItem {
+            item: ItemId(0),
+            mode: SelectMode::Single
+        }),
+        Err(ApiError::GroupLocked(GroupId(1)))
+    );
+    assert_eq!(
+        stacker.execute(Command::DeleteGroup(GroupId(1))),
+        Err(ApiError::GroupLocked(GroupId(1)))
+    );
+    assert_eq!(
+        stacker.execute(Command::SetGroupChecked {
+            group: GroupId(1),
+            checked: false
+        }),
+        Err(ApiError::GroupLocked(GroupId(1)))
+    );
+    // With the wizard open the selection bar stays hidden.
+    assert_eq!(stacker.browser().selection, None);
 }

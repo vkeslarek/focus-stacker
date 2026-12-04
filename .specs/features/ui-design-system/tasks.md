@@ -312,9 +312,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `api_group_header_copy`, `api_selection_bar_copy_and_enabled`, `api_done_group_header_shows_stacked_and_show_file`, `api_locked_group_tooltip_and_flags` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 4 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `api_group_header_copy`, `api_selection_bar_copy_and_enabled`, `api_done_group_header_shows_stacked_and_show_file`, `api_locked_group_tooltip_and_flags` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 4 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: quick

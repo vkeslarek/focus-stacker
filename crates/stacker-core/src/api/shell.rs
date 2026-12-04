@@ -3,7 +3,7 @@
 //! the alert of a failed navigation (design.md "Data Models").
 
 use super::view::{AlertView, ConfirmKind, Confirmation, ThemeChoice};
-use super::{Effect, GroupId};
+use super::{Effect, GroupId, ItemId};
 use crate::io::meta::kind_of;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -13,6 +13,13 @@ pub const THUMBNAIL_MIN: u32 = 96;
 pub const THUMBNAIL_MAX: u32 = 200;
 pub const THUMBNAIL_STEP: u32 = 4;
 const THUMBNAIL_DEFAULT: u32 = 132;
+
+/// A group's stacked file and the frames it was made from; it is forgotten
+/// when the group's members change (U12).
+pub(super) struct StackedOutput {
+    pub path: PathBuf,
+    pub members: Vec<ItemId>,
+}
 
 pub(super) struct Shell {
     /// The question the user has not answered yet; its kind says what
@@ -24,7 +31,7 @@ pub(super) struct Shell {
     pub theme: ThemeChoice,
     pub thumbnail_size: u32,
     /// The last done output of each group, kept for the folder (U12).
-    pub outputs: HashMap<GroupId, PathBuf>,
+    pub outputs: HashMap<GroupId, StackedOutput>,
     #[allow(dead_code)]
     pub left_out_expanded: HashSet<GroupId>,
     /// Cleared by the next successful navigation.
@@ -73,8 +80,14 @@ impl Shell {
         self.thumbnail_size = (THUMBNAIL_MIN + steps * THUMBNAIL_STEP).min(THUMBNAIL_MAX);
     }
 
+    pub fn record_output(&mut self, group: GroupId, path: PathBuf, members: Vec<ItemId>) {
+        self.outputs.insert(group, StackedOutput { path, members });
+    }
+
     pub fn reveal(&self, group: GroupId) -> Option<Effect> {
-        self.outputs.get(&group).cloned().map(Effect::RevealPath)
+        self.outputs
+            .get(&group)
+            .map(|o| Effect::RevealPath(o.path.clone()))
     }
 }
 

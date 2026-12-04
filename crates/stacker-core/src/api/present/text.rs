@@ -127,6 +127,11 @@ pub fn group_name(n: u32) -> String {
     format!("Group {n}")
 }
 
+/// The accessible label of a group's checkbox.
+pub fn select_group(name: &str) -> String {
+    format!("Select {name}")
+}
+
 pub fn range(first: &str, last: &str) -> String {
     format!("{first} – {last}")
 }

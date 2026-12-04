@@ -2,4 +2,5 @@
 //! from `text`.
 
 pub(super) mod browser;
+pub(super) mod sections;
 pub(crate) mod text;

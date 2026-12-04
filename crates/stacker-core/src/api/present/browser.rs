@@ -2,7 +2,7 @@
 //! bar (Browser AC 3, 4, 6, 19, 27). Group sections and the selection bar
 //! come from `sections`.
 
-use super::text;
+use super::{sections, text};
 use crate::api::shell::{Shell, THUMBNAIL_MAX, THUMBNAIL_MIN, THUMBNAIL_STEP};
 use crate::api::view::*;
 use crate::session::Session;
@@ -32,8 +32,8 @@ pub(in crate::api) fn browser(
             body: text::EMPTY_BODY.into(),
             action_label: text::OPEN_FOLDER.into(),
         }),
-        sections: Vec::new(),
-        selection: None,
+        sections: sections::sections(session, shell),
+        selection: sections::selection(session, shell),
         status: status(session, shell),
     }
 }
