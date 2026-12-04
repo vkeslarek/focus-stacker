@@ -251,6 +251,10 @@ impl Session {
         self.library.select_item(id, mode);
     }
 
+    pub fn clear_selection(&mut self) {
+        self.library.clear_item_selection();
+    }
+
     pub fn select_group(&mut self, group: GroupId, on: bool) {
         self.library.select_group(group, on);
     }

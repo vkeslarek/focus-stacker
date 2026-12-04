@@ -178,9 +178,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `worker_event_wakes_and_pump_applies`, `refused_command_returns_error_and_changes_nothing`, `api_unknown_group_changes_nothing` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 3 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `worker_event_wakes_and_pump_applies`, `refused_command_returns_error_and_changes_nothing`, `api_unknown_group_changes_nothing` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 3 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit, integration
 **Gate**: quick

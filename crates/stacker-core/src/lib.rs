@@ -1,4 +1,5 @@
 pub mod align;
+pub mod api;
 pub mod cv;
 pub mod error;
 pub mod ffi;

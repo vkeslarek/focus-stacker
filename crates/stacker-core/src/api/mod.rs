@@ -1,0 +1,287 @@
+//! `stacker_core::api` - the only surface the UI uses. Commands go in, owned
+//! view-data and change notifications come out; no worker type escapes.
+
+pub mod view;
+
+use crate::library::{EditError, EditOp};
+use crate::session::{NavOutcome, Session};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub use crate::library::{GroupId, ItemId, SelectMode};
+pub use view::{Confirmation, FramesOp, FusionChoice, ParamKey, ThemeChoice, TransformChoice};
+
+/// Called from worker threads when `Stacker::pump` has work.
+pub type Waker = Arc<dyn Fn() + Send + Sync>;
+
+pub struct Stacker {
+    session: Session,
+    revision: u64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    // Navigation (guarded: a running batch yields NeedsConfirmation(LeaveDuringBatch))
+    OpenFolder(PathBuf),
+    OpenParent,
+    OpenSubfolder(String),
+    // Grouping
+    GroupAutomatically,
+    StopGrouping,
+    // The pending confirmation
+    Confirm,
+    Dismiss,
+    // Selection and editing
+    SelectItem {
+        item: ItemId,
+        mode: SelectMode,
+    },
+    ClearSelection,
+    SetGroupChecked {
+        group: GroupId,
+        checked: bool,
+    },
+    NewGroupFromSelection,
+    RemoveSelectionFromGroup,
+    /// Moves the selection when `dragged` is selected.
+    DropOnGroup {
+        dragged: ItemId,
+        group: GroupId,
+    },
+    DeleteGroup(GroupId),
+    RevealGroupOutput(GroupId),
+    // Preferences (session only)
+    SetThumbnailSize(u32),
+    SetTheme(ThemeChoice),
+    // Wizard
+    OpenWizard,
+    CloseWizard,
+    MinimizeWizard,
+    RestoreWizard,
+    SetFrameOn {
+        group: GroupId,
+        item: ItemId,
+        on: bool,
+    },
+    Next,
+    Back,
+    SetTransform(TransformChoice),
+    SetFusion(FusionChoice),
+    /// Clamped to the core range, snapped to its step.
+    SetParam {
+        key: ParamKey,
+        value: f64,
+    },
+    ResetParams,
+    StartStacking,
+    CancelBatch,
+    SetGroupFrames {
+        group: GroupId,
+        op: FramesOp,
+    },
+    /// The "Frames left out" disclosure.
+    ToggleLeftOut(GroupId),
+    /// Excluded frames only (AD-010); wraps `Session::reinclude`.
+    SetFrameUsed {
+        group: GroupId,
+        item: ItemId,
+        used: bool,
+    },
+    Refuse(GroupId),
+    RevealOutput(GroupId),
+    OpenOutputFolder,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    Done,
+    NeedsConfirmation(Confirmation),
+    Effect(Effect),
+}
+
+/// A platform action the UI runs; the core never calls the platform.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Effect {
+    RevealPath(PathBuf),
+    OpenPath(PathBuf),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApiError {
+    NoFolder,
+    FolderUnreadable(String),
+    NoGroupSelected,
+    WizardOpen,
+    NoWizard,
+    BatchRunning,
+    WrongStep,
+    Blocked(String),
+    GroupLocked(GroupId),
+    ItemNotDecodable(ItemId),
+    UnknownItem(ItemId),
+    UnknownGroup(GroupId),
+    NoConfirmation,
+    NothingToRefuse(GroupId),
+    NoOutput(GroupId),
+}
+
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ApiError::NoFolder => write!(f, "No folder is open."),
+            ApiError::FolderUnreadable(m) => write!(f, "The folder cannot be read: {m}."),
+            ApiError::NoGroupSelected => write!(f, "No group is selected."),
+            ApiError::WizardOpen => write!(f, "The stacking wizard is already open."),
+            ApiError::NoWizard => write!(f, "The stacking wizard is not open."),
+            ApiError::BatchRunning => write!(f, "The stacking batch is still running."),
+            ApiError::WrongStep => write!(f, "That is not possible on this wizard step."),
+            ApiError::Blocked(m) => write!(f, "{m}."),
+            ApiError::GroupLocked(_) => write!(f, "The group is locked while it is stacked."),
+            ApiError::ItemNotDecodable(_) => {
+                write!(f, "A file that cannot be decoded cannot be grouped.")
+            }
+            ApiError::UnknownItem(_) => write!(f, "That photo is not in this folder."),
+            ApiError::UnknownGroup(_) => write!(f, "That group no longer exists."),
+            ApiError::NoConfirmation => write!(f, "Nothing is waiting for an answer."),
+            ApiError::NothingToRefuse(_) => write!(f, "The group has no change to fuse again."),
+            ApiError::NoOutput(_) => write!(f, "The group has no stacked file yet."),
+        }
+    }
+}
+
+impl std::error::Error for ApiError {}
+
+impl From<EditError> for ApiError {
+    fn from(e: EditError) -> Self {
+        match e {
+            EditError::ItemNotDecodable(i) => ApiError::ItemNotDecodable(i),
+            EditError::UnknownItem(i) => ApiError::UnknownItem(i),
+            EditError::UnknownGroup(g) => ApiError::UnknownGroup(g),
+            EditError::NoItems => ApiError::Blocked("No frames are selected".into()),
+            EditError::GroupLocked(g) => ApiError::GroupLocked(g),
+        }
+    }
+}
+
+impl Stacker {
+    /// `waker` is called from worker threads whenever `pump` has work.
+    pub fn new(waker: Waker) -> Stacker {
+        Stacker {
+            session: Session::new(waker),
+            revision: 0,
+        }
+    }
+
+    /// Drains worker events; true when any view changed. Call on the UI thread.
+    pub fn pump(&mut self) -> bool {
+        let changed = self.session.pump();
+        if changed {
+            self.revision += 1;
+        }
+        changed
+    }
+
+    /// Increments whenever any view may have changed (pump or execute).
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// A refused command returns its error and changes nothing.
+    pub fn execute(&mut self, command: Command) -> Result<Outcome, ApiError> {
+        let outcome = self.run(command)?;
+        self.revision += 1;
+        Ok(outcome)
+    }
+
+    fn run(&mut self, command: Command) -> Result<Outcome, ApiError> {
+        match command {
+            Command::OpenFolder(dir) => self.open_folder(&dir),
+            Command::OpenParent => {
+                let parent = self
+                    .session
+                    .current_dir()
+                    .ok_or(ApiError::NoFolder)?
+                    .parent()
+                    .map(|p| p.to_path_buf())
+                    .ok_or(ApiError::NoFolder)?;
+                self.open_folder(&parent)
+            }
+            Command::OpenSubfolder(name) => {
+                let dir = self.session.current_dir().ok_or(ApiError::NoFolder)?;
+                if !self.session.library().subdirs().contains(&name) {
+                    return Err(ApiError::Blocked(format!("There is no folder {name}")));
+                }
+                let dir = dir.join(name);
+                self.open_folder(&dir)
+            }
+            Command::SelectItem { item, mode } => {
+                self.check_item_unlocked(item)?;
+                self.session.select_item(item, mode);
+                Ok(Outcome::Done)
+            }
+            Command::ClearSelection => {
+                self.session.clear_selection();
+                Ok(Outcome::Done)
+            }
+            Command::SetGroupChecked { group, checked } => {
+                let g = self
+                    .session
+                    .library()
+                    .group(group)
+                    .ok_or(ApiError::UnknownGroup(group))?;
+                if g.locked {
+                    return Err(ApiError::GroupLocked(group));
+                }
+                self.session.select_group(group, checked);
+                Ok(Outcome::Done)
+            }
+            Command::NewGroupFromSelection => {
+                let items = self.session.library().selected_items().to_vec();
+                self.edit(EditOp::CreateGroup { items })
+            }
+            Command::RemoveSelectionFromGroup => {
+                let items = self.session.library().selected_items().to_vec();
+                self.edit(EditOp::RemoveFromGroup { items })
+            }
+            Command::DropOnGroup { dragged, group } => {
+                let selected = self.session.library().selected_items();
+                let items = if selected.contains(&dragged) {
+                    selected.to_vec()
+                } else {
+                    vec![dragged]
+                };
+                self.edit(EditOp::MoveToGroup { items, group })
+            }
+            Command::DeleteGroup(group) => self.edit(EditOp::DeleteGroup { group }),
+            // Routed with the shell state, the grouping stop and the wizard.
+            _ => Err(ApiError::Blocked("Not available yet".into())),
+        }
+    }
+
+    fn open_folder(&mut self, dir: &std::path::Path) -> Result<Outcome, ApiError> {
+        match self.session.open_dir(dir) {
+            NavOutcome::Opened => Ok(Outcome::Done),
+            NavOutcome::Failed(message) => Err(ApiError::FolderUnreadable(message)),
+            // The confirmation is held by the shell state.
+            NavOutcome::ConfirmCancelBatch => Err(ApiError::BatchRunning),
+        }
+    }
+
+    fn edit(&mut self, op: EditOp) -> Result<Outcome, ApiError> {
+        self.session.edit(op)?;
+        Ok(Outcome::Done)
+    }
+
+    /// Tiles of a locked group cannot be selected.
+    fn check_item_unlocked(&self, item: ItemId) -> Result<(), ApiError> {
+        let lib = self.session.library();
+        let it = lib.item(item).ok_or(ApiError::UnknownItem(item))?;
+        match it.group.and_then(|g| lib.group(g)) {
+            Some(g) if g.locked => Err(ApiError::GroupLocked(g.id)),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
