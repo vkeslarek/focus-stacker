@@ -16,6 +16,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 **Run ui**: `cargo test -p stacker-ui`
 **Run real**: `cargo test -p stacker-core --features real-data --test real_decode --test real_grouping --test real_outliers -- --test-threads=1`
 **Run realmem**: `cargo test -p stacker-core --features real-data --test real_memory -- --test-threads=1`
+**Run realspeed**: `cargo test --release -p stacker-core --features real-data --test real_speed -- --test-threads=1`
 
 How the test runs divide:
 
@@ -142,6 +143,8 @@ The state machines the UI binds to, the per-group pipeline, and the end-to-end a
 
 ```
 T54 → T55 → T56 → T57 → T59 → T60
+T38 → T72 → T73 → T60
+T54 → T72
 T54 → T57
 T58 → T59 → T61
 ```
@@ -1451,7 +1454,7 @@ T67 → T70 → T71
 **Done when**:
 
 - [x] Tests in `tests/wizard.rs` drive the machine with fabricated analysis and batch events (no pixels)
-- [x] Tests: `wizard_steps_are_frames_method_processing`, `analysis_progress_is_tracked_per_group`, `analysed_group_lists_frames_with_class_metrics_and_preset_toggle`, `excluded_frames_are_preset_off_others_on`, `next_blocked_below_two_frames_with_message` (exact text `Group <name> needs at least 2 frames`), `method_step_exposes_modes_methods_and_default_params`, `back_keeps_toggles_and_choices`, `start_plans_exactly_toggled_on_frames`, `close_is_allowed_only_before_processing_or_after_the_batch`, `processing_end_exposes_final_states_and_close`
+- [x] Tests: `wizard_steps_are_frames_method_processing`, `analysis_progress_is_tracked_per_group`, `analysed_group_lists_frames_with_class_metrics_and_preset_toggle`, `excluded_frames_are_preset_off_others_on`, `next_blocked_below_two_frames_with_message` (exact text `<group name> needs at least 2 frames`, e.g. `Group 2 needs at least 2 frames`), `method_step_exposes_modes_methods_and_default_params`, `back_keeps_toggles_and_choices`, `start_plans_exactly_toggled_on_frames`, `close_is_allowed_only_before_processing_or_after_the_batch`, `processing_end_exposes_final_states_and_close`
 - [x] Gate check passes: `cargo test -p stacker-core`
 - [x] Test count: 10 new tests pass
 
@@ -1517,11 +1520,59 @@ T67 → T70 → T71
 
 ---
 
+#### T72: Make alignment tuning configurable
+
+**What**: `stack::settings::AlignParams` (one struct, `Default` with documented values, `validate()` with ranges) holding every alignment tuning value: ECC iterations per coarse level and at full resolution, rounds of the similarity/scale projection per level, convergence threshold in pixels, coarsest pyramid side and maximum levels, links aligned in parallel, pyramid level at which skip links stop refining. `StackSettings` gains `align: AlignParams`; `align_stack` and `refine` read it instead of module constants. Defaults reproduce today's behaviour exactly (no speed change in this task).
+**Where**: `crates/stacker-core/src/stack/settings.rs`, `crates/stacker-core/src/align/{mod,refine,pair}.rs`
+**Depends on**: T38, T54
+**Reuses**: `StackSettings`, existing constants in `align/refine.rs`
+**Requirement**: STK-02 (Stack AC 17)
+
+**Done when**:
+
+- [ ] No alignment tuning constant remains outside `AlignParams` (grep of `align/` for the former `const` names finds none)
+- [ ] Test `align_params_live_in_stack_settings_with_documented_defaults`: `StackSettings::default().align` equals `AlignParams::default()`, every field has a doc comment, and `validate()` rejects each out-of-range field with a message naming it
+- [ ] Test `align_params_change_alignment_behaviour`: on a synthetic pair, `full_res_iterations = 0` (or the minimum) gives a measurably different transform than the default, proving the value is read
+- [ ] Every existing alignment test still passes unchanged
+- [ ] Gate check passes: `cargo test -p stacker-core`
+- [ ] Test count: 2 new tests pass
+
+**Tests**: unit
+**Gate**: full
+
+**Commit**: `refactor(core): gather alignment tuning in AlignParams`
+
+---
+
+#### T73: Speed up full-resolution alignment
+
+**What**: Align links in parallel (bounded by `AlignParams::parallel_links`, planes shared, memory under the 5 GB bound); at full resolution run few ECC iterations and stop the projection rounds when the correction falls below the convergence threshold; refine skip links (k, k + 2) only down to `AlignParams::skip_link_min_level`. New defaults chosen from measurements on IMG1 and recorded in `## Handoff` with the before/after times.
+**Where**: `crates/stacker-core/src/align/{mod,refine}.rs`, `crates/stacker-core/src/stack/settings.rs`, `crates/stacker-core/tests/real_speed.rs`
+**Depends on**: T72
+**Reuses**: `rayon`, `AlignParams`
+**Requirement**: STK-02 (Stack AC 7, 16), STK-03 (Stack AC 14)
+
+**Done when**:
+
+- [ ] Test `parallel_links_match_serial_links`: on a synthetic stack, `parallel_links = 1` and the default give transforms equal within 1e-9
+- [ ] Every existing alignment accuracy test (corner error, 0.5 px criterion, the 0.02 px synthetic checks) still passes unchanged
+- [ ] Test `real_img1_stacks_within_5_minutes` in its own test binary `tests/real_speed.rs`: stacking IMG1 through `process_group` with default settings (Depth map) from a symlink directory under `CARGO_TARGET_TMPDIR` takes at most 300 s wall time and `VmHWM` stays below 5 GB; prints the alignment and fusion times
+- [ ] Before/after per-stage times for IMG1 written into tasks.md `## Handoff`
+- [ ] Gate check passes: `cargo test -p stacker-core` and `cargo test --release -p stacker-core --features real-data --test real_speed -- --test-threads=1`
+- [ ] Test count: 2 new tests pass
+
+**Tests**: unit, integration
+**Gate**: full
+
+**Commit**: `perf(core): parallel links and bounded full-resolution ECC`
+
+---
+
 #### T60: Prove real stacks and the memory bound
 
 **What**: Real-data end-to-end test stacking every group of `groups.json` with each fusion method from a symlink directory under `CARGO_TARGET_TMPDIR`, asserting outputs and peak resident memory.
 **Where**: `crates/stacker-core/tests/real_memory.rs`
-**Depends on**: T31, T59
+**Depends on**: T31, T59, T73
 **Reuses**: `Session`, `/proc/self/status` `VmHWM`
 **Requirement**: STK-03 (A19)
 
@@ -1721,7 +1772,7 @@ T67 → T70 → T71
 - [ ] Tests in `tests/wizard_frames.rs`
 - [ ] Test `frames_step_shows_analysis_progress`: element `analysis-progress-<group>` exists while the group's analysis runs
 - [ ] Test `frames_step_lists_frames_with_toggles`: each frame row exposes its classification and metric text as label and a switch whose `checked` equals the core preset (off for an excluded frame)
-- [ ] Test `next_disabled_with_group_message`: toggling a group below 2 frames disables `wizard-next` and shows `Group <name> needs at least 2 frames`; toggling back re-enables it
+- [ ] Test `next_disabled_with_group_message`: toggling a group below 2 frames disables `wizard-next` and shows `<group name> needs at least 2 frames`; toggling back re-enables it
 - [ ] Gate check passes: `cargo test -p stacker-ui`
 - [ ] Test count: 3 new tests pass
 
@@ -1938,6 +1989,12 @@ Proof: run core | test pyramid_fusion_psnr_at_least_35db ... ok
 **C43** - Every Depth map output value lies within the per-channel minimum and maximum of the aligned input frames at that pixel (STK-03, Stack AC 9)
 Proof: run core | test depth_map_output_within_input_min_max ... ok
 
+**C84** - Stacking IMG1 (29 frames, 6024×4020) with default settings finishes within 5 minutes with full-resolution final refinement and peak RSS under 5 GB (STK-02, Stack AC 16)
+Proof: run realspeed | test real_img1_stacks_within_5_minutes ... ok
+
+**C85** - Every alignment tuning value lives in `AlignParams`, carried by `StackSettings`, with documented defaults, and alignment reads it (STK-02, Stack AC 17)
+Proof: run core | test align_params_live_in_stack_settings_with_documented_defaults ... ok
+
 **C82** - Depth map fusion shows no seam: error within 16 px of band boundaries ≤ 0.5% of full scale (STK-03, Stack AC 15)
 Proof: run core | test depth_map_has_no_seam_at_band_boundaries ... ok
 
@@ -2004,7 +2061,7 @@ Proof: run core | test analysed_group_lists_frames_with_class_metrics_and_preset
 **C63** - The Frames step draws each frame row with its classification, metrics and a switch in the preset position (WIZ-01, Wizard AC 3)
 Proof: run ui | test frames_step_lists_frames_with_toggles ... ok
 
-**C64** - With fewer than 2 frames on in a group, Next is blocked with `Group <name> needs at least 2 frames` (WIZ-01, Wizard AC 4)
+**C64** - With fewer than 2 frames on in a group, Next is blocked with `<group name> needs at least 2 frames` (WIZ-01, Wizard AC 4)
 Proof: run core | test next_blocked_below_two_frames_with_message ... ok
 
 **C65** - The Next button is disabled and the message is shown; restoring 2 frames re-enables it (WIZ-01, Wizard AC 4)
@@ -2064,8 +2121,8 @@ Proof: run core | test raster_is_converted_to_bt709_curve_16bit ... ok
 
 The feature's live state, written as it happens - a compaction gives no warning.
 
-**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user). 2026-12-03: user AFK, delegated decisions - "Vou ficar AFK, tu pode tomar decisões por mim, o que for mais razoável para nosso objetivo ok?"; every decision taken under it is listed here. Decision 1 (AFK): accept monotonic drift for the clean synthetic stack of OUT-01 AC 5 (a focus bracket drifts monotonically; independent random 5%/2° jumps between neighbours are legitimately Suspect). Decision 2 (AFK): after diagnosis D1, outlier tiles are gated by phaseCorrelate response ≥ 0.3 and tile limits drop to 6 px residual / 3-6 px median; the real AC 7 test displaces 40 px at FULL resolution (20 px in the half-size decode), as the criterion means. 2026-12-04, user "Sim, ok, recomendo": Stack AC 15 becomes an absolute bound (near-boundary MAE ≤ 0.5% of full scale) and OUT-01 AC 6 expects IMG_9769.CR3 excluded. Same day the user asked to try the app ("pode rodar o app para eu poder testar?"): T62, T64, T65, T66 run before T55-T61 (T62 needs only `Session::new`/`pump` from T58; its T59 dependency is for wizard methods it does not call), and `AppView` mounts toolbar, browser and group sections as an interim wiring that T71 completes.
-**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from 72bacb5 - returned (114ff5c); B3 (Phase 3, T18-T26, Sonnet) from e525048 - returned (4e925bb); B4 (Phase 4, T27-T31, Sonnet) from fdb2ee7 - returned (728999a); B5 (Phase 5, T32-T38, Sonnet) from 4a41348 - returned (c5811b9); B6 (Phase 6, T39-T44, Sonnet) from 12d3f8b - returned (7d94ebf); D1 diagnosis (Opus, read-only) from 7d94ebf - returned: phaseCorrelate false peaks on defocused tiles, no alignment/scale bug; F1 tile response gate + coherent-cluster metric + AC7 test fix (Sonnet) from 7d94ebf - returned (907e794); B7 (Phase 7, T45-T53, Sonnet) from 942d470 - returned (6261138; T51 blocked on C82 seam criterion, WIP patch in scratchpad t51_wip); B8a (T54, T58, T63, Sonnet) from 79e64cd - returned (738db42); user answered 2026-12-04 (AC 15 absolute bound, AC 6 IMG_9769 excluded); B8b (AC 6 test rename, T51, T62, T64, T65, T66 + interim AppView, Sonnet) from 0b8cc56 - returned (a03cd0e); B8c (T55-T57, T59-T61, Sonnet) from a03cd0e
+**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user). 2026-12-03: user AFK, delegated decisions - "Vou ficar AFK, tu pode tomar decisões por mim, o que for mais razoável para nosso objetivo ok?"; every decision taken under it is listed here. Decision 1 (AFK): accept monotonic drift for the clean synthetic stack of OUT-01 AC 5 (a focus bracket drifts monotonically; independent random 5%/2° jumps between neighbours are legitimately Suspect). Decision 2 (AFK): after diagnosis D1, outlier tiles are gated by phaseCorrelate response ≥ 0.3 and tile limits drop to 6 px residual / 3-6 px median; the real AC 7 test displaces 40 px at FULL resolution (20 px in the half-size decode), as the criterion means. 2026-12-04, user "Sim, ok, recomendo": Stack AC 15 becomes an absolute bound (near-boundary MAE ≤ 0.5% of full scale) and OUT-01 AC 6 expects IMG_9769.CR3 excluded. Same day the user asked to try the app ("pode rodar o app para eu poder testar?"): T62, T64, T65, T66 run before T55-T61 (T62 needs only `Session::new`/`pump` from T58; its T59 dependency is for wizard methods it does not call), and `AppView` mounts toolbar, browser and group sections as an interim wiring that T71 completes. 2026-12-04 speed: IMG1 measured at 15.6 min (alignment 13.4 min, ~26 s of full-resolution ECC per link, single thread; fusion 1.5 min; 83 full decodes 63 s; VmHWM 3.26 GB). User asked to measure first ("Mas primeiro mede o tempo pq 22 minutos é demais"), then accepted the fixes and asked them configurable ("Ok, eu topo os seus ajustes. Vamos deixar isso configurável"): Stack AC 16 (IMG1 ≤ 5 min) and AC 17 (`AlignParams`) added, tasks T72-T73 before T60. A decoded-frame cache (user idea, RAW→TIFF once) is not taken now: decoding is 7% of the time; revisit if T73 leaves decoding dominant. Wizard AC 4 message reads `<group name> needs at least 2 frames` (names already read "Group N"; AFK decision).
+**Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from 72bacb5 - returned (114ff5c); B3 (Phase 3, T18-T26, Sonnet) from e525048 - returned (4e925bb); B4 (Phase 4, T27-T31, Sonnet) from fdb2ee7 - returned (728999a); B5 (Phase 5, T32-T38, Sonnet) from 4a41348 - returned (c5811b9); B6 (Phase 6, T39-T44, Sonnet) from 12d3f8b - returned (7d94ebf); D1 diagnosis (Opus, read-only) from 7d94ebf - returned: phaseCorrelate false peaks on defocused tiles, no alignment/scale bug; F1 tile response gate + coherent-cluster metric + AC7 test fix (Sonnet) from 7d94ebf - returned (907e794); B7 (Phase 7, T45-T53, Sonnet) from 942d470 - returned (6261138; T51 blocked on C82 seam criterion, WIP patch in scratchpad t51_wip); B8a (T54, T58, T63, Sonnet) from 79e64cd - returned (738db42); user answered 2026-12-04 (AC 15 absolute bound, AC 6 IMG_9769 excluded); B8b (AC 6 test rename, T51, T62, T64, T65, T66 + interim AppView, Sonnet) from 0b8cc56 - returned (a03cd0e); B8c (T55-T57, T59-T61, Sonnet) from a03cd0e - returned partial (60b2e9d; T60/T61 uncommitted in tree, real run stopped by orchestrator for profiling); B8d (wizard message, T72, T73, T60, T61, Sonnet) from HEAD after spec commit
 **Walked:** none
 
 **Before Execute (open, for the user):**
@@ -2133,7 +2190,7 @@ Total: 71 tasks in 9 phases. Execution is strictly sequential: one task at a tim
 | GRP-02 | T8, T58, T62, T66 | C17, C18, C19, C20 |
 | EDIT-01 | T19, T59, T65 | C21, C22, C23, C24, C25, C26, C27 |
 | STK-01 | T8, T20, T56, T59, T65, T66, T67, T70, T71 | C28, C29, C30, C31, C44, C45, C46, C47, C48, C49, C73, C77, C78 |
-| STK-02 | T4, T22, T23, T32, T33, T34, T35, T36, T37, T38, T55 | C38, C39, C40, C76 |
+| STK-02 | T4, T22, T23, T32, T33, T34, T35, T36, T37, T38, T55, T72, T73 | C38, C39, C40, C76, C84, C85 |
 | STK-03 | T5, T12, T21, T23, T45, T46, T47, T48, T49, T50, T51, T52, T53, T55, T60, T61 | C37, C41, C42, C43, C50, C82, C83 |
 | STK-04 | T3, T14, T15, T16, T17, T37, T55, T56 | C32, C33, C34, C35, C36, C75 |
 | RAW-01 | T2, T3, T6, T11 | C79, C80, C81 |

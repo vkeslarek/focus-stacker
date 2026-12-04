@@ -139,6 +139,8 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 13. WHILE a group is queued or processing the system SHALL refuse edits to that group's membership.
 14. WHILE fusing a group the system SHALL keep the process's peak resident memory under 5 GB for any group of `image_tests` (A19).
 15. On the synthetic stack of criterion 8, for each fusion method, the mean absolute error against the ground truth within 16 px of every depth-band boundary SHALL be at most 0.5% of full scale (no visible seam at transitions). Amended 2026-12-04, user: "Sim, ok, recomendo" (the ratio form was ill-posed on a noise-free fixture, where the error away from boundaries is near zero).
+16. On this machine (12 CPUs, 7.8 GB), stacking group IMG1 of `image_tests/groups.json` (29 frames, 6024×4020) with default settings SHALL finish in at most 5 minutes wall time, with the final alignment refinement at full resolution and the memory bound of criterion 14 held. Added 2026-12-04 after a measured 15.6 min (alignment 13.4 min); user: "Ok, eu topo os seus ajustes".
+17. The alignment's tuning values (ECC iterations and rounds per pyramid level, convergence threshold, pyramid depth, links aligned in parallel, pyramid level at which skip links stop refining) SHALL live in one settings structure with documented defaults, carried by the stack settings, so that changing a default is a one-line change. Added 2026-12-04; user: "Vamos deixar isso configurável, pode ser? Facilmente modificável no futuro".
 
 **Independent Test**: Select two synthetic groups, run the batch, find two 16-bit TIFFs with the expected size and PSNR.
 
@@ -175,7 +177,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 1. WHEN the wizard opens THEN the system SHALL show three steps in this order - "Frames", "Method", "Processing" - with the current step highlighted.
 2. WHILE the "Frames" step analyses the selected groups (alignment with Similarity at reduced resolution and classification, A16) the system SHALL show analysis progress per group.
 3. WHEN analysis of a group finishes THEN the "Frames" step SHALL list that group's frames with thumbnail, classification, deciding metric values and an include toggle, pre-set on for `included` and `suspect` and off for `excluded` (A7).
-4. IF fewer than 2 frames of any group are toggled on THEN the system SHALL disable "Next" and show "Group <name> needs at least 2 frames".
+4. IF fewer than 2 frames of any group are toggled on THEN the system SHALL disable "Next" and show "<group name> needs at least 2 frames" (for example "Group 2 needs at least 2 frames"; group names already read "Group N", amended 2026-12-04 under the AFK delegation).
 5. WHEN the user presses "Next" on "Frames" THEN the "Method" step SHALL show transform mode (A2, default Auto), fusion method (A3, default Depth map) and the parameters of the selected fusion method with their defaults (A17), applied to the whole batch.
 6. WHEN the user presses "Back" THEN the system SHALL show the previous step with every toggle and choice kept.
 7. WHEN the user presses "Start" on "Method" THEN the system SHALL move to "Processing" and blend, per group, exactly the frames toggled on.
@@ -206,7 +208,7 @@ Focus brackets shot in the field end up mixed with every other photo in one dire
 | GRP-02 | P1: Group automatically (AC 5, 6) | Tasks | In Tasks |
 | EDIT-01 | P1: Edit groups (AC 1-6) | Tasks | In Tasks |
 | STK-01 | P1: Focus-stack (AC 1, 2, 10, 11, 12, 13) | Tasks | In Tasks |
-| STK-02 | P1: Focus-stack (AC 6, 7) alignment | Tasks | In Tasks |
+| STK-02 | P1: Focus-stack (AC 6, 7, 16, 17) alignment | Tasks | In Tasks |
 | STK-03 | P1: Focus-stack (AC 5, 8, 9, 14, 15) fusion | Tasks | In Tasks |
 | STK-04 | P1: Focus-stack (AC 3, 4) export | Tasks | In Tasks |
 | RAW-01 | A1 / AD-001 decode parameters, A5 non-RAW encoding | Tasks | In Tasks |
