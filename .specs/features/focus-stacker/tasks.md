@@ -1220,9 +1220,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `accumulator_tracks_argmax_and_neighbours`; test `accumulator_result_is_independent_of_strip_size`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `accumulator_tracks_argmax_and_neighbours`; test `accumulator_result_is_independent_of_strip_size`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: unit
 **Gate**: quick
