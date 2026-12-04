@@ -198,3 +198,98 @@ fn raster_grey_and_alpha_inputs_become_rgb() {
         }
     }
 }
+
+#[test]
+fn file_source_decodes_raster_by_extension() {
+    use stacker_core::Error;
+    use stacker_core::io::source::{FileSource, FrameSource};
+    let dir = temp_dir("t12_file");
+    let image = ramp(6, 4);
+    for ext in ["tif", "png", "TIF"] {
+        let path = dir.join(format!("f.{ext}"));
+        files::write_image(&path, &image).unwrap();
+        let src = FileSource::new(&path);
+        assert_eq!(src.name(), format!("f.{ext}"));
+        let out = src.decode(false).unwrap();
+        // 16-bit lossless formats: the sRGB curve is applied to the stored
+        // values, so size matches and the decode is not the identity.
+        assert_eq!((out.width, out.height), (6, 4), "{ext}");
+        let want = stacker_core::io::raster::decode_raster(&path).unwrap();
+        assert_eq!(out, want, "{ext}");
+        let half = src.decode(true).unwrap();
+        assert_eq!((half.width, half.height), (3, 2), "{ext} half");
+    }
+    let jpg = dir.join("f.jpg");
+    files::write_image(&jpg, &image).unwrap();
+    assert_eq!(FileSource::new(&jpg).decode(false).unwrap().width, 6);
+
+    let txt = dir.join("f.txt");
+    std::fs::write(&txt, b"x").unwrap();
+    assert!(matches!(
+        FileSource::new(&txt).decode(false),
+        Err(Error::Invalid(_))
+    ));
+}
+
+#[test]
+fn mapped_source_applies_function_after_decode() {
+    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
+    use stacker_core::io::source::{FrameSource, MappedSource, MemorySource};
+    use std::sync::Arc;
+    let image = ramp(4, 2);
+    let meta = FrameMeta {
+        kind: FileKind::Raster,
+        capture_time: 5,
+        time_source: TimeSource::Exif,
+        camera: "c".into(),
+        lens: "l".into(),
+        focal_length_mm: 50.0,
+        width: 4,
+        height: 2,
+    };
+    let inner = MemorySource {
+        name: "m".into(),
+        meta: meta.clone(),
+        image: Arc::new(image.clone()),
+    };
+    let mapped = MappedSource {
+        inner,
+        map: |mut img: Rgb16| {
+            for v in img.data.iter_mut() {
+                *v = v.saturating_add(1);
+            }
+            img
+        },
+    };
+    let out = mapped.decode(false).unwrap();
+    let want: Vec<u16> = image.data.iter().map(|v| v + 1).collect();
+    assert_eq!(out.data, want);
+    assert_eq!(mapped.name(), "m");
+    assert_eq!(mapped.meta().unwrap(), meta);
+}
+
+#[test]
+fn memory_source_returns_its_image() {
+    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
+    use stacker_core::io::source::{FrameSource, MemorySource};
+    use std::sync::Arc;
+    let image = ramp(5, 3);
+    let src = MemorySource {
+        name: "mem".into(),
+        meta: FrameMeta {
+            kind: FileKind::Raw,
+            capture_time: 1,
+            time_source: TimeSource::FileModified,
+            camera: String::new(),
+            lens: String::new(),
+            focal_length_mm: 0.0,
+            width: 5,
+            height: 3,
+        },
+        image: Arc::new(image.clone()),
+    };
+    assert_eq!(src.decode(false).unwrap(), image);
+    assert_eq!(src.name(), "mem");
+    let half = src.decode(true).unwrap();
+    assert_eq!((half.width, half.height), (2, 1));
+}

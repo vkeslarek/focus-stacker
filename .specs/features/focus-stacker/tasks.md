@@ -424,10 +424,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] `FileSource::decode` dispatches on `kind_of` and returns `Error::Invalid` for an unsupported extension
-- [ ] Test `file_source_decodes_raster_by_extension`; test `mapped_source_applies_function_after_decode`; test `memory_source_returns_its_image`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 3 new tests pass
+- [x] `FileSource::decode` dispatches on `kind_of` and returns `Error::Invalid` for an unsupported extension
+- [x] Test `file_source_decodes_raster_by_extension`; test `mapped_source_applies_function_after_decode`; test `memory_source_returns_its_image`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
