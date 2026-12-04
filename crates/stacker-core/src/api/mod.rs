@@ -21,6 +21,8 @@ pub type Waker = Arc<dyn Fn() + Send + Sync>;
 pub struct Stacker {
     session: Session,
     shell: Shell,
+    /// The home directory, shown as `~` (U14).
+    home: Option<PathBuf>,
     revision: u64,
 }
 
@@ -174,6 +176,7 @@ impl Stacker {
         Stacker {
             session: Session::new(waker),
             shell: Shell::new(),
+            home: std::env::var_os("HOME").map(PathBuf::from),
             revision: 0,
         }
     }
@@ -358,7 +361,8 @@ impl Stacker {
     ) -> Result<Outcome, ApiError> {
         match nav {
             NavOutcome::Opened => {
-                self.shell.folder_opened();
+                self.shell
+                    .folder_opened(dir, self.session.library().subdirs());
                 Ok(Outcome::Done)
             }
             NavOutcome::Failed(message) => {
@@ -413,6 +417,11 @@ impl Stacker {
                 self.shell.outputs.insert(run.group, output.clone());
             }
         }
+    }
+
+    /// What the browser window shows now.
+    pub fn browser(&self) -> BrowserView {
+        present::browser::browser(&self.session, &self.shell, self.home.as_deref())
     }
 
     /// The question waiting for `Command::Confirm` or `Command::Dismiss`.

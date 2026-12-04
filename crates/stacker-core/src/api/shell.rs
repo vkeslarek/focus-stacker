@@ -4,8 +4,9 @@
 
 use super::view::{AlertView, ConfirmKind, Confirmation, ThemeChoice};
 use super::{Effect, GroupId};
+use crate::io::meta::kind_of;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Thumbnail width of the Thumbnails slider, in px (Browser AC 20).
 pub const THUMBNAIL_MIN: u32 = 96;
@@ -28,6 +29,8 @@ pub(super) struct Shell {
     pub left_out_expanded: HashSet<GroupId>,
     /// Cleared by the next successful navigation.
     pub alert: Option<AlertView>,
+    /// Photos in each subfolder of the open folder, counted when it opened.
+    pub folder_photos: HashMap<String, usize>,
 }
 
 impl Shell {
@@ -40,11 +43,16 @@ impl Shell {
             outputs: HashMap::new(),
             left_out_expanded: HashSet::new(),
             alert: None,
+            folder_photos: HashMap::new(),
         }
     }
 
     /// A new folder: what belonged to the old one goes.
-    pub fn folder_opened(&mut self) {
+    pub fn folder_opened(&mut self, dir: &Path, subdirs: &[String]) {
+        self.folder_photos = subdirs
+            .iter()
+            .map(|name| (name.clone(), count_photos(&dir.join(name))))
+            .collect();
         self.alert = None;
         self.outputs.clear();
         self.left_out_expanded.clear();
@@ -68,6 +76,16 @@ impl Shell {
     pub fn reveal(&self, group: GroupId) -> Option<Effect> {
         self.outputs.get(&group).cloned().map(Effect::RevealPath)
     }
+}
+
+/// The supported images directly inside `dir`.
+fn count_photos(dir: &Path) -> usize {
+    std::fs::read_dir(dir).map_or(0, |entries| {
+        entries
+            .flatten()
+            .filter(|e| e.path().is_file() && kind_of(&e.path()).is_some())
+            .count()
+    })
 }
 
 // The copy of the two questions; Browser AC 9 and 14.

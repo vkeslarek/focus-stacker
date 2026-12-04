@@ -437,3 +437,34 @@ fn api_stop_grouping_command_reaches_the_session() {
     assert!(!stacker.session.grouping_running());
     assert_eq!(stacker.session.library().groups().len(), 1);
 }
+
+#[test]
+fn api_focus_stacking_hidden_during_batch() {
+    let dir = temp_dir("api_hidden_stack");
+    let mut stacker = open_with_group(&dir);
+    assert_eq!(
+        stacker.browser().toolbar.stack_action,
+        None,
+        "nothing checked yet"
+    );
+    stacker
+        .execute(Command::SetGroupChecked {
+            group: GroupId(1),
+            checked: true,
+        })
+        .unwrap();
+    assert_eq!(
+        stacker.browser().toolbar.stack_action,
+        Some(StackActionView {
+            label: "Focus stacking".into(),
+            count: 1
+        })
+    );
+    stacker.session.open_wizard().unwrap();
+    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.start_processing().unwrap();
+    assert!(stacker.session.batch_running());
+    // The checked group is still checked, and the action is gone.
+    assert!(stacker.session.library().groups()[0].selected);
+    assert_eq!(stacker.browser().toolbar.stack_action, None);
+}

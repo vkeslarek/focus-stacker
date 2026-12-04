@@ -290,9 +290,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `api_loading_card_copy`, `api_grouping_card_copy_and_progress`, `api_empty_folder_copy`, `api_status_bar_copy`, `api_focus_stacking_hidden_during_batch` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 5 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `api_loading_card_copy`, `api_grouping_card_copy_and_progress`, `api_empty_folder_copy`, `api_status_bar_copy`, `api_focus_stacking_hidden_during_batch` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 5 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: quick
