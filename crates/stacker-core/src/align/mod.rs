@@ -2,4 +2,5 @@
 
 pub mod features;
 pub mod model;
+pub mod refine;
 pub mod resample;

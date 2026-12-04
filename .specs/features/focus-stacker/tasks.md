@@ -904,13 +904,13 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] The returned transform is always a member of the requested model (never the raw affine)
-- [ ] Test `refine_improves_similarity_to_subpixel` (start 2 px off, end with corner error ≤ 0.3 px at 2000 px on frames of different defocus)
-- [ ] Test `refine_keeps_result_inside_model` for scale+translation and similarity
-- [ ] Test `refine_reports_non_convergence_on_unrelated_images`
-- [ ] If 0.3 px cannot be reached with projected alternation, implement the Gauss-Newton fallback of design risk R3 behind the same signature and record it in `## Handoff`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 3 new tests pass
+- [x] The returned transform is always a member of the requested model (never the raw affine)
+- [x] Test `refine_improves_similarity_to_subpixel` (start 2 px off, end with corner error ≤ 0.3 px at 2000 px on frames of different defocus)
+- [x] Test `refine_keeps_result_inside_model` for scale+translation and similarity
+- [x] Test `refine_reports_non_convergence_on_unrelated_images`
+- [x] If 0.3 px cannot be reached with projected alternation, implement the Gauss-Newton fallback of design risk R3 behind the same signature and record it in `## Handoff`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -2081,6 +2081,8 @@ The feature's live state, written as it happens - a compaction gives no warning.
 **Recorded (T31):** no grouping threshold changed. The starting values of `Thresholds` (focal 1%, time gap max(20 s, 6 x median), ZNCC 0.92 / 0.55, SIFT 12 inliers / 0.25 / scale 0.90-1.11 / 3 deg / 10% / 3 cells, look-back 3) reproduce the five groups of `groups.json` exactly on the 133 CR3 files (thumbnails at 256 px for the descriptor, SIFT on the embedded preview at 1024 px). `hard_cut` reads the focal tolerance from `Thresholds::default()`; `group_automatically` uses `Thresholds::default()`.
 
 **Recorded (T6):** `IMG_9712.CR3` decodes to 6024 x 4020 pixels (`decode_raw`, full size, 16-bit RGB; `half_size` gives half of each side within 1 px). `FrameMeta` and `TimeSource`/`FileKind` were created in `io/meta.rs` by T6 because `raw_meta` returns them; T10 adds `kind_of` and `read_meta` there.
+
+**Recorded (T33):** ECC fallback not used: the projected alternation of design.md (affine ECC, 5 x 5 grid fit onto scale+translation / similarity, at most 4 rounds, stop below 0.05 px) reaches a corner error of 0.006 px at 2000 px on frames of different defocus (sigma 0.8 vs 2.2), start 2.2 px off; no Gauss-Newton code exists. `refine` runs a pyramid (factor 2, coarsest long side >= 400 px, at most 4 levels, 20 iterations at the finest level) and fails with `Error::Invalid("ECC did not converge ...")` when OpenCV throws or the correlation is below 0.3. `refine_with_correlation` also returns the correlation.
 
 ---
 
