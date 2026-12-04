@@ -92,19 +92,23 @@ pub mod limits {
     pub const ZNCC_EXCLUDE: f64 = 0.90;
     pub const ORIENTATION_SUSPECT: f64 = 0.85;
     pub const ORIENTATION_EXCLUDE: f64 = 0.60;
-    pub const TILE_MEDIAN_SUSPECT: f64 = 0.33;
-    pub const TILE_MEDIAN_EXCLUDE: f64 = 1.0;
+    // Calibrated on the five real groups (T44), which are aligned with a
+    // similarity: clean neighbour links leave a median tile residual of up to
+    // 5 px and up to 3% of tiles above 16 px (pixels at the 2000 px working
+    // width), while a region of 10% of the area moved 40 px puts 10% of the
+    // tiles of a synthetic stack, and 47% of those of a real frame, at 20 px
+    // and more. The design's starting values (0.33 / 1 px, 0.67 px, 5% / 20%)
+    // excluded most clean real frames.
+    pub const TILE_MEDIAN_SUSPECT: f64 = 2.0;
+    pub const TILE_MEDIAN_EXCLUDE: f64 = 8.0;
     /// A tile counts as displaced above this residual, in pixels.
-    pub const TILE_RESIDUAL_LIMIT: f64 = 0.67;
-    pub const TILE_FRACTION_SUSPECT: f64 = 0.05;
-    // SPEC_DEVIATION: design.md starts this at 0.20.
-    // Reason: a region of 10% of the area moved 40 px puts 10.4% of the tiles
-    // above the residual limit (measured with tile sizes of 1 to 3 cells: 10.4%
-    // to 13.1%), so 0.20 can never exclude the frame of OUT-01 AC 3 and T41's
-    // own test. 0.08 keeps the 10% case above the limit with margin.
-    pub const TILE_FRACTION_EXCLUDE: f64 = 0.08;
-    /// Mean squared gradient below which a tile has no texture to measure.
-    pub const TILE_TEXTURE_FLOOR: f32 = 1e-4;
+    pub const TILE_RESIDUAL_LIMIT: f64 = 16.0;
+    pub const TILE_FRACTION_SUSPECT: f64 = 0.04;
+    pub const TILE_FRACTION_EXCLUDE: f64 = 0.07;
+    /// Mean squared gradient below which a tile has no texture to measure:
+    /// real tiles without detail sit at 1e-6 to 4e-6, tiles with detail at
+    /// 1e-5 and above.
+    pub const TILE_TEXTURE_FLOOR: f32 = 1e-5;
 }
 
 /// What the analysis reports while it runs.

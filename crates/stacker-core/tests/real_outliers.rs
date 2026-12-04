@@ -1,0 +1,144 @@
+#![cfg(feature = "real-data")]
+//! Outlier detection on the user's real CR3 groups (OUT-01 AC 6 and 7, AD-005).
+//! Fails, never skips, when the files are missing. Fabricated outliers exist
+//! only in memory; nothing is written under `image_tests/`.
+
+use stacker_core::image::Rgb16;
+use stacker_core::io::source::{FileSource, FrameSource, MappedSource};
+use stacker_core::jobs::CancelToken;
+use stacker_core::outlier::classify::FrameClass;
+use stacker_core::outlier::{AnalysisEvent, GroupAnalysis, analyze_group};
+use stacker_core::testkit::fabricate::displace_region;
+use std::path::{Path, PathBuf};
+
+fn image_tests_dir() -> PathBuf {
+    let dir = std::env::var_os("FOCUS_STACKER_IMAGE_TESTS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../image_tests"));
+    assert!(
+        dir.is_dir(),
+        "real-data tests need the CR3 files: {} is missing; set FOCUS_STACKER_IMAGE_TESTS or put the files in <workspace>/image_tests",
+        dir.display()
+    );
+    dir
+}
+
+/// `(name, files in capture order)` per group of `groups.json`. The file has
+/// a fixed shape, so it is read by scanning for `"name"` keys and quoted
+/// `.CR3` strings.
+fn ground_truth(dir: &Path) -> Vec<(String, Vec<String>)> {
+    let text = std::fs::read_to_string(dir.join("groups.json")).expect("groups.json");
+    let strings = |chunk: &str| -> Vec<String> {
+        chunk
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_owned)
+            .collect()
+    };
+    text.split("\"name\"")
+        .skip(1)
+        .map(|chunk| {
+            let all = strings(chunk);
+            let mut files: Vec<String> = all
+                .iter()
+                .filter(|s| s.ends_with(".CR3"))
+                .cloned()
+                .collect();
+            files.sort();
+            (all[0].clone(), files)
+        })
+        .collect()
+}
+
+fn analyze(sources: &[&dyn FrameSource]) -> GroupAnalysis {
+    analyze_group(sources, &|_: AnalysisEvent| {}, &CancelToken::new()).expect("analysis")
+}
+
+/// The frames that are `Excluded`, with their names and deciding values.
+fn excluded(a: &GroupAnalysis, names: &[String]) -> Vec<String> {
+    a.frames
+        .iter()
+        .zip(names)
+        .filter(|(f, _)| f.class == FrameClass::Excluded)
+        .map(|(f, name)| format!("{name}: {:?} {:?}", f.deciding, f.decode_error))
+        .collect()
+}
+
+#[test]
+fn real_groups_have_no_excluded_frames() {
+    let dir = image_tests_dir();
+    let groups = ground_truth(&dir);
+    assert_eq!(groups.len(), 5, "groups in groups.json");
+    for (name, files) in &groups {
+        let sources: Vec<FileSource> = files.iter().map(|f| FileSource::new(dir.join(f))).collect();
+        let refs: Vec<&dyn FrameSource> = sources.iter().map(|s| s as &dyn FrameSource).collect();
+        let a = analyze(&refs);
+        let bad = excluded(&a, files);
+        let suspect = a
+            .frames
+            .iter()
+            .filter(|f| f.class == FrameClass::Suspect)
+            .count();
+        eprintln!(
+            "{name}: {} frames, {suspect} suspect, {} excluded",
+            files.len(),
+            bad.len()
+        );
+        assert!(
+            bad.is_empty(),
+            "{name}: excluded frames:\n{}",
+            bad.join("\n")
+        );
+    }
+}
+
+#[test]
+fn real_group_injected_outliers_are_excluded() {
+    let dir = image_tests_dir();
+    let groups = ground_truth(&dir);
+    // The smallest group hosts both fabricated outliers; the first frame of
+    // the group before it is the frame from another group.
+    let host = (0..groups.len())
+        .min_by_key(|&g| groups[g].1.len())
+        .expect("groups");
+    let other = (host + 1) % groups.len();
+    let (name, files) = &groups[host];
+    let displaced_at = files.len() * 3 / 4;
+    let foreign_at = files.len() / 2;
+
+    let own: Vec<FileSource> = files.iter().map(|f| FileSource::new(dir.join(f))).collect();
+    let displace = |img: Rgb16| displace_region(&img, 0.10, 40, 0);
+    let moved = MappedSource {
+        inner: FileSource::new(dir.join(&files[displaced_at])),
+        map: displace,
+    };
+    let foreign = FileSource::new(dir.join(&groups[other].1[0]));
+    let mut refs: Vec<&dyn FrameSource> = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    for (k, s) in own.iter().enumerate() {
+        if k == foreign_at {
+            refs.push(&foreign);
+            names.push(format!("{} (from {})", groups[other].1[0], groups[other].0));
+        }
+        refs.push(if k == displaced_at { &moved } else { s });
+        names.push(if k == displaced_at {
+            format!("{} (region displaced)", files[k])
+        } else {
+            files[k].clone()
+        });
+    }
+    let a = analyze(&refs);
+
+    let class_of = |label: &str| {
+        let at = names.iter().position(|n| n.contains(label)).expect(label);
+        a.frames[at].class
+    };
+    let report = format!("group {name}: excluded {:?}", excluded(&a, &names));
+    assert_eq!(class_of("from"), FrameClass::Excluded, "{report}");
+    assert_eq!(
+        class_of("region displaced"),
+        FrameClass::Excluded,
+        "{report}"
+    );
+}

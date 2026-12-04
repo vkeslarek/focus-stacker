@@ -1152,11 +1152,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `real_groups_have_no_excluded_frames`: every frame of every group of `groups.json` is `Included` or `Suspect`
-- [ ] Test `real_group_injected_outliers_are_excluded`: in one group, a frame of another group inserted mid-stack and one of the group's own frames with 10% of its area displaced by 40 px are both `Excluded`; nothing is written under `image_tests/`
-- [ ] Synthetic tests of `tests/outlier.rs` still pass after calibration; changed thresholds are noted in `## Handoff`
-- [ ] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_outliers -- --test-threads=1`
-- [ ] Test count: 2 new tests pass
+- [x] Test `real_groups_have_no_excluded_frames`: every frame of every group of `groups.json` is `Included` or `Suspect`
+- [x] Test `real_group_injected_outliers_are_excluded`: in one group, a frame of another group inserted mid-stack and one of the group's own frames with 10% of its area displaced by 40 px are both `Excluded`; nothing is written under `image_tests/`
+- [x] Synthetic tests of `tests/outlier.rs` still pass after calibration; changed thresholds are noted in `## Handoff`
+- [x] Gate check passes: `cargo test -p stacker-core` and `cargo test -p stacker-core --features real-data --test real_outliers -- --test-threads=1`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full
@@ -2064,7 +2064,7 @@ Proof: run core | test raster_is_converted_to_bt709_curve_16bit ... ok
 
 The feature's live state, written as it happens - a compaction gives no warning.
 
-**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user).
+**Settled mid-build:** Q1-Q9 defaults accepted, Q5 full-res fine alignment confirmed ("O ajuste fino precisa ser feito no full res"); seamless blending mandatory, Stack AC 15 / C82-C83 added ("tem que parecer seamless"); bootstrap: user "O folder está vazio mesmo, inicia o cargo, git etc..." - git init by orchestrator, T1 runs before the `--execute` Build gate; models: Sonnet implements, Opus verifies, fixes after a verification round fails 3 times run on Opus (user). 2026-12-03: user AFK, delegated decisions - "Vou ficar AFK, tu pode tomar decisões por mim, o que for mais razoável para nosso objetivo ok?"; every decision taken under it is listed here.
 **Dispatched:** B1 (Phase 1, T1-T8, Sonnet) from 965f5bb - returned (ad4ddb3); B2 (Phase 2, T9-T17, Sonnet) from 72bacb5 - returned (114ff5c); B3 (Phase 3, T18-T26, Sonnet) from e525048 - returned (4e925bb); B4 (Phase 4, T27-T31, Sonnet) from fdb2ee7 - returned (728999a); B5 (Phase 5, T32-T38, Sonnet) from 4a41348 - returned (c5811b9); B6 (Phase 6, T39-T44, Sonnet) from c5811b9 - running
 **Walked:** none
 
@@ -2076,7 +2076,7 @@ The feature's live state, written as it happens - a compaction gives no warning.
 
 **Design spike result (2026-12-03, scratch crate outside the repository, deleted):** `gpui-kit = 0.12.0` with `test-support` and `opencv = 0.102.0` with features `features2d`, `calib3d`, `video`, `imgproc` compile, link and run on this machine (rustc 1.100.1, OpenCV 4.10.0, libclang 19). Calls compiled: `SIFT::create_def`, `detect_and_compute`, `estimate_affine_partial_2d`, `find_transform_ecc(.., MOTION_AFFINE, ..)`, `phase_correlate(.., Some(&mut response))`, `RenderImage::new(vec![image::Frame::new(rgba)])`, `img(Arc<RenderImage>)`. The debug `target/` reached 4.2 GB: keep `target/` on disk, never under `/tmp` (3.8 GB tmpfs).
 
-**To record during Execute:** decoded CR3 dimensions (T6); grouping thresholds changed by calibration (T31); ECC fallback used or not (T33); outlier thresholds changed (T44); wall time per real group and peak RSS (T60); A/B command line (T61).
+**To record during Execute:** decoded CR3 dimensions (T6); grouping thresholds changed by calibration (T31); ECC fallback used or not (T33); outlier thresholds changed (T44, recorded below); wall time per real group and peak RSS (T60); A/B command line (T61).
 
 **Recorded (T31):** no grouping threshold changed. The starting values of `Thresholds` (focal 1%, time gap max(20 s, 6 x median), ZNCC 0.92 / 0.55, SIFT 12 inliers / 0.25 / scale 0.90-1.11 / 3 deg / 10% / 3 cells, look-back 3) reproduce the five groups of `groups.json` exactly on the 133 CR3 files (thumbnails at 256 px for the descriptor, SIFT on the embedded preview at 1024 px). `hard_cut` reads the focal tolerance from `Thresholds::default()`; `group_automatically` uses `Thresholds::default()`.
 
@@ -2085,6 +2085,16 @@ The feature's live state, written as it happens - a compaction gives no warning.
 **Recorded (T33):** ECC fallback not used: the projected alternation of design.md (affine ECC, 5 x 5 grid fit onto scale+translation / similarity, at most 4 rounds, stop below 0.05 px) reaches a corner error of 0.006 px at 2000 px on frames of different defocus (sigma 0.8 vs 2.2), start 2.2 px off; no Gauss-Newton code exists. `refine` runs a pyramid (factor 2, coarsest long side >= 400 px, at most 4 levels, 20 iterations at the finest level) and fails with `Error::Invalid("ECC did not converge ...")` when OpenCV throws or the correlation is below 0.3. `refine_with_correlation` also returns the correlation.
 
 **Recorded (Phase 5, alignment API for later phases):** `align_stack` returns transforms in the coordinates of the working-resolution planes (`Alignment.sizes` gives each frame's aligned size; `WorkRes::Full` = full decode, so full-resolution coordinates; `WorkRes::Analysis` = half-size decode, long side <= 2000 px). `Alignment.pairs[k]` is `Option<PairResult>` for the neighbour link (k, k+1); skip links (k, k+2) enter the chain solver but are not reported. A frame that no link reaches makes `align_stack` fail. `solve_chain(links, sizes)` takes the frame sizes instead of a count (SPEC_DEVIATION marker in `chain.rs`). `PairResult` carries inliers, ratio, rmse, coverage, `similarity_rmse` / `perspective_rmse` (Option), scale, rotation_deg, translation (fraction of the diagonal), `ecc_converged`, `ecc_only`. Metrics are at the matching scale (long side <= 2000 px). `choose_auto` returns `Result<(Model, Estimate)>` and compares every model's RMSE over the perspective inliers. Measured: similarity recovery at 2000 px is within 0.02 px per frame (criterion 0.5 px).
+
+**Recorded (T44, outlier thresholds changed; all in `outlier::limits` in `crates/stacker-core/src/outlier/mod.rs`):** geometric, ZNCC and orientation thresholds kept as in design.md; only tile constants moved. Evidence: 133 real frames, neighbour links, Similarity at the analysis plane (3012 px half-size decode reduced to 2000 px).
+- `TILE_FRACTION_EXCLUDE` 0.20 -> 0.07 (first at T41, 0.08), `TILE_FRACTION_SUSPECT` 0.05 -> 0.04. A region of 10% of the area moved 40 px puts only 10.4% of the tiles above the limit (11-13% with tile sizes of 1-3 cells), so 0.20 could never exclude the AC 3 frame.
+- `TILE_RESIDUAL_LIMIT` 0.67 -> 16 px. Clean real links under a similarity leave a median tile residual of 0.1 to 5 px (focus breathing and parallax the model does not describe); with 0.67 px, 272 links of the clean groups had a fraction Exclude. With 16 px the clean links reach at most 3% of tiles, the synthetic displaced frame (20 px at its 1000 px plane) 10.4%, the real displaced frame (40 px on the half-size decode, 26.6 px at the 2000 px plane) 47%.
+- `TILE_MEDIAN_SUSPECT` 0.33 -> 2.0, `TILE_MEDIAN_EXCLUDE` 1.0 -> 8.0 px (clean real links: median up to 4.95 px).
+- `TILE_TEXTURE_FLOOR` 1e-4 -> 1e-5 (mean squared gradient of a tile in planes 0..1). Real tiles without detail sit at 1e-6 to 4e-6, tiles with detail at 1e-5 and above; at 1e-4 a real pair kept 1 valid tile of 713.
+- Result: `real_groups_have_no_excluded_frames` 0 excluded of 133 (suspect per group IMG1..IMG5: 0, 0, 14, 2, 0); `real_group_injected_outliers_are_excluded` (group IMG3, 22 frames): the foreign frame (alignment fails, Exclude) and the displaced frame (47% of tiles) are `Excluded`. No clean real link has a geometric or photometric Exclude; real ZNCC >= 0.997, orientation >= 0.996 on every neighbour link.
+- Limits of the evidence: five groups, one camera. The tile limit rests on the model residual of those groups; if a later group aligns worse, raise `TILE_RESIDUAL_LIMIT` before touching the others.
+
+**Recorded (Phase 6, outlier API for later phases):** `analyze_group` returns `GroupAnalysis { frames: Vec<FrameAnalysis { class, deciding, decode_error }>, links: Vec<LinkMetrics> }` (links in source indices). `AnalysisEvent` is `Progress(Progress)` (one per frame, sent by `analyze_group`) and `Done(GroupAnalysis)` (to be sent by the Phase 8 job that runs it; `analyze_group` does not send it). `decode_error` is the `Display` text of the decoder error. `analyze_group` runs its own windowed loop (SPEC_DEVIATION marker in `outlier/mod.rs`): neighbour links always, links of span 2 and 3 only where a neighbour link on the way is bad or missing, which is where the chain needs them. A link whose alignment fails is a bad link (`Metric::AlignmentFailed`). `classify` runs on the decodable frames only. `align::{work_plane, align_link}` became `pub(crate)`. The geometric inlier-RMSE row is absent when there are no inliers. The clean synthetic stack of `tests/outlier.rs` drifts monotonically within the AC 7 ranges (scale 1.00-1.05, rotation up to 1 degree, shift up to 50 px): independent random similarities of those ranges differ by up to 5% scale and 2 degrees between neighbours, which the geometric table marks Suspect (spec-precision gap in Exclude AC 5).
 
 ---
 
