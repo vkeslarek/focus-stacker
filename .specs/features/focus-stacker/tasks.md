@@ -950,9 +950,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `auto_picks_scale_translation_for_pure_breathing`; test `auto_picks_similarity_when_rotation_present`; test `auto_picks_perspective_only_when_it_explains_the_data` (synthetic homography)
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 3 new tests pass
+- [x] Test `auto_picks_scale_translation_for_pure_breathing`; test `auto_picks_similarity_when_rotation_present`; test `auto_picks_perspective_only_when_it_explains_the_data` (synthetic homography)
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full
