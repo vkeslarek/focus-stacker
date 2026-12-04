@@ -30,6 +30,8 @@ pub enum EditError {
     UnknownGroup(GroupId),
     /// `CreateGroup` without items.
     NoItems,
+    /// The group is queued or processing in a batch.
+    GroupLocked(GroupId),
 }
 
 impl std::fmt::Display for EditError {
@@ -39,6 +41,7 @@ impl std::fmt::Display for EditError {
             EditError::UnknownItem(_) => write!(f, "unknown item"),
             EditError::UnknownGroup(_) => write!(f, "unknown group"),
             EditError::NoItems => write!(f, "no items selected"),
+            EditError::GroupLocked(_) => write!(f, "the group is being processed"),
         }
     }
 }
@@ -60,11 +63,14 @@ impl Library {
             EditOp::MoveToGroup { items, group } => {
                 self.group(group).ok_or(EditError::UnknownGroup(group))?;
                 self.check_items(&items)?;
+                self.check_unlocked(&items)?;
+                self.check_group_unlocked(group)?;
                 self.ungroup_items(&items);
                 self.add_to_group(group, &items);
             }
             EditOp::RemoveFromGroup { items } => {
                 self.check_items(&items)?;
+                self.check_unlocked(&items)?;
                 self.ungroup_items(&items);
             }
             EditOp::CreateGroup { items } => {
@@ -72,12 +78,14 @@ impl Library {
                     return Err(EditError::NoItems);
                 }
                 self.check_items(&items)?;
+                self.check_unlocked(&items)?;
                 self.ungroup_items(&items);
                 let id = self.new_group();
                 self.add_to_group(id, &items);
             }
             EditOp::DeleteGroup { group } => {
                 self.group(group).ok_or(EditError::UnknownGroup(group))?;
+                self.check_group_unlocked(group)?;
                 let members = self.group(group).map(|g| g.members.clone());
                 self.ungroup_items(&members.unwrap_or_default());
             }
@@ -120,6 +128,23 @@ impl Library {
             }
         }
         Ok(())
+    }
+
+    /// Refuses when any item currently sits in a locked group.
+    fn check_unlocked(&self, items: &[ItemId]) -> Result<(), EditError> {
+        for &id in items {
+            if let Some(g) = self.item(id).and_then(|i| i.group) {
+                self.check_group_unlocked(g)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn check_group_unlocked(&self, id: GroupId) -> Result<(), EditError> {
+        match self.group(id) {
+            Some(g) if g.locked => Err(EditError::GroupLocked(id)),
+            _ => Ok(()),
+        }
     }
 
     fn new_group(&mut self) -> GroupId {

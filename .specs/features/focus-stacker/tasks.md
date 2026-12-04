@@ -608,11 +608,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `stack_action_visible_only_with_selected_group` in `tests/library.rs`: false with no group selected, true with one, false again after deselecting or deleting it
-- [ ] Test `locked_group_refuses_membership_edits`: every `EditOp` touching a locked group returns `GroupLocked` and membership is unchanged; the same op succeeds after `unlock_group`
-- [ ] Test `item_selection_supports_single_toggle_and_range`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `stack_action_visible_only_with_selected_group` in `tests/library.rs`: false with no group selected, true with one, false again after deselecting or deleting it
+- [x] Test `locked_group_refuses_membership_edits`: every `EditOp` touching a locked group returns `GroupLocked` and membership is unchanged; the same op succeeds after `unlock_group`
+- [x] Test `item_selection_supports_single_toggle_and_range`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick

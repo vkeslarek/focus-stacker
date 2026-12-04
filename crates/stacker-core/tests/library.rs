@@ -1,7 +1,7 @@
 //! Library model tests: listing, group editing, selection, locks.
 
 use stacker_core::image::{Rgb16, Rgba8};
-use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, scan_dir};
+use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, SelectMode, scan_dir};
 use stacker_core::testkit::files;
 use std::path::{Path, PathBuf};
 
@@ -261,4 +261,93 @@ fn edits_set_manually_edited_and_replace_groups_clears_it() {
     let _ = lib.apply(EditOp::DeleteGroup { group: a });
     assert!(!lib.manually_edited());
     assert_eq!(lib.groups().len(), 1);
+}
+
+#[test]
+fn stack_action_visible_only_with_selected_group() {
+    let (mut lib, a, b, _) = grouped("lib_action");
+    assert!(!lib.stack_action_visible());
+    lib.select_group(a, true);
+    assert!(lib.stack_action_visible());
+    assert_eq!(lib.selected_groups(), [a]);
+    lib.select_group(a, false);
+    assert!(!lib.stack_action_visible());
+    // Deleting the only selected group hides the action as well.
+    lib.select_group(b, true);
+    assert!(lib.stack_action_visible());
+    lib.apply(EditOp::DeleteGroup { group: b }).unwrap();
+    assert!(!lib.stack_action_visible());
+    assert!(lib.selected_groups().is_empty());
+}
+
+#[test]
+fn locked_group_refuses_membership_edits() {
+    // Moving into, moving out of, removing from, creating from and deleting
+    // a locked group: each op is refused, then accepted after the unlock.
+    let ops = |a: GroupId, b: GroupId| {
+        [
+            EditOp::MoveToGroup {
+                items: ids(&[5]),
+                group: a,
+            },
+            EditOp::MoveToGroup {
+                items: ids(&[1]),
+                group: b,
+            },
+            EditOp::RemoveFromGroup { items: ids(&[4]) },
+            EditOp::CreateGroup {
+                items: ids(&[0, 5]),
+            },
+            EditOp::DeleteGroup { group: a },
+        ]
+    };
+    for k in 0..5 {
+        let (mut lib, a, b, _) = grouped(&format!("lib_locks_{k}"));
+        let op = ops(a, b)[k].clone();
+        lib.lock_groups(&[a]);
+        assert_eq!(
+            lib.apply(op.clone()),
+            Err(EditError::GroupLocked(a)),
+            "{op:?}"
+        );
+        assert_eq!(members(&lib, a), [0, 1, 4]);
+        assert_eq!(members(&lib, b), [2, 3]);
+        assert!(lib.items()[5].group.is_none());
+        assert!(!lib.manually_edited());
+        lib.unlock_group(a);
+        lib.apply(op.clone())
+            .unwrap_or_else(|e| panic!("{op:?}: {e:?}"));
+        assert!(lib.manually_edited());
+    }
+    // An edit that does not touch the locked group still works.
+    let (mut lib, a, b, _) = grouped("lib_locks_other");
+    lib.lock_groups(&[a]);
+    lib.apply(EditOp::MoveToGroup {
+        items: ids(&[5]),
+        group: b,
+    })
+    .unwrap();
+    assert_eq!(members(&lib, b), [2, 3, 5]);
+}
+
+#[test]
+fn item_selection_supports_single_toggle_and_range() {
+    let (mut lib, _) = fixture("lib_item_select");
+    let sel = |lib: &Library| lib.selected_items().iter().map(|i| i.0).collect::<Vec<_>>();
+    lib.select_item(ItemId(1), SelectMode::Single);
+    assert_eq!(sel(&lib), [1]);
+    lib.select_item(ItemId(3), SelectMode::Single);
+    assert_eq!(sel(&lib), [3]);
+    lib.select_item(ItemId(5), SelectMode::Toggle);
+    assert_eq!(sel(&lib), [3, 5]);
+    lib.select_item(ItemId(3), SelectMode::Toggle);
+    assert_eq!(sel(&lib), [5]);
+    // The range runs from the last clicked item (3) to the target and
+    // replaces the selection.
+    lib.select_item(ItemId(1), SelectMode::Range);
+    assert_eq!(sel(&lib), [1, 2, 3]);
+    lib.select_item(ItemId(5), SelectMode::Range);
+    assert_eq!(sel(&lib), [3, 4, 5]);
+    lib.select_item(ItemId(0), SelectMode::Single);
+    assert_eq!(sel(&lib), [0]);
 }

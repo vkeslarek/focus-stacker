@@ -1,9 +1,11 @@
 //! The browser model: the directory listing, its items and their states.
-//! Group editing lives in `groups`.
+//! Group editing lives in `groups`, selection and locks in `selection`.
 
 mod groups;
+mod selection;
 
 pub use groups::{EditError, EditOp, Group};
+pub use selection::SelectMode;
 
 use crate::Result;
 use crate::image::Rgba8;
@@ -121,6 +123,8 @@ pub struct Library {
     subdirs: Vec<String>,
     next_group: u32,
     manually_edited: bool,
+    selected_items: Vec<ItemId>,
+    anchor: Option<ItemId>,
 }
 
 impl Library {
@@ -165,6 +169,8 @@ impl Library {
             subdirs: listing.subdirs,
             next_group: 1,
             manually_edited: false,
+            selected_items: Vec::new(),
+            anchor: None,
         }
     }
 
