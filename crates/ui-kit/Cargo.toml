@@ -1,0 +1,13 @@
+[package]
+name = "ui-kit"
+description = "A design system for gpui desktop apps: tokens, theme, icons and generic components."
+edition.workspace = true
+version.workspace = true
+publish = false
+license.workspace = true
+
+[dependencies]
+gpui-kit = "=0.12.0"
+
+[dev-dependencies]
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
