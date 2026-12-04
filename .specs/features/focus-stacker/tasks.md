@@ -1745,12 +1745,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard_shell.rs`
-- [ ] Test `focus_stacking_opens_wizard_for_selected_groups`: clicking the action opens the dialog and it lists exactly the selected groups
-- [ ] Test `wizard_stepper_highlights_current_step`: three step elements labelled Frames, Method, Processing in that order; the selected one follows `Wizard::step()` through Next and Back
-- [ ] Test `closing_wizard_before_processing_leaves_no_output`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 3 new tests pass
+- [x] Tests in `tests/wizard_shell.rs`
+- [x] Test `focus_stacking_opens_wizard_for_selected_groups`: clicking the action opens the dialog and it lists exactly the selected groups
+- [x] Test `wizard_stepper_highlights_current_step`: three step elements labelled Frames, Method, Processing in that order; the selected one follows `Wizard::step()` through Next and Back
+- [x] Test `closing_wizard_before_processing_leaves_no_output`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 3 new tests pass
 
 **Tests**: integration
 **Gate**: full

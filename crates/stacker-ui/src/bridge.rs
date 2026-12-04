@@ -6,7 +6,9 @@ use crate::thumb_image::ThumbCache;
 use gpui_kit::{Context, RenderImage, Task};
 use stacker_core::image::Rgba8;
 use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, SelectMode};
-use stacker_core::session::{GroupOutcome, NavOutcome, Session};
+use stacker_core::session::{GroupOutcome, NavOutcome, Session, SessionError};
+use stacker_core::stack::settings::StackSettings;
+use stacker_core::wizard::WizardError;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -100,5 +102,77 @@ impl CoreBridge {
     pub fn confirm_regroup(&mut self, cx: &mut Context<Self>) {
         self.session.confirm_regroup();
         cx.notify();
+    }
+
+    // The wizard gestures: each forwards to the core and notifies the views.
+
+    /// Opens the wizard for the selected groups and starts its analysis.
+    pub fn open_wizard(&mut self, cx: &mut Context<Self>) -> Result<(), SessionError> {
+        let result = self.session.open_wizard();
+        cx.notify();
+        result
+    }
+
+    pub fn toggle_frame(&mut self, group: GroupId, item: ItemId, on: bool, cx: &mut Context<Self>) {
+        if let Some(w) = self.session.wizard_mut() {
+            w.toggle(group, item, on);
+        }
+        cx.notify();
+    }
+
+    pub fn wizard_next(&mut self, cx: &mut Context<Self>) -> Result<(), WizardError> {
+        let result = match self.session.wizard_mut() {
+            Some(w) => w.next(),
+            None => Ok(()),
+        };
+        cx.notify();
+        result
+    }
+
+    pub fn wizard_back(&mut self, cx: &mut Context<Self>) -> Result<(), WizardError> {
+        let result = match self.session.wizard_mut() {
+            Some(w) => w.back(),
+            None => Ok(()),
+        };
+        cx.notify();
+        result
+    }
+
+    pub fn set_settings(&mut self, settings: StackSettings, cx: &mut Context<Self>) {
+        if let Some(w) = self.session.wizard_mut() {
+            w.set_settings(settings);
+        }
+        cx.notify();
+    }
+
+    pub fn start_processing(&mut self, cx: &mut Context<Self>) -> Result<(), SessionError> {
+        let result = self.session.start_processing();
+        cx.notify();
+        result
+    }
+
+    pub fn cancel_batch(&mut self, cx: &mut Context<Self>) {
+        self.session.cancel_batch();
+        cx.notify();
+    }
+
+    pub fn close_wizard(&mut self, cx: &mut Context<Self>) -> Result<(), SessionError> {
+        let result = self.session.close_wizard();
+        cx.notify();
+        result
+    }
+
+    /// The answer to a `ConfirmCancelBatch` outcome of `open_dir`.
+    pub fn resolve_navigation(
+        &mut self,
+        cancel_batch: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<NavOutcome> {
+        let outcome = self.session.resolve_navigation(cancel_batch);
+        if outcome == Some(NavOutcome::Opened) {
+            self.thumbs.clear();
+        }
+        cx.notify();
+        outcome
     }
 }

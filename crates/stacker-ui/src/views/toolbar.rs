@@ -2,6 +2,7 @@
 //! progress and confirmation, and the "Focus stacking" action (BROW-02,
 //! GRP-02, STK-01).
 
+use super::wizard::open_wizard_dialog;
 use crate::bridge::CoreBridge;
 use gpui_kit::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -113,6 +114,13 @@ impl Render for Toolbar {
             }
         };
 
+        let focus_stacking = {
+            let bridge = bridge.clone();
+            move |_: &_, window: &mut Window, cx: &mut App| {
+                open_wizard_dialog(bridge.clone(), window, cx);
+            }
+        };
+
         h_flex()
             .id("toolbar")
             .test_support()
@@ -130,7 +138,14 @@ impl Render for Toolbar {
                     .label("Open folder...")
                     .on_click(open_folder),
             )
-            .child(div().flex_1().child(Breadcrumb::new().children(crumbs)))
+            // A long path must not push the buttons out of the window.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(Breadcrumb::new().children(crumbs)),
+            )
             .when_some(
                 running.then_some(progress.unwrap_or(0.0)),
                 |this, fraction| {
@@ -148,11 +163,10 @@ impl Render for Toolbar {
             )
             .when(stack_visible, |this| {
                 this.child(
-                    // SPEC_DEVIATION: interim until T71 wires the wizard
                     Button::new("focus-stacking")
                         .label("Focus stacking")
                         .primary()
-                        .on_click(|_, _, _| {}),
+                        .on_click(focus_stacking),
                 )
             })
     }
