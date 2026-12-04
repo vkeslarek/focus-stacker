@@ -675,11 +675,11 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `identity_resample_is_exact`; test `integer_shift_resample_is_exact`
-- [ ] Test `subpixel_shift_of_smooth_signal_is_accurate` (band-limited sinusoid, error < 1e-3)
-- [ ] Test `strips_concatenate_to_whole_image` (strip-wise equals one call, bit for bit)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 4 new tests pass
+- [x] Test `identity_resample_is_exact`; test `integer_shift_resample_is_exact`
+- [x] Test `subpixel_shift_of_smooth_signal_is_accurate` (band-limited sinusoid, error < 1e-3)
+- [x] Test `strips_concatenate_to_whole_image` (strip-wise equals one call, bit for bit)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 4 new tests pass
 
 **Tests**: unit
 **Gate**: quick
