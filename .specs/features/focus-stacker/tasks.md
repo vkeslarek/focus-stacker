@@ -1645,12 +1645,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/groups.rs`
-- [ ] Test `drag_onto_group_moves_selected_tiles`: after `drag_to` the core library shows the items in the target group in capture-time order
-- [ ] Test `remove_button_ungroups_selection`; test `new_group_button_creates_group_from_selection`; test `delete_group_button_ungroups_members`
-- [ ] Test `locked_group_controls_are_disabled`
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 5 new tests pass
+- [x] Tests in `tests/groups.rs`
+- [x] Test `drag_onto_group_moves_selected_tiles`: after `drag_to` the core library shows the items in the target group in capture-time order
+- [x] Test `remove_button_ungroups_selection`; test `new_group_button_creates_group_from_selection`; test `delete_group_button_ungroups_members`
+- [x] Test `locked_group_controls_are_disabled`
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 5 new tests pass
 
 **Tests**: integration
 **Gate**: full

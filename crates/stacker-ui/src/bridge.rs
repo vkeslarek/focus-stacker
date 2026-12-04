@@ -81,6 +81,16 @@ impl CoreBridge {
         cx.notify();
     }
 
+    pub fn lock_groups(&mut self, ids: &[GroupId], cx: &mut Context<Self>) {
+        self.session.lock_groups(ids);
+        cx.notify();
+    }
+
+    pub fn unlock_group(&mut self, id: GroupId, cx: &mut Context<Self>) {
+        self.session.unlock_group(id);
+        cx.notify();
+    }
+
     pub fn group_automatically(&mut self, cx: &mut Context<Self>) -> GroupOutcome {
         let outcome = self.session.group_automatically();
         cx.notify();

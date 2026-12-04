@@ -150,6 +150,17 @@ impl Session {
         self.library.select_group(group, on);
     }
 
+    // SPEC_DEVIATION: T59 owns group locking while a batch runs; these two
+    // pass-throughs exist so the group controls (T65) can be driven against a
+    // locked group before T59 lands.
+    pub fn lock_groups(&mut self, ids: &[GroupId]) {
+        self.library.lock_groups(ids);
+    }
+
+    pub fn unlock_group(&mut self, id: GroupId) {
+        self.library.unlock_group(id);
+    }
+
     /// Starts automatic grouping, or asks first when the groups were edited by
     /// hand (A13). Grouping runs once every thumbnail has arrived.
     pub fn group_automatically(&mut self) -> GroupOutcome {
