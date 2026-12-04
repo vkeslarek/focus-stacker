@@ -1241,9 +1241,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `subframe_index_interpolates_parabola`; test `weighted_median_removes_isolated_speckle`; test `confidence_is_zero_on_flat_regions`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `subframe_index_interpolates_parabola`; test `weighted_median_removes_isolated_speckle`; test `confidence_is_zero_on_flat_regions`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
