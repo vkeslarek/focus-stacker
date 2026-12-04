@@ -1450,10 +1450,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/wizard.rs` drive the machine with fabricated analysis and batch events (no pixels)
-- [ ] Tests: `wizard_steps_are_frames_method_processing`, `analysis_progress_is_tracked_per_group`, `analysed_group_lists_frames_with_class_metrics_and_preset_toggle`, `excluded_frames_are_preset_off_others_on`, `next_blocked_below_two_frames_with_message` (exact text `Group <name> needs at least 2 frames`), `method_step_exposes_modes_methods_and_default_params`, `back_keeps_toggles_and_choices`, `start_plans_exactly_toggled_on_frames`, `close_is_allowed_only_before_processing_or_after_the_batch`, `processing_end_exposes_final_states_and_close`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 10 new tests pass
+- [x] Tests in `tests/wizard.rs` drive the machine with fabricated analysis and batch events (no pixels)
+- [x] Tests: `wizard_steps_are_frames_method_processing`, `analysis_progress_is_tracked_per_group`, `analysed_group_lists_frames_with_class_metrics_and_preset_toggle`, `excluded_frames_are_preset_off_others_on`, `next_blocked_below_two_frames_with_message` (exact text `Group <name> needs at least 2 frames`), `method_step_exposes_modes_methods_and_default_params`, `back_keeps_toggles_and_choices`, `start_plans_exactly_toggled_on_frames`, `close_is_allowed_only_before_processing_or_after_the_batch`, `processing_end_exposes_final_states_and_close`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 10 new tests pass
 
 **Tests**: unit
 **Gate**: quick

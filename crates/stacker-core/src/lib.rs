@@ -14,5 +14,6 @@ pub mod session;
 pub mod stack;
 #[cfg(feature = "testkit")]
 pub mod testkit;
+pub mod wizard;
 
 pub use error::{Error, Result};
