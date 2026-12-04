@@ -78,6 +78,55 @@ pub fn resample_strip_view(
     }
 }
 
+/// [`resample_strip_view`] for a one-channel plane of `u16` luminance: the
+/// strip has one channel.
+pub fn resample_luma_view(
+    src_width: u32,
+    src_height: u32,
+    src: &[u16],
+    t: &Transform,
+    crop: Rect,
+    y0: u32,
+    rows: u32,
+) -> StripF32 {
+    let width = crop.width as usize;
+    let mut data = vec![0.0f32; width * rows as usize];
+    let (sw, sh) = (src_width as isize, src_height as isize);
+    let tap = |ix: isize, iy: isize| -> f32 {
+        let (ix, iy) = (ix.clamp(0, sw - 1) as usize, iy.clamp(0, sh - 1) as usize);
+        u16_to_f32(src[iy * sw as usize + ix])
+    };
+    if width > 0 {
+        data.par_chunks_mut(width).enumerate().for_each(|(r, out)| {
+            let ry = (crop.y + y0) as f64 + r as f64 + 0.5;
+            for (x, o) in out.iter_mut().enumerate() {
+                let rx = (crop.x as usize + x) as f64 + 0.5;
+                let s = t.apply(Point::new(rx, ry));
+                let (u, v) = (s.x - 0.5, s.y - 0.5);
+                let (fu, fv) = (u.floor(), v.floor());
+                let (wx, wy) = (weights(u - fu), weights(v - fv));
+                let (ix, iy) = (fu as isize, fv as isize);
+                let mut acc = 0.0f32;
+                for (j, wyj) in wy.iter().enumerate() {
+                    let mut row = 0.0f32;
+                    for (i, wxi) in wx.iter().enumerate() {
+                        row += wxi * tap(ix + i as isize - 1, iy + j as isize - 1);
+                    }
+                    acc += wyj * row;
+                }
+                *o = acc;
+            }
+        });
+    }
+    StripF32 {
+        y0,
+        rows,
+        width: crop.width,
+        channels: 1,
+        data,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

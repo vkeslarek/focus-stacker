@@ -186,18 +186,16 @@ fn start_aligns_toggled_on_and_blends_non_excluded() {
         "{:?}",
         batch.groups[0].state
     );
-    // Only the toggled-on frames are decoded, each once, at full size (the
-    // cache); none is classified excluded, so all three are blended.
-    let mut decodes: Vec<(String, bool)> = log.lock().unwrap().clone();
-    decodes.sort();
-    assert_eq!(
-        decodes,
-        [
-            ("a_01.tif".to_owned(), false),
-            ("a_02.tif".to_owned(), false),
-            ("a_03.tif".to_owned(), false)
-        ]
-    );
+    // Only the toggled-on frames are decoded, all at full size: once for the
+    // cache and once more when the depth-map blend needs the colour; none is
+    // classified excluded, so all three are blended.
+    let decodes: Vec<(String, bool)> = log.lock().unwrap().clone();
+    assert!(decodes.iter().all(|(_, half)| !half));
+    for name in ["a_01.tif", "a_02.tif", "a_03.tif"] {
+        let n = decodes.iter().filter(|(d, _)| d == name).count();
+        assert!((1..=2).contains(&n), "{name} decoded {n} times");
+    }
+    assert!(decodes.iter().all(|(d, _)| d != "a_00.tif"));
     let analysis = batch.groups[0].analysis.as_ref().expect("classified");
     assert_eq!(analysis.frames.len(), 3);
     assert!(
@@ -491,10 +489,11 @@ fn reinclude_refuses_group_reusing_alignment() {
         .collect();
     assert_eq!(outliers, vec![items[3]]);
     let first_names: Vec<String> = log.lock().unwrap().iter().map(|(n, _)| n.clone()).collect();
-    assert_eq!(
-        first_names.len(),
-        6,
-        "one decode per frame: {first_names:?}"
+    // One decode per frame for the cache, and a second for each frame the
+    // blend reaches (the depth-map blend decodes colour on demand).
+    assert!(
+        (6..=12).contains(&first_names.len()),
+        "decodes: {first_names:?}"
     );
     let before = std::fs::read(&output).unwrap();
     log.lock().unwrap().clear();
@@ -522,11 +521,15 @@ fn reinclude_refuses_group_reusing_alignment() {
         common::stacked_outputs(&dir),
         vec!["a_00_stack.tif".to_string()]
     );
-    // The re-fuse decodes the six frames once each, the re-included one among
-    // them, and nothing else: the group is not aligned or analysed again.
-    let mut again: Vec<(String, bool)> = log.lock().unwrap().clone();
-    again.sort();
-    let want: Vec<(String, bool)> = (0..6).map(|k| (format!("a_{k:02}.tif"), false)).collect();
-    assert_eq!(again, want);
+    // The re-fuse decodes the six frames for its cache, the re-included one
+    // among them, and again those the blend reaches; nothing else: the group
+    // is not aligned or analysed again.
+    let again: Vec<(String, bool)> = log.lock().unwrap().clone();
+    assert!(again.iter().all(|(_, half)| !half));
+    for k in 0..6 {
+        let name = format!("a_{k:02}.tif");
+        let n = again.iter().filter(|(d, _)| *d == name).count();
+        assert!((1..=2).contains(&n), "{name} decoded {n} times");
+    }
     s.close_wizard().unwrap();
 }

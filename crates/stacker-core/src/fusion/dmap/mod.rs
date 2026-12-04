@@ -10,7 +10,7 @@ pub mod render;
 use self::accum::{DepthAccum, half_size, halve_rows};
 use self::fgs::FgsRegulariser;
 use self::regularise::{DepthRegulariser, confidence, subframe_index, weighted_median_5x5};
-use super::focus::{FOCUS_HALO, focus_measure, luma_strip, noise_floor};
+use super::focus::{FOCUS_HALO, focus_measure, noise_floor};
 use super::strips::{AlignedFrames, FusionMethod, StripPlan};
 use super::timing;
 use crate::image::{Plane, Rgb16, Size};
@@ -89,14 +89,9 @@ impl DepthMap {
             // noise floor does not depend on the strip size.
             let mut samples = Vec::new();
             let spans: Vec<_> = plan.strips(size.height).collect();
-            for (i, &span) in spans.iter().enumerate() {
+            for &span in &spans {
                 cancel.check()?;
-                let strip = frame.strip(span);
-                // The next strip resamples while this one is folded.
-                if let Some(&next) = spans.get(i + 1) {
-                    frame.prefetch(next);
-                }
-                let luma = luma_strip(&strip);
+                let luma = frame.luma_strip(span);
                 let measure = focus_measure(&luma);
                 let (off, rows) = (span.core_offset(), span.rows);
                 for r in (0..rows).filter(|r| (span.y0 + r) % 4 == 0) {
@@ -148,6 +143,10 @@ impl Default for DepthMap {
 }
 
 impl FusionMethod for DepthMap {
+    fn needs_colour_cache(&self) -> bool {
+        false
+    }
+
     fn fuse(
         &self,
         frames: &dyn AlignedFrames,

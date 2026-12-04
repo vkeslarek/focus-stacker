@@ -7,20 +7,21 @@
 //! `madvise(DONTNEED)`, so the resident size stays near the working set.
 
 use crate::align::model::Transform;
-use crate::align::resample::resample_strip_view;
+use crate::align::resample::{resample_luma_view, resample_strip_view};
 use crate::filter::resize_area;
 use crate::fusion::strips::{AlignedFrame, AlignedFrames, StripSpan};
-use crate::image::{Plane, Rect, Size, StripF32, luma, u16_to_f32};
+use crate::image::{Plane, Rect, Rgb16, Size, StripF32, luma, u16_to_f32};
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, Progress};
 use crate::{Error, Result};
 use memmap2::Mmap;
 use rayon::prelude::*;
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Once};
+use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::time::{Duration, SystemTime};
 
 /// Width and height as two `u32`, the data length in bytes as a `u64`, then
@@ -39,7 +40,8 @@ pub const DECODE_THREADS: usize = 3;
 
 struct Cached {
     size: Size,
-    rgb: Mmap,
+    /// Interleaved RGB for a colour cache, luminance for a luminance-only one.
+    data: Mmap,
 }
 
 /// The decoded frames of one group, on disk and mapped. The directory is
@@ -47,6 +49,11 @@ struct Cached {
 pub struct FrameCache {
     dir: PathBuf,
     frames: Vec<Cached>,
+    /// Whether the files hold RGB (else luminance only; colour is decoded again
+    /// from `sources` when a fusion needs it).
+    colour: bool,
+    /// The source of each cache frame, kept for a luminance-only cache.
+    sources: Vec<Arc<dyn FrameSource>>,
     /// How many luminance planes were computed (for tests and diagnostics).
     luma_runs: AtomicUsize,
 }
@@ -283,6 +290,32 @@ impl FrameCache {
         cancel: &CancelToken,
         progress: &(dyn Fn(Progress) + Sync),
     ) -> Result<Built> {
+        Self::build_with(base, sources, threads, true, cancel, progress)
+    }
+
+    /// [`FrameCache::build_dropping`] that writes luminance only when `colour`
+    /// is false: for a fusion that decodes colour again itself.
+    pub fn build_dropping_for(
+        sources: &[Arc<dyn FrameSource>],
+        threads: usize,
+        colour: bool,
+        cancel: &CancelToken,
+        progress: &(dyn Fn(Progress) + Sync),
+    ) -> Result<Built> {
+        let base = cache_base()?;
+        CLEANED.call_once(|| clean_stale(&base, STALE_AFTER));
+        Self::build_with(&base, sources, threads, colour, cancel, progress)
+    }
+
+    /// The general build: under `base`, with or without colour.
+    pub fn build_with(
+        base: &Path,
+        sources: &[Arc<dyn FrameSource>],
+        threads: usize,
+        colour: bool,
+        cancel: &CancelToken,
+        progress: &(dyn Fn(Progress) + Sync),
+    ) -> Result<Built> {
         cancel.check()?;
         let run = format!(
             "run-{}-{}-{}",
@@ -298,6 +331,8 @@ impl FrameCache {
         let mut cache = FrameCache {
             dir,
             frames: Vec::new(),
+            colour,
+            sources: Vec::new(),
             luma_runs: AtomicUsize::new(0),
         };
         let pool = rayon::ThreadPoolBuilder::new()
@@ -312,7 +347,7 @@ impl FrameCache {
                 .into_par_iter()
                 .map(|k| {
                     cancel.check()?;
-                    let r = decode_to_files(&dir, k, &*sources[k]);
+                    let r = decode_to_files(&dir, k, &*sources[k], colour);
                     if let Ok(mut d) = done.lock() {
                         *d += 1;
                         progress(Progress::new(*d, n));
@@ -327,6 +362,9 @@ impl FrameCache {
                 Outcome::Frame(frame) => {
                     kept.push(k);
                     cache.frames.push(frame);
+                    if !colour {
+                        cache.sources.push(sources[k].clone());
+                    }
                 }
                 Outcome::Failed(reason) => dropped.push((k, reason)),
             }
@@ -357,14 +395,31 @@ impl FrameCache {
 
     /// Rows `y0 .. y0 + rows` of frame `k`, interleaved RGB.
     pub fn rgb_rows(&self, k: usize, y0: u32, rows: u32) -> &[u16] {
+        assert!(self.colour, "a luminance-only cache holds no colour");
         let f = &self.frames[k];
         let row = f.size.width as usize * 3;
-        &view(&f.rgb)[y0 as usize * row..(y0 + rows) as usize * row]
+        &view(&f.data)[y0 as usize * row..(y0 + rows) as usize * row]
     }
 
     /// The whole frame as a view of the mapping.
     pub fn rgb(&self, k: usize) -> &[u16] {
-        view(&self.frames[k].rgb)
+        assert!(self.colour, "a luminance-only cache holds no colour");
+        view(&self.frames[k].data)
+    }
+
+    /// Whether the cache holds colour (else luminance only).
+    pub fn has_colour(&self) -> bool {
+        self.colour
+    }
+
+    /// The source of cache frame `k`, for a luminance-only cache.
+    pub fn source(&self, k: usize) -> Option<&Arc<dyn FrameSource>> {
+        self.sources.get(k)
+    }
+
+    /// The luminance plane of frame `k` as stored (luminance-only cache).
+    pub fn luma_view(&self, k: usize) -> Option<&[u16]> {
+        (!self.colour).then(|| view(&self.frames[k].data))
     }
 
     /// BT.709 luminance of frame `k`, one u16 per pixel, computed from the
@@ -372,6 +427,11 @@ impl FrameCache {
     pub fn luma(&self, k: usize) -> Vec<u16> {
         self.luma_runs.fetch_add(1, Ordering::Relaxed);
         self.read_ahead(k, 0, self.frames[k].size.height);
+        if !self.colour {
+            let lum = view(&self.frames[k].data).to_vec();
+            self.release(k);
+            return lum;
+        }
         let lum: Vec<u16> = self
             .rgb(k)
             .par_chunks(3 * 4096)
@@ -406,35 +466,40 @@ impl FrameCache {
     /// pages in one by one.
     pub fn read_ahead(&self, k: usize, y0: u32, rows: u32) {
         let f = &self.frames[k];
-        let row = f.size.width as usize * 3 * 2;
+        let row = self.row_bytes(k);
         let start = (HEADER + y0 as usize * row) / 4096 * 4096;
-        let end = (HEADER + (y0 + rows) as usize * row).min(f.rgb.len());
+        let end = (HEADER + (y0 + rows) as usize * row).min(f.data.len());
         if end > start {
             let _ = f
-                .rgb
+                .data
                 .advise_range(memmap2::Advice::Sequential, start, end - start);
             let _ = f
-                .rgb
+                .data
                 .advise_range(memmap2::Advice::WillNeed, start, end - start);
         }
+    }
+
+    /// Bytes of one row of the stored frame.
+    fn row_bytes(&self, k: usize) -> usize {
+        self.frames[k].size.width as usize * if self.colour { 6 } else { 2 }
     }
 
     /// Tells the kernel the pages of frame `k` are no longer needed; they are
     /// read from the file again if touched.
     pub fn release(&self, k: usize) {
-        let m = &self.frames[k].rgb;
+        let m = &self.frames[k].data;
         self.release_bytes(k, 0, m.len());
     }
 
     /// [`FrameCache::release`] for rows `y0 .. y0 + rows` only.
     pub fn release_rows(&self, k: usize, y0: u32, rows: u32) {
-        let row = self.frames[k].size.width as usize * 3 * 2;
+        let row = self.row_bytes(k);
         self.release_bytes(k, HEADER + y0 as usize * row, rows as usize * row);
     }
 
     fn release_bytes(&self, k: usize, offset: usize, len: usize) {
         const PAGE: usize = 4096;
-        let m = &self.frames[k].rgb;
+        let m = &self.frames[k].data;
         // Whole pages inside the range only.
         let start = offset.div_ceil(PAGE) * PAGE;
         let end = ((offset + len).min(m.len()) / PAGE) * PAGE;
@@ -472,7 +537,12 @@ enum Outcome {
     Failed(String),
 }
 
-fn decode_to_files(dir: &Path, k: usize, source: &dyn FrameSource) -> Result<Outcome> {
+fn decode_to_files(
+    dir: &Path,
+    k: usize,
+    source: &dyn FrameSource,
+    colour: bool,
+) -> Result<Outcome> {
     let began = std::time::Instant::now();
     let image = match source.decode(false) {
         Ok(image) => image,
@@ -482,13 +552,30 @@ fn decode_to_files(dir: &Path, k: usize, source: &dyn FrameSource) -> Result<Out
     DECODE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
     let began = std::time::Instant::now();
     let size = image.size();
-    let rgb_path = dir.join(format!("{k}.rgb"));
-    write_raw(&rgb_path, size, &image.data)?;
+    let path = if colour {
+        let path = dir.join(format!("{k}.rgb"));
+        write_raw(&path, size, &image.data)?;
+        path
+    } else {
+        let path = dir.join(format!("{k}.luma"));
+        let lum: Vec<u16> = image
+            .data
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|p| {
+                let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                (y * 65535.0).round().clamp(0.0, 65535.0) as u16
+            })
+            .collect();
+        write_raw(&path, size, &lum)?;
+        path
+    };
     drop(image);
     WRITE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
     Ok(Outcome::Frame(Cached {
         size,
-        rgb: map(&rgb_path)?,
+        data: map(&path)?,
     }))
 }
 
@@ -500,13 +587,18 @@ impl Drop for FrameCache {
 }
 
 /// The frames of a cache in the reference geometry, cropped to `crop`: the
-/// fusion input. Nothing is decoded; strips are resampled from the mapping.
+/// fusion input. With a colour cache nothing is decoded and strips are
+/// resampled from the mapping. With a luminance-only cache, depth passes read
+/// luminance from the mapping and colour is decoded again, frame by frame,
+/// when a pass asks for it (`open_colour`), up to two frames ahead.
 pub struct CachedFrames {
     cache: Arc<FrameCache>,
     /// Cache index of each fused frame.
     members: Vec<usize>,
     transforms: Vec<Transform>,
     crop: Rect,
+    /// Colour decodes under way or done, by fused frame index.
+    ahead: Mutex<HashMap<usize, std::thread::JoinHandle<Result<Rgb16>>>>,
 }
 
 impl CachedFrames {
@@ -523,6 +615,7 @@ impl CachedFrames {
             members,
             transforms,
             crop,
+            ahead: Mutex::new(HashMap::new()),
         }
     }
 
@@ -534,37 +627,57 @@ impl CachedFrames {
     }
 }
 
+/// Where a frame's colour samples come from.
+#[derive(Clone)]
+enum Colour {
+    Cache(Arc<FrameCache>, usize),
+    Decoded(Arc<Rgb16>),
+    /// A luminance-only cache frame opened for a luminance pass.
+    None,
+}
+
 type Pending = Option<(StripSpan, std::thread::JoinHandle<StripF32>)>;
 
 struct CachedFrame {
     cache: Arc<FrameCache>,
     k: usize,
+    colour: Colour,
     transform: Transform,
     crop: Rect,
     pending: Mutex<Pending>,
+    /// Luminance computed from a colour cache, once per open frame.
+    luma: OnceLock<Vec<u16>>,
 }
 
-fn resample_cached(
-    cache: &FrameCache,
-    k: usize,
-    t: &Transform,
-    crop: Rect,
-    span: StripSpan,
-) -> StripF32 {
-    let s = cache.size(k);
-    cache.read_ahead(k, span.load_y0, span.load_rows);
-    let strip = resample_strip_view(
-        s.width,
-        s.height,
-        cache.rgb(k),
-        t,
-        crop,
-        span.load_y0,
-        span.load_rows,
-    );
-    // The rows the strip read are not needed again soon.
-    cache.release_rows(k, span.load_y0, span.load_rows);
-    strip
+fn resample_colour(colour: &Colour, t: &Transform, crop: Rect, span: StripSpan) -> StripF32 {
+    match colour {
+        Colour::Cache(cache, k) => {
+            let s = cache.size(*k);
+            cache.read_ahead(*k, span.load_y0, span.load_rows);
+            let strip = resample_strip_view(
+                s.width,
+                s.height,
+                cache.rgb(*k),
+                t,
+                crop,
+                span.load_y0,
+                span.load_rows,
+            );
+            // The rows the strip read are not needed again soon.
+            cache.release_rows(*k, span.load_y0, span.load_rows);
+            strip
+        }
+        Colour::Decoded(rgb) => resample_strip_view(
+            rgb.width,
+            rgb.height,
+            &rgb.data,
+            t,
+            crop,
+            span.load_y0,
+            span.load_rows,
+        ),
+        Colour::None => unreachable!("a luminance pass asked for colour; use open_colour"),
+    }
 }
 
 impl AlignedFrame for CachedFrame {
@@ -576,11 +689,49 @@ impl AlignedFrame for CachedFrame {
     }
 
     fn prefetch(&self, span: StripSpan) {
-        let (cache, k, t, crop) = (self.cache.clone(), self.k, self.transform, self.crop);
-        let handle = std::thread::spawn(move || resample_cached(&cache, k, &t, crop, span));
+        let (colour, t, crop) = (self.colour.clone(), self.transform, self.crop);
+        let handle = std::thread::spawn(move || resample_colour(&colour, &t, crop, span));
         if let Ok(mut p) = self.pending.lock() {
             *p = Some((span, handle));
         }
+    }
+
+    /// Resampled from the luminance plane (as stored, or computed once from
+    /// colour), the same way for both kinds of cache.
+    fn luma_strip(&self, span: StripSpan) -> StripF32 {
+        let began = std::time::Instant::now();
+        let s = self.cache.size(self.k);
+        let strip = match self.cache.luma_view(self.k) {
+            Some(plane) => {
+                self.cache.read_ahead(self.k, span.load_y0, span.load_rows);
+                let strip = resample_luma_view(
+                    s.width,
+                    s.height,
+                    plane,
+                    &self.transform,
+                    self.crop,
+                    span.load_y0,
+                    span.load_rows,
+                );
+                self.cache
+                    .release_rows(self.k, span.load_y0, span.load_rows);
+                strip
+            }
+            None => {
+                let plane = self.luma.get_or_init(|| self.cache.luma(self.k));
+                resample_luma_view(
+                    s.width,
+                    s.height,
+                    plane,
+                    &self.transform,
+                    self.crop,
+                    span.load_y0,
+                    span.load_rows,
+                )
+            }
+        };
+        crate::fusion::timing::add(crate::fusion::timing::Stage::Resample, began);
+        strip
     }
 }
 
@@ -595,7 +746,28 @@ impl CachedFrame {
         {
             return strip;
         }
-        resample_cached(&self.cache, self.k, &self.transform, self.crop, span)
+        resample_colour(&self.colour, &self.transform, self.crop, span)
+    }
+}
+
+fn decode_again(source: &dyn FrameSource) -> Result<Rgb16> {
+    source.decode(false).map_err(|e| match e {
+        Error::Cancelled => Error::Cancelled,
+        e => Error::Invalid(format!("{} cannot be decoded: {e}", source.name())),
+    })
+}
+
+impl CachedFrames {
+    fn frame(&self, i: usize, colour: Colour) -> Box<CachedFrame> {
+        Box::new(CachedFrame {
+            cache: self.cache.clone(),
+            k: self.members[i],
+            colour,
+            transform: self.transforms[i],
+            crop: self.crop,
+            pending: Mutex::new(None),
+            luma: OnceLock::new(),
+        })
     }
 }
 
@@ -605,20 +777,50 @@ impl AlignedFrames for CachedFrames {
     }
 
     fn open(&self, i: usize) -> Result<Box<dyn AlignedFrame>> {
-        Ok(Box::new(CachedFrame {
-            cache: self.cache.clone(),
-            k: self.members[i],
-            transform: self.transforms[i],
-            crop: self.crop,
-            pending: Mutex::new(None),
-        }))
+        let k = self.members[i];
+        let colour = if self.cache.has_colour() {
+            Colour::Cache(self.cache.clone(), k)
+        } else {
+            Colour::None
+        };
+        Ok(self.frame(i, colour))
+    }
+
+    fn open_colour(&self, i: usize) -> Result<Box<dyn AlignedFrame>> {
+        if self.cache.has_colour() {
+            return self.open(i);
+        }
+        let handle = self.ahead.lock().ok().and_then(|mut a| a.remove(&i));
+        let rgb = match handle {
+            Some(h) => h
+                .join()
+                .map_err(|_| Error::Invalid("a decoding thread panicked".into()))??,
+            None => {
+                let source = self.cache.source(self.members[i]).expect("kept source");
+                decode_again(&**source)?
+            }
+        };
+        Ok(self.frame(i, Colour::Decoded(Arc::new(rgb))))
+    }
+
+    fn will_open(&self, i: usize) {
+        if self.cache.has_colour() {
+            return;
+        }
+        let Some(source) = self.cache.source(self.members[i]).cloned() else {
+            return;
+        };
+        if let Ok(mut a) = self.ahead.lock()
+            && !a.contains_key(&i)
+        {
+            a.insert(i, std::thread::spawn(move || decode_again(&*source)));
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::image::Rgb16;
     use crate::io::meta::{FileKind, FrameMeta, TimeSource};
     use crate::io::source::MemorySource;
     use crate::testkit::files;
@@ -797,6 +999,147 @@ mod tests {
                 resample_strip_view(37, 29, &direct.data, &t, crop, span.load_y0, span.load_rows);
             assert_eq!(got.data, want.data);
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn sized(n: u32, w: u32, h: u32) -> (Vec<Arc<Counting>>, Vec<Arc<dyn FrameSource>>) {
+        let counted: Vec<Arc<Counting>> = (0..n)
+            .map(|i| {
+                Arc::new(Counting {
+                    inner: MemorySource {
+                        name: format!("s{i}"),
+                        meta: FrameMeta {
+                            kind: FileKind::Raster,
+                            capture_time: 0,
+                            time_source: TimeSource::Exif,
+                            camera: String::new(),
+                            lens: String::new(),
+                            focal_length_mm: 50.0,
+                            width: w,
+                            height: h,
+                        },
+                        image: Arc::new(textured(i + 1, w, h)),
+                    },
+                    full: AtomicUsize::new(0),
+                })
+            })
+            .collect();
+        let sources = counted
+            .iter()
+            .map(|c| c.clone() as Arc<dyn FrameSource>)
+            .collect();
+        (counted, sources)
+    }
+
+    fn whole(w: u32, h: u32) -> Rect {
+        Rect {
+            x: 0,
+            y: 0,
+            width: w,
+            height: h,
+        }
+    }
+
+    #[test]
+    fn depth_map_cache_writes_no_colour() {
+        let base = base("no_colour");
+        let (_, sources) = sized(3, 61, 40);
+        let built = FrameCache::build_with(&base, &sources, 2, false, &CancelToken::new(), &|_| {})
+            .unwrap();
+        let cache = built.cache;
+        assert!(!cache.has_colour());
+        let names: Vec<String> = std::fs::read_dir(cache.dir())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names.len(), 3, "{names:?}");
+        assert!(names.iter().all(|n| n.ends_with(".luma")), "{names:?}");
+        for (k, source) in sources.iter().enumerate() {
+            let direct = source.decode(false).unwrap();
+            let want: Vec<u16> = direct
+                .data
+                .chunks(3)
+                .map(|p| {
+                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    (y * 65535.0).round() as u16
+                })
+                .collect();
+            assert_eq!(cache.luma(k), want);
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn on_demand_blend_equals_cached_blend() {
+        use crate::fusion::dmap::DepthMap;
+        use crate::fusion::strips::FusionMethod;
+        let base = base("on_demand");
+        let (w, h) = (96u32, 64u32);
+        let (_, sources) = sized(4, w, h);
+        let fuse = |colour: bool| {
+            let built =
+                FrameCache::build_with(&base, &sources, 2, colour, &CancelToken::new(), &|_| {})
+                    .unwrap();
+            let cache = Arc::new(built.cache);
+            let frames = CachedFrames::new(
+                cache,
+                (0..4).collect(),
+                vec![Transform::identity(); 4],
+                whole(w, h),
+            );
+            DepthMap::default()
+                .fuse(
+                    &frames,
+                    frames.size(),
+                    &|_: Progress| {},
+                    &CancelToken::new(),
+                )
+                .unwrap()
+        };
+        let cached = fuse(true);
+        let on_demand = fuse(false);
+        assert_eq!(on_demand.data, cached.data, "bit for bit");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn blend_decodes_only_reaching_frames() {
+        use crate::fusion::dmap::accum::half_size;
+        use crate::fusion::dmap::render::blend;
+        let base = base("reaching");
+        let (w, h) = (64u32, 48u32);
+        let (counted, sources) = sized(3, w, h);
+        let built = FrameCache::build_with(&base, &sources, 2, false, &CancelToken::new(), &|_| {})
+            .unwrap();
+        let frames = CachedFrames::new(
+            Arc::new(built.cache),
+            (0..3).collect(),
+            vec![Transform::identity(); 3],
+            whole(w, h),
+        );
+        // The depth map selects frame 0 everywhere: frames 1 and 2 reach no strip.
+        let (hw, hh) = half_size(w, h);
+        let depth = Plane::new(hw, hh, vec![0.0; (hw * hh) as usize]).unwrap();
+        blend(
+            &frames,
+            Size {
+                width: w,
+                height: h,
+            },
+            &depth,
+            1.0,
+            16,
+            0,
+            3,
+            &|_: Progress| {},
+            &CancelToken::new(),
+        )
+        .unwrap();
+        let decodes: Vec<usize> = counted
+            .iter()
+            .map(|c| c.full.load(Ordering::SeqCst))
+            .collect();
+        assert_eq!(decodes, vec![2, 1, 1], "only frame 0 is decoded again");
         let _ = std::fs::remove_dir_all(&base);
     }
 

@@ -87,19 +87,35 @@ pub fn blend(
     // output; each is a pair of floats (value, rounding remainder).
     let mut acc = vec![0.0f32; w * h * 3];
     let mut rem = vec![0.0f32; w * h * 3];
+    // The strips each frame reaches; a frame that reaches none is not opened.
+    let reach: Vec<Vec<_>> = (0..frames.len())
+        .map(|k| {
+            plan.strips(size.height)
+                .filter(|span| {
+                    let rows = span.y0 as usize / 2..(span.y0 + span.rows).div_ceil(2) as usize;
+                    frame_reaches(depth, rows, k, t)
+                })
+                .collect()
+        })
+        .collect();
     for k in 0..frames.len() {
         let mut frame: Option<Box<dyn AlignedFrame>> = None;
-        let reaching: Vec<_> = plan
-            .strips(size.height)
-            .filter(|span| {
-                let rows = span.y0 as usize / 2..(span.y0 + span.rows).div_ceil(2) as usize;
-                frame_reaches(depth, rows, k, t)
-            })
-            .collect();
+        let reaching = &reach[k];
+        // Colour decoded on demand starts for this frame and the next two
+        // that reach a strip.
+        if !reaching.is_empty() {
+            frames.will_open(k);
+        }
+        for j in (k + 1..frames.len())
+            .filter(|&j| !reach[j].is_empty())
+            .take(2)
+        {
+            frames.will_open(j);
+        }
         for (i, &span) in reaching.iter().enumerate() {
             cancel.check()?;
             if frame.is_none() {
-                frame = Some(frames.open(k)?);
+                frame = Some(frames.open_colour(k)?);
             }
             let opened = frame.as_ref().expect("opened");
             let strip = opened.strip(span);

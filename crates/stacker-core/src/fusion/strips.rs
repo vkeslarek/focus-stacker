@@ -67,6 +67,12 @@ pub trait AlignedFrame: Send + Sync {
     /// Hint: `span` is asked for next. A frame may start computing it on a
     /// worker while the caller folds the current strip; the default does nothing.
     fn prefetch(&self, _span: StripSpan) {}
+
+    /// The luminance of the same rows as one channel, for a pass that needs no
+    /// colour. The default takes it from [`AlignedFrame::strip`].
+    fn luma_strip(&self, span: StripSpan) -> StripF32 {
+        crate::fusion::focus::luma_strip(&self.strip(span))
+    }
 }
 
 /// The frames of a group in focus order, aligned to a common reference.
@@ -79,9 +85,27 @@ pub trait AlignedFrames: Send + Sync {
 
     /// Decodes frame `k`.
     fn open(&self, k: usize) -> Result<Box<dyn AlignedFrame>>;
+
+    /// [`AlignedFrames::open`] for a pass that reads colour strips. Where
+    /// colour is decoded on demand, only this call decodes it; the default is
+    /// `open`.
+    fn open_colour(&self, k: usize) -> Result<Box<dyn AlignedFrame>> {
+        self.open(k)
+    }
+
+    /// Hint: `open_colour(k)` is coming; colour that is decoded on demand may
+    /// start on a worker. The default does nothing.
+    fn will_open(&self, _k: usize) {}
 }
 
 pub trait FusionMethod: Send + Sync {
+    /// Whether the method reads colour strips of the frame cache. A method
+    /// that decodes colour itself (the depth map) says no, and the cache then
+    /// keeps luminance only.
+    fn needs_colour_cache(&self) -> bool {
+        true
+    }
+
     fn fuse(
         &self,
         frames: &dyn AlignedFrames,

@@ -179,11 +179,13 @@ fn prepare(
     job: &GroupJob,
     settings: &StackSettings,
     strict: bool,
+    colour: bool,
     sink: &dyn EventSink<GroupEvent>,
     cancel: &CancelToken,
 ) -> Result<Prepared> {
     let preparing = |p: Progress| sink.send(GroupEvent::Preparing(p));
-    let built = FrameCache::build_dropping(&job.frames, DECODE_THREADS, cancel, &preparing)?;
+    let built =
+        FrameCache::build_dropping_for(&job.frames, DECODE_THREADS, colour, cancel, &preparing)?;
     for (k, reason) in &built.dropped {
         sink.send(GroupEvent::FrameDropped {
             name: job.frames[*k].name().to_owned(),
@@ -283,7 +285,7 @@ pub fn classify_group(
     cancel: &CancelToken,
 ) -> Result<GroupAnalysis> {
     settings.validate()?;
-    Ok(prepare(job, settings, false, &|_: GroupEvent| {}, cancel)?.analysis)
+    Ok(prepare(job, settings, false, false, &|_: GroupEvent| {}, cancel)?.analysis)
 }
 
 struct Resolved {
@@ -423,7 +425,14 @@ pub fn process_group_full(
     }
     // Fail early on an unwritable output directory, before minutes of work.
     std::fs::create_dir_all(job.dir.join("stacked"))?;
-    let p = prepare(job, settings, true, sink, cancel)?;
+    let p = prepare(
+        job,
+        settings,
+        true,
+        method.needs_colour_cache(),
+        sink,
+        cancel,
+    )?;
     if p.included.len() < 2 {
         return Err(Error::Invalid(format!(
             "{} has fewer than 2 frames left after the excluded ones are left out",
@@ -497,7 +506,13 @@ pub fn refuse_group(
     let sources: Vec<Arc<dyn FrameSource>> =
         include.iter().map(|&j| record.frames[j].clone()).collect();
     let preparing = |p: Progress| sink.send(GroupEvent::Preparing(p));
-    let built = FrameCache::build_dropping(&sources, DECODE_THREADS, cancel, &preparing)?;
+    let built = FrameCache::build_dropping_for(
+        &sources,
+        DECODE_THREADS,
+        method.needs_colour_cache(),
+        cancel,
+        &preparing,
+    )?;
     if let Some((k, reason)) = built.dropped.first() {
         return Err(Error::Invalid(format!(
             "{} cannot be decoded: {reason}",
