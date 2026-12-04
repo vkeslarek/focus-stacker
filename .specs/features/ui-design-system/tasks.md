@@ -559,9 +559,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `tokens_match_foundations_palette_both_variants`, `type_scale_matches_foundations`, `spacing_and_radii_tokens`, `elevation_and_scrim_tokens`, `motion_token_is_140ms_ease_out` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
-- [ ] Test count: 5 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `tokens_match_foundations_palette_both_variants`, `type_scale_matches_foundations`, `spacing_and_radii_tokens`, `elevation_and_scrim_tokens`, `motion_token_is_140ms_ease_out` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
+- [x] Test count: 5 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: quick
