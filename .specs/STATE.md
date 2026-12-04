@@ -32,7 +32,7 @@
 - **Trade-off**: gpui comes from a third-party snapshot of Zed's source. Because the UI holds no logic (AD-002), replacing it later touches views only.
 - **Scope**: `stacker-ui`.
 - **Date**: 2026-12-03
-- **Status**: active (design approved 2026-12-03)
+- **Status**: active (design approved 2026-12-03); amended by AD-021 (patched `gpui-pre-windows` for the Windows target)
 
 ### AD-005
 - **Decision**: Tests that need `image_tests/` live in `crates/stacker-core/tests/real_*.rs`, compile only with the cargo feature `real-data`, find the files through `FOCUS_STACKER_IMAGE_TESTS` or `<workspace>/image_tests`, run with `--test-threads=1`, and fail when the files are missing. `#[ignore]` is not used. No test writes inside `image_tests/`; fabricated outliers exist in memory only and end-to-end outputs go to a symlink directory under `CARGO_TARGET_TMPDIR`.
@@ -137,5 +137,45 @@
 - **Scope**: Browser screen, wizard, drag ghost.
 - **Date**: 2026-12-04
 - **Status**: active - AD-017, approved with the ui-design-system spec
+
+### AD-018
+- **Decision**: Focus Stacker is licensed LGPL-3.0-or-later (`COPYING`, `COPYING.LESSER`, `license = "LGPL-3.0-or-later"` in every crate). LibRaw is used under its LGPL-2.1 option. Every release ships `focus-stacker-<version>-source.tar.gz` with the app source and the source of each LGPL library linked in, so a static build stays relinkable. Not legal advice.
+- **Reason**: The user: "O código é público e sem licença ainda. Se eu colocar LGPL, posso linkar tudo estático?" and "Cria o licencing LGPL-3 para mim". LGPLv3 is compatible with OpenCV's Apache-2.0, and LGPL-2.1-only is not. The version choice is the orchestrator's and the user can change it.
+- **Trade-off**: Recipients get the relinking rights LGPL grants. The app cannot take GPL-incompatible code, which rules out CDDL for LibRaw.
+- **Scope**: whole project, every distributed artifact.
+- **Date**: 2026-12-04
+- **Status**: active
+
+### AD-019
+- **Decision**: Release package builds link every vendor library statically on Linux and Windows: LibRaw, OpenCV (minimal: core, imgproc, features2d, flann, calib3d, video), and libvips (minimal: JPEG, PNG, TIFF, lcms2, EXIF) with GLib/GObject. The vendor libraries are built once per target from pinned, SHA-256-checked sources into `~/.cache/focus-stacker-vendor/<target>/`. Debug and dev builds stay dynamic and use the system's pkg-config libraries, as before. If static libvips for Windows (spike S4) fails, the fallback is a single self-contained libvips DLL, and it goes back to the user before it is used.
+- **Reason**: The user: "Ligação estática pode ser uma boa, adoro isso"; "Ou seja, dá pra fazer TUDO estático"; "compilar vai ser uma vez só em release, em debug pode tudo ser dinâmico...".
+- **Trade-off**: A one-time vendor build per target (estimate: about 1 to 2 h and 3 to 5 GB of disk for both targets, at 2 jobs). Bigger executables. A vendor version bump means rebuilding the cache.
+- **Scope**: `stacker-core` build script, `packaging/`.
+- **Date**: 2026-12-04
+- **Status**: active
+
+### AD-020
+- **Decision**: Distribution is a single Linux executable (`focus-stacker-<version>-linux-x86_64`) and a Windows portable zip (`focus-stacker-<version>-windows-x86_64.zip`, a single `.exe`). Windows is cross-compiled on the user's Linux with mingw-w64 (`x86_64-pc-windows-gnu`). There is no installer, no macOS build, no CI, no code signing and no auto-update. Windows is checked automatically only at build level (`objdump` imports and subsystem). Every run on Windows is a manual walk on the user's PC.
+- **Reason**: The user: "Formato no Linux: executável direto. Formato no Windows: Zip portátil. Vamos deixar tudo simples. O Windows é compilado dentro do linux ... MacOS ainda não entra"; "Não tenho VM mas tenho um windows, posso ir testando para ti"; "7. Não precisa 8. Não por enquanto, não está no github, é só um protótipo".
+- **Trade-off**: Windows runtime defects show up only in the user's walks. Windows SmartScreen warns on first run.
+- **Scope**: `packaging/`, release process.
+- **Date**: 2026-12-04
+- **Status**: active
+
+### AD-021
+- **Decision**: `gpui-pre-windows` 0.3.15 is vendored under `vendor/gpui-pre-windows` and wired in with `[patch.crates-io]`. Its release build compiles the HLSL shaders at runtime from source embedded in the binary (`D3DCompile`), instead of precompiling them with `fxc.exe` when the build host is Windows. This amends AD-004: the UI still depends only on `gpui-kit = "=0.12.0"`, but one transitive crate is patched, and a gpui-kit bump means re-applying the patch.
+- **Reason**: Its `build.rs` precompiles shaders only on a Windows host, so a release cross-build from Linux fails on `include!("shaders_bytes.rs")`, and a debug build reads the shaders from the build machine's absolute path. The user: "9. Aprovado".
+- **Trade-off**: A small shader compile at window start. A vendored copy to maintain.
+- **Scope**: Windows target of `stacker-ui`.
+- **Date**: 2026-12-04
+- **Status**: active (amends AD-004)
+
+### AD-022
+- **Decision**: Platform floors: Linux x86_64 with the build host's glibc floor (printed by the package command) and a Vulkan driver; Windows 10 22H2 or 11 x64 with Direct3D 11. The UI needs a GPU, and image processing stays on the CPU (AD-006).
+- **Reason**: The user: "3. Ok por enquanto. 4. Sim, perfeito." and "É pq no futuro podemos usar wgpu... Ainda não temos aceleração por gpu...".
+- **Trade-off**: The Linux build runs only on distributions as new as Debian 13 until an older build root is set up.
+- **Scope**: README, the release notes of each artifact.
+- **Date**: 2026-12-04
+- **Status**: active
 
 ## Handoff
