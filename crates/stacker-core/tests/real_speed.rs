@@ -14,8 +14,8 @@ use stacker_core::library::GroupId;
 use stacker_core::stack::pipeline::{GroupEvent, GroupJob, process_group};
 use stacker_core::stack::settings::{AlignParams, SkipLinks, StackSettings};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 const FIRST: u32 = 9816;
 const LAST: u32 = 9844;
@@ -74,8 +74,32 @@ fn corner_error(x: &Transform, y: &Transform, w: f64, h: f64) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// The time of the last event of each stage, since the start.
+#[derive(Default)]
+struct StageTimes {
+    prepared: Duration,
+    aligned: Duration,
+    classified: Duration,
+    cropped: Duration,
+    /// `(RssAnon, RssFile)` in kB at the last event of each stage.
+    rss: [(u64, u64); 4],
+}
+
+/// `(RssAnon, RssFile)` of this process in kB.
+fn rss_split_kb() -> (u64, u64) {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let field = |name: &str| {
+        status
+            .lines()
+            .find_map(|l| l.strip_prefix(name))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+            .unwrap_or(0)
+    };
+    (field("RssAnon:"), field("RssFile:"))
+}
+
 #[test]
-fn real_img1_stacks_within_5_minutes() {
+fn real_img1_stacks_within_90_seconds() {
     let (links, files) = img1_links("real_speed_links");
     let frames: Vec<Arc<dyn FrameSource>> = files
         .iter()
@@ -89,33 +113,77 @@ fn real_img1_stacks_within_5_minutes() {
     };
     reset_peak_rss();
     let start = Instant::now();
-    let mut aligned_at = None;
-    let sink = |e: GroupEvent| {
-        if matches!(e, GroupEvent::Cropped(_)) {
-            aligned_at = Some(start.elapsed());
-        }
-    };
+    let times = Mutex::new(StageTimes::default());
     // Depth map, default settings.
-    let sink_cell = std::sync::Mutex::new(sink);
     let out = process_group(
         &job,
         &StackSettings::default(),
-        &|e| (sink_cell.lock().unwrap())(e),
+        &|e: GroupEvent| {
+            let now = start.elapsed();
+            let mut t = times.lock().unwrap();
+            match e {
+                GroupEvent::Preparing(_) => {
+                    t.prepared = now;
+                    t.rss[0] = rss_split_kb();
+                }
+                GroupEvent::Aligning(_) => {
+                    t.aligned = now;
+                    t.rss[1] = rss_split_kb();
+                }
+                GroupEvent::Classified(_) => {
+                    t.classified = now;
+                    t.rss[2] = rss_split_kb();
+                }
+                GroupEvent::Cropped(_) => t.cropped = now,
+                _ => {}
+            }
+        },
         &CancelToken::new(),
     )
     .unwrap();
     let total = start.elapsed();
-    let aligned = aligned_at.expect("a Cropped event");
-    let peak = peak_rss_kb();
+    let mut t = times.into_inner().unwrap();
+    t.rss[3] = rss_split_kb();
+    let f = stacker_core::fusion::timing::take();
+    let (decode, write) = stacker_core::io::cache::take_build_times();
     println!(
-        "IMG1: alignment {:.0} s, fusion {:.0} s, total {:.0} s, VmHWM {:.2} GB",
-        aligned.as_secs_f64(),
-        (total - aligned).as_secs_f64(),
-        total.as_secs_f64(),
+        "IMG1 cache: decode {decode:.1} s, write {write:.1} s (summed over the decode threads)"
+    );
+    let peak = peak_rss_kb();
+    let secs = |d: Duration| d.as_secs_f64();
+    println!(
+        "IMG1 stages: cache {:.1} s, alignment {:.1} s, classification {:.1} s, crop {:.1} s, fusion and write {:.1} s, total {:.1} s, VmHWM {:.2} GB",
+        secs(t.prepared),
+        secs(t.aligned.saturating_sub(t.prepared)),
+        secs(t.classified.saturating_sub(t.aligned)),
+        secs(t.cropped.saturating_sub(t.classified)),
+        secs(total.saturating_sub(t.cropped)),
+        secs(total),
         peak as f64 / 1024.0 / 1024.0
     );
+    let mb = |kb: u64| kb as f64 / 1024.0;
+    for (name, (anon, file)) in ["cache", "alignment", "classification", "end"]
+        .iter()
+        .zip(t.rss)
+    {
+        println!(
+            "IMG1 RSS after {name}: RssAnon {:.0} MB, RssFile {:.0} MB",
+            mb(anon),
+            mb(file)
+        );
+    }
+    println!(
+        "IMG1 fusion: resample {:.1} s (depth pass) + {:.1} s (blend pass), blend waited {:.1} s for decodes, focus measure and accumulation {:.1} s, regularise {:.1} s, blend compute {:.1} s, write {:.1} s",
+        f[0],
+        f[1],
+        f[6],
+        (f[2] - f[0] - f[3]).max(0.0),
+        f[3],
+        (f[4] - f[1]).max(0.0),
+        f[5]
+    );
     assert!(out.starts_with(&links) && out.exists(), "{}", out.display());
-    assert!(total.as_secs() <= 300, "took {:.0} s", total.as_secs_f64());
+    assert!(total.as_secs() <= 90, "took {:.0} s", total.as_secs_f64());
     assert!(peak < LIMIT_KB, "VmHWM {peak} kB");
 }
 
