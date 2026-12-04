@@ -1988,7 +1988,7 @@ Proof: run core | test api_minimized_batch_end_bar ... ok
 The feature's live state, written as it happens - a compaction gives no warning.
 
 **Settled mid-build:** 2026-12-04, the user is AFK and delegated decisions ("quando fico AFK, você está no controle das decisões, só precisa gravar quais foram feitas e me falar depois"); every decision taken under it is listed here. Decision 1 (AFK): Preferences stays an empty modal as the user asked (AD-016), and the light theme ships behind `SetTheme` and the gallery only; it gets a user-facing control when Preferences gains settings. Decision 3 (2026-12-04): C77 is proven with the synthetic core and ui suites. Real-image proofs are never run in this feature, because the user said: "Eu diria para dar skip em provas com imagens grandes em toda verificação normal... senao nao vamos desenvolver mais merda nenhuma aqui". Workers never run `--features real-data`. Decision 2 (AFK): the screen checks that compare against design PNGs wait for the user's PNG exports; the running pictures (`grim`) are taken anyway and judged against the dc.html sources meanwhile. Execution starts after focus-stacker Phase 10 and its final verification, one heavy job at a time (tests `--test-threads=1`, ≥ 3 GB available).
-**Dispatched:** none
+**Dispatched:** 2026-12-04, Sonnet workers in sequence, one heavy job at a time. The batch plan: U1 = Phases 1-2 (T1-T9), U2 = Phase 3 (T10-T16), U3 = Phase 4 (T17-T21), U4 = Phase 5 (T22-T29), U5 = Phase 6 (T30-T35), U6 = Phase 7 (T36-T41), U7 = Phase 8 (T42-T47), U8 = Phase 9 (T48-T54), U9 = Phases 10-11 (T55-T63), U10 = Phases 12-13 (T64-T67). Dispatched: U1, from fb32ac5.
 **Walked:** none
 
 ---
