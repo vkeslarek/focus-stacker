@@ -1262,9 +1262,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `fgs_preserves_constant_input`; test `fgs_fills_zero_confidence_hole_from_surroundings`; test `fgs_keeps_step_at_guide_edge_and_smooths_inside` (step across a guide edge keeps ≥ 80% of its height; noise variance inside falls ≥ 5×)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `fgs_preserves_constant_input`; test `fgs_fills_zero_confidence_hole_from_surroundings`; test `fgs_keeps_step_at_guide_edge_and_smooths_inside` (step across a guide edge keeps ≥ 80% of its height; noise variance inside falls ≥ 5×)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
