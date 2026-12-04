@@ -698,10 +698,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Deterministic for a seed; different seeds give ZNCC < 0.3 at 256 px
-- [ ] Test `scene_render_is_deterministic`; test `scene_render_under_shift_matches_shifted_sampling`; test `different_seeds_are_uncorrelated`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Deterministic for a seed; different seeds give ZNCC < 0.3 at 256 px
+- [x] Test `scene_render_is_deterministic`; test `scene_render_under_shift_matches_shifted_sampling`; test `different_seeds_are_uncorrelated`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
