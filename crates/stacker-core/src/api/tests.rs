@@ -247,3 +247,175 @@ fn view_data_is_owned_clone_partial_eq() {
         }],
     });
 }
+
+/// Opens `dir` with three frames and makes them Group 1.
+fn open_with_group(dir: &Path) -> Stacker {
+    bracket(dir, 3);
+    let mut stacker = Stacker::new(Arc::new(|| {}));
+    stacker
+        .execute(Command::OpenFolder(dir.to_path_buf()))
+        .unwrap();
+    stacker
+        .execute(Command::SelectItem {
+            item: ItemId(0),
+            mode: SelectMode::Single,
+        })
+        .unwrap();
+    stacker
+        .execute(Command::SelectItem {
+            item: ItemId(2),
+            mode: SelectMode::Range,
+        })
+        .unwrap();
+    stacker.execute(Command::NewGroupFromSelection).unwrap();
+    stacker
+}
+
+#[test]
+fn confirmation_held_until_confirm_or_dismiss() {
+    // Regroup after a manual edit.
+    let dir = temp_dir("api_confirm_regroup");
+    let mut stacker = open_with_group(&dir);
+    assert_eq!(stacker.confirmation(), None);
+    let Ok(Outcome::NeedsConfirmation(asked)) = stacker.execute(Command::GroupAutomatically) else {
+        panic!("manual edits must be confirmed first");
+    };
+    assert_eq!(asked.kind, ConfirmKind::Regroup);
+    assert_eq!(stacker.confirmation(), Some(asked.clone()));
+    assert!(
+        !stacker.session.grouping_running(),
+        "nothing starts before the answer"
+    );
+
+    assert_eq!(stacker.execute(Command::Dismiss), Ok(Outcome::Done));
+    assert_eq!(stacker.confirmation(), None);
+    assert!(!stacker.session.grouping_running());
+    assert_eq!(stacker.session.library().groups().len(), 1, "groups kept");
+
+    stacker.execute(Command::GroupAutomatically).unwrap();
+    assert_eq!(stacker.confirmation(), Some(asked));
+    assert_eq!(stacker.execute(Command::Confirm), Ok(Outcome::Done));
+    assert_eq!(stacker.confirmation(), None);
+    assert!(
+        stacker.session.grouping_running(),
+        "Confirm starts grouping"
+    );
+    assert_eq!(
+        stacker.execute(Command::Confirm),
+        Err(ApiError::NoConfirmation)
+    );
+    assert_eq!(
+        stacker.execute(Command::Dismiss),
+        Err(ApiError::NoConfirmation)
+    );
+
+    // Leaving a folder while a batch runs.
+    let dir = temp_dir("api_confirm_leave");
+    let other = temp_dir("api_confirm_leave_other");
+    bracket(&other, 2);
+    let mut stacker = open_with_group(&dir);
+    stacker
+        .execute(Command::SetGroupChecked {
+            group: GroupId(1),
+            checked: true,
+        })
+        .unwrap();
+    stacker.session.open_wizard().unwrap();
+    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.start_processing().unwrap();
+    assert!(stacker.session.batch_running());
+
+    let Ok(Outcome::NeedsConfirmation(asked)) = stacker.execute(Command::OpenFolder(other.clone()))
+    else {
+        panic!("leaving during a batch must be confirmed first");
+    };
+    assert_eq!(asked.kind, ConfirmKind::LeaveDuringBatch);
+    assert_eq!(stacker.confirmation(), Some(asked));
+    assert_eq!(stacker.session.current_dir(), Some(dir.as_path()));
+
+    assert_eq!(stacker.execute(Command::Dismiss), Ok(Outcome::Done));
+    assert_eq!(stacker.confirmation(), None);
+    assert_eq!(stacker.session.current_dir(), Some(dir.as_path()));
+    assert!(
+        stacker.session.batch_running(),
+        "Keep stacking keeps the batch"
+    );
+
+    stacker.execute(Command::OpenFolder(other.clone())).unwrap();
+    assert_eq!(stacker.execute(Command::Confirm), Ok(Outcome::Done));
+    assert_eq!(stacker.confirmation(), None);
+    assert_eq!(stacker.session.current_dir(), Some(other.as_path()));
+    assert_eq!(stacker.session.library().items().len(), 2);
+}
+
+#[test]
+fn platform_actions_return_effects() {
+    let dir = temp_dir("api_effects");
+    let mut stacker = open_with_group(&dir);
+    let output = dir.join("stacked").join("f0_stack.tif");
+    stacker.shell.outputs.insert(GroupId(1), output.clone());
+
+    assert_eq!(
+        stacker.execute(Command::RevealGroupOutput(GroupId(1))),
+        Ok(Outcome::Effect(Effect::RevealPath(output)))
+    );
+    assert_eq!(
+        stacker.execute(Command::OpenOutputFolder),
+        Ok(Outcome::Effect(Effect::OpenPath(dir.join("stacked"))))
+    );
+    assert!(
+        !dir.join("stacked").exists(),
+        "the core touches no platform or disk"
+    );
+}
+
+#[test]
+fn api_unreadable_folder_sets_alert() {
+    let dir = temp_dir("api_alert");
+    bracket(&dir, 3);
+    let mut stacker = Stacker::new(Arc::new(|| {}));
+    stacker.execute(Command::OpenFolder(dir.clone())).unwrap();
+    assert_eq!(stacker.shell.alert, None);
+
+    let result = stacker.execute(Command::OpenFolder(dir.join("nope")));
+    assert!(matches!(result, Err(ApiError::FolderUnreadable(_))));
+    let alert = stacker.shell.alert.clone().expect("an alert is set");
+    assert_eq!(alert.title, "Couldn't open nope");
+    assert!(
+        alert.message.contains("No such file or directory"),
+        "the OS message: {}",
+        alert.message
+    );
+    // The previous listing stays.
+    assert_eq!(stacker.session.current_dir(), Some(dir.as_path()));
+    assert_eq!(stacker.session.library().items().len(), 3);
+
+    // The next successful navigation clears it.
+    stacker.execute(Command::OpenFolder(dir)).unwrap();
+    assert_eq!(stacker.shell.alert, None);
+}
+
+#[test]
+fn reveal_and_open_return_effects() {
+    let dir = temp_dir("api_reveal");
+    let mut stacker = open_with_group(&dir);
+    let output = dir.join("stacked").join("f0_stack.tif");
+    stacker.shell.outputs.insert(GroupId(1), output.clone());
+    assert_eq!(
+        stacker.execute(Command::RevealOutput(GroupId(1))),
+        Ok(Outcome::Effect(Effect::RevealPath(output)))
+    );
+
+    // A group without a stacked file, and one that does not exist, are refused.
+    stacker.shell.outputs.clear();
+    let revision = stacker.revision();
+    assert_eq!(
+        stacker.execute(Command::RevealOutput(GroupId(1))),
+        Err(ApiError::NoOutput(GroupId(1)))
+    );
+    assert_eq!(
+        stacker.execute(Command::RevealOutput(GroupId(9))),
+        Err(ApiError::UnknownGroup(GroupId(9)))
+    );
+    assert_eq!(stacker.revision(), revision);
+}

@@ -1,10 +1,13 @@
 //! `stacker_core::api` - the only surface the UI uses. Commands go in, owned
 //! view-data and change notifications come out; no worker type escapes.
 
+mod shell;
 pub mod view;
 
 use crate::library::{EditError, EditOp};
-use crate::session::{NavOutcome, Session};
+use crate::session::{GroupOutcome, NavOutcome, Session};
+use crate::stack::batch::GroupRunState;
+use shell::Shell;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -16,6 +19,7 @@ pub type Waker = Arc<dyn Fn() + Send + Sync>;
 
 pub struct Stacker {
     session: Session,
+    shell: Shell,
     revision: u64,
 }
 
@@ -168,6 +172,7 @@ impl Stacker {
     pub fn new(waker: Waker) -> Stacker {
         Stacker {
             session: Session::new(waker),
+            shell: Shell::new(),
             revision: 0,
         }
     }
@@ -176,6 +181,7 @@ impl Stacker {
     pub fn pump(&mut self) -> bool {
         let changed = self.session.pump();
         if changed {
+            self.remember_outputs();
             self.revision += 1;
         }
         changed
@@ -253,18 +259,157 @@ impl Stacker {
                 self.edit(EditOp::MoveToGroup { items, group })
             }
             Command::DeleteGroup(group) => self.edit(EditOp::DeleteGroup { group }),
-            // Routed with the shell state, the grouping stop and the wizard.
+            Command::GroupAutomatically => {
+                if self.session.current_dir().is_none() {
+                    return Err(ApiError::NoFolder);
+                }
+                match self.session.group_automatically() {
+                    GroupOutcome::Started => Ok(Outcome::Done),
+                    GroupOutcome::NeedsConfirmation => self.ask(shell::regroup_confirmation()),
+                }
+            }
+            Command::Confirm => {
+                let held = self
+                    .shell
+                    .confirmation
+                    .take()
+                    .ok_or(ApiError::NoConfirmation)?;
+                match held.kind {
+                    ConfirmKind::Regroup => {
+                        self.session.confirm_regroup();
+                        Ok(Outcome::Done)
+                    }
+                    ConfirmKind::LeaveDuringBatch => match self.session.resolve_navigation(true) {
+                        Some(nav) => self.navigated(nav),
+                        None => Ok(Outcome::Done),
+                    },
+                }
+            }
+            Command::Dismiss => {
+                let held = self
+                    .shell
+                    .confirmation
+                    .take()
+                    .ok_or(ApiError::NoConfirmation)?;
+                if held.kind == ConfirmKind::LeaveDuringBatch {
+                    self.session.resolve_navigation(false);
+                }
+                Ok(Outcome::Done)
+            }
+            Command::RevealGroupOutput(group) | Command::RevealOutput(group) => {
+                if self.session.library().group(group).is_none()
+                    && !self.shell.outputs.contains_key(&group)
+                {
+                    return Err(ApiError::UnknownGroup(group));
+                }
+                self.shell
+                    .reveal(group)
+                    .map(Outcome::Effect)
+                    .ok_or(ApiError::NoOutput(group))
+            }
+            Command::OpenOutputFolder => {
+                let dir = self.session.current_dir().ok_or(ApiError::NoFolder)?;
+                Ok(Outcome::Effect(Effect::OpenPath(dir.join("stacked"))))
+            }
+            Command::SetThumbnailSize(px) => {
+                self.shell.set_thumbnail_size(px);
+                Ok(Outcome::Done)
+            }
+            Command::SetTheme(theme) => {
+                self.shell.theme = theme;
+                Ok(Outcome::Done)
+            }
+            // Routed with the grouping stop and the wizard.
             _ => Err(ApiError::Blocked("Not available yet".into())),
         }
     }
 
     fn open_folder(&mut self, dir: &std::path::Path) -> Result<Outcome, ApiError> {
         match self.session.open_dir(dir) {
-            NavOutcome::Opened => Ok(Outcome::Done),
-            NavOutcome::Failed(message) => Err(ApiError::FolderUnreadable(message)),
-            // The confirmation is held by the shell state.
+            NavOutcome::ConfirmCancelBatch => self.ask(self.leave_confirmation()),
+            nav => {
+                self.shell.confirmation = None;
+                self.navigated_to(nav, dir)
+            }
+        }
+    }
+
+    fn navigated(&mut self, nav: NavOutcome) -> Result<Outcome, ApiError> {
+        let dir = self
+            .session
+            .current_dir()
+            .map(|d| d.to_path_buf())
+            .unwrap_or_default();
+        self.navigated_to(nav, &dir)
+    }
+
+    fn navigated_to(
+        &mut self,
+        nav: NavOutcome,
+        dir: &std::path::Path,
+    ) -> Result<Outcome, ApiError> {
+        match nav {
+            NavOutcome::Opened => {
+                self.shell.folder_opened();
+                Ok(Outcome::Done)
+            }
+            NavOutcome::Failed(message) => {
+                let name = dir.file_name().map_or_else(
+                    || dir.display().to_string(),
+                    |n| n.to_string_lossy().into_owned(),
+                );
+                self.shell.folder_failed(&name, &message);
+                Err(ApiError::FolderUnreadable(message))
+            }
+            // Only `open_dir` answers this and the caller handled it.
             NavOutcome::ConfirmCancelBatch => Err(ApiError::BatchRunning),
         }
+    }
+
+    /// Holds `confirmation` until `Confirm` or `Dismiss` answers it.
+    fn ask(&mut self, confirmation: Confirmation) -> Result<Outcome, ApiError> {
+        self.shell.confirmation = Some(confirmation.clone());
+        Ok(Outcome::NeedsConfirmation(confirmation))
+    }
+
+    /// The question while the user is leaving a folder with a batch running:
+    /// the groups already stacked are saved, the others are cancelled.
+    fn leave_confirmation(&self) -> Confirmation {
+        let (mut saved, mut cancelled) = (Vec::new(), Vec::new());
+        if let Some(wizard) = self.session.wizard()
+            && let Some(batch) = wizard.batch()
+        {
+            for run in &batch.groups {
+                let name = wizard
+                    .groups()
+                    .iter()
+                    .find(|g| g.id == run.group)
+                    .map_or_else(String::new, |g| g.name.clone());
+                match run.state {
+                    GroupRunState::Done { .. } => saved.push(name),
+                    _ if !run.state.is_final() => cancelled.push(name),
+                    _ => {}
+                }
+            }
+        }
+        shell::leave_confirmation(&saved, &cancelled)
+    }
+
+    /// Keeps the output of every group whose run is done.
+    fn remember_outputs(&mut self) {
+        let Some(batch) = self.session.wizard().and_then(|w| w.batch()) else {
+            return;
+        };
+        for run in &batch.groups {
+            if let GroupRunState::Done { output } = &run.state {
+                self.shell.outputs.insert(run.group, output.clone());
+            }
+        }
+    }
+
+    /// The question waiting for `Command::Confirm` or `Command::Dismiss`.
+    pub fn confirmation(&self) -> Option<Confirmation> {
+        self.shell.confirmation.clone()
     }
 
     fn edit(&mut self, op: EditOp) -> Result<Outcome, ApiError> {

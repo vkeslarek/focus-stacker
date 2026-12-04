@@ -222,9 +222,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `confirmation_held_until_confirm_or_dismiss`, `platform_actions_return_effects`, `api_unreadable_folder_sets_alert`, `reveal_and_open_return_effects` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
-- [ ] Test count: 4 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `confirmation_held_until_confirm_or_dismiss`, `platform_actions_return_effects`, `api_unreadable_folder_sets_alert`, `reveal_and_open_return_effects` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+- [x] Test count: 4 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit, integration
 **Gate**: quick
