@@ -241,10 +241,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `plane_roundtrips_through_mat` asserts identical values after `Plane -> Mat -> Plane`
-- [ ] Test `opencv_sift_detects_blobs` asserts SIFT returns keypoints and 128-D descriptors on a blob image
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 2 new tests pass
+- [x] Test `plane_roundtrips_through_mat` asserts identical values after `Plane -> Mat -> Plane`
+- [x] Test `opencv_sift_detects_blobs` asserts SIFT returns keypoints and 128-D descriptors on a blob image
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full

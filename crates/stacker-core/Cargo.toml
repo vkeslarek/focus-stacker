@@ -10,6 +10,9 @@ testkit = []
 # Tests that need the 133 CR3 files of image_tests/ (AD-005).
 real-data = ["testkit"]
 
+[dependencies]
+opencv = { version = "0.102.0", default-features = false, features = ["clang-runtime", "features2d", "calib3d", "video", "imgproc"] }
+
 [dev-dependencies]
 stacker-core = { path = ".", features = ["testkit"] }
 
