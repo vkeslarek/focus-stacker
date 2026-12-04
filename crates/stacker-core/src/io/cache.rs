@@ -38,6 +38,19 @@ const STALE_AFTER: Duration = Duration::from_secs(24 * 3600);
 /// (LibRaw is single-threaded per image).
 pub const DECODE_THREADS: usize = 4;
 
+/// Frames decoded at the same time when the cache keeps colour: each worker
+/// then also holds a full RGB frame, so one fewer keeps the 5 GB bound.
+pub const COLOUR_DECODE_THREADS: usize = 3;
+
+/// The decode workers for a cache that keeps colour or luminance only.
+pub fn decode_threads(colour: bool) -> usize {
+    if colour {
+        COLOUR_DECODE_THREADS
+    } else {
+        DECODE_THREADS
+    }
+}
+
 struct Cached {
     size: Size,
     /// Interleaved RGB for a colour cache, luminance for a luminance-only one.

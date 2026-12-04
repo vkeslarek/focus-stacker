@@ -12,7 +12,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 **Status**: Approved
 **Approved**: 2026-12-04 - user: "Assim que terminar a quebra de tasks, resume as otimizações de performance, desenvolve a feature e faz a verificação final 100%. Assim que encerrar essa primeira parte, vamos para a feature de UX que é mais tranquila."
 **Build**: `CARGO_BUILD_JOBS=2 cargo build --workspace --all-targets`; `CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets --all-features -- -D warnings`; `cargo fmt --all -- --check`
-**Run core**: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core`
+**Run core**: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core -- --test-threads=1`
 **Run kit**: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
 **Run ui**: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
 
@@ -1945,7 +1945,7 @@ Proof: run ui | test wizard_close_before_processing_and_after_end ... ok
 Proof: run ui | test back_keeps_switches_and_choices ... ok
 
 **C77** - Every focus-stacker acceptance criterion still passes (MIG-01, AC 1)
-Proof: `python3 /home/keslarek/.claude/skills/tlc-spec-driven/scripts/check_proofs.py focus-stacker`
+Proof: `CARGO_BUILD_JOBS=2 cargo test -p stacker-core -- --test-threads=1 && CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
 
 **C78** - Ported UI tests assert the same outcomes; none deleted or weakened (MIG-01, AC 2)
 Proof: walk - the diff of each ported test file against its pre-migration version shows only selector-neutral changes and the "Start stacking" label
@@ -1987,7 +1987,7 @@ Proof: run core | test api_minimized_batch_end_bar ... ok
 
 The feature's live state, written as it happens - a compaction gives no warning.
 
-**Settled mid-build:** 2026-12-04, the user is AFK and delegated decisions ("quando fico AFK, você está no controle das decisões, só precisa gravar quais foram feitas e me falar depois"); every decision taken under it is listed here. Decision 1 (AFK): Preferences stays an empty modal as the user asked (AD-016), and the light theme ships behind `SetTheme` and the gallery only; it gets a user-facing control when Preferences gains settings. Decision 2 (AFK): the screen checks that compare against design PNGs wait for the user's PNG exports; the running pictures (`grim`) are taken anyway and judged against the dc.html sources meanwhile. Execution starts after focus-stacker Phase 10 and its final verification, one heavy job at a time (tests `--test-threads=1`, ≥ 3 GB available).
+**Settled mid-build:** 2026-12-04, the user is AFK and delegated decisions ("quando fico AFK, você está no controle das decisões, só precisa gravar quais foram feitas e me falar depois"); every decision taken under it is listed here. Decision 1 (AFK): Preferences stays an empty modal as the user asked (AD-016), and the light theme ships behind `SetTheme` and the gallery only; it gets a user-facing control when Preferences gains settings. Decision 3 (2026-12-04): C77 is proven with the synthetic core and ui suites. Real-image proofs are never run in this feature, because the user said: "Eu diria para dar skip em provas com imagens grandes em toda verificação normal... senao nao vamos desenvolver mais merda nenhuma aqui". Workers never run `--features real-data`. Decision 2 (AFK): the screen checks that compare against design PNGs wait for the user's PNG exports; the running pictures (`grim`) are taken anyway and judged against the dc.html sources meanwhile. Execution starts after focus-stacker Phase 10 and its final verification, one heavy job at a time (tests `--test-threads=1`, ≥ 3 GB available).
 **Dispatched:** none
 **Walked:** none
 

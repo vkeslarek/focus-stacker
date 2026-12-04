@@ -228,7 +228,7 @@ All answered on 2026-12-04; the user's words are in `context.md`. General rule f
 
 **Acceptance Criteria**:
 
-1. The system SHALL keep every focus-stacker acceptance criterion passing, with its 2026-12-04 amendments.
+1. The system SHALL keep every focus-stacker acceptance criterion passing, with its 2026-12-04 amendments. Routine verification proves this through the synthetic core and ui suites. Real-image proofs (`real`, `realspeed`, `realmem`) run only on the user's request (2026-12-04, user: "Eu diria para dar skip em provas com imagens grandes em toda verificação normal").
 2. WHEN a focus-stacker UI test is rewritten for the new structure THEN it SHALL assert the same outcome as before for an unchanged criterion, and no test SHALL be deleted or weakened without a criterion change approved by the user.
 3. WHILE the migration runs `cargo test --workspace` SHALL pass after every task, and the app SHALL open a folder, group, edit and stack.
 4. WHEN the migration ends THEN `stacker-ui` SHALL contain no module of the old `views/` tree and no `CoreBridge` method that reaches `Session`, `Wizard` or `Library` directly.
