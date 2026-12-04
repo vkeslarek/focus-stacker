@@ -2,6 +2,7 @@
 
 pub mod dmap;
 pub mod focus;
+pub mod pmax;
 pub mod pyramid;
 pub mod strips;
 

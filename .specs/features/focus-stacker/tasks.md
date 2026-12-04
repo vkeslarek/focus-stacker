@@ -1351,12 +1351,12 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/fusion_pmax.rs` on the same stack
-- [ ] Test `pyramid_fusion_psnr_at_least_35db` with default parameters
-- [ ] Test `pyramid_output_is_clamped_to_input_range`; test `pyramid_is_strip_size_invariant`; test `pyramid_stops_on_cancel`
-- [ ] Test `pyramid_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 1.5 × MAE elsewhere (Stack AC 15)
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 5 new tests pass
+- [x] Tests in `tests/fusion_pmax.rs` on the same stack
+- [x] Test `pyramid_fusion_psnr_at_least_35db` with default parameters
+- [x] Test `pyramid_output_is_clamped_to_input_range`; test `pyramid_is_strip_size_invariant`; test `pyramid_stops_on_cancel`
+- [x] Test `pyramid_has_no_seam_at_band_boundaries`: MAE against ground truth within 16 px of every band boundary ≤ 1.5 × MAE elsewhere (Stack AC 15)
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 5 new tests pass
 
 **Tests**: unit
 **Gate**: quick
