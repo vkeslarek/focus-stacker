@@ -742,10 +742,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] The displaced rectangle covers at least `area_fraction` of the image and the input is not modified
-- [ ] Test `displace_region_moves_at_least_requested_area`: with 0.10 and 40 px, at least 10% of pixels differ from the input and the moved block equals the source block 40 px away
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 1 new test passes
+- [x] The displaced rectangle covers at least `area_fraction` of the image and the input is not modified
+- [x] Test `displace_region_moves_at_least_requested_area`: with 0.10 and 40 px, at least 10% of pixels differ from the input and the moved block equals the source block 40 px away
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 1 new test passes
 
 **Tests**: unit
 **Gate**: quick
