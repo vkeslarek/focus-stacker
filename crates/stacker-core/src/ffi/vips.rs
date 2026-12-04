@@ -142,6 +142,33 @@ impl VipsImage {
         Ok(VipsImage(ptr))
     }
 
+    /// Copy 8-bit `data` into a new image of `width` x `height` x `bands` samples.
+    pub fn from_u8(data: &[u8], width: i32, height: i32, bands: i32) -> Result<Self> {
+        init()?;
+        let expected = width as usize * height as usize * bands as usize;
+        if width <= 0 || height <= 0 || bands <= 0 || data.len() != expected {
+            return Err(Error::Invalid(format!(
+                "{} samples do not fill {width} x {height} x {bands}",
+                data.len()
+            )));
+        }
+        // SAFETY: the buffer is valid for `size` bytes and is copied.
+        let ptr = unsafe {
+            sys::vips_image_new_from_memory_copy(
+                data.as_ptr() as *const c_void,
+                data.len(),
+                width,
+                height,
+                bands,
+                sys::VipsBandFormat_VIPS_FORMAT_UCHAR,
+            )
+        };
+        if ptr.is_null() {
+            return Err(Error::Vips(last_error()));
+        }
+        Ok(VipsImage(ptr))
+    }
+
     /// Attach a binary metadata field (a copy of `data`).
     pub fn set_blob(&self, name: &str, data: &[u8]) -> Result<()> {
         let c_name = CString::new(name).map_err(|_| Error::Invalid("field name".into()))?;

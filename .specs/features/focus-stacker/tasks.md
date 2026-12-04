@@ -402,10 +402,10 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `raster_is_converted_to_bt709_curve_16bit`: for sRGB-encoded patches 0, 0.2, 0.5, 0.8, 1.0 in an 8-bit PNG and a 16-bit TIFF the output equals `bt709(srgb_to_linear(v))` within 1/65535 (16-bit input) or 1/255 of input step (8-bit input)
-- [ ] Test `raster_grey_and_alpha_inputs_become_rgb` asserts 3 channels and R = G = B for a grey input
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 2 new tests pass
+- [x] Test `raster_is_converted_to_bt709_curve_16bit`: for sRGB-encoded patches 0, 0.2, 0.5, 0.8, 1.0 in an 8-bit PNG and a 16-bit TIFF the output equals `bt709(srgb_to_linear(v))` within 1/65535 (16-bit input) or 1/255 of input step (8-bit input)
+- [x] Test `raster_grey_and_alpha_inputs_become_rgb` asserts 3 channels and R = G = B for a grey input
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 2 new tests pass
 
 **Tests**: integration
 **Gate**: full

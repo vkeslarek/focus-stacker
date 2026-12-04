@@ -95,3 +95,106 @@ fn raster_without_exif_uses_modification_time() {
     assert_eq!(meta.kind, FileKind::Raster);
     assert_eq!((meta.width, meta.height), (9, 5));
 }
+
+fn srgb_to_linear(v: f64) -> f64 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn bt709(l: f64) -> f64 {
+    if l < 0.018 {
+        4.5 * l
+    } else {
+        1.099 * l.powf(0.45) - 0.099
+    }
+}
+
+const PATCHES: [f64; 5] = [0.0, 0.2, 0.5, 0.8, 1.0];
+
+#[test]
+fn raster_is_converted_to_bt709_curve_16bit() {
+    use stacker_core::io::raster::decode_raster;
+    let dir = temp_dir("t11_curve");
+
+    // 16-bit TIFF: input codes are exact, tolerance 1/65535.
+    let codes16: Vec<u16> = PATCHES
+        .iter()
+        .map(|v| (v * 65535.0).round() as u16)
+        .collect();
+    let data: Vec<u16> = codes16.iter().flat_map(|&c| [c, c, c]).collect();
+    let tif = dir.join("patches.tif");
+    files::write_image(&tif, &Rgb16::new(5, 1, data).unwrap()).unwrap();
+    let out = decode_raster(&tif).unwrap();
+    assert_eq!((out.width, out.height), (5, 1));
+    for (i, &c) in codes16.iter().enumerate() {
+        let want = bt709(srgb_to_linear(c as f64 / 65535.0));
+        for ch in 0..3 {
+            let got = out.data[i * 3 + ch] as f64 / 65535.0;
+            assert!(
+                (got - want).abs() <= 1.0 / 65535.0,
+                "tif patch {i}: {got} vs {want}"
+            );
+        }
+    }
+
+    // 8-bit PNG: the input is quantised to codes of 1/255.
+    let codes8: Vec<u8> = PATCHES.iter().map(|v| (v * 255.0).round() as u8).collect();
+    let data8: Vec<u8> = codes8.iter().flat_map(|&c| [c, c, c]).collect();
+    let png = dir.join("patches.png");
+    files::write_png8(&png, &data8, 5, 1, 3).unwrap();
+    let out = decode_raster(&png).unwrap();
+    for (i, &c) in codes8.iter().enumerate() {
+        let want = bt709(srgb_to_linear(c as f64 / 255.0));
+        let nominal = bt709(srgb_to_linear(PATCHES[i]));
+        for ch in 0..3 {
+            let got = out.data[i * 3 + ch] as f64 / 65535.0;
+            assert!(
+                (got - want).abs() <= 1.0 / 65535.0,
+                "png patch {i}: {got} vs {want}"
+            );
+            assert!(
+                (got - nominal).abs() <= 1.0 / 255.0,
+                "png patch {i} vs nominal"
+            );
+        }
+    }
+}
+
+#[test]
+fn raster_grey_and_alpha_inputs_become_rgb() {
+    use stacker_core::io::raster::decode_raster;
+    let dir = temp_dir("t11_grey");
+    let grey = [0u8, 51, 128, 204, 255];
+    // Grey: 1 band. Grey + alpha: 2 bands. RGBA: 4 bands.
+    let cases: [(&str, Vec<u8>, u32); 3] = [
+        ("grey.png", grey.to_vec(), 1),
+        (
+            "grey_alpha.png",
+            grey.iter().flat_map(|&g| [g, 128]).collect(),
+            2,
+        ),
+        (
+            "rgba.png",
+            grey.iter().flat_map(|&g| [g, g, g, 77]).collect(),
+            4,
+        ),
+    ];
+    for (name, data, bands) in cases {
+        let path = dir.join(name);
+        files::write_png8(&path, &data, 5, 1, bands).unwrap();
+        let out = decode_raster(&path).unwrap();
+        assert_eq!(out.data.len(), 5 * 3, "{name}: 3 channels per pixel");
+        for (i, &g) in grey.iter().enumerate() {
+            let want = bt709(srgb_to_linear(g as f64 / 255.0));
+            let px = &out.data[i * 3..i * 3 + 3];
+            assert!(px[0] == px[1] && px[1] == px[2], "{name} px {i}: R=G=B");
+            assert!(
+                (px[0] as f64 / 65535.0 - want).abs() <= 1.0 / 65535.0,
+                "{name} px {i}"
+            );
+        }
+    }
+}

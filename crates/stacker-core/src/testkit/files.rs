@@ -72,3 +72,17 @@ pub fn corrupt_file(path: &Path) -> Result<()> {
     std::fs::write(path, junk)?;
     Ok(())
 }
+
+/// Write 8-bit interleaved samples (`bands` of 1 to 4) as an 8-bit PNG, for
+/// grey and alpha inputs.
+pub fn write_png8(path: &Path, data: &[u8], width: u32, height: u32, bands: u32) -> Result<()> {
+    let img = VipsImage::from_u8(data, width as i32, height as i32, bands as i32)?;
+    vips::call(
+        "pngsave",
+        &[
+            ("in", Arg::Image(&img)),
+            ("filename", Arg::Str(path_str(path)?)),
+        ],
+    )?;
+    Ok(())
+}
