@@ -6,7 +6,7 @@ mod shell;
 pub mod view;
 mod wizard_commands;
 
-use crate::library::{EditError, EditOp};
+use crate::library::{EditError, EditOp, ItemState};
 use crate::session::{GroupOutcome, NavOutcome, Session};
 use crate::stack::batch::GroupRunState;
 use shell::Shell;
@@ -439,6 +439,40 @@ impl Stacker {
         present::batch::batch_bar(&self.session, &self.shell)
     }
 
+    /// What the drag ghost and the target header show while `dragged` is
+    /// over `target` (Browser AC 7): the selection moves when it holds the
+    /// dragged tile, else the tile alone.
+    pub fn drag_preview(&self, dragged: ItemId, target: GroupId) -> DragPreview {
+        let library = self.session.library();
+        let selected = library.selected_items();
+        let items = if selected.contains(&dragged) {
+            selected.to_vec()
+        } else {
+            vec![dragged]
+        };
+        let group = library.group(target);
+        let name = group.map_or("", |g| g.name.as_str());
+        DragPreview {
+            allowed: group.is_some_and(|g| !g.locked),
+            count: items.len(),
+            caption: present::text::drag_caption(items.len(), name),
+            drop_hint: present::text::drop_hint(items.len(), name),
+            images: items.into_iter().take(3).collect(),
+        }
+    }
+
+    /// The decoded preview of `item`, once it is ready.
+    pub fn thumbnail(&self, item: ItemId) -> Option<Thumbnail> {
+        match &self.session.library().item(item)?.state {
+            ItemState::Ready(pixels) => Some(Thumbnail {
+                width: pixels.width,
+                height: pixels.height,
+                rgba: Arc::from(pixels.data.as_slice()),
+            }),
+            _ => None,
+        }
+    }
+
     /// The stacking wizard; `None` while it is closed.
     pub fn wizard(&self) -> Option<WizardView> {
         present::wizard::wizard(&self.session, &self.shell, self.home.as_deref())
@@ -467,6 +501,14 @@ impl Stacker {
             Some(g) if g.locked => Err(ApiError::GroupLocked(g.id)),
             _ => Ok(()),
         }
+    }
+}
+
+#[cfg(feature = "testkit")]
+impl Stacker {
+    /// Where frame files come from (tests observe which frames are decoded).
+    pub fn set_frame_source(&mut self, factory: crate::testkit::FrameSourceFactory) {
+        self.session.set_source_factory(factory);
     }
 }
 

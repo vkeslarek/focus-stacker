@@ -143,13 +143,10 @@ pub const NEW_GROUP_FROM_SELECTION: &str = "New group from selection";
 pub const REMOVE_FROM_GROUP: &str = "Remove from group";
 pub const CLEAR_SELECTION: &str = "Clear selection";
 
-// Used by the drag preview query of the facade.
-#[allow(dead_code)]
 pub fn drag_caption(n: usize, group: &str) -> String {
     format!("Move {} to {group}", frames(n))
 }
 
-#[allow(dead_code)]
 pub fn drop_hint(n: usize, group: &str) -> String {
     format!("Drop to add {} to {group}", frames(n))
 }

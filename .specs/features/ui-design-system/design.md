@@ -325,6 +325,7 @@ Module `crates/stacker-core/src/api/`. Everything the UI may touch is in it; eve
 //! stacker_core::api - the only surface stacker-ui uses.
 
 pub use crate::library::{GroupId, ItemId, SelectMode};   // plain Copy ids and a value enum
+pub use view::*;                                          // the view-data below
 
 /// Called from worker threads when `Stacker::pump` has work.
 pub type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;

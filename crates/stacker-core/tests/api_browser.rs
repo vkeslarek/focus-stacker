@@ -395,3 +395,73 @@ fn api_selection_bar_copy_and_enabled() {
     s.execute(Command::ClearSelection).unwrap();
     assert_eq!(s.browser().selection, None);
 }
+
+#[test]
+fn api_drag_preview_caption_and_hint() {
+    let dir = temp_dir("apib_drag");
+    bracket(&dir, 6);
+    let mut s = stacker();
+    s.execute(Command::OpenFolder(dir)).unwrap();
+    pump_until(&mut s, "thumbnails", |s| {
+        s.browser().sections.iter().all(|sec| {
+            sec.tiles
+                .iter()
+                .all(|t| !matches!(t.state, TileState::Loading))
+        })
+    });
+    for (item, mode) in [(0, SelectMode::Single), (1, SelectMode::Range)] {
+        s.execute(Command::SelectItem {
+            item: ItemId(item),
+            mode,
+        })
+        .unwrap();
+    }
+    s.execute(Command::NewGroupFromSelection).unwrap();
+
+    // Browser AC 7: the selection moves when it holds the dragged tile.
+    for item in 2..=5 {
+        s.execute(Command::SelectItem {
+            item: ItemId(item),
+            mode: if item == 2 {
+                SelectMode::Single
+            } else {
+                SelectMode::Toggle
+            },
+        })
+        .unwrap();
+    }
+    let drag = s.drag_preview(ItemId(3), GroupId(1));
+    assert_eq!(
+        drag,
+        DragPreview {
+            allowed: true,
+            count: 4,
+            images: vec![ItemId(2), ItemId(3), ItemId(4)],
+            caption: "Move 4 frames to Group 1".into(),
+            drop_hint: "Drop to add 4 frames to Group 1".into(),
+        }
+    );
+
+    // A tile outside the selection drags alone.
+    let drag = s.drag_preview(ItemId(0), GroupId(1));
+    assert_eq!((drag.count, drag.images), (1, vec![ItemId(0)]));
+    assert_eq!(drag.caption, "Move 1 frame to Group 1");
+    assert_eq!(drag.drop_hint, "Drop to add 1 frame to Group 1");
+
+    // A group that does not exist accepts nothing.
+    assert!(!s.drag_preview(ItemId(3), GroupId(9)).allowed);
+}
+
+#[test]
+fn api_thumbnail_returns_the_decoded_preview() {
+    let dir = temp_dir("apib_thumbnail");
+    bracket(&dir, 2);
+    let mut s = stacker();
+    s.execute(Command::OpenFolder(dir)).unwrap();
+    assert_eq!(s.thumbnail(ItemId(0)), None, "nothing is decoded yet");
+    pump_until(&mut s, "a thumbnail", |s| s.thumbnail(ItemId(0)).is_some());
+    let t = s.thumbnail(ItemId(0)).unwrap();
+    assert!(t.width > 0 && t.height > 0);
+    assert_eq!(t.rgba.len(), (t.width * t.height * 4) as usize);
+    assert_eq!(s.thumbnail(ItemId(40)), None, "an unknown photo has none");
+}
