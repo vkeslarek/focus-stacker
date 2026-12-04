@@ -1598,9 +1598,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `render_image_bytes_are_bgra_of_source`: `as_bytes(0)` equals the source with R and B swapped, size preserved
-- [ ] Gate check passes: `cargo test -p stacker-ui`
-- [ ] Test count: 1 new test passes
+- [x] Test `render_image_bytes_are_bgra_of_source`: `as_bytes(0)` equals the source with R and B swapped, size preserved
+- [x] Gate check passes: `cargo test -p stacker-ui`
+- [x] Test count: 1 new test passes
 
 **Tests**: integration
 **Gate**: full

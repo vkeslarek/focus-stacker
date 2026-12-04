@@ -6892,6 +6892,8 @@ name = "stacker-ui"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "image",
+ "stacker-core",
 ]
 
 [[package]]
