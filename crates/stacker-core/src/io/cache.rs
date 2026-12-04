@@ -1,9 +1,10 @@
-//! The frame cache: every frame of a group is decoded once into two raw files
-//! (interleaved RGB u16 and luminance u16) under
-//! `$XDG_CACHE_HOME/focus-stacker/<run>/`, and read back through `mmap`
-//! (design.md "Frame cache"). Alignment, outlier detection and fusion read
-//! the cache and never decode, and the page cache is reclaimable, so the
-//! process RSS stays near the working set.
+//! The frame cache: every frame of a group is decoded once into a raw file
+//! (interleaved RGB u16) under `$XDG_CACHE_HOME/focus-stacker/<run>/`, and
+//! read back through `mmap` (design.md "Frame cache"). Luminance is computed
+//! from the RGB rows where it is needed. Alignment, outlier detection and
+//! fusion read the cache and never decode. Each file is flushed and dropped
+//! from the page cache once written, and consumed ranges are released with
+//! `madvise(DONTNEED)`, so the resident size stays near the working set.
 
 use crate::align::model::Transform;
 use crate::align::resample::resample_strip_view;
@@ -33,7 +34,6 @@ pub const DECODE_THREADS: usize = 3;
 struct Cached {
     size: Size,
     rgb: Mmap,
-    luma: Mmap,
 }
 
 /// The decoded frames of one group, on disk and mapped. The directory is
@@ -101,6 +101,26 @@ fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<()> {
     f.write_all(&header)?;
     f.write_all(as_bytes(data))?;
     f.flush()?;
+    let file = f.into_inner().map_err(|e| Error::Io(e.into_error()))?;
+    // Write the pages out and let the kernel forget them: the file is read
+    // back through the mapping, and dirty or cached pages of 29 frames would
+    // otherwise crowd the RAM the fusion needs.
+    {
+        use std::os::fd::AsRawFd;
+        let fd = file.as_raw_fd();
+        // SAFETY: plain system calls on a descriptor this function owns.
+        unsafe {
+            libc::sync_file_range(
+                fd,
+                0,
+                0,
+                libc::SYNC_FILE_RANGE_WAIT_BEFORE
+                    | libc::SYNC_FILE_RANGE_WRITE
+                    | libc::SYNC_FILE_RANGE_WAIT_AFTER,
+            );
+            libc::posix_fadvise(fd, 0, 0, libc::POSIX_FADV_DONTNEED);
+        }
+    }
     Ok(())
 }
 
@@ -254,9 +274,21 @@ impl FrameCache {
         view(&self.frames[k].rgb)
     }
 
-    /// BT.709 luminance of frame `k`, one u16 per pixel.
-    pub fn luma(&self, k: usize) -> &[u16] {
-        view(&self.frames[k].luma)
+    /// BT.709 luminance of frame `k`, one u16 per pixel, computed from the
+    /// RGB rows; the frame's pages are released afterwards.
+    pub fn luma(&self, k: usize) -> Vec<u16> {
+        let lum: Vec<u16> = self
+            .rgb(k)
+            .par_chunks(3 * 4096)
+            .flat_map_iter(|chunk| {
+                chunk.as_chunks::<3>().0.iter().map(|p| {
+                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    (y * 65535.0).round().clamp(0.0, 65535.0) as u16
+                })
+            })
+            .collect();
+        self.release(k);
+        lum
     }
 
     /// Luminance of frame `k` as a float plane, 0..=1, full resolution.
@@ -265,7 +297,36 @@ impl FrameCache {
         Plane {
             width: s.width,
             height: s.height,
-            data: self.luma(k).iter().map(|&v| u16_to_f32(v)).collect(),
+            data: self.luma(k).into_iter().map(u16_to_f32).collect(),
+        }
+    }
+
+    /// Tells the kernel the pages of frame `k` are no longer needed; they are
+    /// read from the file again if touched.
+    pub fn release(&self, k: usize) {
+        let m = &self.frames[k].rgb;
+        self.release_bytes(k, 0, m.len());
+    }
+
+    /// [`FrameCache::release`] for rows `y0 .. y0 + rows` only.
+    pub fn release_rows(&self, k: usize, y0: u32, rows: u32) {
+        let row = self.frames[k].size.width as usize * 3 * 2;
+        self.release_bytes(k, HEADER + y0 as usize * row, rows as usize * row);
+    }
+
+    fn release_bytes(&self, k: usize, offset: usize, len: usize) {
+        const PAGE: usize = 4096;
+        let m = &self.frames[k].rgb;
+        // Whole pages inside the range only.
+        let start = offset.div_ceil(PAGE) * PAGE;
+        let end = ((offset + len).min(m.len()) / PAGE) * PAGE;
+        if end > start {
+            // SAFETY: the mapping is a read-only view of a file that is never
+            // modified; dropping its pages only makes the next access reload
+            // them from the file.
+            let _ = unsafe {
+                m.unchecked_advise_range(memmap2::UncheckedAdvice::DontNeed, start, end - start)
+            };
         }
     }
 
@@ -301,25 +362,11 @@ fn decode_to_files(dir: &Path, k: usize, source: &dyn FrameSource) -> Result<Out
     };
     let size = image.size();
     let rgb_path = dir.join(format!("{k}.rgb"));
-    let luma_path = dir.join(format!("{k}.luma"));
-    let lum: Vec<u16> = image
-        .data
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|p| {
-            let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
-            (y * 65535.0).round().clamp(0.0, 65535.0) as u16
-        })
-        .collect();
     write_raw(&rgb_path, size, &image.data)?;
     drop(image);
-    write_raw(&luma_path, size, &lum)?;
-    drop(lum);
     Ok(Outcome::Frame(Cached {
         size,
         rgb: map(&rgb_path)?,
-        luma: map(&luma_path)?,
     }))
 }
 
@@ -383,7 +430,7 @@ fn resample_cached(
     span: StripSpan,
 ) -> StripF32 {
     let s = cache.size(k);
-    resample_strip_view(
+    let strip = resample_strip_view(
         s.width,
         s.height,
         cache.rgb(k),
@@ -391,11 +438,31 @@ fn resample_cached(
         crop,
         span.load_y0,
         span.load_rows,
-    )
+    );
+    // The rows the strip read are not needed again soon.
+    cache.release_rows(k, span.load_y0, span.load_rows);
+    strip
 }
 
 impl AlignedFrame for CachedFrame {
     fn strip(&self, span: StripSpan) -> StripF32 {
+        let began = std::time::Instant::now();
+        let strip = self.strip_inner(span);
+        crate::fusion::timing::add(crate::fusion::timing::Stage::Resample, began);
+        strip
+    }
+
+    fn prefetch(&self, span: StripSpan) {
+        let (cache, k, t, crop) = (self.cache.clone(), self.k, self.transform, self.crop);
+        let handle = std::thread::spawn(move || resample_cached(&cache, k, &t, crop, span));
+        if let Ok(mut p) = self.pending.lock() {
+            *p = Some((span, handle));
+        }
+    }
+}
+
+impl CachedFrame {
+    fn strip_inner(&self, span: StripSpan) -> StripF32 {
         let ready = self.pending.lock().ok().and_then(|mut p| match p.take() {
             Some((s, handle)) if s == span => Some(handle),
             _ => None,
@@ -406,14 +473,6 @@ impl AlignedFrame for CachedFrame {
             return strip;
         }
         resample_cached(&self.cache, self.k, &self.transform, self.crop, span)
-    }
-
-    fn prefetch(&self, span: StripSpan) {
-        let (cache, k, t, crop) = (self.cache.clone(), self.k, self.transform, self.crop);
-        let handle = std::thread::spawn(move || resample_cached(&cache, k, &t, crop, span));
-        if let Ok(mut p) = self.pending.lock() {
-            *p = Some((span, handle));
-        }
     }
 }
 
@@ -548,8 +607,91 @@ mod tests {
                     (y * 65535.0).round() as u16
                 })
                 .collect();
-            assert_eq!(cache.luma(k), &want[..]);
+            assert_eq!(cache.luma(k), want);
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cache_holds_rgb_only_and_luma_matches_direct() {
+        let base = base("rgb_only");
+        let (_, sources) = counting(3);
+        let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
+        let names: Vec<String> = std::fs::read_dir(cache.dir())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names.len(), 3, "{names:?}");
+        assert!(names.iter().all(|n| n.ends_with(".rgb")), "{names:?}");
+        for (k, source) in sources.iter().enumerate() {
+            let direct = source.decode(false).unwrap();
+            let want: Vec<u16> = direct
+                .data
+                .chunks(3)
+                .map(|p| {
+                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    (y * 65535.0).round() as u16
+                })
+                .collect();
+            assert_eq!(cache.luma(k), want);
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn rss_file_kb() -> u64 {
+        std::fs::read_to_string("/proc/self/status")
+            .unwrap()
+            .lines()
+            .find_map(|l| l.strip_prefix("RssFile:"))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+            .unwrap()
+    }
+
+    #[test]
+    fn cache_releases_consumed_pages() {
+        let base = base("release");
+        let (w, h) = (2000u32, 1500u32);
+        let frame_kb = (w as u64 * h as u64 * 6) / 1024;
+        let sources: Vec<Arc<dyn FrameSource>> = (0..10)
+            .map(|i| {
+                Arc::new(MemorySource {
+                    name: format!("f{i}"),
+                    meta: FrameMeta {
+                        kind: FileKind::Raster,
+                        capture_time: 0,
+                        time_source: TimeSource::Exif,
+                        camera: String::new(),
+                        lens: String::new(),
+                        focal_length_mm: 50.0,
+                        width: w,
+                        height: h,
+                    },
+                    image: Arc::new(textured(i + 1, w, h)),
+                }) as Arc<dyn FrameSource>
+            })
+            .collect();
+        let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
+        let before = rss_file_kb();
+        let mut sum = 0u64;
+        for k in 0..cache.len() {
+            // Touch every page, then let go of them, as the passes do.
+            sum += cache
+                .rgb(k)
+                .iter()
+                .step_by(1024)
+                .map(|&v| v as u64)
+                .sum::<u64>();
+            cache.release(k);
+            // Rows are released the same way.
+            sum += cache.rgb_rows(k, 0, 100)[0] as u64;
+            cache.release_rows(k, 0, 100);
+        }
+        assert!(sum > 0);
+        let grown = rss_file_kb().saturating_sub(before);
+        assert!(
+            grown < 2 * frame_kb,
+            "RssFile grew by {grown} kB over 10 frames of {frame_kb} kB"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -560,7 +702,7 @@ mod tests {
         let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
         let dir = cache.dir().to_path_buf();
         assert!(dir.is_dir(), "the directory exists while the cache lives");
-        assert!(std::fs::read_dir(&dir).unwrap().count() >= 8);
+        assert!(std::fs::read_dir(&dir).unwrap().count() >= 4);
         drop(cache);
         assert!(!dir.exists(), "gone after drop");
 

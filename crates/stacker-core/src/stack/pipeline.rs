@@ -374,7 +374,10 @@ fn resolve_chain(
 fn write_output(path: &Path, image: &Rgb16, cancel: &CancelToken) -> Result<()> {
     // The write cannot be interrupted; decide before it starts.
     cancel.check()?;
-    write_tiff16(path, image, &srgb_primaries_bt709_curve())
+    let began = std::time::Instant::now();
+    let result = write_tiff16(path, image, &srgb_primaries_bt709_curve());
+    crate::fusion::timing::add(crate::fusion::timing::Stage::Write, began);
+    result
 }
 
 /// Stacks one group into `<dir>/stacked/<first-stem>_stack[-N].tif` and

@@ -12,6 +12,7 @@ use self::fgs::FgsRegulariser;
 use self::regularise::{DepthRegulariser, confidence, subframe_index, weighted_median_5x5};
 use super::focus::{FOCUS_HALO, focus_measure, luma_strip, noise_floor};
 use super::strips::{AlignedFrames, FusionMethod, StripPlan};
+use super::timing;
 use crate::image::{Plane, Rgb16, Size};
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::{Error, Result};
@@ -123,12 +124,14 @@ impl DepthMap {
             height: hh,
             data: acc.guide,
         };
+        let began = std::time::Instant::now();
         let mut regular = self.regulariser.regularise(
             &depth,
             &conf,
             &guide,
             (self.params.smoothing_radius / 2.0).max(1.0),
         );
+        timing::add(timing::Stage::Regularise, began);
         let top = (n - 1) as f32;
         regular.data.iter_mut().for_each(|d| *d = d.clamp(0.0, top));
         Ok(regular)
@@ -153,8 +156,12 @@ impl FusionMethod for DepthMap {
         cancel: &CancelToken,
     ) -> Result<Rgb16> {
         let total = 2 * frames.len();
+        let began = std::time::Instant::now();
         let depth = self.depth_pass(frames, size, 0, total, sink, cancel)?;
-        render::blend(
+        timing::add(timing::Stage::DepthPass, began);
+        timing::blending(true);
+        let began = std::time::Instant::now();
+        let image = render::blend(
             frames,
             size,
             &depth,
@@ -164,6 +171,8 @@ impl FusionMethod for DepthMap {
             total,
             sink,
             cancel,
-        )
+        );
+        timing::add(timing::Stage::Blend, began);
+        image
     }
 }
