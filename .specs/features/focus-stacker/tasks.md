@@ -333,9 +333,9 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Test `cancel_token_is_shared_across_clones`; test `inbox_delivers_in_order_and_calls_waker`; test `check_returns_cancelled_error`
-- [ ] Gate check passes: `cargo test -p stacker-core`
-- [ ] Test count: 3 new tests pass
+- [x] Test `cancel_token_is_shared_across_clones`; test `inbox_delivers_in_order_and_calls_waker`; test `check_returns_cancelled_error`
+- [x] Gate check passes: `cargo test -p stacker-core`
+- [x] Test count: 3 new tests pass
 
 **Tests**: unit
 **Gate**: quick
