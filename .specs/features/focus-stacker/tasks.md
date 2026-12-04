@@ -830,14 +830,14 @@ T67 → T70 → T71
 
 **Done when**:
 
-- [ ] Tests in `tests/grouping.rs` build small image files from synthetic scenes
-- [ ] Test `auto_grouping_separates_scenes_and_keeps_brackets_together`: three brackets of different scenes shot back to back come out as exactly three groups with the right members
-- [ ] Test `unmatched_item_stays_ungrouped`: a single frame of its own scene between two brackets is in no group
-- [ ] Test `focus_sweep_with_5_percent_magnification_stays_one_group`: 10 frames differing only in focus band and a cumulative 5% magnification form one group
-- [ ] Test `camera_lens_focal_or_size_change_splits_groups`: one visually continuous sweep is split at each of the four metadata changes
-- [ ] Test `grouping_reports_progress_and_honours_cancel`
-- [ ] Gate check passes: `cargo test --workspace`
-- [ ] Test count: 5 new tests pass
+- [x] Tests in `tests/grouping.rs` build small image files from synthetic scenes
+- [x] Test `auto_grouping_separates_scenes_and_keeps_brackets_together`: three brackets of different scenes shot back to back come out as exactly three groups with the right members
+- [x] Test `unmatched_item_stays_ungrouped`: a single frame of its own scene between two brackets is in no group
+- [x] Test `focus_sweep_with_5_percent_magnification_stays_one_group`: 10 frames differing only in focus band and a cumulative 5% magnification form one group
+- [x] Test `camera_lens_focal_or_size_change_splits_groups`: one visually continuous sweep is split at each of the four metadata changes
+- [x] Test `grouping_reports_progress_and_honours_cancel`
+- [x] Gate check passes: `cargo test --workspace`
+- [x] Test count: 5 new tests pass
 
 **Tests**: integration
 **Gate**: full

@@ -29,7 +29,7 @@ pub struct Thresholds {
     pub max_translation: f64,
     /// SIFT verification: cells of a 4 x 4 grid that must hold an inlier.
     pub min_cells: usize,
-    /// How many earlier frames of the group a failing frame is compared with.
+    /// How many of the last frames of the group (i-1, i-2, i-3) a frame is compared with before it is cut.
     pub look_back: usize,
 }
 
