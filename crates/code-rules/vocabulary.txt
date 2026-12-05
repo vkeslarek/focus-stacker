@@ -58,12 +58,14 @@ app
 applied
 applies
 apply
+architecture
 are
 area
 argmax
 argument
 arguments
 arrive
+arrows
 artboard
 as
 ask
@@ -357,6 +359,7 @@ delivers
 delta
 demand
 dense
+dependencies
 dependency
 depth
 description
@@ -369,6 +372,7 @@ details
 detect
 detects
 deterministic
+development
 deviation
 diagonal
 dialog
@@ -694,6 +698,7 @@ inside
 install
 integer
 interactive
+internal
 interpolated
 interpolates
 invalid
@@ -1469,6 +1474,7 @@ transition
 translation
 transpose
 tree
+trees
 trigger
 trimmed
 true

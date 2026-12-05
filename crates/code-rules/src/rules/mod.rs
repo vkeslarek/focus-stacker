@@ -1,6 +1,7 @@
 //! The rules of `docs/rust-practices.md`, one type each.
 
 mod catalog;
+mod dependency_arrows;
 mod docs;
 mod free_functions;
 mod method_length;
@@ -12,6 +13,7 @@ mod test_pins;
 mod test_targets;
 
 pub use catalog::RuleCatalog;
+pub use dependency_arrows::{Arrows, DependencyArrows};
 pub use docs::{DocCodeBlocks, FileHeaders, MissingDocs};
 pub use free_functions::FreeFunctions;
 pub use method_length::MethodLength;

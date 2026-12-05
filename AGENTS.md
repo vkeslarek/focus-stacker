@@ -15,6 +15,7 @@ sharp image and writes a 16-bit TIFF to `<folder>/stacked/`. See `README.md` for
 |---|---|---|
 | `crates/stacker-core` | Every rule of the app: decoding, grouping, alignment, outlier detection, fusion, export, the session and the wizard state machine. Exposes one facade, `stacker_core::api`. | LibRaw, libvips (C FFI), OpenCV (`opencv` crate) |
 | `crates/ui-kit` | A generic design system for gpui: tokens, theme, icons, components. Knows nothing about focus stacking. | `gpui-kit` only |
+| `crates/code-rules` | The guards of `docs/rust-practices.md`: tests that scan the workspace source and hold each rule as a ratchet against per-crate allowance files (`crates/<crate>/code-rules/`). Knows nothing about focus stacking. | `syn`, `proc-macro2`, `quote` only |
 | `crates/stacker-ui` | The desktop app (`focus-stacker` binary): screens and widgets that draw view-data from `stacker_core::api` and send commands back. **No rules live here.** | `stacker-core` (only `api`), `ui-kit` |
 
 Other folders:
@@ -86,6 +87,7 @@ events and progress).
 cargo build --workspace --all-targets
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
+cargo test -p code-rules
 cargo test -p stacker-core
 cargo test -p stacker-ui --features fixtures
 python3 -m unittest discover -s packaging/tests -v

@@ -2,9 +2,9 @@
 //! crate holds that crate's guard tests.
 
 use ::code_rules::rules::{
-    DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, ImplLocation,
-    LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names, PanicsInProduction,
-    RuleCatalog, SingleImplementerTraits, TestPins, TestTargets, UnsafeSites,
+    DependencyArrows, DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions,
+    ImplLocation, LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names,
+    PanicsInProduction, RuleCatalog, SingleImplementerTraits, TestPins, TestTargets, UnsafeSites,
 };
 use ::code_rules::{
     Allowance, AllowanceFailure, Finding, Glossary, Guard, Rule, RustFile, Workspace,
@@ -628,6 +628,32 @@ mod engine {
         let manifest = "[package]\nname = \"a\"\n[[test]]\nname = \"real_data\"\npath = \"x.rs\"\n[dependencies]\n";
         assert_eq!(TestTargets::declared_in(manifest), vec!["real_data"]);
     }
+
+    /// A dependency of one workspace crate on another that the table does not draw fails, and
+    /// the text names both crates; so does a drawn arrow the manifest lacks.
+    #[test]
+    fn an_unlisted_internal_dependency_fails_and_names_both_crates() {
+        let members = vec!["ui-kit".to_string(), "stacker-core".to_string()];
+        let manifest = "[dependencies]\nstacker-core = { path = \"../stacker-core\" }\nsyn = \"2\"\n\
+                        [dev-dependencies]\nstacker-core = { path = \"../stacker-core\" }\n";
+        let declared = DependencyArrows::declared_in(manifest, &members);
+        let text = DependencyArrows::compare("ui-kit", &declared).expect_err("an arrow is added");
+        assert!(
+            text.contains("ui-kit -> stacker-core (dependency)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("ui-kit -> stacker-core (dev-dependency)"),
+            "{text}"
+        );
+        let none = DependencyArrows::declared_in("[dependencies]\nsyn = \"2\"\n", &members);
+        assert!(DependencyArrows::compare("ui-kit", &none).is_ok());
+        let missing = DependencyArrows::compare("stacker-ui", &none).expect_err("arrows are drawn");
+        assert!(
+            missing.contains("stacker-ui -> ui-kit (dependency) is in the design"),
+            "{missing}"
+        );
+    }
 }
 
 /// The glossary file and the vocabulary that the `names` guard reads.
@@ -758,6 +784,23 @@ mod tests {
             let disabled = TestPins::of(&workspace, name).disabled();
             assert!(disabled.is_empty(), "{name}:\n  {}", disabled.join("\n  "));
         }
+    }
+}
+
+/// The arrows between the workspace's crates.
+mod architecture {
+    use super::*;
+
+    /// Each manifest's internal `[dependencies]` and `[dev-dependencies]` equal the arrow table
+    /// of the design.
+    #[test]
+    fn dependency_arrows_match_the_design() {
+        let checked = DependencyArrows::check(&Workspace::locate());
+        assert!(
+            checked.is_ok(),
+            "{}",
+            checked.clone().err().unwrap_or_default()
+        );
     }
 }
 
