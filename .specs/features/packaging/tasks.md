@@ -605,9 +605,9 @@ In `stacker-ui/Cargo.toml`, add `[[bin]] name = "focus-stacker"`.
 
 **Done when**:
 
-- [ ] `README.md` holds a "System requirements" section naming glibc, Vulkan, Windows 10 22H2, Windows 11, Direct3D 11 and CPU, and a "Licence" section naming `GPL-3.0` and `LGPL-3.0-or-later`
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 22 tests pass
+- [x] `README.md` holds a "System requirements" section naming glibc, Vulkan, Windows 10 22H2, Windows 11, Direct3D 11 and CPU, and a "Licence" section naming `GPL-3.0` and `LGPL-3.0-or-later`
+- [x] Gate check passes: Run pkg
+- [x] Test count: 22 tests pass
 
 **Tests**: none
 **Gate**: quick
