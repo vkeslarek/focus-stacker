@@ -190,6 +190,7 @@ impl TestTargets {
                 target.clear();
                 required.clear();
             } else if let Some((key, value)) = line.split_once('=') {
+                let value = value.split('#').next().unwrap_or_default();
                 let (key, value) = (key.trim(), value.trim().replace(' ', ""));
                 if section == "[package]" && key == "autotests" && value == "false" {
                     problems.push(

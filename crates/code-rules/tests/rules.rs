@@ -191,7 +191,8 @@ mod engine {
     /// A source file that does not parse makes `TestPins::of` fail instead of hiding its tests.
     #[test]
     fn a_file_that_does_not_parse_fails_the_pins() {
-        let root = std::env::temp_dir().join(format!("code-rules-parse-{}", std::process::id()));
+        let root = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("code-rules-parse-{}", std::process::id()));
         let tests = root.join("crates").join("sample").join("tests");
         std::fs::create_dir_all(&tests).expect("the folder is created");
         std::fs::write(tests.join("broken.rs"), "fn (((").expect("the file is written");
@@ -207,6 +208,9 @@ mod engine {
         let clean = "[package]\nname = \"a\"\n[[test]]\nname = \"real_x\"\n\
                      required-features = [\"real-data\"]\n[[test]]\nname = \"plain\"\n";
         assert!(TestTargets::manifest_problems(clean).is_empty());
+        let with_comments = "[package]\nautotests = true # the default\n[[test]]\nname = \"real_x\" # heavy\n\
+                         required-features = [\"real-data\"] # the photos\n";
+        assert!(TestTargets::manifest_problems(with_comments).is_empty());
         let hidden = "[package]\nautotests = false\n[[test]]\nname = \"plain\"\n\
                       required-features = [\"fixtures\"]\n\
                       [[test]]\nname = \"real_y\"\nrequired-features = [\"real-data\", \"x\"]\n\
@@ -248,7 +252,8 @@ mod engine {
     /// Writing pin files refuses to drop a pinned line, and writes nothing.
     #[test]
     fn writing_pin_files_refuses_to_lose_a_line() {
-        let folder = std::env::temp_dir().join(format!("code-rules-pins-{}", std::process::id()));
+        let folder = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("code-rules-pins-{}", std::process::id()));
         let pins_folder = folder.join("code-rules");
         std::fs::create_dir_all(&pins_folder).expect("the folder is created");
         std::fs::write(pins_folder.join("tests.txt"), "# tests.txt\nkept\nlost\n")
