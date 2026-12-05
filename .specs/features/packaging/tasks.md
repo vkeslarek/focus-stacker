@@ -152,10 +152,10 @@ T18 → T19 → T20 → T21 → T22
 
 **Done when**:
 
-- [ ] Tests `test_lock_walks_depends_and_skips`, `test_msys2_sha_mismatch_deletes_and_names_archive`, `test_msys2_cached_package_is_skipped`, `test_missing_msys2_pin_is_named`, `test_pc_prefix_is_rewritten_to_cache`, `test_msys2_fetch_holds_lock` pass (network and `tar` stubbed, a fixture `desc` set)
-- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock python3 packaging/msys2_fetch.py` fills the tree, and `PKG_CONFIG_LIBDIR=<tree>/ucrt64/lib/pkgconfig pkg-config --modversion vips` prints the pinned libvips version
-- [ ] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
-- [ ] Test count: 6 tests pass
+- [x] Tests `test_lock_walks_depends_and_skips`, `test_msys2_sha_mismatch_deletes_and_names_archive`, `test_msys2_cached_package_is_skipped`, `test_missing_msys2_pin_is_named`, `test_pc_prefix_is_rewritten_to_cache`, `test_msys2_fetch_holds_lock` pass (network and `tar` stubbed, a fixture `desc` set)
+- [x] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock python3 packaging/msys2_fetch.py` fills the tree, and `PKG_CONFIG_LIBDIR=<tree>/ucrt64/lib/pkgconfig pkg-config --modversion vips` prints the pinned libvips version
+- [x] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
+- [x] Test count: 6 tests pass
 
 **Tests**: unit
 **Gate**: quick
