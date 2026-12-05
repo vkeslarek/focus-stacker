@@ -17,7 +17,8 @@ linux)
     ;;
 windows)
     apt-get install -y -qq --no-install-recommends \
-        gcc-mingw-w64-ucrt64 g++-mingw-w64-ucrt64 binutils-mingw-w64-ucrt64 mingw-w64-ucrt64-dev
+        gcc-mingw-w64-ucrt64 g++-mingw-w64-ucrt64 binutils-mingw-w64-ucrt64 mingw-w64-ucrt64-dev \
+        binutils-mingw-w64-x86-64
     ;;
 esac
 curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable -c rustfmt,clippy
