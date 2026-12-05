@@ -611,12 +611,20 @@ fn decode_to_files(
     }))
 }
 
+impl FrameCache {
+    /// Drop every mapping, then hand the directory to `remove` together with the number of mappings
+    /// still alive (always 0: Windows cannot delete a file that is still mapped).
+    fn teardown(&mut self, remove: impl FnOnce(&Path, usize)) {
+        self.frames.clear();
+        remove(&self.dir, self.frames.len());
+    }
+}
+
 impl Drop for FrameCache {
     fn drop(&mut self) {
-        // The mappings go first: Windows cannot delete a file that is still
-        // mapped.
-        self.frames.clear();
-        let _ = std::fs::remove_dir_all(&self.dir);
+        self.teardown(|dir, _| {
+            let _ = std::fs::remove_dir_all(dir);
+        });
     }
 }
 
@@ -1391,6 +1399,50 @@ mod tests {
             std::fs::read_dir(&base).unwrap().count(),
             0,
             "a cancelled build leaves nothing"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn mappings_are_dropped_before_the_directory_is_removed() {
+        let base = base("order");
+        let (_, sources) = counting(3);
+        let mut cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
+        assert_eq!(cache.frames.len(), 3);
+        let mut seen = None;
+        cache.teardown(|dir, mapped| seen = Some((dir.is_dir(), mapped)));
+        assert_eq!(
+            seen,
+            Some((true, 0)),
+            "no mapping may be alive when removal starts"
+        );
+        drop(cache);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn failed_build_removes_the_run_directory() {
+        struct Broken(FrameMeta);
+        impl FrameSource for Broken {
+            fn name(&self) -> &str {
+                "broken"
+            }
+            fn meta(&self) -> Result<FrameMeta> {
+                Ok(self.0.clone())
+            }
+            fn decode(&self, _: bool) -> Result<Rgb16> {
+                Err(Error::Invalid("undecodable".into()))
+            }
+        }
+        let base = base("failed");
+        let (counted, mut sources) = counting(3);
+        sources.push(Arc::new(Broken(counted[0].inner.meta().unwrap())));
+        let r = FrameCache::build_in(&base, &sources, 2, &CancelToken::new());
+        assert!(matches!(r, Err(Error::Invalid(m)) if m.contains("broken")));
+        assert_eq!(
+            std::fs::read_dir(&base).unwrap().count(),
+            0,
+            "a failed run leaves no directory"
         );
         let _ = std::fs::remove_dir_all(&base);
     }
