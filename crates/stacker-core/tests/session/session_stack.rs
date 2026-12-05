@@ -136,7 +136,7 @@ impl TwoGroupSession {
     }
 }
 
-/// Opening the wizard needs a selected group, covers only the selected groups with their frames, and refuses a second wizard (WIZ-01).
+/// Opening the wizard needs a selected group, covers only the selected groups with their frames, and refuses a second wizard.
 #[test]
 fn open_wizard_covers_selected_groups() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
@@ -202,7 +202,7 @@ impl FrameSource for Recording {
     }
 }
 
-/// Opening the wizard decodes nothing; after Start only the frames toggled on are decoded, at full size, and the frames not classified excluded are blended (STK-01, WIZ-01).
+/// Opening the wizard decodes nothing; after Start only the frames toggled on are decoded, at full size, and the frames not classified excluded are blended.
 #[test]
 fn start_aligns_toggled_on_and_blends_frames_not_excluded() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
@@ -255,7 +255,7 @@ fn start_aligns_toggled_on_and_blends_frames_not_excluded() {
     );
 }
 
-/// Closing the wizard on Frames or on Method writes nothing and leaves the groups and their locks as they were (WIZ-01).
+/// Closing the wizard on Frames or on Method writes nothing and leaves the groups and their locks as they were.
 #[test]
 fn closing_before_processing_writes_nothing_and_keeps_groups() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
@@ -279,7 +279,7 @@ fn closing_before_processing_writes_nothing_and_keeps_groups() {
     assert!(session.library().groups().iter().all(|group| !group.locked));
 }
 
-/// Groups are locked from Start, every edit of them is refused, and each unlocks when its batch run is final (EDIT-01).
+/// Groups are locked from Start, every edit of them is refused, and each unlocks when its batch run is final.
 #[test]
 fn groups_are_locked_while_queued_or_processing() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
@@ -320,7 +320,7 @@ fn groups_are_locked_while_queued_or_processing() {
     );
 }
 
-/// Opening another folder during a batch asks to cancel it: declining keeps the listing and the batch, accepting cancels the batch, navigates and writes nothing more (STK-01).
+/// Opening another folder during a batch asks to cancel it: declining keeps the listing and the batch, accepting cancels the batch, navigates and writes nothing more.
 #[test]
 fn navigation_during_batch_asks_to_cancel() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
@@ -362,7 +362,7 @@ fn navigation_during_batch_asks_to_cancel() {
     );
 }
 
-/// Two selected groups produce two 16-bit TIFFs of about the frame size, each matching its ground truth with a PSNR of at least 35 dB (STK-01).
+/// Two selected groups produce two 16-bit TIFFs of about the frame size, each matching its ground truth with a PSNR of at least 35 dB.
 #[test]
 fn two_selected_groups_produce_two_tiffs_end_to_end() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
@@ -467,7 +467,7 @@ fn source_files_are_never_modified() {
     );
 }
 
-/// Re-including the excluded frame and fusing again overwrites the output, decodes the frames again for its cache and aligns or analyses nothing again (OUT-01).
+/// Re-including the excluded frame and fusing again overwrites the output, decodes the frames again for its cache and aligns or analyses nothing again.
 #[test]
 fn reinclude_refuses_group_reusing_alignment() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();

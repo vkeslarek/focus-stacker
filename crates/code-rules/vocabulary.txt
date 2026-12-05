@@ -414,6 +414,7 @@ display
 distinct
 divider
 do
+document
 documented
 does
 domain
@@ -508,6 +509,7 @@ extension
 extensions
 extra
 fabricate
+facade
 face
 fact
 factor
@@ -1241,6 +1243,7 @@ scale
 scaled
 scan
 scanned
+scanner
 scattered
 scene
 scenes

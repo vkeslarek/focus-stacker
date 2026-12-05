@@ -1031,6 +1031,8 @@ assert_eq||true 0 "no mapping may be alive when removal starts"
 assert_eq||true 4 2 3 4 "Move 4 frames to Group 1" "Drop to add 4 frames to Group 1"
 assert_eq||true false
 assert_eq||true false true
+assert_foreign_frame_left_out||
+assert_group_section||
 assert_matches||1e-6
 assert_ne||
 assert_ne||
@@ -1048,6 +1050,7 @@ assert_ne||"the TIFF is overwritten"
 assert_ne||2
 assert_ne||2 4096 0
 assert_ne||200 43 1.0 1.05 1.0 50.0
+assert_ungrouped_section||
 assert|! && ! &&|
 assert|! && ! &&|0 1 2
 assert|! && !|
@@ -1130,9 +1133,9 @@ assert|!|"stopping before the start means it never starts"
 assert|!|"the decoder's message"
 assert|!|"the group shows as busy while it re-fuses"
 assert|!|"the switches are disabled"
-assert|!|"worker type {t} in a public item: {descriptor}"
-assert|!|"{m}::" "view.rs names a worker module: {line}"
-assert|!|"{m}::" "worker module {m} in a public line: {line}"
+assert|!|"worker type {forbidden_type} in a public item: {descriptor}"
+assert|!|"{module}::" "view.rs names a worker module: {line}"
+assert|!|"{module}::" "worker module {module} in a public line: {line}"
 assert|!|"{value:?}"
 assert|!|"{verdict:?}"
 assert|!|"{verdict:?}"

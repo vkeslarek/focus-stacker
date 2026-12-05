@@ -227,7 +227,7 @@ impl FusionMethod for PickFrame {
     }
 }
 
-/// An aligned frame read through the group is one bicubic resample of the decoded frame with its transform, so fractional transforms are not resampled twice (STK-02).
+/// An aligned frame read through the group is one bicubic resample of the decoded frame with its transform, so fractional transforms are not resampled twice.
 #[test]
 fn aligned_pixels_are_interpolated_exactly_once() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
@@ -373,7 +373,7 @@ fn unalignable_frame_fails_group_naming_the_frame() {
     assert!(TemporaryFolder::stacked_outputs(&directory).is_empty());
 }
 
-/// A group cancelled once fusion is under way fails with `Error::Cancelled` and leaves neither a TIFF nor a partial file (STK-04).
+/// A group cancelled once fusion is under way fails with `Error::Cancelled` and leaves neither a TIFF nor a partial file.
 #[test]
 fn cancelled_group_leaves_no_tiff_and_no_partial() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();

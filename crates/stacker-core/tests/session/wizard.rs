@@ -84,7 +84,7 @@ impl WizardFixture {
     }
 }
 
-/// The wizard has the steps Frames, Method and Processing in that order, and Next and Start move through them (WIZ-01).
+/// The wizard has the steps Frames, Method and Processing in that order, and Next and Start move through them.
 #[test]
 fn wizard_steps_are_frames_method_processing() {
     assert_eq!(Step::ALL, [Step::Frames, Step::Method, Step::Processing]);
@@ -98,7 +98,7 @@ fn wizard_steps_are_frames_method_processing() {
     assert_eq!(wizard.step(), Step::Processing);
 }
 
-/// The Frames step runs no analysis: no frame has a class, metrics or decode error, and Next is open at once (WIZ-01).
+/// The Frames step runs no analysis: no frame has a class, metrics or decode error, and Next is open at once.
 #[test]
 fn frames_step_runs_no_analysis() {
     let wizard = WizardFixture::two_groups();
@@ -117,7 +117,7 @@ fn frames_step_runs_no_analysis() {
     assert_eq!(wizard.step(), Step::Method);
 }
 
-/// The Frames step lists every frame of each group switched on, and a toggle takes effect at once in both directions (WIZ-01).
+/// The Frames step lists every frame of each group switched on, and a toggle takes effect at once in both directions.
 #[test]
 fn frames_step_lists_all_frames_toggled_on() {
     let wizard = WizardFixture::two_groups();
@@ -213,7 +213,7 @@ fn set_group_frames_all_on_off_invert() {
     assert_eq!(WizardFixture::frames_on(&wizard, 2), [true, true, true]);
 }
 
-/// Next is blocked with a message naming the group while a group has fewer than two frames on, and opens again when a frame is switched back on (WIZ-01).
+/// Next is blocked with a message naming the group while a group has fewer than two frames on, and opens again when a frame is switched back on.
 #[test]
 fn next_blocked_below_two_frames_with_message() {
     let mut wizard = WizardFixture::two_groups();
@@ -239,7 +239,7 @@ fn next_blocked_below_two_frames_with_message() {
     assert!(wizard.next().is_ok());
 }
 
-/// The Method step offers the five alignment modes and the two fusion methods, with the default settings (WIZ-01).
+/// The Method step offers the five alignment modes and the two fusion methods, with the default settings.
 #[test]
 fn method_step_exposes_modes_methods_and_default_parameters() {
     assert_eq!(
@@ -268,7 +268,7 @@ fn method_step_exposes_modes_methods_and_default_parameters() {
     assert_eq!(*settings, StackSettings::default());
 }
 
-/// Back from Method keeps the frame toggles and the settings chosen, and exists only from Method (WIZ-01).
+/// Back from Method keeps the frame toggles and the settings chosen, and exists only from Method.
 #[test]
 fn back_keeps_toggles_and_choices() {
     let mut wizard = WizardFixture::two_groups();
@@ -293,7 +293,7 @@ fn back_keeps_toggles_and_choices() {
     assert_eq!(wizard.back(), Err(WizardError::WrongStep(Step::Frames)));
 }
 
-/// Start plans exactly the frames switched on, starts every group queued with no progress, and freezes the toggles; it exists only on Method (WIZ-01).
+/// Start plans exactly the frames switched on, starts every group queued with no progress, and freezes the toggles; it exists only on Method.
 #[test]
 fn start_plans_exactly_toggled_on_frames() {
     let mut wizard = WizardFixture::two_groups();
@@ -325,7 +325,7 @@ fn start_plans_exactly_toggled_on_frames() {
     );
 }
 
-/// The wizard can close on Frames and Method, cannot while the batch runs, and can once every group is final (WIZ-01).
+/// The wizard can close on Frames and Method, cannot while the batch runs, and can once every group is final.
 #[test]
 fn close_is_allowed_only_before_processing_or_after_the_batch() {
     let mut wizard = WizardFixture::two_groups();
@@ -352,7 +352,7 @@ fn close_is_allowed_only_before_processing_or_after_the_batch() {
     assert!(!wizard.can_close(), "group 2 running");
 }
 
-/// At the end of processing the groups show their final states and progress, the done group lists its suspect and excluded frames with the deciding metrics, a failed group lists none, and the wizard can close (WIZ-01, OUT-01).
+/// At the end of processing the groups show their final states and progress, the done group lists its suspect and excluded frames with the deciding metrics, a failed group lists none, and the wizard can close.
 #[test]
 fn processing_end_exposes_final_states_outliers_and_close() {
     let mut wizard = WizardFixture::two_groups();
@@ -416,7 +416,7 @@ fn processing_end_exposes_final_states_outliers_and_close() {
     assert!(wizard.outliers(GroupId(2)).is_empty());
 }
 
-/// Re-including an excluded frame of a done group adds it to the frames that a re-fuse uses; a frame that is not excluded cannot be re-included (OUT-01).
+/// Re-including an excluded frame of a done group adds it to the frames that a re-fuse uses; a frame that is not excluded cannot be re-included.
 #[test]
 fn reincluding_an_excluded_frame_changes_the_refuse_plan() {
     let mut wizard = WizardFixture::two_groups();
