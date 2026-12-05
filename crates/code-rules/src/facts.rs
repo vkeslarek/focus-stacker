@@ -462,17 +462,13 @@ impl Collector {
         self.record_suppression(&attribute.meta, inner);
     }
 
-    /// Records `attribute` when it switches a test off: `#[ignore]` or `#[cfg(any())]`.
+    /// Records `attribute` when it switches a test off: `#[ignore]` or `#[cfg(any())]`, also
+    /// when `cfg_attr` applies it, at any depth.
     fn record_disabled_attribute(&mut self, attribute: &Attribute) {
-        let what = if attribute.path().is_ident("ignore") || Self::conditionally_ignored(attribute)
-        {
+        let applied = Self::applied_attributes(&attribute.meta);
+        let what = if applied.iter().any(|entry| entry.path().is_ident("ignore")) {
             "ignore"
-        } else if attribute.path().is_ident("cfg")
-            && attribute
-                .meta
-                .require_list()
-                .is_ok_and(|list| list.tokens.to_string().replace(' ', "") == "any()")
-        {
+        } else if applied.iter().any(Self::is_cfg_any) {
             "cfg_any"
         } else {
             return;
@@ -481,19 +477,47 @@ impl Collector {
         self.facts.disabled.push(site);
     }
 
-    /// Whether `attribute` is a `cfg_attr(condition, ..)` with `ignore` among the attributes it
-    /// applies: a test switched off under a condition.
-    fn conditionally_ignored(attribute: &Attribute) -> bool {
-        Self::conditional_attribute_parts(attribute)
-            .is_some_and(|(_, applied)| applied.iter().any(|entry| entry.path().is_ident("ignore")))
+    /// Whether `entry` is `cfg(any())`: a condition that is never true.
+    fn is_cfg_any(entry: &Meta) -> bool {
+        entry.path().is_ident("cfg")
+            && entry
+                .require_list()
+                .is_ok_and(|list| list.tokens.to_string().replace(' ', "") == "any()")
+    }
+
+    /// The attributes `entry` stands for: itself, or, for `cfg_attr(condition, a, b, ..)`, the
+    /// attributes it applies, looking through nested `cfg_attr`s.
+    fn applied_attributes(entry: &Meta) -> Vec<Meta> {
+        let Some((_, applied)) = Self::conditional_attribute_parts(entry) else {
+            return vec![entry.clone()];
+        };
+        applied.iter().flat_map(Self::applied_attributes).collect()
+    }
+
+    /// The gates `entry` is gated by: the `cfg` condition itself, and for `cfg_attr` its
+    /// condition, then the gates of every attribute it applies.
+    fn gates_of(entry: &Meta) -> Vec<String> {
+        let text = |tokens: String| tokens.replace(' ', "");
+        if entry.path().is_ident("cfg") {
+            return entry
+                .require_list()
+                .map(|list| vec![text(list.tokens.to_string())])
+                .unwrap_or_default();
+        }
+        let Some((condition, applied)) = Self::conditional_attribute_parts(entry) else {
+            return Vec::new();
+        };
+        let mut gates = vec![text(condition.to_token_stream().to_string())];
+        gates.extend(applied.iter().flat_map(Self::gates_of));
+        gates
     }
 
     /// The condition and the applied attributes of a `cfg_attr(condition, applied, ..)`.
-    fn conditional_attribute_parts(attribute: &Attribute) -> Option<(Meta, Vec<Meta>)> {
-        if !attribute.path().is_ident("cfg_attr") {
+    fn conditional_attribute_parts(entry: &Meta) -> Option<(Meta, Vec<Meta>)> {
+        if !entry.path().is_ident("cfg_attr") {
             return None;
         }
-        let Meta::List(list) = &attribute.meta else {
+        let Meta::List(list) = entry else {
             return None;
         };
         let parsed = list
@@ -504,7 +528,7 @@ impl Collector {
         Some((condition, entries.collect()))
     }
 
-    /// Records an assertion, `todo!` or `unimplemented!` that sits in test code.
+    /// Records an assertion, `todo!`, `unimplemented!` or `cfg!` that sits in test code.
     fn record_test_macro(&mut self, node: &syn::Macro) {
         if !self.in_test_code(&[]) {
             return;
@@ -519,6 +543,11 @@ impl Collector {
         } else if name == "todo" || name == "unimplemented" {
             let site = self.site(&name);
             self.facts.disabled.push(site);
+        } else if name == "cfg" {
+            // `cfg!(..)` in test code is a gate on a statement or expression.
+            let mut site = self.site(&node.tokens.to_string().replace(' ', ""));
+            site.in_test_code = true;
+            self.facts.gates.push(site);
         }
     }
 
@@ -552,29 +581,22 @@ impl Collector {
         }
     }
 
-    /// Records every `cfg` condition of `attributes` when they sit on a test function, a test
-    /// module or a test file (`gated`). `name` is the item they sit on; empty for a file.
+    /// Records every `cfg` condition of `attributes`, also inside `cfg_attr` at any depth, when
+    /// they sit on a test function, a test module, a test file or a statement or expression of
+    /// test code (`gated`). `name` is the item they sit on; empty for a file.
     fn record_gates(&mut self, attributes: &[Attribute], gated: bool, name: &str) {
         if !gated {
             return;
         }
         for attribute in attributes {
-            let Meta::List(list) = &attribute.meta else {
-                continue;
-            };
-            let condition = if list.path.is_ident("cfg") {
-                list.tokens.to_string().replace(' ', "")
-            } else if let Some((condition, _)) = Self::conditional_attribute_parts(attribute) {
-                condition.to_token_stream().to_string().replace(' ', "")
-            } else {
-                continue;
-            };
-            let mut site = self.site(&condition);
-            if !name.is_empty() {
-                site.owner = self.path_of(name);
+            for condition in Self::gates_of(&attribute.meta) {
+                let mut site = self.site(&condition);
+                if !name.is_empty() {
+                    site.owner = self.path_of(name);
+                }
+                site.in_test_code = true;
+                self.facts.gates.push(site);
             }
-            site.in_test_code = true;
-            self.facts.gates.push(site);
         }
     }
 
@@ -586,7 +608,11 @@ impl Collector {
         value: &syn::Expr,
     ) {
         if self.in_test_code(attributes) {
-            let type_text = kind.to_token_stream().to_string().replace(' ', "");
+            let type_text = kind
+                .to_token_stream()
+                .to_string()
+                .replace(' ', "")
+                .replace("&'static", "&");
             let value_text = value.to_token_stream().to_string().replace(' ', "");
             let line = format!("{type_text} {value_text}");
             self.facts

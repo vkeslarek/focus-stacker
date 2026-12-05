@@ -134,6 +134,96 @@ mod engine {
         assert_eq!(pins.disabled(), vec!["tests/a.rs b[ignore]"]);
     }
 
+    /// A `cfg` or `ignore` applied by a nested `cfg_attr` is seen, and so is the `cfg!` macro in
+    /// test code.
+    #[test]
+    fn nested_conditional_attributes_and_the_cfg_macro_are_seen() {
+        let source = "#[cfg_attr(test, cfg(windows))]\n#[test]\nfn a() {}\n\
+                      #[cfg_attr(test, cfg_attr(unix, ignore))]\n#[test]\nfn b() {}\n\
+                      #[cfg_attr(test, cfg(any()))]\n#[test]\nfn c() {}\n\
+                      #[test]\nfn d() { if cfg!(windows) { return; } }\n";
+        let pins = TestPins::from_files(Sources::parsed("tests/a.rs", source));
+        assert_eq!(
+            pins.gated(),
+            vec![
+                "tests/a.rs a[windows]",
+                "tests/a.rs b[unix]",
+                "tests/a.rs c[any()]",
+                "tests/a.rs d[windows]",
+            ]
+        );
+        assert_eq!(
+            pins.disabled(),
+            vec!["tests/a.rs b[ignore]", "tests/a.rs c[cfg_any]"]
+        );
+    }
+
+    /// A test constant of type `&'static str` is pinned as `&str`, and a baseline line written
+    /// with the lifetime is read the same way.
+    #[test]
+    fn a_static_reference_in_a_constant_is_normalised() {
+        let source = "const NAME: &'static str = \"stack\";\n";
+        let pins = TestPins::from_files(Sources::parsed("tests/a.rs", source));
+        assert_eq!(pins.constants(), vec!["&str \"stack\""]);
+        let baseline = vec!["&'staticstr \"stack\"".to_string()];
+        assert_eq!(
+            TestPins::normalised_constants(baseline),
+            vec!["&str \"stack\""]
+        );
+    }
+
+    /// A retired reason that is not `renamed to`, `split into` or `removed:` fails.
+    #[test]
+    fn a_retired_reason_needs_a_known_start() {
+        let retired = vec![
+            "a  # renamed to b (words)".to_string(),
+            "c  # split into d, e (long)".to_string(),
+            "f  # removed: duplicate of g".to_string(),
+            "h  # because".to_string(),
+            "i".to_string(),
+        ];
+        assert_eq!(
+            TestPins::malformed_reasons(&retired),
+            vec!["h  # because", "i"]
+        );
+    }
+
+    /// A source file that does not parse makes `TestPins::of` fail instead of hiding its tests.
+    #[test]
+    fn a_file_that_does_not_parse_fails_the_pins() {
+        let root = std::env::temp_dir().join(format!("code-rules-parse-{}", std::process::id()));
+        let tests = root.join("crates").join("sample").join("tests");
+        std::fs::create_dir_all(&tests).expect("the folder is created");
+        std::fs::write(tests.join("broken.rs"), "fn (((").expect("the file is written");
+        let result = TestPins::of(&Workspace::at(root.clone()), "sample");
+        std::fs::remove_dir_all(&root).expect("the folder is removed");
+        assert!(result.is_err(), "a file that does not parse must fail");
+    }
+
+    /// `required-features` on a target other than a `real_*` one with only `real-data`, and a
+    /// manifest that keeps a target from running, are problems.
+    #[test]
+    fn manifest_settings_that_stop_a_target_are_problems() {
+        let clean = "[package]\nname = \"a\"\n[[test]]\nname = \"real_x\"\n\
+                     required-features = [\"real-data\"]\n[[test]]\nname = \"plain\"\n";
+        assert!(TestTargets::manifest_problems(clean).is_empty());
+        let hidden = "[package]\nautotests = false\n[[test]]\nname = \"plain\"\n\
+                      required-features = [\"fixtures\"]\n\
+                      [[test]]\nname = \"real_y\"\nrequired-features = [\"real-data\", \"x\"]\n\
+                      [[test]]\nname = \"off\"\ntest = false\nharness = false\n";
+        let problems = TestTargets::manifest_problems(hidden);
+        assert_eq!(problems.len(), 5, "{problems:?}");
+    }
+
+    /// The folder name is found whatever its case.
+    #[test]
+    fn the_real_image_folder_is_found_in_any_case() {
+        let marker = ["Image", "Tests"].join("_");
+        let sources = vec![("a".to_string(), format!("let folder = \"{marker}\";"))];
+        let problems = TestTargets::real_data_problems("", &sources);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+    }
+
     /// A retired test whose successor is not a current, pinned test fails; a rename and a split
     /// with pinned successors pass.
     #[test]
@@ -1089,7 +1179,10 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
-    /// Every target whose file reads `image_tests` has `required-features = ["real-data"]`.
+    /// Every target that reads real photos requires `real-data`, a target that requires it reads
+    /// them, only `real_*` targets name the real-photo fixtures, and no manifest keeps a target
+    /// from running (`required-features` elsewhere, `test = false`, `harness = false`,
+    /// `autotests = false`).
     #[test]
     fn real_data_targets_require_the_feature() {
         let workspace = Workspace::locate();

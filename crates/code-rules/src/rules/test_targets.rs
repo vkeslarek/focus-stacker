@@ -96,7 +96,10 @@ impl TestTargets {
         let quoted = format!("\"{}\"", Self::REAL_DATA_FEATURE);
         let mut problems = Vec::new();
         for (name, text) in sources {
-            let reads = Self::REAL_DATA_WORDS.iter().any(|word| text.contains(word));
+            let lowercase = text.to_lowercase();
+            let reads = Self::REAL_DATA_WORDS
+                .iter()
+                .any(|word| lowercase.contains(&word.to_lowercase()));
             let required = features
                 .get(name)
                 .is_some_and(|value| value.contains(&quoted));
@@ -170,10 +173,61 @@ impl TestTargets {
         }
     }
 
-    /// Checks the targets of the crate at `tree` against `real_data_problems`.
+    /// The problems of the `[package]` and `[[test]]` tables of `manifest`, one line each:
+    /// - `required-features` on any `[[test]]` unless it is a `real_*` target that requires only
+    ///   `["real-data"]`;
+    /// - `test = false` or `harness = false` on a `[[test]]`, which keep a target from running;
+    /// - `autotests = false` in `[package]`, which hides the targets that are not declared.
+    pub fn manifest_problems(manifest: &str) -> Vec<String> {
+        let mut problems = Vec::new();
+        let mut section = String::new();
+        let mut target = String::new();
+        let mut required = String::new();
+        for line in manifest.lines().map(str::trim) {
+            if line.starts_with('[') {
+                Self::finish_target(&target, &required, &mut problems);
+                section = line.to_string();
+                target.clear();
+                required.clear();
+            } else if let Some((key, value)) = line.split_once('=') {
+                let (key, value) = (key.trim(), value.trim().replace(' ', ""));
+                if section == "[package]" && key == "autotests" && value == "false" {
+                    problems.push(
+                        "`autotests = false` hides the targets that are not declared".to_string(),
+                    );
+                } else if section == "[[test]]" {
+                    match key {
+                        "name" => target = value.trim_matches('"').to_string(),
+                        "required-features" => required = value,
+                        "test" | "harness" if value == "false" => problems.push(format!(
+                            "target `{target}` sets `{key} = false`, which keeps it from running"
+                        )),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Self::finish_target(&target, &required, &mut problems);
+        problems
+    }
+
+    /// Adds the `required-features` problem of the `[[test]]` table called `target`, if it has
+    /// one.
+    fn finish_target(target: &str, required: &str, problems: &mut Vec<String>) {
+        let allowed = format!("[\"{}\"]", Self::REAL_DATA_FEATURE);
+        if !required.is_empty() && !(target.starts_with("real_") && required == allowed) {
+            problems.push(format!(
+                "target `{target}` has required-features = {required}; only a `real_*` target may, and only with {allowed}"
+            ));
+        }
+    }
+
+    /// Checks the targets of the crate at `tree` against `real_data_problems` and
+    /// `manifest_problems`.
     pub fn check_real_data(tree: &SourceTree) -> Result<(), String> {
         let manifest = std::fs::read_to_string(tree.root().join("Cargo.toml")).unwrap_or_default();
-        let problems = Self::real_data_problems(&manifest, &Self::sources_of(tree));
+        let mut problems = Self::manifest_problems(&manifest);
+        problems.extend(Self::real_data_problems(&manifest, &Self::sources_of(tree)));
         if problems.is_empty() {
             Ok(())
         } else {

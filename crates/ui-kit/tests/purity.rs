@@ -114,6 +114,19 @@ fn kit_has_no_core_dependency_or_domain_words() {
     let mut files = Vec::new();
     PurityScan::rust_files(&root.join("src"), &mut files);
     PurityScan::rust_files(&root.join("examples"), &mut files);
+    // The fixtures crate of the kit is part of the kit.
+    let fixtures = root.join("../ui-kit-fixtures");
+    PurityScan::rust_files(&fixtures.join("src"), &mut files);
+    let fixtures_manifest = fs::read_to_string(fixtures.join("Cargo.toml")).unwrap();
+    assert!(
+        !fixtures_manifest.contains("stacker-core") && !fixtures_manifest.contains("stacker_core"),
+        "ui-kit-fixtures must not depend on the core crate"
+    );
+    assert_eq!(
+        PurityScan::banned_words(&fixtures_manifest),
+        Vec::<String>::new(),
+        "ui-kit-fixtures Cargo.toml"
+    );
     assert!(!files.is_empty(), "the kit has sources to check");
     for file in files {
         let text = fs::read_to_string(&file).unwrap();

@@ -123,7 +123,8 @@ impl TestPins {
         sites
     }
 
-    /// Every test function, test module or test file with a `cfg` outside `ALLOWED_GATES`:
+    /// Every test function, test module, test file, statement or expression (`cfg!`, `cfg_attr`
+    /// at any depth) with a `cfg` outside `ALLOWED_GATES`:
     /// `<file> <owner>[<condition>]`, sorted.
     pub fn gated(&self) -> Vec<String> {
         let mut sites: Vec<String> = self
@@ -198,10 +199,21 @@ impl TestPins {
         let Some(mut baseline) = Self::read_lines(&path) else {
             return self.write_missing(&path, current);
         };
+        if file_name == Self::CONSTANTS_FILE {
+            baseline = Self::normalised_constants(baseline);
+        }
         if file_name == Self::NAMES_FILE {
             let retired_lines =
                 Self::read_lines(&self.root.join("code-rules").join(Self::RETIRED_FILE))
                     .unwrap_or_default();
+            let malformed = Self::malformed_reasons(&retired_lines);
+            if !malformed.is_empty() {
+                return Err(format!(
+                    "a retired line needs a reason that starts with `renamed to `, `split into ` \
+                     or `removed: `:\n  {}",
+                    malformed.join("\n  ")
+                ));
+            }
             let unpinned = Self::unpinned_successors(&retired_lines, &baseline, current);
             if !unpinned.is_empty() {
                 return Err(format!(
@@ -250,6 +262,32 @@ impl TestPins {
             .split(',')
             .map(|name| name.trim().to_string())
             .filter(|name| !name.is_empty())
+            .collect()
+    }
+
+    /// `lines` of the constants file with `&'static` written as `&`, so a pin written before
+    /// the extractor dropped the lifetime still matches.
+    pub fn normalised_constants(lines: Vec<String>) -> Vec<String> {
+        lines
+            .into_iter()
+            .map(|line| line.replace("&'static", "&"))
+            .collect()
+    }
+
+    /// The lines of the retired file whose reason (the text after `#`) does not start with
+    /// `renamed to `, `split into ` or `removed: `.
+    pub fn malformed_reasons(retired: &[String]) -> Vec<String> {
+        retired
+            .iter()
+            .filter(|line| {
+                let reason = line.split_once('#').map(|(_, reason)| reason.trim());
+                !reason.is_some_and(|reason| {
+                    ["renamed to ", "split into ", "removed: "]
+                        .iter()
+                        .any(|prefix| reason.starts_with(prefix))
+                })
+            })
+            .cloned()
             .collect()
     }
 
@@ -310,7 +348,10 @@ impl TestPins {
         ];
         let retired = Self::retired_names(crate_root);
         for (file_name, lines) in &files {
-            let existing = Self::read_lines(&folder.join(file_name)).unwrap_or_default();
+            let mut existing = Self::read_lines(&folder.join(file_name)).unwrap_or_default();
+            if *file_name == Self::CONSTANTS_FILE {
+                existing = Self::normalised_constants(existing);
+            }
             let kept: Vec<String> = existing
                 .into_iter()
                 .filter(|line| !(*file_name == Self::NAMES_FILE && retired.contains(line)))
