@@ -14,9 +14,10 @@ use gpui_kit::{
     AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
     px, size,
 };
-use ui_kit::MediaCard;
 use ui_kit::components::media_card::{OFF_THUMBNAIL_OPACITY, thumbnail_opacity};
 use ui_kit::theme::Mode;
+use ui_kit::theme::Tone;
+use ui_kit::{ImageTile, ListRow, MediaCard};
 
 fn at(root: &'static str, name: &'static str) -> ElementId {
     (ElementId::from(root), name).into()
@@ -91,9 +92,15 @@ fn media_card_states(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn missing_image_shows_skeleton(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_probe(cx, size(px(300.0), px(200.0)), |_, _| {
+    let (window, _) = open_probe(cx, size(px(300.0), px(400.0)), |_, _| {
         div()
             .child(MediaCard::new("pending", "DSC04820", 9))
+            .child(
+                div()
+                    .w(px(140.0))
+                    .child(ImageTile::new("tile", "DSC04821.ARW")),
+            )
+            .child(ListRow::new("run", "Group 1", "Queued", Tone::Muted).subtitle("4 frames in"))
             .into_any_element()
     });
     cx.update_window(window, |_, window, cx| {
@@ -104,6 +111,15 @@ fn missing_image_shows_skeleton(cx: &mut TestAppContext) {
         // The card is still complete: name, index and a usable switch.
         assert_eq!(window.find(at("pending", "name")).label(), Some("DSC04820"));
         assert_eq!(window.find(at("pending", "switch")).checked(), Some(true));
+
+        // Edge case 1 names three slots: a tile and a processing row show it too.
+        let tile = window.find(at("tile", "image-skeleton"));
+        assert_eq!(tile.label(), Some("Loading"));
+        assert!(tile.bounds().size.width > px(0.0) && tile.bounds().size.height > px(0.0));
+        let row = window.find(at("run", "skeleton"));
+        assert_eq!(row.label(), Some("Loading"));
+        assert_eq!(row.bounds().size.width, px(64.0));
+        assert_eq!(row.bounds().size.height, px(42.0));
     })
     .unwrap();
 }
