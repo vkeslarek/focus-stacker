@@ -72,6 +72,12 @@ impl RustFile {
         &self.facts
     }
 
+    /// Whether the file belongs to a crate's `testkit` module (`src/testkit.rs` or
+    /// `src/testkit/`), which the test pins count as test code.
+    pub fn is_testkit_path(path: &str) -> bool {
+        path == "src/testkit.rs" || path.starts_with("src/testkit/")
+    }
+
     /// Whether the whole file is test code: it sits under `tests/` or is a `tests.rs`
     /// or `*_tests.rs` module.
     pub fn is_test_path(path: &str) -> bool {

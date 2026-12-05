@@ -1,3 +1,6 @@
 # constants.txt
+&str concat!("stacker","_core::")
+[&str;17] ["Main","Loading","Grouping","Empty","Drag","Regroup","Locked","NavConfirm","Light","Wizard","WizFrames","WizError","WizMethod","WizPyramid","WizProcessing","WizDone","WizRefuse",]
+[(&str,TransformChoice);5] [("Auto",TransformChoice::Auto),("Reposition",TransformChoice::Reposition),("ScaleTranslation",TransformChoice::ScaleTranslation),("Similarity",TransformChoice::Similarity),("Perspective",TransformChoice::Perspective),]
 f32 1384.0
 f32 1384.0

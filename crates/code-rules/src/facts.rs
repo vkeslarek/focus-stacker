@@ -1,6 +1,7 @@
 //! The walk over a syntax tree that collects the facts the rules read.
 
 use crate::signature::AssertionSignature;
+use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Fields, Lit, Meta, Signature, Visibility};
@@ -166,12 +167,16 @@ pub struct Facts {
     pub macro_definitions: Vec<String>,
     /// The owner path of every module declared in the file.
     pub modules: Vec<String>,
-    /// The signature of every assertion macro in test code.
+    /// The signature of every assertion in test code: an `assert*` macro, a call to an `assert*`
+    /// function or method, and each `should_panic` test.
     pub assertions: Vec<String>,
-    /// `<type> <value>` of every numeric constant declared in test code.
+    /// `<type> <value>` of every constant and static declared in test code.
     pub test_constants: Vec<String>,
     /// Every `#[ignore]`, empty `#[cfg(any())]`, and `todo!` or `unimplemented!` in test code.
     pub disabled: Vec<SiteFact>,
+    /// Every `cfg` condition on a test function, a test module or a test file; `what` is the
+    /// condition without spaces.
+    pub gates: Vec<SiteFact>,
     /// Every declared name, except the names a trait `impl` takes from its trait.
     pub identifiers: Vec<IdentifierFact>,
     /// Every `impl` block.
@@ -402,6 +407,7 @@ impl Collector {
             _ => ItemKind::Method,
         };
         self.record_item(&name, kind, attributes, public);
+        self.record_should_panic(&name, attributes);
         if signature.unsafety.is_some() {
             let mut site = self.site("unsafe_fn");
             site.owner = self.path_of(&name);
@@ -489,23 +495,71 @@ impl Collector {
         }
     }
 
-    /// Records a numeric constant declared in test code, as `<type> <value>`.
+    /// Records a call to a function or method called `name` when it is an `assert*` helper in
+    /// test code, with the tokens of its `arguments`.
+    fn record_assertion_call(&mut self, name: &str, arguments: TokenStream) {
+        if name.starts_with("assert") && self.in_test_code(&[]) {
+            let signature = AssertionSignature::of(name, arguments);
+            self.facts.assertions.push(signature);
+        }
+    }
+
+    /// Records the `should_panic` attribute of the test function `name`, with its expected text.
+    fn record_should_panic(&mut self, name: &str, attributes: &[Attribute]) {
+        if !self.in_test_code(attributes) {
+            return;
+        }
+        for attribute in attributes {
+            if attribute.path().is_ident("should_panic") {
+                let text = attribute
+                    .meta
+                    .to_token_stream()
+                    .to_string()
+                    .replace(' ', "");
+                let signature = format!(
+                    "should_panic|{name}|{}",
+                    AssertionSignature::single_line(&text)
+                );
+                self.facts.assertions.push(signature);
+            }
+        }
+    }
+
+    /// Records every `cfg` condition of `attributes` when they sit on a test function, a test
+    /// module or a test file (`gated`). `name` is the item they sit on; empty for a file.
+    fn record_gates(&mut self, attributes: &[Attribute], gated: bool, name: &str) {
+        if !gated {
+            return;
+        }
+        for attribute in attributes {
+            let Meta::List(list) = &attribute.meta else {
+                continue;
+            };
+            if list.path.is_ident("cfg") {
+                let mut site = self.site(&list.tokens.to_string().replace(' ', ""));
+                if !name.is_empty() {
+                    site.owner = self.path_of(name);
+                }
+                site.in_test_code = true;
+                self.facts.gates.push(site);
+            }
+        }
+    }
+
+    /// Records a constant or static declared in test code, as `<type> <value>`.
     fn record_test_constant(
         &mut self,
         attributes: &[Attribute],
         kind: &syn::Type,
         value: &syn::Expr,
     ) {
-        let numeric = [
-            "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
-            "f32", "f64",
-        ];
-        let type_text = kind.to_token_stream().to_string().replace(' ', "");
-        if self.in_test_code(attributes) && numeric.contains(&type_text.as_str()) {
+        if self.in_test_code(attributes) {
+            let type_text = kind.to_token_stream().to_string().replace(' ', "");
             let value_text = value.to_token_stream().to_string().replace(' ', "");
+            let line = format!("{type_text} {value_text}");
             self.facts
                 .test_constants
-                .push(format!("{type_text} {value_text}"));
+                .push(AssertionSignature::single_line(&line));
         }
     }
 
@@ -543,6 +597,11 @@ impl Collector {
 }
 
 impl<'ast> Visit<'ast> for Collector {
+    fn visit_file(&mut self, node: &'ast syn::File) {
+        self.record_gates(&node.attrs, self.file_is_test, "");
+        visit::visit_file(self, node);
+    }
+
     fn visit_attribute(&mut self, node: &'ast Attribute) {
         if node.path().is_ident("doc")
             && let Some(text) = Self::doc_text(node)
@@ -561,6 +620,8 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
         let name = node.ident.to_string();
+        let test_module = self.in_test_code(&node.attrs) || name == "tests" || name == "testkit";
+        self.record_gates(&node.attrs, test_module, &name);
         self.declare(&name);
         if node.content.is_some() {
             self.facts.modules.push(self.path_of(&name));
@@ -571,6 +632,11 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        self.record_gates(
+            &node.attrs,
+            Self::has_test_attribute(&node.attrs),
+            &node.sig.ident.to_string(),
+        );
         self.record_function(
             &node.sig,
             &node.attrs,
@@ -583,6 +649,11 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        self.record_gates(
+            &node.attrs,
+            Self::has_test_attribute(&node.attrs),
+            &node.sig.ident.to_string(),
+        );
         self.record_function(
             &node.sig,
             &node.attrs,
@@ -809,6 +880,9 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_trait_item_const(&mut self, node: &'ast syn::TraitItemConst) {
+        if let Some((_, value)) = &node.default {
+            self.record_test_constant(&node.attrs, &node.ty, value);
+        }
         let name = node.ident.to_string();
         self.record_item(&name, ItemKind::Constant, &node.attrs, true);
         self.enter(name, ScopeKind::Other, &node.attrs);
@@ -841,8 +915,19 @@ impl<'ast> Visit<'ast> for Collector {
         visit::visit_expr_unsafe(self, node);
     }
 
+    fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
+        if let syn::Expr::Path(path) = &*node.func
+            && let Some(segment) = path.path.segments.last()
+        {
+            let arguments = node.args.to_token_stream();
+            self.record_assertion_call(&segment.ident.to_string(), arguments);
+        }
+        visit::visit_expr_call(self, node);
+    }
+
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
         let method = node.method.to_string();
+        self.record_assertion_call(&method, node.args.to_token_stream());
         if method == "unwrap" || method == "expect" {
             let site = self.site(&method);
             self.facts.panics.push(site);

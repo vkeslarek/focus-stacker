@@ -126,6 +126,16 @@ impl SourceTree {
 
     /// Parses every source file; the first file that cannot be read or parsed is the failure.
     pub fn files(&self) -> Result<Vec<RustFile>, ParseFailure> {
+        self.parse(false)
+    }
+
+    /// Parses every source file for the test pins, which count `src/testkit/` as test code.
+    pub fn files_for_pins(&self) -> Result<Vec<RustFile>, ParseFailure> {
+        self.parse(true)
+    }
+
+    /// Parses every source file; `testkit_is_test` marks the testkit files as test code.
+    fn parse(&self, testkit_is_test: bool) -> Result<Vec<RustFile>, ParseFailure> {
         let mut files = Vec::new();
         for path in self.file_paths() {
             let source =
@@ -133,7 +143,9 @@ impl SourceTree {
                     file: path.clone(),
                     message: error.to_string(),
                 })?;
-            let whole_file_is_test = RustFile::is_test_path(&path) || self.is_fixtures();
+            let whole_file_is_test = RustFile::is_test_path(&path)
+                || self.is_fixtures()
+                || (testkit_is_test && RustFile::is_testkit_path(&path));
             files.push(RustFile::from_source_marked(
                 &path,
                 &source,

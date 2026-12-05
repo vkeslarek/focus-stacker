@@ -1,6 +1,6 @@
 //! The arrows between the workspace's crates, as the design draws them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::workspace::Workspace;
 
@@ -18,42 +18,103 @@ pub struct DependencyArrows;
 
 impl DependencyArrows {
     /// For each crate: its internal `[dependencies]`, then its internal `[dev-dependencies]`.
-    /// `ui-kit` and `code-rules` are leaves; `stacker-core` has its fixtures crate as a dev-dependency.
+    /// `ui-kit` and `code-rules` are leaves. `stacker-core` has its fixtures crate and itself as
+    /// dev-dependencies: the self-arrow only turns its `testkit` feature on for its tests.
     pub const TABLE: [(
         &'static str,
         &'static [&'static str],
         &'static [&'static str],
     ); 5] = [
         ("code-rules", &[], &[]),
-        ("stacker-core", &[], &["stacker-core-fixtures"]),
+        (
+            "stacker-core",
+            &[],
+            &["stacker-core", "stacker-core-fixtures"],
+        ),
         ("stacker-core-fixtures", &["stacker-core"], &[]),
         ("stacker-ui", &["stacker-core", "ui-kit"], &["stacker-core"]),
         ("ui-kit", &[], &[]),
     ];
 
-    /// The arrows `manifest` declares towards the crates called `members`.
+    /// The arrows `manifest` declares towards the crates called `members`. It reads the plain
+    /// form, the inline table, dotted keys (`ui-kit.path = ".."`, `x.workspace = true`), the
+    /// table form (`[dependencies.name]`) and `package = ".."` renames.
     pub fn declared_in(manifest: &str, members: &[String]) -> Arrows {
         let mut arrows = Arrows::default();
         let mut section = String::new();
+        let mut declared: BTreeMap<(String, String), Option<String>> = BTreeMap::new();
         for line in manifest.lines().map(str::trim) {
             if let Some(header) = line.strip_prefix('[') {
                 section = header.trim_end_matches(']').trim_matches('[').to_string();
                 // The table form: `[dependencies.name]`.
                 if let Some((kind, name)) = section.rsplit_once('.') {
-                    Self::add(&mut arrows, kind, name.trim(), members);
+                    declared
+                        .entry((kind.to_string(), Self::bare(name)))
+                        .or_default();
                 }
-                continue;
-            }
-            if let Some((name, _)) = line.split_once('=') {
-                Self::add(
-                    &mut arrows,
-                    &section,
-                    name.trim().trim_matches('"'),
-                    members,
-                );
+            } else if let Some((key, value)) = line.split_once('=') {
+                Self::read_entry(&section, key.trim(), value.trim(), &mut declared);
             }
         }
+        for ((kind, name), package) in declared {
+            Self::add(
+                &mut arrows,
+                &kind,
+                package.as_deref().unwrap_or(&name),
+                members,
+            );
+        }
         arrows
+    }
+
+    /// Reads one `key = value` line of `section` into `declared`: a dependency entry, or the
+    /// `package` key of the dependency whose table is open.
+    fn read_entry(
+        section: &str,
+        key: &str,
+        value: &str,
+        declared: &mut BTreeMap<(String, String), Option<String>>,
+    ) {
+        if let Some((kind, name)) = section.rsplit_once('.')
+            && Self::is_dependency_section(kind)
+        {
+            if key == "package" {
+                declared.insert(
+                    (kind.to_string(), Self::bare(name)),
+                    Some(Self::bare(value)),
+                );
+            }
+            return;
+        }
+        let (name, rest) = key.split_once('.').unwrap_or((key, ""));
+        let entry = declared
+            .entry((section.to_string(), Self::bare(name)))
+            .or_default();
+        if rest == "package" {
+            *entry = Some(Self::bare(value));
+        } else if let Some(package) = Self::inline_package(value) {
+            *entry = Some(package);
+        }
+    }
+
+    /// The `package = ".."` of an inline table such as `{ package = "x", path = ".." }`.
+    fn inline_package(value: &str) -> Option<String> {
+        let (_, after) = value.split_once("package")?;
+        let (_, quoted) = after.trim_start().strip_prefix('=')?.split_once('"')?;
+        let (package, _) = quoted.split_once('"')?;
+        Some(package.to_string())
+    }
+
+    /// `text` without its quotes and spaces.
+    fn bare(text: &str) -> String {
+        text.trim().trim_matches('"').to_string()
+    }
+
+    /// Whether `section` lists dependencies of any kind.
+    fn is_dependency_section(section: &str) -> bool {
+        ["dependencies", "build-dependencies", "dev-dependencies"]
+            .iter()
+            .any(|kind| section == *kind || section.ends_with(&format!(".{kind}")))
     }
 
     /// Adds `name` to the right set of `arrows` when `section` lists dependencies and `name` is a
@@ -95,11 +156,7 @@ impl DependencyArrows {
             ("dependency", &declared.dependencies, &design.dependencies),
             ("dev-dependency", &declared.development, &design.development),
         ] {
-            // A crate that lists itself as a dev-dependency only turns one of its features on.
-            for other in found
-                .difference(allowed)
-                .filter(|other| *other != crate_name)
-            {
+            for other in found.difference(allowed) {
                 text.push_str(&format!(
                     "  {crate_name} -> {other} ({kind}) is not an arrow of the design; \
                      change the design and ARCHITECTURE.md first\n"

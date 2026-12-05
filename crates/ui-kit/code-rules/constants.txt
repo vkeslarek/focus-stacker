@@ -1,2 +1,7 @@
 # constants.txt
-
+&str "DSC04819_a_very_long_group_name_that_does_not_fit_in_its_slot.ARW"
+[&str;22] ["layers","arrow-up","chevron-right","folder","grid-auto","list-queue","sliders","lock","trash","arrow-down","plus","minus","close","check","alert-circle","alert-triangle","image-off","image-frame","reset","minimize-down","split-arrows","arc",]
+[&str;42] ["Icon","Text","Button","IconButton","Checkbox","Switch","Slider","SliderField","SegmentedControl","RadioCardGroup","ChoiceCardGroup","Badge","Tag","Indicator","Tooltip","ProgressBar","Spinner","Skeleton","Stepper","Modal","Dialog","Card","Callout","Alert","EmptyState","ActionTile","ImageTile","MediaCard","ReviewRow","Disclosure","PhaseTrack","SectionHeader","ListRow","Breadcrumb","Toolbar","StatusBar","ActionBar","ActivityBar","DragPreview","Divider","TileGrid","Strip",]
+[&str;6] ["Pictures","2026","Springworkshopwiththelongfoldername","Day2","Macrobench","Group1originals",]
+[&str;6] ["focus_handle","track_focus","FocusHandle","text_align","TextAlign","focus_visible",]
+[&str;8] ["stack","focus","fusion","outlier","align","bracket","tiff","raw",]

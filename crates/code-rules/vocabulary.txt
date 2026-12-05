@@ -65,6 +65,7 @@ argmax
 argument
 arguments
 arrive
+arrow
 arrows
 artboard
 as
@@ -92,6 +93,8 @@ badges
 balanced
 band
 bands
+bang
+bangs
 banned
 bar
 bare
@@ -263,7 +266,10 @@ comments
 common
 compact
 compare
+comparison
 compensated
+compile
+compiled
 component
 components
 compose
@@ -367,6 +373,7 @@ description
 descriptor
 descriptors
 design
+destination
 destructive
 detail
 details
@@ -408,6 +415,7 @@ does
 domain
 done
 dot
+dotted
 double
 down
 downsample
@@ -597,6 +605,7 @@ gain
 gallery
 gap
 gaps
+gated
 gates
 gauss
 gaussian
@@ -642,6 +651,7 @@ heavy
 height
 held
 help
+helper
 helpers
 hex
 hidden
@@ -730,6 +740,7 @@ kernel
 key
 keypoints
 keys
+keywords
 kind
 kit
 known
@@ -785,6 +796,7 @@ location
 lock
 locked
 log
+logic
 logo
 long
 look
@@ -881,6 +893,7 @@ need
 needed
 needle
 needs
+negated
 neighbour
 neighbours
 nested
@@ -928,6 +941,7 @@ open
 opened
 opener
 opens
+operand
 operation
 operators
 option
@@ -954,6 +968,7 @@ overwrites
 own
 owned
 owner
+package
 packed
 padding
 page
@@ -970,6 +985,7 @@ parameters
 parent
 parse
 parsed
+parser
 part
 partial
 partner
@@ -1139,6 +1155,7 @@ remove
 removed
 removes
 renamed
+renames
 render
 rendered
 renders
@@ -1265,6 +1282,7 @@ shell
 shift
 shifted
 short
+should
 show
 shown
 shows
@@ -1601,6 +1619,7 @@ worst
 wrap
 wrapped
 write
+writer
 writes
 written
 wrong

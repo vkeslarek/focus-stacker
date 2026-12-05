@@ -1,10 +1,10 @@
 # assertions.txt
-assert_eq|<|
-assert_eq|<|
-assert_eq|<|
-assert_eq|==|
-assert_eq|==|
-assert_eq|==|
+assert_eq|<|"Queued"
+assert_eq|<|false true true
+assert_eq|<|true true false
+assert_eq|== !|true
+assert_eq|==|"step {}"
+assert_eq|==|"{name}"
 assert_eq||
 assert_eq||
 assert_eq||
@@ -65,167 +65,179 @@ assert_eq||
 assert_eq||
 assert_eq||
 assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
+assert_eq||"--licenses" 0
+assert_eq||"/home/ana/Pictures" "stacked"
+assert_eq||"1 of 3 done · Group 2 checking frames"
+assert_eq||"2 frames selected"
+assert_eq||"2 stacked · 1 failed · re-fusing Group 1"
+assert_eq||"2 stacked · 1 failed"
+assert_eq||"4 frames · 3 on"
+assert_eq||"4 frames · 4 on"
+assert_eq||"46%"
+assert_eq||"Batch finished"
+assert_eq||"Cancelled"
+assert_eq||"Couldn't decode zz_bad.png"
+assert_eq||"Frames left out"
+assert_eq||"Frames" "Method" "Processing"
+assert_eq||"Group 2 needs at least 2 frames"
+assert_eq||"Locked while this group is in the stacking batch"
+assert_eq||"NOTICE-A\nNOTICE-B\n"
+assert_eq||"No images in this folder"
+assert_eq||"RAW"
+assert_eq||"RAW"
+assert_eq||"Re-fusing"
+assert_eq||"Re-fusing…"
+assert_eq||"a question"
+assert_eq||"alignment" "Auto" false
+assert_eq||"alignment" "Auto" true
+assert_eq||"alignment" "Auto" true
+assert_eq||"alignment" "Perspective" true
+assert_eq||"alignment" "Reposition" true
+assert_eq||"batch-cancel" "Cancel"
+assert_eq||"batch-show" "Show"
+assert_eq||"callout" "title" "21 photos, nothing grouped yet"
+assert_eq||"callout" "title" "Grouping 21 photos…"
+assert_eq||"callout" "value" "46%"
+assert_eq||"cancel"
+assert_eq||"cancel"
+assert_eq||"checkbox" true
+assert_eq||"chip" "Stacked"
+assert_eq||"clear-selection" "Clear selection"
+assert_eq||"confirm"
+assert_eq||"confirm"
+assert_eq||"count" "5 frames"
+assert_eq||"deep0.png" "deep1.png"
+assert_eq||"delete-group" 0 true
+assert_eq||"delete-group" 1u32 true
+assert_eq||"detail" "Group 2 · Checking frames… 14 / 31"
+assert_eq||"drag-ghost" "caption" "Move 2 frames to Group 2"
+assert_eq||"drag-ghost" "caption" "Move 2 frames to Group 2"
+assert_eq||"drag-ghost" "count" "2"
+assert_eq||"drag-ghost" "count" "2"
+assert_eq||"empty" "title" "No images in this folder"
+assert_eq||"focus-stacking" "Focus stacking"
+assert_eq||"folder" 0usize "inner"
+assert_eq||"folder" 0usize "meta" "48 photos"
+assert_eq||"folder-alert" "Couldn't open nope"
+assert_eq||"frame" "switch" true
+assert_eq||"frames-all-off" 0 "All off"
+assert_eq||"frames-all-on" 0 "All on"
+assert_eq||"frames-error" 0
+assert_eq||"frames-intro"
+assert_eq||"frames-invert" 0 "Invert"
+assert_eq||"frames-summary"
+assert_eq||"frames-summary" 1u32 "4 frames · 3 on"
+assert_eq||"frames-title"
+assert_eq||"frames-title" 0
+assert_eq||"frames-title" 0 "Group 1"
+assert_eq||"fusion" "DepthMap" false
+assert_eq||"fusion" "DepthMap" true
+assert_eq||"fusion" "DepthMap" true
+assert_eq||"fusion" "DepthMap" true
+assert_eq||"fusion" "Pyramid" false
+assert_eq||"fusion" "Pyramid" true
+assert_eq||"fusion" "Pyramid" true
+assert_eq||"group" 2u32 "header" "drop-hint" "Drop to add 2 frames to Group 2"
+assert_eq||"group" 2u32 "header" "drop-hint" "Drop to add 2 frames to Group 2"
+assert_eq||"group-automatically" true
+assert_eq||"item" 0 "zz_bad.png"
+assert_eq||"item" 1u32 true
+assert_eq||"left-out" 1u32 "Frames left out"
+assert_eq||"meta" "IMG_0001.CR3 – IMG_0005.CR3"
+assert_eq||"new-group-from-selection" "New group from selection"
+assert_eq||"new-group-from-selection" true
+assert_eq||"note" "Locked while stacking"
+assert_eq||"nothing was written"
+assert_eq||"other"
+assert_eq||"param-activity-window" "3" true
+assert_eq||"param-activity-window" "3" true
+assert_eq||"param-activity-window" "5" true
+assert_eq||"param-activity-window" "5" true
+assert_eq||"param-pyramid-levels" "label" "Levels"
+assert_eq||"param-pyramid-levels" "label" "Levels"
+assert_eq||"param-pyramid-levels" "value" "6 levels"
+assert_eq||"param-pyramid-levels" "value" "6 levels"
+assert_eq||"param-smoothing-radius" "label" "Smoothing radius"
+assert_eq||"param-smoothing-radius" "label" "Smoothing radius"
+assert_eq||"param-smoothing-radius" "value"
+assert_eq||"param-smoothing-radius" "value" "16 px"
+assert_eq||"param-smoothing-radius" "value" "16 px"
+assert_eq||"param-transition-width" "label" "Transition width"
+assert_eq||"param-transition-width" "value" "1.0 frame"
+assert_eq||"param-transition-width" "value" "1.0 frame"
+assert_eq||"path" "current" "Macro"
+assert_eq||"preferences-close" "Close"
+assert_eq||"preferences-title" "Preferences"
+assert_eq||"processing-heading" "Batch finished"
+assert_eq||"processing-heading" "Stacking 3 groups"
+assert_eq||"processing-output"
+assert_eq||"processing-summary"
+assert_eq||"processing-summary" "2 stacked · 1 failed"
+assert_eq||"refuse" 1u32 "Re-fuse group"
+assert_eq||"refuse" 1u32 true
+assert_eq||"remove-from-group" "Remove from group"
+assert_eq||"remove-from-group" true
+assert_eq||"remove-from-group" true
+assert_eq||"reset-defaults" "Reset to defaults"
+assert_eq||"reset-defaults" true
+assert_eq||"reveal" "/a/out.tif" "open" "/a"
+assert_eq||"reveal-output" 1u32 "Show IMG_9712_stack.tif"
+assert_eq||"run" "status"
+assert_eq||"run" "subtitle"
+assert_eq||"run" "title"
+assert_eq||"run" 0 "title"
+assert_eq||"run-check" 2u32 "Frame check: 2 excluded · 1 suspect"
+assert_eq||"run-failure"
+assert_eq||"run-failure" 1 0
+assert_eq||"run-failure" 3u32 "The frames could not be aligned."
+assert_eq||"run-output"
+assert_eq||"run-output" 0 0
+assert_eq||"run-progress" "label"
+assert_eq||"run-progress" "value"
+assert_eq||"run-text"
+assert_eq||"selection-bar" "label" "2 frames selected"
+assert_eq||"selection-bar" "label" "2 frames selected"
+assert_eq||"shot0.png" "shot1.png" "shot2.png"
+assert_eq||"show-in-folder"
+assert_eq||"show-in-folder" 1u32 "Show in folder"
+assert_eq||"src/x.rs" "library" "image"
+assert_eq||"src/x.rs" "session"
+assert_eq||"src/x.rs" "wizard"
+assert_eq||"state" "Finished"
+assert_eq||"state" "Running"
+assert_eq||"status-summary"
+assert_eq||"status-summary"
+assert_eq||"stop-grouping" "Stop"
+assert_eq||"summary" "1 excluded · 1 suspect"
+assert_eq||"the same file, not a second one"
+assert_eq||"thumbnails-label" "Thumbnails"
+assert_eq||"title" "Focus stacking"
+assert_eq||"title" "Group 1"
+assert_eq||"up" "Up one folder"
+assert_eq||"value" "1 of 3 done"
+assert_eq||"value" "3 of 3 done"
+assert_eq||"wizard-back" "Back"
+assert_eq||"wizard-blocked"
+assert_eq||"wizard-next" true
+assert_eq||"wizard-open-output" "Open output folder"
+assert_eq||"wizard-start" "Start stacking"
+assert_eq||"wizard-subtitle"
+assert_eq||"wizard-title"
+assert_eq||"{a:?}"
 assert_eq||0
 assert_eq||0
 assert_eq||0
 assert_eq||0
 assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0 0
+assert_eq||0 "6 levels"
+assert_eq||0 "Align · reused"
+assert_eq||0 "Done"
+assert_eq||0 "Done"
+assert_eq||0 "Locked while stacking"
+assert_eq||0 "badge"
+assert_eq||0 "focus-stacker {}" "CARGO_PKG_VERSION"
+assert_eq||0 "reason"
+assert_eq||0 "title"
 assert_eq||0 0 1
 assert_eq||0 0 1 2
 assert_eq||0 0 3 2
@@ -236,8 +248,8 @@ assert_eq||0 1 2 3
 assert_eq||0 1 2 3
 assert_eq||0 1 2 3
 assert_eq||0 2
-assert_eq||0usize
-assert_eq||0usize
+assert_eq||0 true
+assert_eq||0 true
 assert_eq||1
 assert_eq||1
 assert_eq||1
@@ -247,106 +259,121 @@ assert_eq||1
 assert_eq||1
 assert_eq||1
 assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1 0
-assert_eq||1 1 8
-assert_eq||1 2 2
+assert_eq||1 "Failed"
+assert_eq||1 "Group 2 needs at least 2 frames"
+assert_eq||1 "LibRaw {}"
+assert_eq||1 "one reveal"
+assert_eq||1 1 8 true
+assert_eq||1 2 2 false
 assert_eq||1 2 3
+assert_eq||1 false
+assert_eq||1 false
+assert_eq||1 true
 assert_eq||1024. 700.
 assert_eq||11
-assert_eq||12
+assert_eq||12 "96 px tiles: twelve per row"
 assert_eq||17 18
 assert_eq||17 2
-assert_eq||1u32
-assert_eq||1u32
-assert_eq||1u32
-assert_eq||1u32
-assert_eq||1u32
-assert_eq||1u32
-assert_eq||1u32
-assert_eq||1u32
 assert_eq||2
 assert_eq||2
 assert_eq||2
 assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
+assert_eq||2 "one TIFF per group"
+assert_eq||2 "two brackets, two groups"
 assert_eq||2 3
 assert_eq||2 3
+assert_eq||2 false
 assert_eq||200
 assert_eq||200
-assert_eq||2u32
-assert_eq||2u32
-assert_eq||2u32
 assert_eq||3
 assert_eq||3
 assert_eq||3
 assert_eq||3
 assert_eq||3
 assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
+assert_eq||3 "badge" "Excluded"
+assert_eq||3 "switch" false
+assert_eq||3 "switch" true
+assert_eq||3 "switch" true
+assert_eq||3 "title" "a_03.tif"
 assert_eq||3.0
-assert_eq||3u32
 assert_eq||4
-assert_eq||4
+assert_eq||4 "{text}"
 assert_eq||5.0
-assert_eq||6
-assert_eq||7
-assert_eq||7
+assert_eq||6 "200 px tiles: six per row"
+assert_eq||7 "Cancelled"
+assert_eq||7 "Cancelled"
 assert_eq||7.0
 assert_eq||7.0
-assert_eq||8
-assert_eq||8
-assert_eq||9
-assert_eq||9
-assert_eq||9
+assert_eq||8 "switch" false
+assert_eq||8 "switch" true
+assert_eq||9 "132 px tiles: nine per 1384 px row"
+assert_eq||9 "switch" true
+assert_eq||9 "switch" true
 assert_eq||96
 assert_eq||96
 assert_eq||96 200 4
+assert_eq||true
 assert_ne||
-assert_ne||
-assert_ne||
-assert_ne||
-assert_ne||
-assert_ne||
-assert_ne||
-assert_ne||
-assert_ne||0
+assert_ne||"delete-group" 0 true
+assert_ne||"new-group-from-selection" true
+assert_ne||"remove-from-group" true
+assert_ne||"remove-from-group" true
+assert_ne||"up" true
+assert_ne||"wizard-next" true
+assert_ne||"wizard-next" true
+assert_ne||"wizard-next" true
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|"Close closes the modal"
+assert|!|"CoreBridge" "{} still names CoreBridge"
+assert|!|"Escape closes the modal"
+assert|!|"closed until asked"
+assert|!|"mod {module};" "lib.rs declares no `{module}` module"
+assert|!|"{gone} is gone since Phase 12"
+assert|!|"{name} has a toolbar"
+assert|!|0
+assert|!|1
+assert|!|1 "clicking the switch turned the frame off"
+assert|&& !|
+assert|&& !|0
+assert|&& && !|
+assert|&& &&|
+assert|&& == && ==|2 2
+assert|&&|'.' "{name} version {version:?} is not a version number"
 assert|<=|
 assert|<=|
-assert|<=|1024.0
-assert|<|1.0
-assert|<|6
-assert|<|60
-assert|<|60
-assert|<|60
-assert|== <|
-assert|== ==|2 2
+assert|<=|1024.0 "{id} ends inside the window: {bounds:?}"
+assert|<|1.0 "{tile:?}"
+assert|<|6 "the batch was cancelled: {} of 6 groups were stacked"
+assert|<|60 "thumbnails never arrived"
+assert|<|60 "timeout: {what}"
+assert|<|60 "timeout: {what}"
+assert|== && !|
+assert|== &&|
+assert|== <|"Cancelled" "some group is cancelled: {:?}"
 assert|==|
-assert|==|
-assert|==|
-assert|==|
+assert|==|"src/x.rs" "testkit"
 assert|==|0
 assert|==|1 3
 assert|==|3
-assert|>= <|140.0 160.0
-assert|>=|0.0
-assert|>=|1
-assert|>|
-assert|>|
-assert|>|0.0
-assert|>|16.0
+assert|>= && <|140.0 160.0
+assert|>=|0.0 "{id} starts inside the window"
+assert|>=|1 "execute announces its change"
+assert|>|"the pump announced the change"
+assert|>|"the slider moved the radius to {radius}"
+assert|>|0.0 "{id} has width"
+assert|>|16.0 "the radius rose to {value}"
 assert||
 assert||
 assert||
@@ -387,114 +414,107 @@ assert||
 assert||
 assert||
 assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
+assert||"Done" "{g:?} ended done: {set:?}"
+assert||"Queued" "{g:?} was queued: {set:?}"
+assert||"_stack.tif" "the output file: {name}"
+assert||"a running group shows its progress bar"
+assert||"analysis-progress" 0
+assert||"batch-bar"
+assert||"batch-bar"
+assert||"batch-bar"
+assert||"batch-bar" "no bar while the wizard shows"
+assert||"batch-bar" "the batch bar shows"
+assert||"batch-cancel"
+assert||"browser-screen"
+assert||"callout"
+assert||"cancel" "Keep stacking"
+assert||"confirm"
+assert||"confirm" "Cancel batch"
+assert||"confirm" "dialog is open"
+assert||"confirm" "the dialog is open"
+assert||"confirm" "the dialog is open"
+assert||"focus-stacking"
+assert||"focus-stacking"
+assert||"focus-stacking"
+assert||"focus-stacking"
+assert||"folder-alert"
+assert||"frames-card" "card of group {g}"
+assert||"frames-card" 1 0
+assert||"frames-error"
+assert||"frames-error" 0
+assert||"group" "group section"
+assert||"group" 0
+assert||"group" 1u32 "header" "drop-hint"
+assert||"group" 1u32 "header" "drop-hint"
+assert||"group-automatically"
+assert||"group-automatically"
+assert||"group-automatically" "toolbar"
+assert||"item" "image"
+assert||"item" "skeleton"
+assert||"item" "skeleton"
+assert||"item" "skeleton" "placeholder {n}"
+assert||"item" "tile {n}"
+assert||"item" 0 "badge"
+assert||"item" 0u32
+assert||"item" 0u32
+assert||"item" 2u32 "browser tile"
+assert||"left-out" 0
+assert||"left-out" 1u32
+assert||"left-out" 2u32
+assert||"needs at least 2 frames" "{message}"
+assert||"nope"
+assert||"other"
+assert||"param-activity-window" "3"
+assert||"param-pyramid-levels" "label"
+assert||"param-pyramid-levels" "label"
+assert||"param-smoothing-radius" "label"
+assert||"param-transition-width" "label"
+assert||"path" "crumb-2"
+assert||"preferences"
+assert||"preferences-dialog"
+assert||"preferences-dialog" "body" "the modal has no settings yet"
+assert||"processing-progress" "track"
+assert||"refuse" 1u32
+assert||"reveal-output" 2u32
+assert||"run" 0 "title"
+assert||"run-progress" 0 "label"
+assert||"selection-bar"
+assert||"selection-bar"
+assert||"src/x.rs"
+assert||"status"
+assert||"status" "status bar"
+assert||"stop-grouping"
+assert||"stop-grouping"
+assert||"stop-grouping"
+assert||"tests/x.rs"
+assert||"the done group's output file exists: {path_text}"
+assert||"the groups stay editable"
+assert||"these files use stacker_core outside `api`:\n{}" "\n"
+assert||"toolbar"
+assert||"toolbar"
+assert||"toolbar"
+assert||"ungrouped"
+assert||"ungrouped" "header" "drop-hint"
+assert||"wizard-blocked"
+assert||"wizard-blocked"
+assert||"wizard-cancel"
+assert||"wizard-cancel"
+assert||"wizard-cancel"
+assert||"wizard-close"
+assert||"wizard-close"
+assert||"wizard-close"
+assert||"wizard-close"
+assert||"wizard-close" "batch not finished"
+assert||"wizard-close" "batch still running"
+assert||"wizard-close" "batch still running"
+assert||"wizard-dialog"
+assert||"wizard-dialog"
+assert||"wizard-dialog" "the dialog is hidden"
+assert||"wizard-dialog" "the dialog is open"
+assert||"wizard-header-close"
+assert||"wizard-header-minimize"
+assert||"wizard-next"
+assert||"{name}.dc.html" "{name}"
 assert||0
 assert||0
 assert||0
@@ -505,32 +525,12 @@ assert||0
 assert||0
 assert||0
 assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0u32
-assert||0u32
 assert||1
 assert||1
-assert||1
-assert||1
-assert||1 0
 assert||17 2
-assert||1u32
-assert||1u32
-assert||1u32
-assert||1u32
 assert||2
 assert||2
-assert||2u32
-assert||2u32
-assert||2u32
-assert||3 3
-assert||4
-assert||8
+assert||3 "OpenCV 4." "{}" 3
+assert||4 "title"
+assert||8 "title"
+assert||||"Aligning" "Fusing" "{g:?} was aligning or fusing: {set:?}"

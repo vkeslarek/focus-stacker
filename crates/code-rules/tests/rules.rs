@@ -609,6 +609,133 @@ mod engine {
         assert!(TestPins::missing(&baseline, &renamed).is_empty());
     }
 
+    /// Putting a `!` in front of an assertion's condition changes its signature.
+    #[test]
+    fn a_negated_assertion_fails() {
+        let baseline = Sources::assertions_of("assert!(frame.is_empty()); assert!(a && !b);");
+        let negated = Sources::assertions_of("assert!(!frame.is_empty()); assert!(a && !b);");
+        assert_eq!(TestPins::missing(&baseline, &negated), vec!["assert||"]);
+        let macro_bang = Sources::assertions_of("assert!(matches!(x, Some(_)));");
+        assert_eq!(macro_bang, vec!["assert||"]);
+        let logic = Sources::assertions_of("assert!(a || b); assert!(!ready && true);");
+        assert_eq!(logic, vec!["assert|! &&|true", "assert||||"]);
+    }
+
+    /// Changing the expected string, character or boolean of an assertion changes its signature.
+    #[test]
+    fn a_changed_expected_string_fails() {
+        let baseline =
+            Sources::assertions_of("assert_eq!(name, \"stack\"); assert_eq!(c, 'x', \"{c}\");");
+        let edited =
+            Sources::assertions_of("assert_eq!(name, \"stacks\"); assert_eq!(c, 'x', \"{c}\");");
+        assert_eq!(
+            TestPins::missing(&baseline, &edited),
+            vec!["assert_eq||\"stack\""]
+        );
+        let flipped =
+            Sources::assertions_of("assert_eq!(done, true); assert_eq!(c, 'y', \"{c}\");");
+        let original =
+            Sources::assertions_of("assert_eq!(done, false); assert_eq!(c, 'y', \"{c}\");");
+        assert_eq!(
+            TestPins::missing(&original, &flipped),
+            vec!["assert_eq||false"]
+        );
+    }
+
+    /// A call to an `assert_*` function or method in test code is an assertion; the same call
+    /// outside test code is not.
+    #[test]
+    fn a_call_to_an_assert_helper_is_an_assertion() {
+        let calls = Sources::assertions_of(
+            "assert_matches(&solved, &truth, 1e-6); Fit::assert_close(a, 2.5);",
+        );
+        assert_eq!(calls, vec!["assert_close||2.5", "assert_matches||1e-6"]);
+        let method = Sources::assertions_of("checker.assert_within(a, 0.5); other(a);");
+        assert_eq!(method, vec!["assert_within||0.5"]);
+        let production = Sources::parsed("src/a.rs", "fn run() { assert_matches(a, 1e-6); }");
+        assert!(TestPins::from_files(production).assertions().is_empty());
+    }
+
+    /// Every constant and static of test code is pinned by its type and value, whatever the
+    /// type is.
+    #[test]
+    fn every_test_constant_is_pinned_by_type_and_value() {
+        let source = "const SIZE: u32 = 64;\nconst NAME: &str = \"stack\";\n\
+                      static GRID: [u8; 2] = [1, 2];\nstruct Run;\n\
+                      impl Run { const LIMIT: f32 = 0.5; }\n";
+        let pins = TestPins::from_files(Sources::parsed("tests/a.rs", source));
+        assert_eq!(
+            pins.constants(),
+            vec!["&str \"stack\"", "[u8;2] [1,2]", "f32 0.5", "u32 64"]
+        );
+        let production = Sources::parsed("src/a.rs", "const SIZE: u32 = 64;");
+        assert!(TestPins::from_files(production).constants().is_empty());
+    }
+
+    /// The files under `src/testkit/` are test code for the pins, and only for the pins.
+    #[test]
+    fn the_testkit_counts_as_test_code_for_the_pins() {
+        assert!(RustFile::is_testkit_path("src/testkit/mod.rs"));
+        assert!(RustFile::is_testkit_path("src/testkit.rs"));
+        assert!(!RustFile::is_testkit_path("src/testkits.rs"));
+        let source = "const SIZE: u32 = 64;\nfn check(a: u8) { assert_eq!(a, 1); }\n";
+        let marked = RustFile::from_source_marked("src/testkit/mod.rs", source, true)
+            .expect("the test source parses");
+        let pins = TestPins::from_files(vec![marked]);
+        assert_eq!(pins.assertions(), vec!["assert_eq||1"]);
+        assert_eq!(pins.constants(), vec!["u32 64"]);
+        let plain = Sources::parsed("src/testkit/mod.rs", source);
+        assert!(TestPins::from_files(plain).assertions().is_empty());
+    }
+
+    /// A `cfg` on a test function, a test module or a test file that is not on the allow-list is
+    /// flagged; the allowed ones and a `cfg` on production code are not.
+    #[test]
+    fn a_cfg_that_can_compile_a_test_out_is_flagged() {
+        let source = "#![cfg(feature = \"slow\")]\n\
+                      #[cfg(test)]\nmod tests { #[test] fn a() {} }\n\
+                      #[cfg(target_os = \"linux\")]\n#[test]\nfn b() {}\n\
+                      #[cfg(feature = \"real-data\")]\n#[test]\nfn c() {}\n\
+                      #[cfg(windows)]\n#[test]\nfn d() {}\n\
+                      #[cfg(all(test, unix))]\nmod inner { }\n\
+                      #[cfg(unix)]\nfn production() {}\n";
+        let pins = TestPins::from_files(Sources::parsed("tests/a.rs", source));
+        assert_eq!(
+            pins.gated(),
+            vec![
+                "tests/a.rs (file)[feature=\"slow\"]",
+                "tests/a.rs d[windows]",
+                "tests/a.rs inner[all(test,unix)]",
+            ]
+        );
+        let outside = Sources::parsed("src/a.rs", "#[cfg(windows)]\nfn production() {}\n");
+        assert!(TestPins::from_files(outside).gated().is_empty());
+    }
+
+    /// A `should_panic` test is pinned with its expected text, so removing it fails.
+    #[test]
+    fn should_panic_is_pinned() {
+        let with = "#[test]\n#[should_panic(expected = \"boom\")]\nfn explodes() {}\n\
+                    #[test]\n#[should_panic]\nfn plain() {}\n";
+        let pins = TestPins::from_files(Sources::parsed("tests/a.rs", with));
+        assert_eq!(
+            pins.assertions(),
+            vec![
+                "should_panic|explodes|should_panic(expected=\"boom\")",
+                "should_panic|plain|should_panic",
+            ]
+        );
+        let without = Sources::parsed(
+            "tests/a.rs",
+            "#[test]\nfn explodes() {}\n#[test]\nfn plain() {}\n",
+        );
+        let lost = TestPins::missing(
+            &pins.assertions(),
+            &TestPins::from_files(without).assertions(),
+        );
+        assert_eq!(lost.len(), 2);
+    }
+
     /// A name pinned twice must occur twice.
     #[test]
     fn a_name_pinned_twice_must_occur_twice() {
@@ -640,6 +767,51 @@ mod engine {
     fn manifest_test_tables_are_targets() {
         let manifest = "[package]\nname = \"a\"\n[[test]]\nname = \"real_data\"\npath = \"x.rs\"\n[dependencies]\n";
         assert_eq!(TestTargets::declared_in(manifest), vec!["real_data"]);
+    }
+
+    /// A renamed dependency (`package = ".."`), a dotted key and a dependency table are read as
+    /// the workspace crate they name; the self-arrow of `stacker-core` is a row of the table.
+    #[test]
+    fn the_arrow_parser_reads_renames_dotted_keys_and_tables() {
+        let members = vec![
+            "ui-kit".to_string(),
+            "stacker-core".to_string(),
+            "stacker-core-fixtures".to_string(),
+        ];
+        let manifest = "[dependencies]\nkit = { package = \"ui-kit\", path = \"../ui-kit\" }\n\
+                        stacker-core.workspace = true\n\
+                        [dev-dependencies]\nui-kit.path = \"../ui-kit\"\n\
+                        core = { path = \"../stacker-core\", package = \"stacker-core\" }\n\
+                        [dev-dependencies.fixtures]\npackage = \"stacker-core-fixtures\"\n\
+                        path = \"../fixtures\"\n";
+        let declared = DependencyArrows::declared_in(manifest, &members);
+        let names =
+            |set: &std::collections::BTreeSet<String>| set.iter().cloned().collect::<Vec<String>>();
+        assert_eq!(
+            names(&declared.dependencies),
+            vec!["stacker-core", "ui-kit"]
+        );
+        assert_eq!(
+            names(&declared.development),
+            vec!["stacker-core", "stacker-core-fixtures", "ui-kit"]
+        );
+        let own = "[dev-dependencies]\nstacker-core = { path = \".\", features = [\"testkit\"] }\n\
+                   stacker-core-fixtures = { path = \"../stacker-core-fixtures\" }\n";
+        let own_arrows = DependencyArrows::declared_in(own, &members);
+        assert!(DependencyArrows::compare("stacker-core", &own_arrows).is_ok());
+        let unlisted = DependencyArrows::declared_in(
+            "[dev-dependencies]\nui-kit.path = \"../ui-kit\"\n",
+            &members,
+        );
+        let text = DependencyArrows::compare("stacker-core", &unlisted).expect_err("not drawn");
+        assert!(
+            text.contains("stacker-core -> ui-kit (dev-dependency)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("stacker-core -> stacker-core (dev-dependency) is in the design"),
+            "{text}"
+        );
     }
 
     /// A dependency of one workspace crate on another that the table does not draw fails, and
@@ -786,6 +958,17 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// No test function, test module or test file carries a `cfg` outside the allow-list, so no
+    /// test is compiled out where the gate runs.
+    #[test]
+    fn no_test_is_compiled_out() {
+        let workspace = Workspace::locate();
+        for name in PINNED {
+            let gated = TestPins::of(&workspace, name).gated();
+            assert!(gated.is_empty(), "{name}:\n  {}", gated.join("\n  "));
+        }
     }
 
     /// No test is switched off: no `#[ignore]`, no `#[cfg(any())]`, no `todo!` or

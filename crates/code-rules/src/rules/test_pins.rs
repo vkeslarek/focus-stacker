@@ -10,9 +10,9 @@ use crate::workspace::Workspace;
 
 /// The test code of one crate, with its pin files under `crates/<crate>/code-rules/`.
 ///
-/// The test code of a crate is its own test files and `#[cfg(test)]` modules, and every file of
-/// its fixtures crate (`<crate>-fixtures`), so a helper that moves into the fixtures crate keeps
-/// its assertions pinned.
+/// The test code of a crate is its own test files and `#[cfg(test)]` modules, its `src/testkit/`
+/// files, and every file of its fixtures crate (`<crate>-fixtures`), so a helper that moves into
+/// the fixtures crate keeps its assertions pinned.
 pub struct TestPins {
     root: PathBuf,
     files: Vec<RustFile>,
@@ -25,6 +25,15 @@ impl TestPins {
     pub const ASSERTIONS_FILE: &'static str = "assertions.txt";
     /// The file of baseline test constants, as `<type> <value>`.
     pub const CONSTANTS_FILE: &'static str = "constants.txt";
+    /// The `cfg` conditions a test function, a test module or a test file may carry, without
+    /// spaces. Any other condition can compile a test out, so it fails `gated`.
+    pub const ALLOWED_GATES: [&'static str; 5] = [
+        "test",
+        "target_os=\"linux\"",
+        "feature=\"real-data\"",
+        "feature=\"fixtures\"",
+        "feature=\"testkit\"",
+    ];
     /// The file of baseline tests that were retired, as `<name>  # <reason>`.
     pub const RETIRED_FILE: &'static str = "retired.txt";
 
@@ -34,7 +43,7 @@ impl TestPins {
         for name in [crate_name.to_string(), format!("{crate_name}-fixtures")] {
             let tree = workspace.crate_named(&name);
             if tree.root().is_dir() {
-                files.extend(tree.files().unwrap_or_default());
+                files.extend(tree.files_for_pins().unwrap_or_default());
             }
         }
         TestPins {
@@ -75,7 +84,7 @@ impl TestPins {
         signatures
     }
 
-    /// `<type> <value>` of every numeric constant of test code, sorted.
+    /// `<type> <value>` of every constant and static of test code, sorted.
     pub fn constants(&self) -> Vec<String> {
         let mut constants: Vec<String> = self
             .files
@@ -95,6 +104,24 @@ impl TestPins {
                 file.facts()
                     .disabled
                     .iter()
+                    .map(|site| format!("{} {}[{}]", file.path(), site.owner, site.what))
+            })
+            .collect();
+        sites.sort();
+        sites
+    }
+
+    /// Every test function, test module or test file with a `cfg` outside `ALLOWED_GATES`:
+    /// `<file> <owner>[<condition>]`, sorted.
+    pub fn gated(&self) -> Vec<String> {
+        let mut sites: Vec<String> = self
+            .files
+            .iter()
+            .flat_map(|file| {
+                file.facts()
+                    .gates
+                    .iter()
+                    .filter(|site| !Self::ALLOWED_GATES.contains(&site.what.as_str()))
                     .map(|site| format!("{} {}[{}]", file.path(), site.owner, site.what))
             })
             .collect();
@@ -165,6 +192,27 @@ impl TestPins {
                 .map(str::to_string)
                 .collect(),
         )
+    }
+
+    /// Writes the names, assertions and constants of these pins into
+    /// `<crate_root>/code-rules/`, replacing the three files. This is how a stronger extractor
+    /// regenerates the pins from the sources of the baseline commit.
+    pub fn write_pin_files(&self, crate_root: &std::path::Path) -> Result<(), String> {
+        let folder = crate_root.join("code-rules");
+        std::fs::create_dir_all(&folder)
+            .map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
+        let files = [
+            (Self::NAMES_FILE, self.test_names()),
+            (Self::ASSERTIONS_FILE, self.assertions()),
+            (Self::CONSTANTS_FILE, self.constants()),
+        ];
+        for (file_name, lines) in files {
+            let path = folder.join(file_name);
+            let text = format!("# {file_name}\n{}\n", lines.join("\n"));
+            std::fs::write(&path, text)
+                .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+        }
+        Ok(())
     }
 
     /// A pin file that does not exist is written when `CODE_RULES_WRITE_ALLOWANCE` is set, and

@@ -225,363 +225,361 @@ assert_eq||
 assert_eq||
 assert_eq||
 assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
-assert_eq||
+assert_eq||""
+assert_eq||"" "/home/u" "/home/u/.cache/focus-stacker"
+assert_eq||"#01" "f0.png" true true "#02" "f1.png" true true "#03" "f2.png" true true "#04" "f3.png" true true
+assert_eq||"#02 f5.png, Can't decode"
+assert_eq||"."
+assert_eq||"."
+assert_eq||"."
+assert_eq||"/given"
+assert_eq||"/given"
+assert_eq||"/h" ".cache" "focus-stacker"
+assert_eq||"/home/a"
+assert_eq||"/home/ana/Pictures/Trip" "~/Pictures/Trip"
+assert_eq||"/home/u" "/home/u/.cache/focus-stacker"
+assert_eq||"/mnt/disk" "/mnt/disk"
+assert_eq||"/x" "focus-stacker"
+assert_eq||"/x/cache" "/home/u" "/x/cache/focus-stacker"
+assert_eq||"1 excluded"
+assert_eq||"1 frame selected"
+assert_eq||"1 frame selected" "New group from selection" true "Remove from group" false "Clear selection" true
+assert_eq||"1 group · 4 frames · 16-bit TIFF"
+assert_eq||"1 of 3 done · Group 2 checking frames"
+assert_eq||"1 of 3 done"
+assert_eq||"1 stacked · 0 failed"
+assert_eq||"1 stacked · 2 cancelled"
+assert_eq||"1 stacked · 2 cancelled"
+assert_eq||"1 suspect"
+assert_eq||"1.0 frame" "1.0 frame" "4.0 frames"
+assert_eq||"16 px" "2 px" "64 px"
+assert_eq||"2 frames selected"
+assert_eq||"2 groups · 6 frames · 16-bit TIFF"
+assert_eq||"2 groups · 8 frames · 16-bit TIFF"
+assert_eq||"2 of 3 done"
+assert_eq||"2 stacked · 0 failed · re-fusing Group 1"
+assert_eq||"2 stacked · 0 failed"
+assert_eq||"2 stacked · 1 failed"
+assert_eq||"2 stacked · 1 failed"
+assert_eq||"3 frames"
+assert_eq||"3 photos"
+assert_eq||"3 × 3" 3.0 true "5 × 5" 5.0 false "7 × 7" 7.0 false
+assert_eq||"4 frames in"
+assert_eq||"4 frames selected"
+assert_eq||"4 of 4 fused"
+assert_eq||"5 frames will be stacked."
+assert_eq||"5 photos · 1 group · 0 ungrouped"
+assert_eq||"5 photos · 1 group · 0 ungrouped"
+assert_eq||"5 photos · grouping…"
+assert_eq||"5 photos · grouping…"
+assert_eq||"5 photos · not grouped yet"
+assert_eq||"5 photos, nothing grouped yet" "Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards."
+assert_eq||"6 frames will be stacked."
+assert_eq||"6 levels" "3 levels" "8 levels"
+assert_eq||"8 frames will be stacked."
+assert_eq||"Activity window"
+assert_eq||"Align · reused"
+assert_eq||"Align · reused" "Check frames" "Fuse"
+assert_eq||"Align" "Check frames" "Fuse"
+assert_eq||"Align" "Check frames" "Fuse"
+assert_eq||"Align" "Check frames" "Fuse"
+assert_eq||"Aligning frames"
+assert_eq||"Aligning frames" "2 / 4"
+assert_eq||"Aligning"
+assert_eq||"Alignment"
+assert_eq||"Alignment" "Fusion" "Default"
+assert_eq||"All on" "All off" "Invert"
+assert_eq||"All on" true "All off" true "Invert" true
+assert_eq||"Alps" "0 photos" "Coast" "3 photos"
+assert_eq||"Auto" "Default" true "Reposition" false "Scale + translation" false "Similarity" false "Perspective" false
+assert_eq||"Back" "Start stacking"
+assert_eq||"Back" true "Start stacking" true
+assert_eq||"Batch cancelled"
+assert_eq||"Batch cancelled"
+assert_eq||"Batch cancelled"
+assert_eq||"Batch finished"
+assert_eq||"Batch finished"
+assert_eq||"Batch finished"
+assert_eq||"Batch finished"
+assert_eq||"C:\\Users\\a"
+assert_eq||"C:\\Users\\a\\AppData\\Local" "focus-stacker" "cache"
+assert_eq||"C_UPPER.TIF" "b_mid.png" "broken.cr3" "a_late.jpg"
+assert_eq||"Can't decode"
+assert_eq||"Can't decode"
+assert_eq||"Can't decode"
+assert_eq||"Cancel batch and leave"
+assert_eq||"Cancel the stacking batch?"
+assert_eq||"Cancel the stacking batch?"
+assert_eq||"Cancel"
+assert_eq||"Cancelled"
+assert_eq||"Cancelled. Nothing was written."
+assert_eq||"Cancelled. Nothing was written."
+assert_eq||"Changes ready. Re-fuse reuses this group’s alignment and only redoes the fusion. It’s quick and overwrites f0_stack.tif."
+assert_eq||"Checking frames for outliers"
+assert_eq||"Checking frames for outliers" "1 / 3"
+assert_eq||"Clear selection"
+assert_eq||"Close" true
+assert_eq||"Close" true
+assert_eq||"Comparing capture times and framing. Keep browsing while the folder is grouped."
+assert_eq||"Comparing capture times and framing. Keep browsing while the folder is grouped."
+assert_eq||"Could not be aligned"
+assert_eq||"Could not be decoded"
+assert_eq||"Couldn't decode broken.cr3"
+assert_eq||"Couldn't decode broken.cr3"
+assert_eq||"Couldn't open nope"
+assert_eq||"Delete group (frames go back to Ungrouped)"
+assert_eq||"Delete group"
+assert_eq||"Delete group" false "Locked while this group is in the stacking batch"
+assert_eq||"Delete group" true "Delete group (frames go back to Ungrouped)"
+assert_eq||"Depth map" "Default" true "Pyramid" false
+assert_eq||"Does not match the scene"
+assert_eq||"Does not match the scene"
+assert_eq||"Does not match the scene"
+assert_eq||"Done" "Checking frames" "Queued"
+assert_eq||"Done" "Failed"
+assert_eq||"Drop to add 1 frame to Group 1"
+assert_eq||"Evens out the depth map so stray pixels don’t jump between frames. Raise it if you see speckles; lower it to keep fine edges."
+assert_eq||"Excluded"
+assert_eq||"Excluded" "Suspect"
+assert_eq||"Focus Stacker shows the RAW photos in the folder you open. Open the subfolder above, or choose another folder."
+assert_eq||"Focus stacking"
+assert_eq||"Focus stacking"
+assert_eq||"Focus stacking"
+assert_eq||"Focus stacking"
+assert_eq||"Focus stacking"
+assert_eq||"Focus stacking"
+assert_eq||"Focus stacking"
+assert_eq||"Focus stacking" 1
+assert_eq||"Frame #03"
+assert_eq||"Frame check:" "1 excluded" "1 suspect"
+assert_eq||"Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment."
+assert_eq||"Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment."
+assert_eq||"Frames left out"
+assert_eq||"Frames left out"
+assert_eq||"Frames" "Method" "Processing"
+assert_eq||"Frames" "Method" "Processing"
+assert_eq||"Fusing with the depth map"
+assert_eq||"Fusing with the depth map" "50%"
+assert_eq||"Fusing with the pyramid"
+assert_eq||"Fusing"
+assert_eq||"Fusion"
+assert_eq||"Group 1 needs at least 2 frames"
+assert_eq||"Group 1"
+assert_eq||"Group 1"
+assert_eq||"Group 1" "4 frames · 4 on" "Group 2" "2 frames · 2 on"
+assert_eq||"Group 1" "Group 2" "Group 3"
+assert_eq||"Group 1" "Re-fusing Group 1. You can close; it keeps running in the main window."
+assert_eq||"Group 1" "Waiting for Group 1"
+assert_eq||"Group 2 needs at least 2 frames"
+assert_eq||"Group 2 needs at least 2 frames"
+assert_eq||"Group 2 needs at least 2 frames"
+assert_eq||"Group 2 needs at least 2 frames"
+assert_eq||"Group 2 · Aligning…"
+assert_eq||"Group 2 · Fusing…"
+assert_eq||"Group 2 · Fusing…"
+assert_eq||"Group 2" "Group 2 needs at least 2 frames"
+assert_eq||"Group 2" "Group 2 · Aligning…"
+assert_eq||"Group 2" 14 31 "Group 2 · Checking frames… 14 / 31"
+assert_eq||"Group 3"
+assert_eq||"Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards."
+assert_eq||"Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost."
+assert_eq||"Group Automatically"
+assert_eq||"Group Automatically" false
+assert_eq||"Group Automatically" true
+assert_eq||"Grouping 5 photos…"
+assert_eq||"Grouping is not running"
+assert_eq||"Grouping…"
+assert_eq||"Grouping…"
+assert_eq||"Groups in the batch stay locked in the main window until they finish."
+assert_eq||"Groups in the batch stay locked in the main window until they finish."
+assert_eq||"How frames are lined up before fusing. Refocusing makes each frame slightly larger or smaller, so some correction is almost always needed."
+assert_eq||"How many neighbouring frames are blended where focus changes. Wider hides seams; narrower keeps edges crisp."
+assert_eq||"How the sharp parts of each frame are combined into one image."
+assert_eq||"IMG_0001.CR3" "IMG_0024.CR3" "IMG_0001.CR3 – IMG_0024.CR3"
+assert_eq||"IMG_1_stack-2.tif"
+assert_eq||"IMG_1_stack-3.tif"
+assert_eq||"IMG_9712_stack.tif" "Re-fusing with the saved alignment. IMG_9712_stack.tif is replaced when it finishes; the other groups are untouched."
+assert_eq||"IMG_9712_stack.tif" "Show IMG_9712_stack.tif"
+assert_eq||"IMG_9712_stack.tif" false "Re-fuse reuses this group’s alignment and only redoes the fusion. It’s quick and overwrites IMG_9712_stack.tif."
+assert_eq||"IMG_9712_stack.tif" true "Changes ready. Re-fuse reuses this group’s alignment and only redoes the fusion. It’s quick and overwrites IMG_9712_stack.tif."
+assert_eq||"IMG_9769.CR3" "Couldn't decode IMG_9769.CR3"
+assert_eq||"Img.JpG"
+assert_eq||"Keep my groups" "Regroup"
+assert_eq||"Keep stacking"
+assert_eq||"Keep stacking" "Cancel batch and leave"
+assert_eq||"Left out"
+assert_eq||"Levels"
+assert_eq||"Levels" "Activity window"
+assert_eq||"Loading previews"
+assert_eq||"Loading previews"
+assert_eq||"Locked while stacking"
+assert_eq||"Locked while stacking"
+assert_eq||"Locked while this group is in the stacking batch"
+assert_eq||"Minimize to progress bar"
+assert_eq||"Minimize" "Cancel"
+assert_eq||"Minimize" "Minimize to progress bar"
+assert_eq||"Move 1 frame to Group 1"
+assert_eq||"New group from selection"
+assert_eq||"Next" true
+assert_eq||"No images in this folder"
+assert_eq||"No images in this folder"
+assert_eq||"No images in this folder" "Focus Stacker shows the RAW photos in the folder you open. Open the subfolder above, or choose another folder." "Open folder…"
+assert_eq||"No images · 1 folder"
+assert_eq||"No images · 2 folders"
+assert_eq||"Open folder…"
+assert_eq||"Open output folder" "Close"
+assert_eq||"Open output folder" "Close"
+assert_eq||"Open output folder" "Close"
+assert_eq||"Opening another folder stops the batch. Group 1 (aligning), Group 2 (queued) and Group 3 (queued) will be cancelled."
+assert_eq||"Opening another folder stops the batch. Group 1 is already saved. Group 2 (fusing) and Group 3 (queued) will be cancelled."
+assert_eq||"Output: one 16-bit TIFF per group, saved in the stacked folder."
+assert_eq||"Output: one 16-bit TIFF per group, saved in the stacked folder."
+assert_eq||"Preferences"
+assert_eq||"Preferences"
+assert_eq||"Preferences" "Close"
+assert_eq||"Re-fuse group"
+assert_eq||"Re-fuse group" false
+assert_eq||"Re-fuse reuses this group’s alignment and only redoes the fusion. It’s quick and overwrites f0_stack.tif."
+assert_eq||"Re-fusing Group 1. You can close; it keeps running in the main window."
+assert_eq||"Re-fusing with the saved alignment"
+assert_eq||"Re-fusing with the saved alignment" "40%" 0.4
+assert_eq||"Re-fusing with the saved alignment. f0_stack.tif is replaced when it finishes; the other groups are untouched."
+assert_eq||"Re-fusing"
+assert_eq||"Re-fusing"
+assert_eq||"Re-fusing"
+assert_eq||"Re-fusing…"
+assert_eq||"Re-fusing…" false
+assert_eq||"Regroup will replace your manual edits"
+assert_eq||"Regroup will replace your manual edits" "Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost." "Keep my groups" "Regroup" true
+assert_eq||"Remove from group"
+assert_eq||"Remove from group" true
+assert_eq||"Reset to defaults"
+assert_eq||"Reset to defaults" false
+assert_eq||"Show f0_stack.tif" true
+assert_eq||"Show in folder"
+assert_eq||"Show in folder" "Open output folder"
+assert_eq||"Show"
+assert_eq||"Show"
+assert_eq||"Show" "Cancel"
+assert_eq||"Smoothing radius"
+assert_eq||"Stacked"
+assert_eq||"Stacked" "Aligning" "Checking frames" "Fusing" "Queued"
+assert_eq||"Stacked" "Aligning" "Queued"
+assert_eq||"Stacked" "Stacked"
+assert_eq||"Stacking 2 groups"
+assert_eq||"Stacking 3 groups"
+assert_eq||"Starts with the simplest model and steps up only when frames don’t line up." "Shift only. For a rail or stage that moves without any focus breathing." "Shift and zoom. Corrects focus breathing on a still subject; the usual pick for macro." "Adds rotation. For handheld sequences or a stage that twists slightly." "Full perspective correction for tilted setups. Slowest, and can bend the edges."
+assert_eq||"Stop"
+assert_eq||"Stop"
+assert_eq||"Subject moved in part of the frame"
+assert_eq||"Subject moved in part of the frame"
+assert_eq||"Suspect"
+assert_eq||"The area used to judge which frame is sharpest at each point. Larger is steadier on noisy frames; smaller keeps the finest texture."
+assert_eq||"These settings apply to all 2 groups in this batch."
+assert_eq||"These settings apply to the group in this batch."
+assert_eq||"Thumbnails"
+assert_eq||"Thumbnails"
+assert_eq||"Transition width"
+assert_eq||"Trip" "Couldn't open Trip"
+assert_eq||"Ungrouped"
+assert_eq||"Ungrouped"
+assert_eq||"Up one folder"
+assert_eq||"Used in the fusion. Check this area in the result."
+assert_eq||"Used in the fusion. Check this area in the result."
+assert_eq||"Used"
+assert_eq||"Used" "Left out"
+assert_eq||"a.b.jpg" "photos/day1/stacked/a.b_stack.tif"
+assert_eq||"a.txt"
+assert_eq||"a.xmp"
+assert_eq||"a.{e}" "{e}"
+assert_eq||"a.{e}" "{e}"
+assert_eq||"a_00_stack.tif"
+assert_eq||"a_00_stack.tif"
+assert_eq||"a_00_stack.tif"
+assert_eq||"a_00_stack.tif" "b_00_stack.tif"
+assert_eq||"a_00_stack.tif" "b_00_stack.tif"
+assert_eq||"a_00_stack.tif" "b_00_stack.tif"
+assert_eq||"bTRC" "rTRC"
+assert_eq||"b_"
+assert_eq||"b_00_stack.tif"
+assert_eq||"bit for bit"
+assert_eq||"chunk {chunk}"
+assert_eq||"classes {:?}"
+assert_eq||"classes {classes:?}"
+assert_eq||"decoder said no"
+assert_eq||"deep0.png" "deep1.png"
+assert_eq||"f.{ext}"
+assert_eq||"f0.png – f2.png"
+assert_eq||"f0.png" "Frame #01"
+assert_eq||"f0.png" "f1.png"
+assert_eq||"f0.png" "f1.png" "f2.png"
+assert_eq||"f0.png" "f1.png" "f2.png" "f3.png"
+assert_eq||"f0.png" "f1.png" "f2.png" "f3.png"
+assert_eq||"failed at progress {progress_at}"
+assert_eq||"frame {k}"
+assert_eq||"from" "{report}"
+assert_eq||"f{i}.png"
+assert_eq||"gTRC" "rTRC"
+assert_eq||"halve_rows, frame {k}"
+assert_eq||"image_tests/ was changed"
+assert_eq||"level {l}, strip at {}"
+assert_eq||"local motion"
+assert_eq||"m"
+assert_eq||"means {means:?}"
+assert_eq||"mem"
+assert_eq||"moved region 7.2% of area"
+assert_eq||"noext"
+assert_eq||"nothing checked yet"
+assert_eq||"nothing left to cancel"
+assert_eq||"nothing runs yet"
+assert_eq||"nothing selected, no bar"
+assert_eq||"one transform per frame"
+assert_eq||"overlap"
+assert_eq||"psnr needs images of equal size"
+assert_eq||"queued" "aligning" "checking" "fusing" "done" "group {i}"
+assert_eq||"region displaced" "{report}"
+assert_eq||"residual"
+assert_eq||"scene match 0.41"
+assert_eq||"scene match"
+assert_eq||"sigma {sigma}: {m:?}"
+assert_eq||"stacked"
+assert_eq||"stacked"
+assert_eq||"stacked"
+assert_eq||"stacked" "IMG_0042_stack.tif"
+assert_eq||"stacked" "synth_00_stack-2.tif"
+assert_eq||"stacked" "synth_00_stack.tif"
+assert_eq||"stacked" 10 "5 groups x 2 methods"
+assert_eq||"stacked/f0_stack.tif"
+assert_eq||"strip rows {rows} at {}"
+assert_eq||"strip rows {rows}"
+assert_eq||"strips follow each other"
+assert_eq||"sub"
+assert_eq||"sub"
+assert_eq||"the batch is over"
+assert_eq||"the groups stay as they were"
+assert_eq||"the input must not be modified"
+assert_eq||"the same file"
+assert_eq||"the source directory is untouched"
+assert_eq||"the wizard is not minimized"
+assert_eq||"top0.png" "top1.png" "top2.png"
+assert_eq||"two frames still on"
+assert_eq||"{:?}"
+assert_eq||"{ext}"
+assert_eq||"{m:?}"
+assert_eq||"{metric:?} ok"
+assert_eq||"{metric:?}"
+assert_eq||"{metric:?}"
+assert_eq||"{mode:?}"
+assert_eq||"{op:?}"
+assert_eq||"{params:?}, strip rows {rows}"
+assert_eq||"{v:?}"
+assert_eq||"{v:?}"
+assert_eq||"{v:?}"
+assert_eq||"{w}x{h} radius {radius}"
+assert_eq||"{w}x{h} sigma {sigma}"
+assert_eq||"{}%" 100.0
+assert_eq||"~"
+assert_eq||-1 65535
 assert_eq||0
 assert_eq||0
 assert_eq||0
@@ -595,44 +593,43 @@ assert_eq||0
 assert_eq||0
 assert_eq||0
 assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
-assert_eq||0
+assert_eq||0 "3 of 4 fused"
+assert_eq||0 "4 frames · 3 on"
+assert_eq||0 "4 frames · 3 on"
+assert_eq||0 "4 of 4 fused"
+assert_eq||0 "5 of 6 fused"
+assert_eq||0 "6 of 6 fused"
+assert_eq||0 "Align · reused"
+assert_eq||0 "Align" "Check frames" "Fuse"
+assert_eq||0 "Align" "Check frames" "Fuse"
+assert_eq||0 "Done"
+assert_eq||0 "Fusing with the pyramid"
+assert_eq||0 "Group 1"
+assert_eq||0 "Group 2"
+assert_eq||0 "Starts with the simplest model and steps up only when frames don’t line up."
+assert_eq||0 "Takes each pixel from its sharpest frame. Clean, natural colour; best for solid subjects."
+assert_eq||0 "Used"
+assert_eq||0 "Waiting to start"
+assert_eq||0 "a cancelled build leaves nothing"
+assert_eq||0 "a failed run leaves no directory"
+assert_eq||0 "header size field"
+assert_eq||0 "multiple of the alignment"
+assert_eq||0 "nothing is decoded yet"
+assert_eq||0 "stacked/a_00_stack.tif"
+assert_eq||0 "stacked/a_stack.tif"
+assert_eq||0 "stacked/f0_stack.tif"
+assert_eq||0 "{name}: {outside} values outside the input range"
+assert_eq||0 "{outside} values outside the input range"
 assert_eq||0 0
 assert_eq||0 0
 assert_eq||0 0
 assert_eq||0 0
-assert_eq||0 0
+assert_eq||0 0 "synth_02.tif"
 assert_eq||0 0 0 0
 assert_eq||0 0 0 0 1 1
 assert_eq||0 0 0 0 1 1
 assert_eq||0 0 0 0 2 5.0 3.0 2.0
-assert_eq||0 0 0 0 3
+assert_eq||0 0 0 0 3 "a_03.tif" false true
 assert_eq||0 0 0 2 2.0 0.0
 assert_eq||0 0 1
 assert_eq||0 0 1 0.0
@@ -643,7 +640,7 @@ assert_eq||0 0.95
 assert_eq||0 1
 assert_eq||0 1
 assert_eq||0 1
-assert_eq||0 1
+assert_eq||0 1 "both methods share each group's crop"
 assert_eq||0 1 0 0.0
 assert_eq||0 1 0 0.0
 assert_eq||0 1 0 0.0
@@ -653,12 +650,12 @@ assert_eq||0 1 2 3
 assert_eq||0 1 2 3
 assert_eq||0 1 2 3 4
 assert_eq||0 1 2 3 4
-assert_eq||0 1 2 3 4 5
+assert_eq||0 1 2 3 4 5 "the re-included frame is fused"
 assert_eq||0 1 2 3 4 5 6 7 8 9 10 11 12 13 14
 assert_eq||0 1 2 3 4 5 6 7 8 9 10 11 12 13 14
 assert_eq||0 1 2 3 5 6 7 8
 assert_eq||0 1 2 4 5
-assert_eq||0 1 2 4 5
+assert_eq||0 1 2 4 5 "the middle frame is left out"
 assert_eq||0 1 4
 assert_eq||0 1 4
 assert_eq||0 1 4 5 6
@@ -682,14 +679,13 @@ assert_eq||0.0
 assert_eq||0.0
 assert_eq||0.0
 assert_eq||0.0
-assert_eq||0.0
-assert_eq||0.0
+assert_eq||0.0 "frame {k} band {band}"
+assert_eq||0.0 "{v:?}"
 assert_eq||0.0 0.0 0.0 0.0 0 0.0
 assert_eq||0.0 1.0 3.0 4.0 4.0 2.0 5.0 2.0 6.0 7.0 2.0 8.0
 assert_eq||0.1 0.25 0.2 0.1 0 0.0
-assert_eq||0.4
 assert_eq||0.45 4.5
-assert_eq||0.46
+assert_eq||0.46 "46%"
 assert_eq||1
 assert_eq||1
 assert_eq||1
@@ -725,42 +721,31 @@ assert_eq||1
 assert_eq||1
 assert_eq||1
 assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
-assert_eq||1
+assert_eq||1 "#02 f1.png, on"
+assert_eq||1 "1 frame selected"
+assert_eq||1 "4 frames in"
+assert_eq||1 "4 of 4 fused"
+assert_eq||1 "Align" "Check frames" "Fuse"
+assert_eq||1 "Align" "Check frames" "Fuse"
+assert_eq||1 "Blends detail from all frames at several scales. Keeps hairs and bristles, may add halos."
+assert_eq||1 "Could not be aligned"
+assert_eq||1 "Done"
+assert_eq||1 "Failed"
+assert_eq||1 "Frames" 2 "Method" 3 "Processing"
+assert_eq||1 "Fusing"
+assert_eq||1 "Group 2 needs at least 2 frames"
+assert_eq||1 "Group 2" "Move 1 frame to Group 2"
+assert_eq||1 "No images · 1 folder"
+assert_eq||1 "The group has not finished stacking" "a second click finds the group busy"
+assert_eq||1 "Waiting for Group 1"
+assert_eq||1 "disk full"
+assert_eq||1 "groups kept"
+assert_eq||1 "no event after the cancel"
+assert_eq||1 "not done yet"
+assert_eq||1 "one Classified event per group"
+assert_eq||1 "only ClearSelection counts"
+assert_eq||1 "stacked" "a_00_stack.tif"
+assert_eq||1 "{w}x{h} level {l}"
 assert_eq||1 0
 assert_eq||1 0
 assert_eq||1 0 1 2
@@ -772,34 +757,43 @@ assert_eq||1 1
 assert_eq||1 1
 assert_eq||1 1
 assert_eq||1 1
-assert_eq||1 1
-assert_eq||1 1 0
+assert_eq||1 1 0 "1 photo · 1 group · 0 ungrouped"
 assert_eq||1 1 1 1 0 4.0 0.0 1.0
 assert_eq||1 1 2 3
 assert_eq||1 2
 assert_eq||1 2
 assert_eq||1 2
-assert_eq||1 2
-assert_eq||1 2 3
+assert_eq||1 2 "1 stacked · 2 cancelled"
 assert_eq||1 2 3
 assert_eq||1 256
 assert_eq||1 256 512 256
 assert_eq||1 3
-assert_eq||1 3
-assert_eq||1 3
-assert_eq||1 4
-assert_eq||1 4
+assert_eq||1 3 "1 of 3 done"
+assert_eq||1 3 "Group 2" "checking frames" "1 of 3 done · Group 2 checking frames"
 assert_eq||1 4
 assert_eq||1 4
 assert_eq||1 4 5 6
 assert_eq||1 4 5 6
 assert_eq||1 5
-assert_eq||1 512 256
+assert_eq||1 512 -256
 assert_eq||1 6
-assert_eq||1 6
-assert_eq||1 6 6
+assert_eq||1 6 "6 full decodes in all"
+assert_eq||1 6 true 6
 assert_eq||1 64 0 64
-assert_eq||1 65535
+assert_eq||1 false 1
+assert_eq||1 false false false false
+assert_eq||1 false false false false
+assert_eq||1 false false false false "Invert skips it too"
+assert_eq||1 false true false true
+assert_eq||1 false true true true
+assert_eq||1 false true true true
+assert_eq||1 true 4
+assert_eq||1 true 4
+assert_eq||1 true false true false
+assert_eq||1 true false true true
+assert_eq||1 true false true true "All on skips the undecodable frame"
+assert_eq||1 true true true true
+assert_eq||1 true true true true
 assert_eq||1.0
 assert_eq||1.0
 assert_eq||1.0
@@ -814,24 +808,21 @@ assert_eq||1.0 2.0 3.0 4.0 1000.0 1.0
 assert_eq||1.0 2.0 3.0 4.0 5.0 1.0
 assert_eq||1.0 4.0 9.0 0 2.0
 assert_eq||1.0 5.0 5.0 1.0 0 1.5
-assert_eq||10
 assert_eq||10 1 1 1
 assert_eq||10 3
-assert_eq||100.0
-assert_eq||100.0 54
+assert_eq||100.0 54 "(1 + 0.62 + 0) / 3"
 assert_eq||1024
-assert_eq||1024 256
+assert_eq||1024 -256
 assert_eq||11 6
 assert_eq||11 6
 assert_eq||12
-assert_eq||12 16
+assert_eq||12 16 b"mntr"
 assert_eq||12 2
 assert_eq||128
 assert_eq||13
-assert_eq||13 7 3
-assert_eq||133
-assert_eq||133 133
-assert_eq||14 31
+assert_eq||13 7 3 "{file}"
+assert_eq||133 "CR3 files in {}"
+assert_eq||133 "{} files left ungrouped" 133
 assert_eq||1500
 assert_eq||16
 assert_eq||16
@@ -841,12 +832,12 @@ assert_eq||16 16 16
 assert_eq||16 16 16
 assert_eq||16 16 16
 assert_eq||16 16 16
-assert_eq||16 16 16
-assert_eq||16 8
+assert_eq||16 16 16 "{}"
+assert_eq||16 8 "{ext} landscape"
 assert_eq||16 8 4
 assert_eq||16.0 2.0 64.0 1.0
-assert_eq||18
-assert_eq||18
+assert_eq||18 "#18"
+assert_eq||18 "Frame #18"
 assert_eq||192 128
 assert_eq||1_600_000_000
 assert_eq||2
@@ -867,26 +858,23 @@ assert_eq||2
 assert_eq||2
 assert_eq||2
 assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2
-assert_eq||2 0.0 0.0 1.0
+assert_eq||2 "16-bit output expected"
+assert_eq||2 "Align" "Check frames" "Fuse"
+assert_eq||2 "Align" "Check frames" "Fuse"
+assert_eq||2 "Could not be aligned: frame #04 overlaps frame #03 by less than 60%."
+assert_eq||2 "Failed"
+assert_eq||2 "Frame check:" "0 excluded" "0 suspect"
+assert_eq||2 "Group 2"
+assert_eq||2 "Levels and Activity window only"
+assert_eq||2 "No images · 2 folders"
+assert_eq||2 "each frame decoded again once"
+assert_eq||2 0.0 0.0 1.0 "{mode:?}"
 assert_eq||2 1
-assert_eq||2 1
-assert_eq||2 1
-assert_eq||2 1
-assert_eq||2 1
-assert_eq||2 1 1
+assert_eq||2 1 "2 excluded · 1 suspect"
+assert_eq||2 1 "2 stacked · 1 failed"
+assert_eq||2 1 "Frame check: 2 excluded · 1 suspect"
+assert_eq||2 1 "Group 1" "2 stacked · 1 failed · re-fusing Group 1"
+assert_eq||2 1 1 "only frame 0 is decoded again"
 assert_eq||2 1 6.5 8.0
 assert_eq||2 10.0
 assert_eq||2 16 0.05
@@ -895,23 +883,26 @@ assert_eq||2 2
 assert_eq||2 2 2 2 1 9.0 1.0 2.0
 assert_eq||2 3
 assert_eq||2 3
-assert_eq||2 3
 assert_eq||2 3 5
+assert_eq||2 false false false
+assert_eq||2 true 3
+assert_eq||2 true true true
+assert_eq||2 true true true
 assert_eq||20
 assert_eq||20 3
-assert_eq||20.0
+assert_eq||20.0 "parameters belong to the Method step"
 assert_eq||200
 assert_eq||200 42 1.0 1.05 1.0 50.0
 assert_eq||21
 assert_eq||21 1 1 2 1
-assert_eq||21 23
-assert_eq||21 93
+assert_eq||21 23 "21 of 23 fused"
+assert_eq||21 93 "21 / 93"
 assert_eq||23 9
 assert_eq||2318721947628040323
-assert_eq||24
-assert_eq||24 22
+assert_eq||24 "24 frames"
+assert_eq||24 22 "24 frames · 22 on"
 assert_eq||256
-assert_eq||29 24 22 27 31
+assert_eq||29 24 22 27 31 "groups.json sizes (IMG1..IMG5)"
 assert_eq||3
 assert_eq||3
 assert_eq||3
@@ -934,29 +925,28 @@ assert_eq||3
 assert_eq||3
 assert_eq||3
 assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
-assert_eq||3
+assert_eq||3 "3 photos"
+assert_eq||3 "Group 2" "Drop to add 3 frames to Group 2"
+assert_eq||3 "Group 2" "Move 3 frames to Group 2"
+assert_eq||3 "Stacking 3 groups"
+assert_eq||3 "These settings apply to all 3 groups in this batch."
+assert_eq||3 "every step is checked"
+assert_eq||3 "pixel ({i}, {j})"
+assert_eq||3 "{names:?}"
+assert_eq||3 "{names:?}"
 assert_eq||3 0
 assert_eq||3 1
 assert_eq||3 2
-assert_eq||3 2
+assert_eq||3 2 "{ext} half"
 assert_eq||3 3
-assert_eq||3 3
+assert_eq||3 3 "({x}, {y})"
 assert_eq||3 4 5
 assert_eq||3 5
-assert_eq||3 5 7
-assert_eq||3 60
-assert_eq||3.0 5.0 7.0
+assert_eq||3 5 7 "3 × 3" "5 × 5" "7 × 7"
+assert_eq||3 60 "3 groups · 60 frames · 16-bit TIFF"
 assert_eq||30 1 1 1 1 500
-assert_eq||31
-assert_eq||36 40
+assert_eq||31 "31 frames in"
+assert_eq||36 40 b"acsp"
 assert_eq||37 29
 assert_eq||37 29 3
 assert_eq||4
@@ -966,13 +956,12 @@ assert_eq||4
 assert_eq||4
 assert_eq||4
 assert_eq||4
-assert_eq||4
-assert_eq||4
-assert_eq||4
-assert_eq||4 2 3 4
+assert_eq||4 "4 frames selected"
+assert_eq||4 "Full perspective correction for tilted setups. Slowest, and can bend the edges."
 assert_eq||4 3
-assert_eq||40
-assert_eq||40 20
+assert_eq||4 b"curv"
+assert_eq||40 "an unknown photo has none"
+assert_eq||40 20 "{ext} small"
 assert_eq||40 3
 assert_eq||40 31 3
 assert_eq||40 40
@@ -983,12 +972,12 @@ assert_eq||5
 assert_eq||5
 assert_eq||5
 assert_eq||5
-assert_eq||5
-assert_eq||5
-assert_eq||5
+assert_eq||5 "Frame #05"
+assert_eq||5 "groups in groups.json"
+assert_eq||5 "groups in groups.json"
 assert_eq||5 1
 assert_eq||5 10.25 33.5 5 10.25 33.5
-assert_eq||5 3
+assert_eq||5 3 "{name}: 3 channels per pixel"
 assert_eq||5 4 8
 assert_eq||5 6
 assert_eq||5 6
@@ -999,36 +988,50 @@ assert_eq||5445277785142119674
 assert_eq||6
 assert_eq||6
 assert_eq||6
-assert_eq||6
-assert_eq||6 4
+assert_eq||6 4 "{ext}"
 assert_eq||6 6
 assert_eq||6.0 3.0 8.0
 assert_eq||60
-assert_eq||60
+assert_eq||60 "60 frames will be stacked."
 assert_eq||61
 assert_eq||64
-assert_eq||7
+assert_eq||7 "#07"
 assert_eq||7 12 7 12
 assert_eq||7 5 3
 assert_eq||7 8 40.0
 assert_eq||8
 assert_eq||8
-assert_eq||8
+assert_eq||8 "deflate"
 assert_eq||8 0
-assert_eq||8 16
-assert_eq||8.0
-assert_eq||9
+assert_eq||8 16 "{ext} portrait"
+assert_eq||8.0 "clamped to the core range"
+assert_eq||9 "one per frame"
 assert_eq||9 5
 assert_eq||9 9
 assert_eq||9 9
 assert_eq||9.0 4.0 1.0 0 0.0
-assert_eq||93
-assert_eq||93
-assert_eq||93
-assert_eq||93
-assert_eq||93 3 12
+assert_eq||93 "93 photos · grouping…"
+assert_eq||93 "93 photos · not grouped yet"
+assert_eq||93 "93 photos, nothing grouped yet"
+assert_eq||93 "Grouping 93 photos…"
+assert_eq||93 3 12 "93 photos · 3 groups · 12 ungrouped"
 assert_eq||96 200 4 132
 assert_eq||96 64
+assert_eq||false
+assert_eq||false
+assert_eq||false 6
+assert_eq||false false "Select Group 1"
+assert_eq||false false false
+assert_eq||false true
+assert_eq||false true
+assert_eq||false true "Select Group 1"
+assert_eq||true
+assert_eq||true
+assert_eq||true 0 "no mapping may be alive when removal starts"
+assert_eq||true 4 2 3 4 "Move 4 frames to Group 1" "Drop to add 4 frames to Group 1"
+assert_eq||true false
+assert_eq||true false true
+assert_matches||1e-6
 assert_ne||
 assert_ne||
 assert_ne||
@@ -1039,206 +1042,316 @@ assert_ne||
 assert_ne||
 assert_ne||
 assert_ne||
-assert_ne||
-assert_ne||
-assert_ne||
+assert_ne||"equality compares the fields"
+assert_ne||"overwritten"
+assert_ne||"the TIFF is overwritten"
 assert_ne||2
 assert_ne||2 4096 0
 assert_ne||200 43 1.0 1.05 1.0 50.0
+assert|! && ! &&|
+assert|! && ! &&|0 1 2
+assert|! && !|
+assert|! && !|
+assert|! && !|"exposure" "detail "
+assert|! && && >|0.9
+assert|! ==|1 "group 2 is untouched while group 1 runs"
 assert|!=|
 assert|!=|
 assert|!=|
-assert|!=|
+assert|!=|"a_00.tif"
 assert|!=|0
 assert|!=|0
-assert|!=|4 3
-assert|< <|
-assert|< <|
-assert|< <|
-assert|< <|0 0 1.0 1e-12 1 1 1.0 1e-12
-assert|< <|0 1 1e-12 1 0 1e-12
-assert|< <|0 1 1e-12 1 0 1e-12
-assert|< <|15.0 0.5 6.0 0.5
-assert|< <|1e-9 1e-9
-assert|< <|31.5 1e-9 12.25 1e-9
-assert|< >=|1.0 8
-assert|< >|0.9 0.9
-assert|< >|1.01 1.04
-assert|<= <= <= <=|8 8
-assert|<= <=|0 1
-assert|<= <=|1e-6 1e-6
-assert|<= <=|50.0 1e-9 50.0 1e-9
-assert|<=|
-assert|<=|0 0 1e-9
-assert|<=|0 65535.0 1.0 65535.0
-assert|<=|0.005 65535.0 0.005 65535.0
-assert|<=|0.005 65535.0 0.005 65535.0
-assert|<=|0.05
-assert|<=|0.25
+assert|!=|4 3 "thumbnail is a flat colour"
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|
+assert|!|"batch queued"
+assert|!|"camera is empty"
+assert|!|"every setting is at its default"
+assert|!|"gone after drop"
+assert|!|"group 2 running"
+assert|!|"group 2 still queued"
+assert|!|"group 2 still queued"
+assert|!|"lens is empty"
+assert|!|"missing_dir"
+assert|!|"missing_dir" "out.tif.partial"
+assert|!|"no alignment and no classification in a re-fuse: {all:?}"
+assert|!|"nothing starts before the answer"
+assert|!|"out.tif.partial"
+assert|!|"stacked"
+assert|!|"stacked" "nothing was written"
+assert|!|"stacked" "the core touches no platform or disk"
+assert|!|"stopping before the start means it never starts"
+assert|!|"the decoder's message"
+assert|!|"the group shows as busy while it re-fuses"
+assert|!|"the switches are disabled"
+assert|!|"worker type {t} in a public item: {descriptor}"
+assert|!|"{m}::" "view.rs names a worker module: {line}"
+assert|!|"{m}::" "worker module {m} in a public line: {line}"
+assert|!|"{v:?}"
+assert|!|"{v:?}"
+assert|!|"{value:?}"
+assert|!|"{} is locked"
+assert|!|"{} is still checked"
+assert|!|0
+assert|!|0
+assert|!|0
+assert|!|0
+assert|!|0
+assert|!|0
+assert|!|0 "Next is disabled"
+assert|!|0 2
+assert|!|0 5 false 5
+assert|!|1
+assert|!|1 1
+assert|!|1 1 true
+assert|!|22
+assert|!|3 9
+assert|!|4
+assert|!|87
+assert|&& ! && !|
+assert|&& ! && !|1 1 1
+assert|&& &&|0 0 0
+assert|&&|"docs/api-facade.md has but the api lacks:\n{missing:#?}\nthe api has but docs/api-facade.md lacks:\n{extra:#?}"
+assert|&&|"{}"
+assert|&&|-1e-9 1e-9 -1e-9 1e-9 "seed {seed}: crop corner ({x}, {y}) maps to ({}, {})"
+assert|&&|-4 -4 "{}x{}"
+assert|&&|0 0
+assert|&&|0 1
+assert|&&|1 1
+assert|&&|1 4
+assert|&&|3 1
+assert|< && <|
+assert|< && <|
+assert|< && <|"drifting frames need a crop smaller than the frame: {crop:?}"
+assert|< && <|-15.0 0.5 6.0 0.5
+assert|< && <|-31.5 1e-9 12.25 1e-9
+assert|< && <|0 0 -1.0 1e-12 1 1 -1.0 1e-12
+assert|< && <|0 1 1e-12 1 0 1e-12
+assert|< && <|0 1 1e-12 1 0 1e-12
+assert|< && <|1e-9 1e-9
+assert|< && >=|1.0 8 "{} {}"
+assert|< && >|-0.9 0.9 "u spans {umin}..{umax}"
+assert|< && >|1.01 1.04
+assert|<= && <= && <= && <=|8 8
+assert|<= && <=|0 1 "{w}x{h} exceeds the frame"
+assert|<= && <=|1e-6 1e-6
+assert|<= && <=|50.0 1e-9 50.0 1e-9 "shift {dx} {dy}"
+assert|<=|"a {len} px block cannot move {d} px inside {total} px"
+assert|<=|"tag {name} lies inside the profile"
+assert|<=|0 0 1e-9 "{a:?} vs {b:?}"
+assert|<=|0 65535.0 1.0 65535.0 "{name} px {i}"
+assert|<=|0.005 65535.0 "near-boundary MAE {near} exceeds 0.5% of full scale ({})" 0.005 65535.0
+assert|<=|0.005 65535.0 "near-boundary MAE {near} exceeds 0.5% of full scale ({})" 0.005 65535.0
+assert|<=|0.05 "{model:?}: sparse is {apart} px from dense"
+assert|<=|0.25 "worst relative corner error {worst} px"
 assert|<=|0.3
 assert|<=|0.3
-assert|<=|0.3
-assert|<=|0.3
-assert|<=|0.5
-assert|<=|0.5
-assert|<=|1
-assert|<=|1.0
-assert|<=|1.0
-assert|<=|1.0 1e-9
-assert|<=|1.0 255.0
-assert|<=|1.0 65535.0
-assert|<=|1.0 65535.0
-assert|<=|1.0 65535.0
-assert|<=|1.1 0.05
-assert|<=|2 0 1
-assert|<=|2 0 1
-assert|<=|2 1
-assert|<=|2 1
-assert|<=|2.0 255.0
+assert|<=|0.3 "corner error {after} (was {before})"
+assert|<=|0.3 "{model:?}: {off_truth} px from the truth"
+assert|<=|0.5 "frame {k}: corner error {err} px"
+assert|<=|0.5 "frame {k}: {err} px from the truth"
+assert|<=|1 "worst difference {worst} LSB"
+assert|<=|1.0 "corner error {err}"
+assert|<=|1.0 "frame {k}: corner error {err} px"
+assert|<=|1.0 1e-9 "rotation {}"
+assert|<=|1.0 255.0 "png patch {i} vs nominal"
+assert|<=|1.0 65535.0 "png patch {i}: {got} vs {want}"
+assert|<=|1.0 65535.0 "tif patch {i}: {got} vs {want}"
+assert|<=|1.0 65535.0 "v={v}: {got} vs {want}"
+assert|<=|1.1 0.05 "similarity {s}, perspective {p}"
+assert|<=|2 0 1 "not rising: {seen:?}"
+assert|<=|2 0 1 "progress never falls: {:?}"
+assert|<=|2 1 "half height {} vs full {}"
+assert|<=|2 1 "half width {} vs full {}"
+assert|<=|2.0 255.0 "v={v}: {got} vs {want}"
 assert|<=|3
-assert|<=|5.0
-assert|<=|5.0
-assert|<=|90
+assert|<=|5.0 "variance {before} -> {after}"
+assert|<=|5.0 "variance {before} -> {after}"
+assert|<=|90 "took {:.0} s"
 assert|<|
 assert|<|
-assert|<|
-assert|<|
-assert|<|
-assert|<|
-assert|<|
+assert|<|"VmHWM {peak} kB"
+assert|<|"frame {k}: corner error {err}"
+assert|<|"peak RSS {} MB reaches 5 GB" 1024
+assert|<|"sigma {sigma}: {m} vs {previous}"
+assert|<|"the pairs are counted before fusing"
+assert|<|"{name} ({} files) is not one produced group; produced sizes {:?}"
+assert|<|-0.1 1e-9
+assert|<|-0.3 0.02
+assert|<|-0.5 1e-5
+assert|<|-0.5 1e-5
+assert|<|-0.5 1e-9
+assert|<|-0.9f64 1e-12
+assert|<|-1.0 0.02 "sigma {sigma}: var x {vx}"
+assert|<|-1.0 0.02 "sigma {sigma}: var y {vy}"
+assert|<|-1.0 1e-12
+assert|<|-1.0 1e-4
+assert|<|-1.0 1e-5 "sigma {sigma}: sum {total}"
+assert|<|-1.0 3.0 1e-5
+assert|<|-1.012 1e-3
+assert|<|-1.037 1e-12
+assert|<|-1.04 1e-3
+assert|<|-1.05 0.02 "{v:?}"
+assert|<|-1.0f64 0.5 1e-9
+assert|<|-2.0 1e-9
+assert|<|-4.0 1e-4 "({x},{y})"
+assert|<|-40.0 0.01
+assert|<|-5.0 0.01 "({}, {}): {v}"
+assert|<|-5.0 0.01 "({}, {}): {v}"
 assert|<|0 0 0 0 1 1 1e-12
 assert|<|0 0 1 0 1 0 1e-12
 assert|<|0 0 1 1 1e-12
 assert|<|0 0 1 1 1e-12
 assert|<|0 1 1 0 1e-12
-assert|<|0.0 0.0 1.0 0.0722 1e-6
-assert|<|0.0 1.0 0.0 0.7152 1e-6
+assert|<|0.0 0.0 1.0 -0.0722 1e-6
+assert|<|0.0 1.0 0.0 -0.7152 1e-6
 assert|<|0.1
-assert|<|0.1 1e-9
-assert|<|0.3
-assert|<|0.3 0.02
-assert|<|0.5
-assert|<|0.5 1e-5
-assert|<|0.5 1e-5
-assert|<|0.5 1e-9
-assert|<|0.8
-assert|<|0.9
-assert|<|0.9f64 1e-12
-assert|<|1.0
-assert|<|1.0
-assert|<|1.0 0.0 0.0 0.2126 1e-6
-assert|<|1.0 0.02
-assert|<|1.0 0.02
+assert|<|0.3 "seed 1 vs {other}: ZNCC {z}"
+assert|<|0.5 "seed 1 vs {seed}: ZNCC {z}"
+assert|<|0.8 "neighbour-only error {chained}, with skip links {adjusted}"
+assert|<|0.9 "frame {k} band {band}: gradient {grad} vs {truth_grad}"
+assert|<|1.0 "corner error {err}"
+assert|<|1.0 "rmse {}"
+assert|<|1.0 0.0 0.0 -0.2126 1e-6
 assert|<|1.0 0.45 3.0 1e-5
-assert|<|1.0 1.0 1.0 1.0 1e-6
-assert|<|1.0 1e-12
-assert|<|1.0 1e-4
-assert|<|1.0 1e-5
-assert|<|1.0 3.0 1e-5
-assert|<|1.012 1e-3
-assert|<|1.037 1e-12
-assert|<|1.04 1e-3
-assert|<|1.05 0.02
-assert|<|1.0f64 0.5 1e-9
-assert|<|1024
-assert|<|120
-assert|<|180
+assert|<|1.0 1.0 1.0 -1.0 1e-6
+assert|<|120 "timeout: {what}"
+assert|<|180 "timeout: {what}"
 assert|<|1e-12
 assert|<|1e-12
-assert|<|1e-3
-assert|<|1e-4
-assert|<|1e-4
-assert|<|1e-4
-assert|<|1e-4
-assert|<|1e-5
-assert|<|1e-5
-assert|<|1e-6
-assert|<|1e-6
+assert|<|1e-3 "worst error {worst}"
+assert|<|1e-4 "r {radius} at ({x},{y}): {g} vs {naive}"
+assert|<|1e-4 "radius {radius}: {worst}"
+assert|<|1e-4 "radius {radius}: {worst}"
+assert|<|1e-4 "{m:?}: {x:?} vs {y:?}"
+assert|<|1e-5 "vertex {v}: got {d}"
+assert|<|1e-5 "{w}x{h} levels {levels}: error {worst}"
+assert|<|1e-6 "frame {k}: {err}"
+assert|<|1e-6 "frame {k}: {err}"
 assert|<|1e-6 1.0
 assert|<|1e-9
 assert|<|1e-9
-assert|<|1e-9
-assert|<|2
+assert|<|1e-9 "{mode:?}: reference is not the identity"
+assert|<|2 "RssFile grew by {grown} kB over 6 frames of {frame_kb} kB"
 assert|<|2 0 1
 assert|<|2 0 1
-assert|<|2.0
-assert|<|2.0 1e-9
-assert|<|20
-assert|<|3 3600
-assert|<|4 3 0.25 1e-6
-assert|<|4.0 1e-4
+assert|<|2.0 "{previous} vs {sharp_m}"
+assert|<|20 "{} inliers on unrelated scenes"
+assert|<|3 3600 "timeout: {what}"
+assert|<|4 3 -0.25 1e-6
 assert|<|4.0 1e-5
-assert|<|40.0 0.01
-assert|<|5.0 0.01
-assert|<|5.0 0.01
 assert|<|5.0 5.0 5.0 5.0 0 0.4
-assert|<|60
-assert|<|60
-assert|<|60
+assert|<|60 "timeout: {what}"
+assert|<|60 "timeout: {what}"
+assert|<|60 "waker never called"
+assert|== && ==|0 1 1 2 "{name} px {i}: R=G=B"
+assert|== && ==|0.0
 assert|== <|1.0 0.0 1e-12
-assert|== ==|
-assert|== ==|
-assert|== ==|0 1 1 2
-assert|== ==|0.0
+assert|== || ==|"Re-fusing" "Done" "chips seen: {seen:?}"
+assert|== || ==|"broken.cr3"
 assert|==|
 assert|==|
-assert|==|
-assert|==|
-assert|==|1
-assert|==|1
+assert|==|"Cancelled. Nothing was written."
+assert|==|"synth_00_stack.tif"
+assert|==|1 "height {height}"
 assert|==|2
-assert|==|4 3 255
+assert|==|4 3 255 "{ext} opaque"
 assert|==|5.0
-assert|> <|0.0 0.03
-assert|> <|0.0 1.0
-assert|> >|0 0
-assert|> >|0 0
-assert|> >|0 0
-assert|> >|0.8 40.0
-assert|> >|400 400
-assert|> >|60 60
-assert|>= <=|
-assert|>= <=|1
-assert|>= >=|10 0 9 10 1 9
-assert|>= >=|1e-6 1e-6
+assert|> && <|0.0 0.03
+assert|> && <|0.0 1.0 "progress is reported inside the group"
+assert|> && >|-400 -400
+assert|> && >|0 0
+assert|> && >|0 0
+assert|> && >|0 0
+assert|> && >|0.8 40.0
+assert|> && >|60 60 "the parser found the items: design {}, source {}"
+assert|>= && <=|
+assert|>= && <=|1
+assert|>= && >=|-1e-6 -1e-6 "{mode:?}"
+assert|>= && >=|10 0 9 10 1 9 "{w}x{h}: the crop lost more than 10% of the frame"
 assert|>=|
-assert|>=|0 1.0 1e-12
-assert|>=|0.05 0.5
-assert|>=|0.999
-assert|>=|10
-assert|>=|12
-assert|>=|35.0
-assert|>=|35.0
-assert|>=|35.0
-assert|>=|35.0
+assert|>=|0 1.0 -1e-12
+assert|>=|0.05 0.5 "cell {c} has {n} samples"
+assert|>=|0.999 "only {share} equal"
+assert|>=|10 "({dx}, {dy}): only {count} pixels differ"
+assert|>=|12 "coverage {}"
+assert|>=|35.0 "PSNR {db}"
+assert|>=|35.0 "PSNR {db}"
+assert|>=|35.0 "group {:?}: PSNR {db:.1} dB"
+assert|>=|35.0 "group {:?}: PSNR {db:.1} dB"
 assert|>=|4
 assert|>=|50
-assert|>=|8.0
-assert|>=|8.0
+assert|>=|8.0 "step {step}"
+assert|>=|8.0 "step {step}"
 assert|>|
-assert|>|
+assert|>|"frame {k}: band {band} error {err} <= {previous_err}"
 assert|>|0
 assert|>|0
 assert|>|0
 assert|>|0
-assert|>|0
-assert|>|0 0
+assert|>|0 "///" 0 "{l} lacks a doc comment"
+assert|>|0 "the test data must exercise several winners"
 assert|>|0 0.1
 assert|>|0.0
-assert|>|0.01
+assert|>|0.01 "one iteration {e_few} px, default {e_many} px"
 assert|>|0.1 0.2 9.0 0.3 0 0.9
-assert|>|0.15
-assert|>|0.8
-assert|>|0.9
-assert|>|0.95
-assert|>|0.995
+assert|>|0.15 "the fabricated reframing: {v:?}"
+assert|>|0.8 "ratio {}"
+assert|>|0.95 "blur {sigma} gave ZNCC {z}"
+assert|>|0.995 "gain change gave ZNCC {z}"
 assert|>|0.999
 assert|>|0.999
-assert|>|100
+assert|>|100 "only {} matches"
 assert|>|2.0
-assert|>|20.0
-assert|>|256
-assert|>|30_000
+assert|>|20.0 "frame {k} band {band}: error {err}"
+assert|>|256 "only {distinct} distinct values"
+assert|>|30_000 "range {lo}..{hi}"
 assert||
 assert||
 assert||
@@ -1341,159 +1454,62 @@ assert||
 assert||
 assert||
 assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
-assert||
+assert||" / 6" "{}"
+assert||"(os error" "{text}"
+assert||".luma" "{names:?}"
+assert||".rgb" "{names:?}"
+assert||"Changes ready. "
+assert||"Confirm starts grouping"
+assert||"Corrupt CR3: unexpected end of file" "{message}"
+assert||"Frames"
+assert||"IMG_9769.CR3 is not in any group of groups.json"
+assert||"Keep stacking keeps the batch"
+assert||"LOCALAPPDATA"
+assert||"Method"
+assert||"No such file or directory" "the OS message: {}"
+assert||"a non-default alignment is a change"
+assert||"broken"
+assert||"cancelled" "{}"
+assert||"frame {k}"
+assert||"frame {k}"
+assert||"frame {k}"
+assert||"f{k}.jpg"
+assert||"missing real-data file {}"
+assert||"nope"
+assert||"nothing is listed before the group is done"
+assert||"pump must report the applied event"
+assert||"real-data tests need the CR3 files: {} is missing; set FOCUS_STACKER_IMAGE_TESTS or put the files in <workspace>/image_tests"
+assert||"real-data tests need the CR3 files: {} is missing; set FOCUS_STACKER_IMAGE_TESTS or put the files in <workspace>/image_tests"
+assert||"real-data tests need the CR3 files: {} is missing; set FOCUS_STACKER_IMAGE_TESTS or put the files in <workspace>/image_tests"
+assert||"real-data tests need the CR3 files: {} is missing; set FOCUS_STACKER_IMAGE_TESTS or put the files in <workspace>/image_tests"
+assert||"real-data tests need the CR3 files: {} is missing; set FOCUS_STACKER_IMAGE_TESTS or put the files in <workspace>/image_tests"
+assert||"stacked" "a_00_stack.tif"
+assert||"stacked" "output outside the symlink directory: {}"
+assert||"stacked" "output went to stacked/"
+assert||"synth_02.tif" "{text}"
+assert||"the api surface lacks {needle}"
+assert||"the card shows from the request on"
+assert||"the confirm button is the danger one"
+assert||"the directory exists while the cache lives"
+assert||"the thumbnail event was applied"
+assert||"{:?}"
+assert||"{:?}"
+assert||"{key:?}" "{message}"
+assert||"{model:?} claimed to converge"
+assert||"{name}: {msg}"
+assert||"{result:?}"
+assert||"{s:?} must be rejected"
+assert||"{v:?}"
+assert||"{} inliers"
+assert||"{}" "\n"
 assert||0
 assert||0
 assert||0
 assert||0
 assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0
-assert||0 0
-assert||0 0
-assert||0 0 0
-assert||0 1
-assert||0 1 0 1
-assert||0 1 2
-assert||0 2
-assert||0 5 5
+assert||0 "Group 1 left nothing out"
+assert||0 "{:?}" 0
+assert||0 1 "simulated decoder failure" "{}" 0 1
 assert||0.0 1.0
 assert||0.0 1.0
 assert||0.0 3 3
@@ -1503,29 +1519,22 @@ assert||1
 assert||1
 assert||1
 assert||1
-assert||1
-assert||1
-assert||1
+assert||1 "5.6 snaps to 5 x 5"
+assert||1 "Back kept the choices"
 assert||1 0
-assert||1 0
+assert||1 0 true "an included frame cannot be switched"
 assert||1 1
-assert||1 1
-assert||1 1
-assert||1 1
-assert||1 1 1
-assert||1 2
-assert||1 2
-assert||1 2
-assert||1 2
-assert||1 4
-assert||1.0 1.05 1e-12
+assert||1 2 "{name} decoded {n} times"
+assert||1 2 "{name} decoded {n} times"
+assert||1 2 false
+assert||1 2 true
+assert||1.0 1.05 1e-12 "scale {s}"
 assert||1e-7
 assert||1e-9
 assert||1e-9
 assert||1e-9
 assert||1e-9
 assert||1e-9
-assert||1e-9 1e-9 1e-9 1e-9
 assert||2
 assert||2
 assert||2
@@ -1533,22 +1542,17 @@ assert||2 2 0 11
 assert||2 2 0 12
 assert||2 2 0 15
 assert||2 2 0 16
-assert||2 5
-assert||22
+assert||2 5 "held {peak} decoded frames at once"
 assert||22
 assert||3
 assert||3
-assert||3 1
 assert||3 2 0.0 6
 assert||3 2 0.0 7
-assert||3 9
-assert||4
 assert||4 2 3 3 0.0 17
 assert||4 2 3 3 0.0 18
-assert||4 4
 assert||5
 assert||5
 assert||6
-assert||6 12
+assert||6 12 "decodes: {first_names:?}"
 assert||87
-assert||87
+assert||false
