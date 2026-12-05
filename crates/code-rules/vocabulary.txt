@@ -847,6 +847,7 @@ members
 membership
 memory
 message
+metadata
 method
 methods
 metric

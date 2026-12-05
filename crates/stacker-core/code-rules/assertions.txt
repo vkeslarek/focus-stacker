@@ -491,8 +491,8 @@ assert_eq||"Used" "Left out"
 assert_eq||"a.b.jpg" "photos/day1/stacked/a.b_stack.tif"
 assert_eq||"a.txt"
 assert_eq||"a.xmp"
-assert_eq||"a.{e}" "{e}"
-assert_eq||"a.{e}" "{e}"
+assert_eq||"a.{suffix}" "{suffix}"
+assert_eq||"a.{suffix}" "{suffix}"
 assert_eq||"a_00_stack.tif"
 assert_eq||"a_00_stack.tif"
 assert_eq||"a_00_stack.tif"
@@ -508,7 +508,7 @@ assert_eq||"classes {:?}"
 assert_eq||"classes {classes:?}"
 assert_eq||"decoder said no"
 assert_eq||"deep0.png" "deep1.png"
-assert_eq||"f.{ext}"
+assert_eq||"f.{extension}"
 assert_eq||"f0.png – f2.png"
 assert_eq||"f0.png" "Frame #01"
 assert_eq||"f0.png" "f1.png"
@@ -564,7 +564,7 @@ assert_eq||"the wizard is not minimized"
 assert_eq||"top0.png" "top1.png" "top2.png"
 assert_eq||"two frames still on"
 assert_eq||"{:?}"
-assert_eq||"{ext}"
+assert_eq||"{extension}"
 assert_eq||"{m:?}"
 assert_eq||"{metric:?} ok"
 assert_eq||"{metric:?}"
@@ -833,7 +833,7 @@ assert_eq||16 16 16
 assert_eq||16 16 16
 assert_eq||16 16 16
 assert_eq||16 16 16 "{}"
-assert_eq||16 8 "{ext} landscape"
+assert_eq||16 8 "{extension} landscape"
 assert_eq||16 8 4
 assert_eq||16.0 2.0 64.0 1.0
 assert_eq||18 "#18"
@@ -937,7 +937,7 @@ assert_eq||3 "{names:?}"
 assert_eq||3 0
 assert_eq||3 1
 assert_eq||3 2
-assert_eq||3 2 "{ext} half"
+assert_eq||3 2 "{extension} half"
 assert_eq||3 3
 assert_eq||3 3 "({x}, {y})"
 assert_eq||3 4 5
@@ -961,7 +961,7 @@ assert_eq||4 "Full perspective correction for tilted setups. Slowest, and can be
 assert_eq||4 3
 assert_eq||4 b"curv"
 assert_eq||40 "an unknown photo has none"
-assert_eq||40 20 "{ext} small"
+assert_eq||40 20 "{extension} small"
 assert_eq||40 3
 assert_eq||40 31 3
 assert_eq||40 40
@@ -988,7 +988,7 @@ assert_eq||5445277785142119674
 assert_eq||6
 assert_eq||6
 assert_eq||6
-assert_eq||6 4 "{ext}"
+assert_eq||6 4 "{extension}"
 assert_eq||6 6
 assert_eq||6.0 3.0 8.0
 assert_eq||60
@@ -1003,7 +1003,7 @@ assert_eq||8
 assert_eq||8
 assert_eq||8 "deflate"
 assert_eq||8 0
-assert_eq||8 16 "{ext} portrait"
+assert_eq||8 16 "{extension} portrait"
 assert_eq||8.0 "clamped to the core range"
 assert_eq||9 "one per frame"
 assert_eq||9 5
@@ -1185,7 +1185,7 @@ assert|<= && <=|50.0 1e-9 50.0 1e-9 "shift {dx} {dy}"
 assert|<=|"a {len} px block cannot move {d} px inside {total} px"
 assert|<=|"tag {name} lies inside the profile"
 assert|<=|0 0 1e-9 "{a:?} vs {b:?}"
-assert|<=|0 65535.0 1.0 65535.0 "{name} px {i}"
+assert|<=|0 65535.0 1.0 65535.0 "{name} px {index}"
 assert|<=|0.005 65535.0 "near-boundary MAE {near} exceeds 0.5% of full scale ({})" 0.005 65535.0
 assert|<=|0.005 65535.0 "near-boundary MAE {near} exceeds 0.5% of full scale ({})" 0.005 65535.0
 assert|<=|0.05 "{model:?}: sparse is {apart} px from dense"
@@ -1200,16 +1200,16 @@ assert|<=|1 "worst difference {worst} LSB"
 assert|<=|1.0 "corner error {err}"
 assert|<=|1.0 "frame {k}: corner error {err} px"
 assert|<=|1.0 1e-9 "rotation {}"
-assert|<=|1.0 255.0 "png patch {i} vs nominal"
-assert|<=|1.0 65535.0 "png patch {i}: {got} vs {want}"
-assert|<=|1.0 65535.0 "tif patch {i}: {got} vs {want}"
+assert|<=|1.0 255.0 "png patch {index} vs nominal"
+assert|<=|1.0 65535.0 "png patch {index}: {got} vs {want}"
+assert|<=|1.0 65535.0 "tif patch {index}: {got} vs {want}"
 assert|<=|1.0 65535.0 "v={v}: {got} vs {want}"
 assert|<=|1.1 0.05 "similarity {s}, perspective {p}"
 assert|<=|2 0 1 "not rising: {seen:?}"
 assert|<=|2 0 1 "progress never falls: {:?}"
 assert|<=|2 1 "half height {} vs full {}"
 assert|<=|2 1 "half width {} vs full {}"
-assert|<=|2.0 255.0 "v={v}: {got} vs {want}"
+assert|<=|2.0 255.0 "v={level}: {got} vs {want}"
 assert|<=|3
 assert|<=|5.0 "variance {before} -> {after}"
 assert|<=|5.0 "variance {before} -> {after}"
@@ -1290,7 +1290,7 @@ assert|<|5.0 5.0 5.0 5.0 0 0.4
 assert|<|60 "timeout: {what}"
 assert|<|60 "timeout: {what}"
 assert|<|60 "waker never called"
-assert|== && ==|0 1 1 2 "{name} px {i}: R=G=B"
+assert|== && ==|0 1 1 2 "{name} px {index}: R=G=B"
 assert|== && ==|0.0
 assert|== <|1.0 0.0 1e-12
 assert|== || ==|"Re-fusing" "Done" "chips seen: {seen:?}"
@@ -1301,7 +1301,7 @@ assert|==|"Cancelled. Nothing was written."
 assert|==|"synth_00_stack.tif"
 assert|==|1 "height {height}"
 assert|==|2
-assert|==|4 3 255 "{ext} opaque"
+assert|==|4 3 255 "{extension} opaque"
 assert|==|5.0
 assert|> && <|0.0 0.03
 assert|> && <|0.0 1.0 "progress is reported inside the group"

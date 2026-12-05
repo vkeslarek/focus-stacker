@@ -1,5 +1,8 @@
+//! The bindings tests: the LibRaw and libvips versions, calls by name and error text.
+
 use stacker_core::ffi::libraw;
 
+/// The LibRaw library loaded at run time reports the same version as the headers the bindings were generated from.
 #[test]
 fn libraw_runtime_version_matches_headers() {
     let runtime = libraw::version();
@@ -10,6 +13,7 @@ fn libraw_runtime_version_matches_headers() {
 use stacker_core::Error;
 use stacker_core::ffi::vips::{self, Arg};
 
+/// Initialising libvips twice is harmless, and an operation called by name returns the image it builds with the requested size and bands.
 #[test]
 fn vips_call_by_name_creates_image() {
     vips::init().expect("first init");
@@ -23,10 +27,11 @@ fn vips_call_by_name_creates_image() {
         ],
     )
     .expect("black must run");
-    let img = out.image("out").expect("black has an `out` image");
-    assert_eq!((img.width(), img.height(), img.bands()), (7, 5, 3));
+    let image = out.image("out").expect("black has an `out` image");
+    assert_eq!((image.width(), image.height(), image.bands()), (7, 5, 3));
 }
 
+/// A libvips operation that fails, or that does not exist, returns `Error::Vips` with the library's own message instead of panicking.
 #[test]
 fn vips_error_text_is_returned() {
     // A real operation whose build fails: the input file does not exist.
@@ -38,12 +43,12 @@ fn vips_error_text_is_returned() {
         )],
     );
     match failure {
-        Err(Error::Vips(msg)) => assert!(!msg.is_empty()),
+        Err(Error::Vips(message)) => assert!(!message.is_empty()),
         other => panic!("expected Error::Vips, got ok={}", other.is_ok()),
     }
     // An operation that does not exist.
     match vips::call("no_such_operation", &[]) {
-        Err(Error::Vips(msg)) => assert!(!msg.is_empty()),
+        Err(Error::Vips(message)) => assert!(!message.is_empty()),
         other => panic!("expected Error::Vips, got ok={}", other.is_ok()),
     }
 }

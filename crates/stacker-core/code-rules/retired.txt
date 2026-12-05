@@ -2,3 +2,5 @@
 # One line per baseline test that was retired: <name>  # <reason>.
 # The baseline was written after the test shrink, so tests.txt already holds the new name of
 # similarity_recovery_within_half_pixel_at_2000px (now similarity_recovery_within_half_pixel).
+thumbnail_fits_max_side_for_jpeg_png_tiff  # renamed to thumbnail_fits_maximum_side_for_jpeg_png_tiff (whole words)
+tiffcheck_reads_tags_of_known_files  # renamed to tiff_check_reads_tags_of_known_files (whole words)
