@@ -1,0 +1,2 @@
+# panics_in_production - ui-kit
+examples/gallery.rs main[expect]

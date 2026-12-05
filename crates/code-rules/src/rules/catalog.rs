@@ -3,7 +3,7 @@
 use crate::rule::Rule;
 use crate::rules::{
     DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, LintSuppressions,
-    MacroDefinitions, MethodLength, MissingDocs,
+    MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction, UnsafeSites,
 };
 
 /// Every rule of the guard crate, in the order of the design table.
@@ -21,6 +21,8 @@ impl RuleCatalog {
             Box::new(LintSuppressions),
             Box::new(MacroDefinitions),
             Box::new(ForbiddenModuleNames),
+            Box::new(PanicsInProduction),
+            Box::new(UnsafeSites),
         ]
     }
 }

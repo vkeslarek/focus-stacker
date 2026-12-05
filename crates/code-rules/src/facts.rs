@@ -117,6 +117,18 @@ pub struct DocLine {
     pub text: String,
 }
 
+/// A place where the code can panic or uses `unsafe`: a call, a macro or a block.
+#[derive(Clone, Debug)]
+pub struct SiteFact {
+    /// The owner path of the function or item that holds the site.
+    pub owner: String,
+    /// What the site is: `unwrap`, `expect`, `panic`, `unsafe_block`, `unsafe_fn`,
+    /// `unsafe_impl`, `unsafe_trait` or `extern_block`.
+    pub what: String,
+    /// Whether the site sits in test code.
+    pub in_test_code: bool,
+}
+
 /// Everything the rules read from one file.
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
@@ -132,6 +144,10 @@ pub struct Facts {
     pub macro_definitions: Vec<String>,
     /// The owner path of every module declared in the file.
     pub modules: Vec<String>,
+    /// Every `.unwrap()`, `.expect(..)` and `panic!` call.
+    pub panics: Vec<SiteFact>,
+    /// Every `unsafe` block, function, impl or trait, and every `extern` block.
+    pub unsafe_sites: Vec<SiteFact>,
 }
 
 /// The kind of an open scope.
@@ -218,7 +234,7 @@ impl Collector {
         self.scopes.push(Scope {
             name,
             kind,
-            cfg_test: Self::has_cfg_test(attributes),
+            cfg_test: Self::has_cfg_test(attributes) || Self::has_test_attribute(attributes),
         });
     }
 
@@ -280,6 +296,15 @@ impl Collector {
         !matches!(visibility, Visibility::Inherited)
     }
 
+    /// Records a panic or `unsafe` site of kind `what` in the current scope.
+    fn site(&self, what: &str) -> SiteFact {
+        SiteFact {
+            owner: self.owner(),
+            what: what.to_string(),
+            in_test_code: self.in_test_code(&[]),
+        }
+    }
+
     /// Records an item that may need a doc comment.
     fn record_item(&mut self, name: &str, kind: ItemKind, attributes: &[Attribute], public: bool) {
         let item = ItemFact {
@@ -321,6 +346,12 @@ impl Collector {
             _ => ItemKind::Method,
         };
         self.record_item(&name, kind, attributes, public);
+        if signature.unsafety.is_some() {
+            let mut site = self.site("unsafe_fn");
+            site.owner = self.path_of(&name);
+            site.in_test_code = self.in_test_code(attributes);
+            self.facts.unsafe_sites.push(site);
+        }
         let fact = FunctionFact {
             path: self.path_of(&name),
             parent,
@@ -461,12 +492,19 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_item_foreign_mod(&mut self, node: &'ast syn::ItemForeignMod) {
+        let site = self.site("extern_block");
+        self.facts.unsafe_sites.push(site);
         self.enter("extern".to_string(), ScopeKind::Foreign, &node.attrs);
         visit::visit_item_foreign_mod(self, node);
         self.leave();
     }
 
     fn visit_item_impl(&mut self, node: &'ast syn::ItemImpl) {
+        if node.unsafety.is_some() {
+            let mut site = self.site("unsafe_impl");
+            site.owner = self.path_of(&Self::type_name(&node.self_ty));
+            self.facts.unsafe_sites.push(site);
+        }
         let kind = if node.trait_.is_some() {
             ScopeKind::TraitImpl
         } else {
@@ -479,6 +517,11 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_trait(&mut self, node: &'ast syn::ItemTrait) {
         let name = node.ident.to_string();
+        if node.unsafety.is_some() {
+            let mut site = self.site("unsafe_trait");
+            site.owner = self.path_of(&name);
+            self.facts.unsafe_sites.push(site);
+        }
         self.record_item(
             &name,
             ItemKind::Trait,
@@ -639,5 +682,37 @@ impl<'ast> Visit<'ast> for Collector {
                 .push(self.path_of(&ident.to_string()));
         }
         visit::visit_item_macro(self, node);
+    }
+
+    fn visit_expr_unsafe(&mut self, node: &'ast syn::ExprUnsafe) {
+        let site = self.site("unsafe_block");
+        self.facts.unsafe_sites.push(site);
+        visit::visit_expr_unsafe(self, node);
+    }
+
+    fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        let method = node.method.to_string();
+        if method == "unwrap" || method == "expect" {
+            let site = self.site(&method);
+            self.facts.panics.push(site);
+        }
+        visit::visit_expr_method_call(self, node);
+    }
+
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        if node.path.is_ident("panic") {
+            let site = self.site("panic");
+            self.facts.panics.push(site);
+        }
+        // The arguments of `format!`-like macros are expressions the walk would otherwise skip.
+        let parsed = node.parse_body_with(
+            syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
+        );
+        if let Ok(arguments) = parsed {
+            for argument in &arguments {
+                self.visit_expr(argument);
+            }
+        }
+        visit::visit_macro(self, node);
     }
 }

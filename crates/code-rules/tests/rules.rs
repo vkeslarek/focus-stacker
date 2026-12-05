@@ -3,7 +3,7 @@
 
 use ::code_rules::rules::{
     DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, LintSuppressions,
-    MacroDefinitions, MethodLength, MissingDocs, RuleCatalog,
+    MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction, RuleCatalog, UnsafeSites,
 };
 use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
 
@@ -408,6 +408,57 @@ mod engine {
         let files = Sources::parsed("src/a.rs", source);
         assert!(Guard::findings(&files, &MethodLength).is_empty());
     }
+
+    /// `panics_in_production` lists `unwrap`, `expect` and `panic!` (also inside the arguments
+    /// of a macro), and exempts test code, `tests/` files and `build.rs`.
+    #[test]
+    fn panics_in_production_lists_unwrap_expect_and_panic_outside_test_code() {
+        let source = "struct Run;\nimpl Run {\n    fn go(&self, x: Option<u8>) -> u8 {\n        \
+                      if x.is_none() { panic!(\"no\"); }\n        println!(\"{}\", x.expect(\"set\"));\n        \
+                      x.unwrap()\n    }\n}\n#[test]\nfn plain() { Some(1).unwrap(); }\n\
+                      #[cfg(test)]\nmod tests { fn helper() { Some(1).unwrap(); } }\n";
+        let files = Sources::parsed("src/run.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &PanicsInProduction)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(
+            found,
+            vec!["Run::go[panic]", "Run::go[expect]", "Run::go[unwrap]"]
+        );
+        let in_tests = Sources::parsed("tests/run.rs", "fn helper() { Some(1).unwrap(); }");
+        let in_build = Sources::parsed("build.rs", "fn main() { Some(1).unwrap(); }");
+        assert!(Guard::findings(&in_tests, &PanicsInProduction).is_empty());
+        assert!(Guard::findings(&in_build, &PanicsInProduction).is_empty());
+    }
+
+    /// `unsafe_sites` lists an `unsafe` block, function, impl and trait and an `extern` block,
+    /// and exempts the four named files.
+    #[test]
+    fn unsafe_sites_list_every_kind_and_exempt_the_named_files() {
+        let source = "unsafe fn raw() {}\nunsafe trait Marker {}\nstruct Handle;\n\
+                      unsafe impl Marker for Handle {}\nextern \"C\" { }\n\
+                      fn call() { unsafe { raw() } }\n";
+        let files = Sources::parsed("src/io/raw.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &UnsafeSites)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(
+            found,
+            vec![
+                "raw[unsafe_fn]",
+                "Marker[unsafe_trait]",
+                "Handle[unsafe_impl]",
+                "(file)[extern_block]",
+                "call[unsafe_block]"
+            ]
+        );
+        for named in UnsafeSites::NAMED_FILES {
+            let exempt = Sources::parsed(named, source);
+            assert!(Guard::findings(&exempt, &UnsafeSites).is_empty(), "{named}");
+        }
+    }
 }
 
 /// The guards of `stacker-core`.
@@ -461,6 +512,18 @@ mod stacker_core {
     #[test]
     fn forbidden_module_names() {
         Guard::run("stacker-core", &ForbiddenModuleNames);
+    }
+
+    /// Every `unwrap`, `expect` and `panic!` outside test code in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn panics_in_production() {
+        Guard::run("stacker-core", &PanicsInProduction);
+    }
+
+    /// Every `unsafe` site outside the named files in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn unsafe_sites() {
+        Guard::run("stacker-core", &UnsafeSites);
     }
 }
 
@@ -516,6 +579,18 @@ mod ui_kit {
     fn forbidden_module_names() {
         Guard::run("ui-kit", &ForbiddenModuleNames);
     }
+
+    /// Every `unwrap`, `expect` and `panic!` outside test code in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn panics_in_production() {
+        Guard::run("ui-kit", &PanicsInProduction);
+    }
+
+    /// Every `unsafe` site outside the named files in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn unsafe_sites() {
+        Guard::run("ui-kit", &UnsafeSites);
+    }
 }
 
 /// The guards of `stacker-ui`.
@@ -570,6 +645,18 @@ mod stacker_ui {
     fn forbidden_module_names() {
         Guard::run("stacker-ui", &ForbiddenModuleNames);
     }
+
+    /// Every `unwrap`, `expect` and `panic!` outside test code in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn panics_in_production() {
+        Guard::run("stacker-ui", &PanicsInProduction);
+    }
+
+    /// Every `unsafe` site outside the named files in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn unsafe_sites() {
+        Guard::run("stacker-ui", &UnsafeSites);
+    }
 }
 
 /// The guards of `code-rules` itself.
@@ -622,5 +709,17 @@ mod code_rules {
     #[test]
     fn forbidden_module_names() {
         Guard::run("code-rules", &ForbiddenModuleNames);
+    }
+
+    /// Every `unwrap`, `expect` and `panic!` outside test code in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn panics_in_production() {
+        Guard::run("code-rules", &PanicsInProduction);
+    }
+
+    /// Every `unsafe` site outside the named files in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn unsafe_sites() {
+        Guard::run("code-rules", &UnsafeSites);
     }
 }

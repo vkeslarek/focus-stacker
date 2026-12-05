@@ -26,7 +26,9 @@ pub mod rules;
 pub mod workspace;
 
 pub use allowance::{Allowance, AllowanceFailure, Line, Verdict};
-pub use facts::{DocLine, Facts, FunctionFact, FunctionParent, ItemFact, ItemKind, Suppression};
+pub use facts::{
+    DocLine, Facts, FunctionFact, FunctionParent, ItemFact, ItemKind, SiteFact, Suppression,
+};
 pub use file::{ParseFailure, RustFile};
 pub use guard::Guard;
 pub use rule::{Finding, Rule};

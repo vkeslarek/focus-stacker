@@ -1,5 +1,6 @@
 //! The `Rule` trait and the `Finding` a rule returns.
 
+use crate::facts::SiteFact;
 use crate::file::RustFile;
 
 /// One violation of a rule: where it is and what is wrong.
@@ -24,6 +25,11 @@ impl Finding {
             item: item.into(),
             detail: detail.into(),
         }
+    }
+
+    /// A finding for `site` of `file`, keyed `<owner>[<what>]`.
+    pub fn of_site(file: &RustFile, site: &SiteFact, detail: &str) -> Self {
+        Self::new(file, format!("{}[{}]", site.owner, site.what), detail)
     }
 
     /// A finding of the file at `path`, for a file that is not Rust source (the manifest).
