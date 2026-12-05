@@ -290,6 +290,7 @@ configure
 confirm
 confirmation
 confirmed
+congruential
 consecutive
 consistent
 console
@@ -386,6 +387,7 @@ destructive
 detail
 details
 detect
+detector
 detects
 deterministic
 development
@@ -487,6 +489,7 @@ error
 errors
 escape
 estimate
+estimator
 evaluate
 even
 event
@@ -623,6 +626,7 @@ gates
 gauss
 gaussian
 generation
+generator
 geometric
 get
 gets
@@ -1231,6 +1235,7 @@ revision
 rho
 right
 ring
+robust
 role
 roles
 root

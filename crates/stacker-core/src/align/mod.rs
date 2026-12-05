@@ -64,7 +64,7 @@ fn model_of(mode: TransformMode) -> Option<Model> {
 
 pub(crate) fn work_plane(source: &dyn FrameSource, res: WorkRes) -> Result<Plane> {
     let image = source.decode(res == WorkRes::Analysis)?;
-    let plane = features::luminance(&image);
+    let plane = features::FeatureDetector::luminance(&image);
     drop(image);
     let long = plane.width.max(plane.height);
     if res == WorkRes::Analysis && long > ANALYSIS_LONG_SIDE {

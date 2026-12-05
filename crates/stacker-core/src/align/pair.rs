@@ -5,7 +5,7 @@
 //! exceeds 2000 px are reduced to 2000 px for SIFT, so pixel thresholds mean
 //! the same at every working resolution.
 
-use super::features::{Matches, estimate, match_features};
+use super::features::{FeatureMatcher, Matches, RobustEstimator};
 use super::model::{Model, Point, Transform};
 use super::refine::refine_with_correlation;
 use crate::Result;
@@ -73,7 +73,7 @@ fn prepared(p: &Plane, scale: f64) -> Plane {
 /// Pre-blurs, reduces and matches.
 pub fn pair_matches(a: &Plane, b: &Plane) -> Result<PairMatches> {
     let (scale_a, scale_b) = (matching_scale(a), matching_scale(b));
-    let matches = match_features(&prepared(a, scale_a), &prepared(b, scale_b))?;
+    let matches = FeatureMatcher::match_features(&prepared(a, scale_a), &prepared(b, scale_b))?;
     Ok(PairMatches {
         matches,
         scale_a,
@@ -119,14 +119,16 @@ pub fn align_matched(
     params: &AlignParams,
     min_level: u32,
 ) -> Result<PairResult> {
-    let est = estimate(model, &m.matches).ok();
+    let est = RobustEstimator::estimate(model, &m.matches).ok();
     let similarity_rmse = match &est {
         Some(e) if model == Model::Similarity => Some(e.rmse),
-        _ => estimate(Model::Similarity, &m.matches).ok().map(|e| e.rmse),
+        _ => RobustEstimator::estimate(Model::Similarity, &m.matches)
+            .ok()
+            .map(|e| e.rmse),
     };
     let perspective_rmse = match &est {
         Some(e) if model == Model::Perspective => Some(e.rmse),
-        _ => estimate(Model::Perspective, &m.matches)
+        _ => RobustEstimator::estimate(Model::Perspective, &m.matches)
             .ok()
             .map(|e| e.rmse),
     };
@@ -190,7 +192,7 @@ pub fn align_matched(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::align::features::luminance;
+    use crate::align::features::FeatureDetector;
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
@@ -212,8 +214,8 @@ mod tests {
 
     fn planes(truth: &Transform, blur_b: f32) -> (Plane, Plane) {
         let scene = Scene::new(14);
-        let a = luminance(&render(&scene, SIZE, &Transform::identity()));
-        let b = luminance(&render(&scene, SIZE, truth));
+        let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()));
+        let b = FeatureDetector::luminance(&render(&scene, SIZE, truth));
         (a, b.gaussian_blur(blur_b))
     }
 

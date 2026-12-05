@@ -1,6 +1,6 @@
 //! Auto mode: the simplest transform that explains the matches (A8).
 
-use super::features::{Estimate, Matches, estimate, rmse_on};
+use super::features::{Estimate, Matches, RobustEstimator};
 use super::model::Model;
 use crate::{Error, Result};
 
@@ -14,10 +14,10 @@ const TOLERANCE: f64 = 1.10;
 /// compared on one set of points rather than each on the points it happens to
 /// accept. Reposition is never chosen.
 pub fn choose_auto(m: &Matches) -> Result<(Model, Estimate)> {
-    let perspective = estimate(Model::Perspective, m).ok();
+    let perspective = RobustEstimator::estimate(Model::Perspective, m).ok();
     let mut simple = Vec::new();
     for model in [Model::ScaleTranslation, Model::Similarity] {
-        if let Ok(e) = estimate(model, m) {
+        if let Ok(e) = RobustEstimator::estimate(model, m) {
             simple.push(e);
         }
     }
@@ -28,9 +28,10 @@ pub fn choose_auto(m: &Matches) -> Result<(Model, Estimate)> {
             .map(|e| (e.model, e))
             .ok_or_else(|| Error::Invalid("too few matches to choose a transform".into()));
     };
-    let limit = TOLERANCE * rmse_on(&perspective.transform, &m.pairs, &perspective.mask);
+    let limit =
+        TOLERANCE * RobustEstimator::rmse_on(&perspective.transform, &m.pairs, &perspective.mask);
     for e in simple {
-        if rmse_on(&e.transform, &m.pairs, &perspective.mask) <= limit {
+        if RobustEstimator::rmse_on(&e.transform, &m.pairs, &perspective.mask) <= limit {
             return Ok((e.model, e));
         }
     }
@@ -40,7 +41,7 @@ pub fn choose_auto(m: &Matches) -> Result<(Model, Estimate)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::align::features::{luminance, match_features};
+    use crate::align::features::{FeatureDetector, FeatureMatcher};
     use crate::align::model::Transform;
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
@@ -60,9 +61,9 @@ mod tests {
 
     fn chosen(t: &Transform) -> Model {
         let scene = Scene::new(33);
-        let a = luminance(&render(&scene, SIZE, &Transform::identity()));
-        let b = luminance(&render(&scene, SIZE, t));
-        let m = match_features(&a, &b).unwrap();
+        let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()));
+        let b = FeatureDetector::luminance(&render(&scene, SIZE, t));
+        let m = FeatureMatcher::match_features(&a, &b).unwrap();
         choose_auto(&m).unwrap().0
     }
 

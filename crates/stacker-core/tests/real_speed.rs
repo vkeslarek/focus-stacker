@@ -5,7 +5,7 @@
 
 #![cfg(target_os = "linux")]
 
-use stacker_core::align::features::luminance;
+use stacker_core::align::features::FeatureDetector;
 use stacker_core::align::model::{Model, Point, Transform, TransformMode};
 use stacker_core::align::pair::{align_matched, pair_matches};
 use stacker_core::align::{WorkRes, align_stack_with};
@@ -245,9 +245,9 @@ fn real_first_bracket_fast_alignment_matches_reference() {
     );
     RealStackRun::print_absolute_drift(&alignment.transforms, (width, height));
     let mut worst: f64 = 0.0;
-    let mut plane = luminance(&sources[0].decode(false).unwrap());
+    let mut plane = FeatureDetector::luminance(&sources[0].decode(false).unwrap());
     for link in 0..sources.len() - 1 {
-        let next = luminance(&sources[link + 1].decode(false).unwrap());
+        let next = FeatureDetector::luminance(&sources[link + 1].decode(false).unwrap());
         let model = alignment.pairs[link]
             .as_ref()
             .map(|pair| pair.model)

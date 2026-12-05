@@ -2,7 +2,7 @@
 //! takes: frame cache, full-resolution alignment, `classify_aligned`.
 
 use stacker_core::Error;
-use stacker_core::align::features::luminance;
+use stacker_core::align::features::FeatureDetector;
 use stacker_core::align::model::Transform;
 use stacker_core::image::{Plane, Rgb16, Size};
 use stacker_core::io::meta::FrameMeta;
@@ -87,7 +87,7 @@ fn tile_residuals_are_ok_for_aligned_pair() {
         OutlierStack::DISPLACED_SIZE,
         &Transform::identity(),
     );
-    let luma = luminance(&image);
+    let luma = FeatureDetector::luminance(&image);
     // Same content with a different focus: still aligned.
     let values = tile_residuals(&luma, &luma.gaussian_blur(1.5)).unwrap();
     assert_eq!(values.len(), 3);
@@ -105,8 +105,8 @@ fn tile_residuals_flag_displaced_region() {
         OutlierStack::DISPLACED_SIZE,
         &Transform::identity(),
     );
-    let first = luminance(&image);
-    let second = luminance(&displace_region(
+    let first = FeatureDetector::luminance(&image);
+    let second = FeatureDetector::luminance(&displace_region(
         &image,
         0.10,
         OutlierStack::DISPLACEMENT_PIXELS,
@@ -126,7 +126,7 @@ fn textureless_tiles_are_not_counted() {
         OutlierStack::DISPLACED_SIZE,
         &Transform::identity(),
     );
-    let mut first = luminance(&image);
+    let mut first = FeatureDetector::luminance(&image);
     let width = first.width as usize;
     // The left half is flat; each side carries its own faint noise that
     // would read as large random shifts if the tiles were measured.

@@ -112,7 +112,7 @@ pub fn photometric(a: &Plane, b_aligned: &Plane) -> Vec<MetricValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::align::features::luminance;
+    use crate::align::features::FeatureDetector;
     use crate::align::model::Transform;
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
@@ -123,7 +123,7 @@ mod tests {
     };
 
     fn plane(seed: u64) -> Plane {
-        luminance(&render(&Scene::new(seed), SIZE, &Transform::identity()))
+        FeatureDetector::luminance(&render(&Scene::new(seed), SIZE, &Transform::identity()))
     }
 
     fn get(v: &[MetricValue], m: Metric) -> MetricValue {

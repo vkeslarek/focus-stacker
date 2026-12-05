@@ -250,7 +250,7 @@ pub(super) fn corner_shift(x: &Transform, y: &Transform, a: &Plane) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::align::features::luminance;
+    use crate::align::features::FeatureDetector;
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
@@ -273,8 +273,9 @@ mod tests {
     /// Reference sharp-ish, frame blurred more: frames of different defocus.
     fn pair(truth: &Transform) -> (Plane, Plane) {
         let scene = Scene::new(8);
-        let a = luminance(&render(&scene, SIZE, &Transform::identity())).gaussian_blur(0.8);
-        let b = luminance(&render(&scene, SIZE, truth)).gaussian_blur(2.2);
+        let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()))
+            .gaussian_blur(0.8);
+        let b = FeatureDetector::luminance(&render(&scene, SIZE, truth)).gaussian_blur(2.2);
         (a, b)
     }
 
@@ -318,8 +319,8 @@ mod tests {
     #[test]
     fn refine_reports_non_convergence_on_unrelated_images() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
-        let a = luminance(&render(&Scene::new(1), SIZE, &Transform::identity()));
-        let b = luminance(&render(&Scene::new(2), SIZE, &Transform::identity()));
+        let a = FeatureDetector::luminance(&render(&Scene::new(1), SIZE, &Transform::identity()));
+        let b = FeatureDetector::luminance(&render(&Scene::new(2), SIZE, &Transform::identity()));
         for model in [Model::Translation, Model::Similarity, Model::Perspective] {
             let r = refine(&a, &b, &Transform::identity(), model);
             assert!(r.is_err(), "{model:?} claimed to converge");
