@@ -452,8 +452,8 @@ assert||"group-automatically" "toolbar"
 assert||"item" "image"
 assert||"item" "skeleton"
 assert||"item" "skeleton"
-assert||"item" "skeleton" "placeholder {n}"
-assert||"item" "tile {n}"
+assert||"item" "skeleton" "placeholder {position}"
+assert||"item" "tile {position}"
 assert||"item" 0 "badge"
 assert||"item" 0u32
 assert||"item" 0u32

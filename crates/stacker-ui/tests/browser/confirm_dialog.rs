@@ -10,28 +10,6 @@ use stacker_ui_fixtures::{
     CommandRecorder, Core, ProbeWindow, SyntheticFolder, TemporaryFolder, WidgetProbe,
 };
 
-fn group_count(core: &Core) -> usize {
-    core.0
-        .borrow()
-        .browser()
-        .sections
-        .iter()
-        .filter(|s| matches!(s.key, SectionKey::Group(_)))
-        .count()
-}
-
-/// Draws the core's pending confirmation, the way the shell does.
-fn open_dialog(cx: &mut TestAppContext, core: &Core) -> gpui_kit::AnyWindowHandle {
-    let (dispatch, shown) = (core.dispatch(), core.clone());
-    WidgetProbe::open(cx, 1280.0, 800.0, move |_, _| {
-        match shown.0.borrow().confirmation() {
-            Some(view) => ConfirmDialog::new(&view, dispatch.clone()).into_any_element(),
-            None => gpui_kit::div().into_any_element(),
-        }
-    })
-    .0
-}
-
 /// The element ids of the confirm dialog.
 struct ConfirmDialogIds;
 
@@ -42,6 +20,85 @@ impl ConfirmDialogIds {
     }
 }
 
+/// The cores and dialogs of the confirmation tests.
+struct ConfirmationDialogs;
+
+impl ConfirmationDialogs {
+    /// The number of groups the core lists.
+    fn group_count(core: &Core) -> usize {
+        core.0
+            .borrow()
+            .browser()
+            .sections
+            .iter()
+            .filter(|section| matches!(section.key, SectionKey::Group(_)))
+            .count()
+    }
+
+    /// Draws the core's pending confirmation, the way the shell does.
+    fn open_dialog(cx: &mut TestAppContext, core: &Core) -> gpui_kit::AnyWindowHandle {
+        let (dispatch, shown) = (core.dispatch(), core.clone());
+        WidgetProbe::open(cx, 1280.0, 800.0, move |_, _| {
+            match shown.0.borrow().confirmation() {
+                Some(view) => ConfirmDialog::new(&view, dispatch.clone()).into_any_element(),
+                None => gpui_kit::div().into_any_element(),
+            }
+        })
+        .0
+    }
+
+    /// `groups` brackets of four 480 x 320 frames, one group each, and a folder
+    /// `other` to leave for.
+    fn start_batch(name: &str, groups: u32) -> (Core, std::path::PathBuf) {
+        use stacker_core::testkit::files;
+        let folder = TemporaryFolder::create(name);
+        for group in 0..groups {
+            for frame in 0..4 {
+                let path = folder.join(format!("g{group}_{frame}.png"));
+                files::write_scene(&path, 7, 480, 320).unwrap();
+                files::set_mtime(&path, 1_000 * (i64::from(group) + 1) + i64::from(frame)).unwrap();
+            }
+        }
+        std::fs::create_dir_all(folder.join("other")).unwrap();
+        let core = Core::open(&folder);
+        core.settle_thumbnails();
+        for group in 0..groups {
+            core.group(group * 4, group * 4 + 3);
+            core.run(Command::SetGroupChecked {
+                group: GroupId(group + 1),
+                checked: true,
+            })
+            .unwrap();
+        }
+        core.run(Command::OpenWizard).unwrap();
+        core.run(Command::Next).unwrap();
+        core.run(Command::StartStacking).unwrap();
+        (core, folder)
+    }
+
+    /// Whether the wizard shows the batch stacking.
+    fn is_stacking(core: &Core) -> bool {
+        core.0.borrow().wizard().is_some_and(|window| {
+            matches!(
+                window.body,
+                stacker_core::api::WizardBody::Processing(ref p) if p.heading.starts_with("Stacking")
+            )
+        })
+    }
+
+    /// The label of the current breadcrumb.
+    fn current_crumb(core: &Core) -> String {
+        let stacker = core.0.borrow();
+        let crumbs = stacker.browser().toolbar.crumbs;
+        crumbs
+            .iter()
+            .find(|crumb| crumb.current)
+            .map(|crumb| crumb.label.clone())
+            .expect("a current crumb")
+    }
+}
+
+/// The dialogs show the copy the core gives and send the dismiss or confirm command.
 #[gpui_kit::test]
 fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContext) {
     for artboard in [Artboard::Regroup, Artboard::NavConfirm] {
@@ -51,29 +108,30 @@ fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContex
         let (window, _) = WidgetProbe::open(cx, 1280.0, 800.0, move |_, _| {
             ConfirmDialog::new(&shown, dispatch.clone()).into_any_element()
         });
-        cx.update_window(window, |_, w, cx| {
-            w.render_frame(cx);
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
             assert_eq!(
-                w.find(ConfirmDialogIds::at("cancel")).label(),
+                window.find(ConfirmDialogIds::at("cancel")).label(),
                 Some(view.cancel_label.as_str())
             );
             assert_eq!(
-                w.find(ConfirmDialogIds::at("confirm")).label(),
+                window.find(ConfirmDialogIds::at("confirm")).label(),
                 Some(view.confirm_label.as_str())
             );
-            w.click(ConfirmDialogIds::at("cancel"), cx);
-            w.click(ConfirmDialogIds::at("confirm"), cx);
+            window.click(ConfirmDialogIds::at("cancel"), cx);
+            window.click(ConfirmDialogIds::at("confirm"), cx);
         })
         .unwrap();
         assert_eq!(*log.borrow(), vec![Command::Dismiss, Command::Confirm]);
     }
 }
 
+/// Regrouping over manual groups waits for the confirmation before it replaces them.
 #[gpui_kit::test]
 fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
-    let dir = TemporaryFolder::create("confirm_regroup");
-    SyntheticFolder::write_bracket(&dir, "a", 3, 1_000);
-    let core = Core::open(&dir);
+    let folder = TemporaryFolder::create("confirm_regroup");
+    SyntheticFolder::write_bracket(&folder, "a", 3, 1_000);
+    let core = Core::open(&folder);
     core.settle_thumbnails();
     // A manual edit: only items 0 and 1 are grouped.
     core.group(0, 1);
@@ -83,8 +141,8 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
             .browser()
             .sections
             .iter()
-            .find_map(|s| match s.key {
-                SectionKey::Group(g) => Some(g),
+            .find_map(|section| match section.key {
+                SectionKey::Group(group) => Some(group),
                 SectionKey::Ungrouped => None,
             })
             .expect("the manual group")
@@ -95,14 +153,14 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
         panic!("regrouping after a manual edit asks first");
     };
     assert_eq!(asked.kind, ConfirmKind::Regroup);
-    let window = open_dialog(cx, &core);
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    let window = ConfirmationDialogs::open_dialog(cx, &core);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         assert!(
-            w.try_find(ConfirmDialogIds::at("confirm")).is_some(),
+            window.try_find(ConfirmDialogIds::at("confirm")).is_some(),
             "the dialog is open"
         );
-        w.click(ConfirmDialogIds::at("cancel"), cx);
+        window.click(ConfirmDialogIds::at("cancel"), cx);
     })
     .unwrap();
     assert!(core.0.borrow().confirmation().is_none());
@@ -117,119 +175,72 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
         core.run(Command::GroupAutomatically),
         Ok(Outcome::NeedsConfirmation(_))
     ));
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        w.click(ConfirmDialogIds::at("confirm"), cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click(ConfirmDialogIds::at("confirm"), cx);
     })
     .unwrap();
-    core.settle("grouping", |s| {
+    core.settle("grouping", |stacker| {
         !matches!(
-            s.browser().toolbar.group_button,
+            stacker.browser().toolbar.group_button,
             stacker_core::api::GroupButtonView::Running { .. }
-        ) && s.confirmation().is_none()
+        ) && stacker.confirmation().is_none()
     });
-    assert_eq!(group_count(&core), 1);
+    assert_eq!(ConfirmationDialogs::group_count(&core), 1);
     let all: Vec<_> = core
         .0
         .borrow()
         .browser()
         .sections
         .iter()
-        .filter(|s| matches!(s.key, SectionKey::Group(_)))
-        .flat_map(|s| s.tiles.iter().map(|t| t.item))
+        .filter(|section| matches!(section.key, SectionKey::Group(_)))
+        .flat_map(|section| section.tiles.iter().map(|tile| tile.item))
         .collect();
     assert_eq!(all, vec![ItemId(0), ItemId(1), ItemId(2)]);
 }
 
-/// `groups` brackets of four 480 x 320 frames, one group each, and a folder
-/// `other` to leave for.
-fn batch_core(name: &str, groups: u32) -> (Core, std::path::PathBuf) {
-    use stacker_core::testkit::files;
-    let dir = TemporaryFolder::create(name);
-    for g in 0..groups {
-        for i in 0..4 {
-            let path = dir.join(format!("g{g}_{i}.png"));
-            files::write_scene(&path, 7, 480, 320).unwrap();
-            files::set_mtime(&path, 1_000 * (i64::from(g) + 1) + i64::from(i)).unwrap();
-        }
-    }
-    std::fs::create_dir_all(dir.join("other")).unwrap();
-    let core = Core::open(&dir);
-    core.settle_thumbnails();
-    for g in 0..groups {
-        core.group(g * 4, g * 4 + 3);
-        core.run(Command::SetGroupChecked {
-            group: GroupId(g + 1),
-            checked: true,
-        })
-        .unwrap();
-    }
-    core.run(Command::OpenWizard).unwrap();
-    core.run(Command::Next).unwrap();
-    core.run(Command::StartStacking).unwrap();
-    (core, dir)
-}
-
-fn processing(core: &Core) -> bool {
-    core.0.borrow().wizard().is_some_and(|w| {
-        matches!(
-            w.body,
-            stacker_core::api::WizardBody::Processing(ref p) if p.heading.starts_with("Stacking")
-        )
-    })
-}
-
-fn current_crumb(core: &Core) -> String {
-    let stacker = core.0.borrow();
-    let crumbs = stacker.browser().toolbar.crumbs;
-    crumbs
-        .iter()
-        .find(|c| c.current)
-        .map(|c| c.label.clone())
-        .expect("a current crumb")
-}
-
+/// Leaving the folder during a batch asks first: keeping leaves the batch alone, leaving cancels it.
 #[gpui_kit::test]
-fn nav_confirm_keep_and_leave(cx: &mut TestAppContext) {
-    let (core, dir) = batch_core("confirm_nav", 6);
-    let before = current_crumb(&core);
-    assert!(processing(&core));
+fn navigation_confirm_keep_and_leave(cx: &mut TestAppContext) {
+    let (core, folder) = ConfirmationDialogs::start_batch("confirm_nav", 6);
+    let before = ConfirmationDialogs::current_crumb(&core);
+    assert!(ConfirmationDialogs::is_stacking(&core));
 
     // "Keep stacking" leaves the folder and the batch alone.
-    let Ok(Outcome::NeedsConfirmation(asked)) = core.run(Command::OpenFolder(dir.join("other")))
+    let Ok(Outcome::NeedsConfirmation(asked)) = core.run(Command::OpenFolder(folder.join("other")))
     else {
         panic!("leaving during a batch asks first");
     };
     assert_eq!(asked.kind, ConfirmKind::LeaveDuringBatch);
-    let window = open_dialog(cx, &core);
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    let window = ConfirmationDialogs::open_dialog(cx, &core);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         assert_eq!(
-            w.find(ConfirmDialogIds::at("cancel")).label(),
+            window.find(ConfirmDialogIds::at("cancel")).label(),
             Some(asked.cancel_label.as_str())
         );
         assert_eq!(
-            w.find(ConfirmDialogIds::at("confirm")).label(),
+            window.find(ConfirmDialogIds::at("confirm")).label(),
             Some(asked.confirm_label.as_str())
         );
-        w.click(ConfirmDialogIds::at("cancel"), cx);
+        window.click(ConfirmDialogIds::at("cancel"), cx);
     })
     .unwrap();
-    assert_eq!(current_crumb(&core), before);
-    assert!(processing(&core));
+    assert_eq!(ConfirmationDialogs::current_crumb(&core), before);
+    assert!(ConfirmationDialogs::is_stacking(&core));
     assert!(core.0.borrow().confirmation().is_none());
 
     // "Cancel batch and leave" opens the folder and the batch ends.
     assert!(matches!(
-        core.run(Command::OpenFolder(dir.join("other"))),
+        core.run(Command::OpenFolder(folder.join("other"))),
         Ok(Outcome::NeedsConfirmation(_))
     ));
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        w.click(ConfirmDialogIds::at("confirm"), cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click(ConfirmDialogIds::at("confirm"), cx);
     })
     .unwrap();
-    assert_eq!(current_crumb(&core), "other");
+    assert_eq!(ConfirmationDialogs::current_crumb(&core), "other");
     assert!(core.0.borrow().wizard().is_none());
     assert!(core.0.borrow().confirmation().is_none());
 }

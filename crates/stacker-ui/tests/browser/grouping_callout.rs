@@ -8,6 +8,7 @@ use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::GroupingCallout;
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 
+/// The Stop button of the grouping callout sends the cancel command.
 #[gpui_kit::test]
 fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     // The loading card has no Stop: grouping has not started.
@@ -17,13 +18,13 @@ fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     let (window, _) = WidgetProbe::open(cx, 1280.0, 160.0, move |_, _| {
         GroupingCallout::new(&loading, dispatch.clone()).into_any_element()
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         assert_eq!(
-            w.find(ProbeWindow::at("callout", "title")).label(),
+            window.find(ProbeWindow::at("callout", "title")).label(),
             Some("21 photos, nothing grouped yet")
         );
-        assert!(w.try_find("stop-grouping").is_none());
+        assert!(window.try_find("stop-grouping").is_none());
     })
     .unwrap();
 
@@ -33,18 +34,18 @@ fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     let (window, _) = WidgetProbe::open(cx, 1280.0, 160.0, move |_, _| {
         GroupingCallout::new(&grouping, dispatch.clone()).into_any_element()
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         assert_eq!(
-            w.find(ProbeWindow::at("callout", "title")).label(),
+            window.find(ProbeWindow::at("callout", "title")).label(),
             Some("Grouping 21 photos…")
         );
         assert_eq!(
-            w.find(ProbeWindow::at("callout", "value")).label(),
+            window.find(ProbeWindow::at("callout", "value")).label(),
             Some("46%")
         );
-        assert_eq!(w.find("stop-grouping").label(), Some("Stop"));
-        w.click("stop-grouping", cx);
+        assert_eq!(window.find("stop-grouping").label(), Some("Stop"));
+        window.click("stop-grouping", cx);
     })
     .unwrap();
     assert_eq!(*log2.borrow(), vec![Command::StopGrouping]);

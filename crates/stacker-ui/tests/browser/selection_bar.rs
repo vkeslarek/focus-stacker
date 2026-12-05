@@ -13,6 +13,7 @@ use stacker_ui_fixtures::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
+/// The actions of the selection bar send their commands.
 #[gpui_kit::test]
 fn selection_bar_actions(cx: &mut TestAppContext) {
     // Main: two frames selected, none of them grouped.
@@ -27,26 +28,34 @@ fn selection_bar_actions(cx: &mut TestAppContext) {
     let (window, _) = WidgetProbe::open(cx, 1440.0, 400.0, move |_, _| {
         SelectionBar::new(&source.borrow(), dispatch.clone()).into_any_element()
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         assert_eq!(
-            w.find(ProbeWindow::at("selection-bar", "label")).label(),
+            window
+                .find(ProbeWindow::at("selection-bar", "label"))
+                .label(),
             Some("2 frames selected")
         );
         assert_eq!(
-            w.find("new-group-from-selection").label(),
+            window.find("new-group-from-selection").label(),
             Some("New group from selection")
         );
         assert_eq!(
-            w.find("remove-from-group").label(),
+            window.find("remove-from-group").label(),
             Some("Remove from group")
         );
-        assert_eq!(w.find("clear-selection").label(), Some("Clear selection"));
+        assert_eq!(
+            window.find("clear-selection").label(),
+            Some("Clear selection")
+        );
         // Remove is disabled while no selected item is grouped, and ignores clicks.
-        assert_eq!(w.find("remove-from-group").disabled(), Some(true));
-        assert_ne!(w.find("new-group-from-selection").disabled(), Some(true));
-        w.click("remove-from-group", cx);
-        w.click("new-group-from-selection", cx);
+        assert_eq!(window.find("remove-from-group").disabled(), Some(true));
+        assert_ne!(
+            window.find("new-group-from-selection").disabled(),
+            Some(true)
+        );
+        window.click("remove-from-group", cx);
+        window.click("new-group-from-selection", cx);
     })
     .unwrap();
     assert_eq!(*log.borrow(), vec![Command::NewGroupFromSelection]);
@@ -54,10 +63,10 @@ fn selection_bar_actions(cx: &mut TestAppContext) {
     // With a grouped item selected, Remove is enabled and sends its command.
     view.remove.enabled = true;
     *shown.borrow_mut() = view;
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        assert_ne!(w.find("remove-from-group").disabled(), Some(true));
-        w.click("remove-from-group", cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert_ne!(window.find("remove-from-group").disabled(), Some(true));
+        window.click("remove-from-group", cx);
     })
     .unwrap();
     assert_eq!(
@@ -69,13 +78,14 @@ fn selection_bar_actions(cx: &mut TestAppContext) {
     );
 }
 
+/// Clearing the selection hides the selection bar.
 #[gpui_kit::test]
 fn clear_selection_hides_bar(cx: &mut TestAppContext) {
     // A real core over three frames: the bar is drawn from its selection view.
-    let dir = TemporaryFolder::create("selection_bar_clear");
-    SyntheticFolder::write_bracket(&dir, "f", 3, 1_000);
+    let folder = TemporaryFolder::create("selection_bar_clear");
+    SyntheticFolder::write_bracket(&folder, "f", 3, 1_000);
     let mut stacker = Stacker::new(std::sync::Arc::new(|| {}));
-    stacker.execute(Command::OpenFolder(dir)).unwrap();
+    stacker.execute(Command::OpenFolder(folder)).unwrap();
     for (item, mode) in [(0, SelectMode::Single), (1, SelectMode::Toggle)] {
         stacker
             .execute(Command::SelectItem {
@@ -99,13 +109,13 @@ fn clear_selection_hides_bar(cx: &mut TestAppContext) {
             None => gpui_kit::div().into_any_element(),
         }
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        assert!(w.try_find("selection-bar").is_some());
-        w.click("clear-selection", cx);
-        w.render_frame(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("selection-bar").is_some());
+        window.click("clear-selection", cx);
+        window.render_frame(cx);
         // Nothing stays selected and the bar is gone.
-        assert!(w.try_find("selection-bar").is_none());
+        assert!(window.try_find("selection-bar").is_none());
     })
     .unwrap();
     assert!(stacker.borrow().browser().selection.is_none());
@@ -115,7 +125,7 @@ fn clear_selection_hides_bar(cx: &mut TestAppContext) {
             .browser()
             .sections
             .iter()
-            .flat_map(|s| &s.tiles)
-            .all(|t| !t.selected)
+            .flat_map(|section| &section.tiles)
+            .all(|tile| !tile.selected)
     );
 }

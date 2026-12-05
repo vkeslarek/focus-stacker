@@ -1,2 +1,3 @@
 # retired.txt - stacker-ui
 # One line per baseline test that was retired: <name>  # <reason>.
+nav_confirm_keep_and_leave  # renamed to navigation_confirm_keep_and_leave (whole words)
