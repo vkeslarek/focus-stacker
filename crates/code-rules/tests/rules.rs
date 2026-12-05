@@ -4,7 +4,7 @@
 use ::code_rules::rules::{
     DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, ImplLocation,
     LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names, PanicsInProduction,
-    RuleCatalog, SingleImplementerTraits, TestPins, UnsafeSites,
+    RuleCatalog, SingleImplementerTraits, TestPins, TestTargets, UnsafeSites,
 };
 use ::code_rules::{
     Allowance, AllowanceFailure, Finding, Glossary, Guard, Rule, RustFile, Workspace,
@@ -604,6 +604,30 @@ mod engine {
         assert_eq!(TestPins::missing(&twice, &once), vec!["same"]);
         assert!(TestPins::missing(&once, &twice).is_empty());
     }
+
+    /// A target that is not listed fails and is named; so does a listed name with no target.
+    #[test]
+    fn an_unlisted_target_fails_and_is_named() {
+        let listed = vec!["alpha".to_string(), "gone".to_string()];
+        let found = vec!["alpha".to_string(), "beta".to_string()];
+        let text = TestTargets::compare(&listed, &found).expect_err("the sets differ");
+        assert!(
+            text.contains("target `beta` is not in targets.txt"),
+            "{text}"
+        );
+        assert!(
+            text.contains("lists `gone` but no such target exists"),
+            "{text}"
+        );
+        assert!(TestTargets::compare(&found, &found).is_ok());
+    }
+
+    /// The `[[test]]` tables of a manifest are targets too.
+    #[test]
+    fn manifest_test_tables_are_targets() {
+        let manifest = "[package]\nname = \"a\"\n[[test]]\nname = \"real_data\"\npath = \"x.rs\"\n[dependencies]\n";
+        assert_eq!(TestTargets::declared_in(manifest), vec!["real_data"]);
+    }
 }
 
 /// The glossary file and the vocabulary that the `names` guard reads.
@@ -710,6 +734,19 @@ mod tests {
     #[test]
     fn no_test_constant_changes() {
         PinFiles::check(TestPins::CONSTANTS_FILE, TestPins::constants);
+    }
+
+    /// The integration targets of each pinned crate are the ones `targets.txt` lists.
+    #[test]
+    fn targets_match_the_design() {
+        let workspace = Workspace::locate();
+        let mut failures = Vec::new();
+        for name in PINNED {
+            if let Err(text) = TestTargets::check(&workspace.crate_named(name)) {
+                failures.push(text);
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
     /// No test is switched off: no `#[ignore]`, no `#[cfg(any())]`, no `todo!` or

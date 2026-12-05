@@ -1,0 +1,22 @@
+# targets.txt
+align
+api_browser
+api_surface
+api_wizard
+batch
+ffi
+fusion_dmap
+fusion_pmax
+grouping
+io
+library
+outlier
+pipeline
+real_decode
+real_grouping
+real_memory
+real_outliers
+real_speed
+session
+session_stack
+wizard

@@ -1,0 +1,26 @@
+# targets.txt
+button
+card
+choice_cards
+floating
+gallery
+icons
+image_tile
+init
+layout
+list_row
+media_card
+modal
+progress
+purity
+review
+section_header
+segmented
+slider
+stepper
+tag
+text
+toggle
+tokens
+toolbar
+tooltip

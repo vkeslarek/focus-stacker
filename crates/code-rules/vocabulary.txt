@@ -1055,6 +1055,7 @@ queue
 queued
 quick
 quiet
+quoted
 radians
 radii
 radio
@@ -1383,6 +1384,7 @@ switches
 synthetic
 system
 table
+tables
 tag
 tagged
 tags
@@ -1392,6 +1394,7 @@ taken
 tap
 taps
 target
+targets
 tau
 teardown
 tent

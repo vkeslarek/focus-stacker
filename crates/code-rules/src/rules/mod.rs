@@ -9,6 +9,7 @@ mod safety;
 mod structure;
 mod suppressions;
 mod test_pins;
+mod test_targets;
 
 pub use catalog::RuleCatalog;
 pub use docs::{DocCodeBlocks, FileHeaders, MissingDocs};
@@ -19,3 +20,4 @@ pub use safety::{PanicsInProduction, UnsafeSites};
 pub use structure::{ImplLocation, SingleImplementerTraits};
 pub use suppressions::{ForbiddenModuleNames, LintSuppressions, MacroDefinitions};
 pub use test_pins::TestPins;
+pub use test_targets::TestTargets;
