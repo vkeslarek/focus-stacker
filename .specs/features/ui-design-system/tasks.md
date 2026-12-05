@@ -1161,9 +1161,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `app_starts_in_dark_theme`, `set_theme_redraws_open_windows` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
-- [ ] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `app_starts_in_dark_theme`, `set_theme_redraws_open_windows` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
+- [x] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: full

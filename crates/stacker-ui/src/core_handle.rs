@@ -2,6 +2,7 @@
 //! forwards `Command`s to it and pumps its worker events into view updates.
 //! It adds no rules of its own (AD-002). Views are cached per `revision()`.
 
+use crate::app::apply_theme;
 use crate::dispatch::run_effect;
 use crate::thumbnails::ThumbCache;
 use gpui_kit::{Context, EventEmitter, RenderImage, Task};
@@ -83,6 +84,10 @@ impl CoreHandle {
         cx: &mut Context<Self>,
     ) -> Result<Outcome, ApiError> {
         // Item ids restart in a new folder, so its thumbnails are new images.
+        let theme = match &command {
+            Command::SetTheme(choice) => Some(*choice),
+            _ => None,
+        };
         let navigates = matches!(
             command,
             Command::OpenFolder(_)
@@ -93,6 +98,9 @@ impl CoreHandle {
         let result = self.stacker.execute(command);
         if result.is_ok() && navigates {
             self.thumbs.clear();
+        }
+        if let (Ok(_), Some(choice)) = (&result, theme) {
+            apply_theme(choice, cx);
         }
         cx.emit(CoreChanged);
         cx.notify();
