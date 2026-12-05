@@ -1,6 +1,6 @@
 //! Writers for test input files, through libvips.
 
-use crate::ffi::vips::{self, Arg, VipsImage};
+use crate::ffi::vips::{Arg, VipsImage, VipsOperation};
 use crate::image::Rgb16;
 use crate::{Error, Result};
 use std::path::Path;
@@ -40,11 +40,11 @@ pub fn write_image(path: &Path, image: &Rgb16) -> Result<()> {
     let img = to_vips(image)?;
     let file = path_str(path)?;
     match ext.as_str() {
-        "tif" | "tiff" => vips::call(
+        "tif" | "tiff" => VipsOperation::call(
             "tiffsave",
             &[("in", Arg::Image(&img)), ("filename", Arg::Str(file))],
         ),
-        "png" => vips::call(
+        "png" => VipsOperation::call(
             "pngsave",
             &[
                 ("in", Arg::Image(&img)),
@@ -52,7 +52,7 @@ pub fn write_image(path: &Path, image: &Rgb16) -> Result<()> {
                 ("bitdepth", Arg::Int(16)),
             ],
         ),
-        "jpg" | "jpeg" => vips::call(
+        "jpg" | "jpeg" => VipsOperation::call(
             "jpegsave",
             &[("in", Arg::Image(&img)), ("filename", Arg::Str(file))],
         ),
@@ -78,7 +78,7 @@ pub fn write_tiff(path: &Path, image: &Rgb16, deflate: bool, icc: Option<&[u8]>)
         args.push(("compression", Arg::Enum("deflate")));
         args.push(("predictor", Arg::Enum("horizontal")));
     }
-    vips::call("tiffsave", &args)?;
+    VipsOperation::call("tiffsave", &args)?;
     Ok(())
 }
 
@@ -109,7 +109,7 @@ pub fn corrupt_file(path: &Path) -> Result<()> {
 /// grey and alpha inputs.
 pub fn write_png8(path: &Path, data: &[u8], width: u32, height: u32, bands: u32) -> Result<()> {
     let img = VipsImage::from_u8(data, width as i32, height as i32, bands as i32)?;
-    vips::call(
+    VipsOperation::call(
         "pngsave",
         &[
             ("in", Arg::Image(&img)),

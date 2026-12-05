@@ -1,6 +1,6 @@
 //! The decoding tests: raster file I/O, the TIFF export, and the LibRaw and libvips bindings.
 
-use stacker_core::ffi::vips::{self, Arg};
+use stacker_core::ffi::vips::{Arg, VipsOperation};
 use stacker_core::image::Rgb16;
 use stacker_core::testkit::files;
 use stacker_core_fixtures::TemporaryFolder;
@@ -33,7 +33,8 @@ impl ImageFiles {
     /// Opens `path` with the libvips loader called `loader`; returns its width, height, bands
     /// and band format.
     fn reopen(loader: &str, path: &Path) -> (i32, i32, i32, i32) {
-        let out = vips::call(loader, &[("filename", Arg::Str(path.to_str().unwrap()))]).unwrap();
+        let out =
+            VipsOperation::call(loader, &[("filename", Arg::Str(path.to_str().unwrap()))]).unwrap();
         let image = out.image("out").unwrap();
         (image.width(), image.height(), image.bands(), image.format())
     }
@@ -468,7 +469,7 @@ fn tiff_pixels_roundtrip_exactly() {
         .collect();
     let image = Rgb16::new(17, 5, data).unwrap();
     write_tiff16(&path, &image, &srgb_primaries_bt709_curve()).unwrap();
-    let out = vips::call(
+    let out = VipsOperation::call(
         "tiffload",
         &[("filename", Arg::Str(path.to_str().unwrap()))],
     )
@@ -508,14 +509,14 @@ fn icc_profile_maps_bt709_ramp_to_srgb() {
     )
     .unwrap();
 
-    let tiff_image = vips::call(
+    let tiff_image = VipsOperation::call(
         "tiffload",
         &[("filename", Arg::Str(path.to_str().unwrap()))],
     )
     .unwrap()
     .image("out")
     .unwrap();
-    let out = vips::call(
+    let out = VipsOperation::call(
         "icc_transform",
         &[
             ("in", Arg::Image(&tiff_image)),

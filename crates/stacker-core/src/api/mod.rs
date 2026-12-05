@@ -28,8 +28,8 @@ pub struct LibraryVersions {
 /// Reads the versions from the loaded libraries, not from the headers.
 pub fn library_versions() -> LibraryVersions {
     LibraryVersions {
-        libraw: crate::ffi::libraw::version(),
-        libvips: crate::ffi::vips::version(),
+        libraw: crate::ffi::libraw::LibRaw::version(),
+        libvips: crate::ffi::vips::Vips::version(),
         opencv: crate::image::OpenCv::version(),
     }
 }

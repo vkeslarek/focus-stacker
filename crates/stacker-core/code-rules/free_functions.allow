@@ -209,15 +209,6 @@ src/api/wizard_tests.rs started_batch
 src/api/wizard_tests.rs state
 src/api/wizard_tests.rs to_method
 src/api/wizard_tests.rs toggle
-src/ffi/libraw.rs cstr_to_string
-src/ffi/libraw.rs header_version
-src/ffi/libraw.rs strerror
-src/ffi/libraw.rs version
-src/ffi/vips.rs call
-src/ffi/vips.rs init
-src/ffi/vips.rs last_error
-src/ffi/vips.rs set_property
-src/ffi/vips.rs version
 src/fusion/dmap/accum.rs half_size
 src/fusion/dmap/accum.rs halve_rows
 src/fusion/dmap/accum.rs tests::halve_rows_serial

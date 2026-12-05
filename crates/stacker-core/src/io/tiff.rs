@@ -1,6 +1,6 @@
 //! The 16-bit output TIFF.
 
-use crate::ffi::vips::{self, Arg, VipsImage};
+use crate::ffi::vips::{Arg, VipsImage, VipsOperation};
 use crate::image::Rgb16;
 use crate::{Error, Result};
 use std::ffi::OsString;
@@ -20,7 +20,7 @@ pub fn write_tiff16(path: &Path, image: &Rgb16, icc: &[u8]) -> Result<()> {
         .to_str()
         .ok_or_else(|| Error::Invalid(format!("path is not UTF-8: {}", partial.display())))?;
 
-    let saved = vips::call(
+    let saved = VipsOperation::call(
         "tiffsave",
         &[
             ("in", Arg::Image(&img)),

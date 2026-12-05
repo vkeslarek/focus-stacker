@@ -1,24 +1,24 @@
 //! The bindings tests: the LibRaw and libvips versions, calls by name and error text.
 
-use stacker_core::ffi::libraw;
+use stacker_core::ffi::libraw::LibRaw;
 
 /// The LibRaw library loaded at run time reports the same version as the headers the bindings were generated from.
 #[test]
 fn libraw_runtime_version_matches_headers() {
-    let runtime = libraw::version();
+    let runtime = LibRaw::version();
     assert!(!runtime.is_empty());
-    assert_eq!(runtime, libraw::header_version());
+    assert_eq!(runtime, LibRaw::header_version());
 }
 
 use stacker_core::Error;
-use stacker_core::ffi::vips::{self, Arg};
+use stacker_core::ffi::vips::{Arg, Vips, VipsOperation};
 
 /// Initialising libvips twice is harmless, and an operation called by name returns the image it builds with the requested size and bands.
 #[test]
 fn vips_call_by_name_creates_image() {
-    vips::init().expect("first init");
-    vips::init().expect("init is idempotent");
-    let out = vips::call(
+    Vips::init().expect("first init");
+    Vips::init().expect("init is idempotent");
+    let out = VipsOperation::call(
         "black",
         &[
             ("width", Arg::Int(7)),
@@ -35,7 +35,7 @@ fn vips_call_by_name_creates_image() {
 #[test]
 fn vips_error_text_is_returned() {
     // A real operation whose build fails: the input file does not exist.
-    let failure = vips::call(
+    let failure = VipsOperation::call(
         "pngload",
         &[(
             "filename",
@@ -47,7 +47,7 @@ fn vips_error_text_is_returned() {
         other => panic!("expected Error::Vips, got ok={}", other.is_ok()),
     }
     // An operation that does not exist.
-    match vips::call("no_such_operation", &[]) {
+    match VipsOperation::call("no_such_operation", &[]) {
         Err(Error::Vips(message)) => assert!(!message.is_empty()),
         other => panic!("expected Error::Vips, got ok={}", other.is_ok()),
     }

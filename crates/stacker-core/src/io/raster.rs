@@ -1,7 +1,7 @@
 //! JPEG, TIFF and PNG into the working encoding (A5): sRGB-primaries
 //! colour, BT.709 curve, 16-bit.
 
-use crate::ffi::vips::{self, Arg, VipsImage};
+use crate::ffi::vips::{Arg, VipsImage, VipsOperation};
 use crate::image::Rgb16;
 use crate::{Error, Result};
 use std::path::Path;
@@ -59,10 +59,11 @@ pub fn decode_raster(path: &Path) -> Result<Rgb16> {
     let file = path
         .to_str()
         .ok_or_else(|| Error::Invalid(format!("path is not UTF-8: {}", path.display())))?;
-    let mut img = vips::call(loader_for(path)?, &[("filename", Arg::Str(file))])?.image("out")?;
-    img = vips::call("autorot", &[("in", Arg::Image(&img))])?.image("out")?;
+    let mut img =
+        VipsOperation::call(loader_for(path)?, &[("filename", Arg::Str(file))])?.image("out")?;
+    img = VipsOperation::call("autorot", &[("in", Arg::Image(&img))])?.image("out")?;
     if img.bands() >= 3 && img.field_as_string("icc-profile-data").is_some() {
-        img = vips::call(
+        img = VipsOperation::call(
             "icc_transform",
             &[
                 ("in", Arg::Image(&img)),
@@ -73,7 +74,7 @@ pub fn decode_raster(path: &Path) -> Result<Rgb16> {
         .image("out")?;
     }
     if img.format() != FORMAT_UCHAR && img.format() != FORMAT_USHORT {
-        img = vips::call(
+        img = VipsOperation::call(
             "cast",
             &[("in", Arg::Image(&img)), ("format", Arg::Enum("ushort"))],
         )?

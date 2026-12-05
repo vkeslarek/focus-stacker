@@ -2,7 +2,7 @@
 //! `no_auto_bright = 1`, `use_camera_wb = 1`; everything else stays at the
 //! LibRaw defaults (BT.709 gamma 0.45/4.5, sRGB primaries).
 
-use crate::ffi::libraw::{self, sys};
+use crate::ffi::libraw::{LibRaw, sys};
 use crate::io::meta::{FileKind, FrameMeta, TimeSource};
 use crate::{Error, Result};
 #[cfg(unix)]
@@ -95,7 +95,7 @@ fn check(rc: i32, path: &Path) -> Result<()> {
         Err(Error::Raw(format!(
             "{}: {}",
             path.display(),
-            libraw::strerror(rc)
+            LibRaw::strerror(rc)
         )))
     }
 }
@@ -125,7 +125,7 @@ pub fn decode_raw(path: &Path, half_size: bool) -> Result<crate::image::Rgb16> {
             return Err(Error::Raw(format!(
                 "{}: {}",
                 path.display(),
-                libraw::strerror(err)
+                LibRaw::strerror(err)
             )));
         }
         let result = copy_rgb16(&*img, path);
@@ -245,7 +245,7 @@ pub fn embedded_preview(path: &Path) -> Result<Vec<u8>> {
             return Err(Error::Raw(format!(
                 "{}: {}",
                 path.display(),
-                libraw::strerror(err)
+                LibRaw::strerror(err)
             )));
         }
         let image = &*img;

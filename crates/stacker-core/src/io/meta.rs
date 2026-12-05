@@ -1,6 +1,6 @@
 //! Per-file metadata record and the supported-extension table (A11).
 
-use crate::ffi::vips::{self, Arg, VipsImage};
+use crate::ffi::vips::{Arg, VipsImage, VipsOperation};
 use crate::io::raw;
 use crate::{Error, Result};
 use std::path::Path;
@@ -75,7 +75,7 @@ fn raster_meta(path: &Path) -> Result<FrameMeta> {
         .to_str()
         .ok_or_else(|| Error::Invalid(format!("path is not UTF-8: {}", path.display())))?;
     // Header only: libvips decodes lazily, so no pixels are read here.
-    let img = vips::call(loader, &[("filename", Arg::Str(file))])?.image("out")?;
+    let img = VipsOperation::call(loader, &[("filename", Arg::Str(file))])?.image("out")?;
 
     let (mut width, mut height) = (img.width() as u32, img.height() as u32);
     let orientation = img

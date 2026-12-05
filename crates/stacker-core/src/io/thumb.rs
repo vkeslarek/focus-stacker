@@ -1,6 +1,6 @@
 //! Thumbnails for any listed file without a full RAW decode.
 
-use crate::ffi::vips::{self, Arg, VipsImage};
+use crate::ffi::vips::{Arg, VipsImage, VipsOperation};
 use crate::image::Rgba8;
 use crate::io::meta::{FileKind, kind_of};
 use crate::io::raw;
@@ -19,7 +19,7 @@ pub fn load_thumbnail(path: &Path, max_px: u32) -> Result<Rgba8> {
     let img = match kind_of(path) {
         Some(FileKind::Raw) => {
             let preview = raw::embedded_preview(path)?;
-            vips::call(
+            VipsOperation::call(
                 "thumbnail_buffer",
                 &[
                     ("buffer", Arg::Blob(&preview)),
@@ -34,7 +34,7 @@ pub fn load_thumbnail(path: &Path, max_px: u32) -> Result<Rgba8> {
             let file = path
                 .to_str()
                 .ok_or_else(|| Error::Invalid(format!("path is not UTF-8: {}", path.display())))?;
-            vips::call(
+            VipsOperation::call(
                 "thumbnail",
                 &[
                     ("filename", Arg::Str(file)),

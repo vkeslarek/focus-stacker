@@ -749,7 +749,6 @@ src/error.rs Error::Io
 src/error.rs Error::Raw
 src/error.rs Error::Vips
 src/error.rs Result
-src/ffi/libraw.rs cstr_to_string
 src/ffi/vips.rs Arg::Bool
 src/ffi/vips.rs Arg::Double
 src/ffi/vips.rs Arg::Image
@@ -767,7 +766,6 @@ src/ffi/vips.rs VipsImage::as_ptr
 src/ffi/vips.rs VipsImage::bands
 src/ffi/vips.rs VipsImage::height
 src/ffi/vips.rs VipsImage::width
-src/ffi/vips.rs set_property
 src/fusion/dmap/accum.rs DepthAccum
 src/fusion/dmap/accum.rs DepthAccum::frames
 src/fusion/dmap/accum.rs DepthAccum::height

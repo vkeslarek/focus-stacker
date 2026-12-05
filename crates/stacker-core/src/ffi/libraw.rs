@@ -7,7 +7,8 @@
     dead_code,
     unsafe_op_in_unsafe_fn,
     unnecessary_transmutes,
-    clippy::all
+    clippy::all,
+    reason = "bindgen output"
 )]
 pub mod sys {
     include!(concat!(env!("OUT_DIR"), "/libraw_ffi.rs"));
@@ -15,28 +16,34 @@ pub mod sys {
 
 use std::ffi::{CStr, c_char, c_int};
 
-/// Version string reported by the linked library (`libraw_version()`).
-pub fn version() -> String {
-    // SAFETY: libraw_version returns a pointer to a static NUL-terminated string.
-    unsafe { cstr_to_string(sys::libraw_version()) }
-}
+/// Facts about the linked LibRaw library, and the text of its error codes.
+pub struct LibRaw;
 
-/// Version string of the headers the bindings were generated from.
-pub fn header_version() -> String {
-    String::from_utf8_lossy(sys::LIBRAW_HEADER_VERSION_STR)
-        .trim_end_matches('\0')
-        .to_owned()
-}
-
-/// Text for a LibRaw return code.
-pub fn strerror(code: c_int) -> String {
-    // SAFETY: libraw_strerror returns a pointer to a static NUL-terminated string.
-    unsafe { cstr_to_string(sys::libraw_strerror(code)) }
-}
-
-unsafe fn cstr_to_string(p: *const c_char) -> String {
-    if p.is_null() {
-        return String::new();
+impl LibRaw {
+    /// Version string reported by the linked library (`libraw_version()`).
+    pub fn version() -> String {
+        // SAFETY: libraw_version returns a pointer to a static NUL-terminated string.
+        unsafe { Self::cstr_to_string(sys::libraw_version()) }
     }
-    unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+
+    /// Version string of the headers the bindings were generated from.
+    pub fn header_version() -> String {
+        String::from_utf8_lossy(sys::LIBRAW_HEADER_VERSION_STR)
+            .trim_end_matches('\0')
+            .to_owned()
+    }
+
+    /// Text for a LibRaw return code.
+    pub fn strerror(code: c_int) -> String {
+        // SAFETY: libraw_strerror returns a pointer to a static NUL-terminated string.
+        unsafe { Self::cstr_to_string(sys::libraw_strerror(code)) }
+    }
+
+    /// The text of a C string, empty for a null pointer.
+    unsafe fn cstr_to_string(p: *const c_char) -> String {
+        if p.is_null() {
+            return String::new();
+        }
+        unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+    }
 }

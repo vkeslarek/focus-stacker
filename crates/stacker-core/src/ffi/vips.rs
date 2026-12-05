@@ -8,7 +8,8 @@
     dead_code,
     unsafe_op_in_unsafe_fn,
     unnecessary_transmutes,
-    clippy::all
+    clippy::all,
+    reason = "bindgen output"
 )]
 pub mod sys {
     include!(concat!(env!("OUT_DIR"), "/vips_ffi.rs"));
@@ -28,45 +29,50 @@ const G_TYPE_STRING: sys::GType = (16 << 2) as sys::GType;
 static INIT: Once = Once::new();
 static mut INIT_RESULT: i32 = 0;
 
-/// Initialise libvips. Idempotent and callable from any thread.
-pub fn init() -> Result<()> {
-    INIT.call_once(|| {
-        // SAFETY: the argument is a valid NUL-terminated string; `Once`
-        // serialises the call, and the result is read only after it.
-        unsafe { INIT_RESULT = sys::vips_init(c"focus-stacker".as_ptr()) };
-    });
-    // SAFETY: written once inside `call_once`, which happens-before this read.
-    if unsafe { INIT_RESULT } == 0 {
-        Ok(())
-    } else {
-        Err(Error::Vips(last_error()))
-    }
-}
+/// The libvips library itself: its start-up, its version and its error buffer.
+pub struct Vips;
 
-/// Version string reported by the linked library (`vips_version_string()`).
-pub fn version() -> String {
-    // SAFETY: vips_version_string returns a static NUL-terminated string.
-    unsafe { CStr::from_ptr(sys::vips_version_string()) }
-        .to_string_lossy()
-        .into_owned()
-}
-
-/// Take libvips' error buffer text and clear it.
-pub fn last_error() -> String {
-    // SAFETY: vips_error_buffer returns a NUL-terminated string owned by libvips.
-    let text = unsafe {
-        let p = sys::vips_error_buffer();
-        if p.is_null() {
-            String::new()
+impl Vips {
+    /// Initialise libvips. Idempotent and callable from any thread.
+    pub fn init() -> Result<()> {
+        INIT.call_once(|| {
+            // SAFETY: the argument is a valid NUL-terminated string; `Once`
+            // serialises the call, and the result is read only after it.
+            unsafe { INIT_RESULT = sys::vips_init(c"focus-stacker".as_ptr()) };
+        });
+        // SAFETY: written once inside `call_once`, which happens-before this read.
+        if unsafe { INIT_RESULT } == 0 {
+            Ok(())
         } else {
-            CStr::from_ptr(p).to_string_lossy().trim().to_owned()
+            Err(Error::Vips(Self::last_error()))
         }
-    };
-    unsafe { sys::vips_error_clear() };
-    if text.is_empty() {
-        "unknown libvips error".to_owned()
-    } else {
-        text
+    }
+
+    /// Version string reported by the linked library (`vips_version_string()`).
+    pub fn version() -> String {
+        // SAFETY: vips_version_string returns a static NUL-terminated string.
+        unsafe { CStr::from_ptr(sys::vips_version_string()) }
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    /// Take libvips' error buffer text and clear it.
+    pub fn last_error() -> String {
+        // SAFETY: vips_error_buffer returns a NUL-terminated string owned by libvips.
+        let text = unsafe {
+            let p = sys::vips_error_buffer();
+            if p.is_null() {
+                String::new()
+            } else {
+                CStr::from_ptr(p).to_string_lossy().trim().to_owned()
+            }
+        };
+        unsafe { sys::vips_error_clear() };
+        if text.is_empty() {
+            "unknown libvips error".to_owned()
+        } else {
+            text
+        }
     }
 }
 
@@ -125,7 +131,7 @@ impl VipsImage {
 
     /// Copy `data` into a new image of `width` x `height` x `bands` samples.
     pub fn from_u16(data: &[u16], width: i32, height: i32, bands: i32) -> Result<Self> {
-        init()?;
+        Vips::init()?;
         let expected = width as usize * height as usize * bands as usize;
         if width <= 0 || height <= 0 || bands <= 0 || data.len() != expected {
             return Err(Error::Invalid(format!(
@@ -145,14 +151,14 @@ impl VipsImage {
             )
         };
         if ptr.is_null() {
-            return Err(Error::Vips(last_error()));
+            return Err(Error::Vips(Vips::last_error()));
         }
         Ok(VipsImage(ptr))
     }
 
     /// Copy 8-bit `data` into a new image of `width` x `height` x `bands` samples.
     pub fn from_u8(data: &[u8], width: i32, height: i32, bands: i32) -> Result<Self> {
-        init()?;
+        Vips::init()?;
         let expected = width as usize * height as usize * bands as usize;
         if width <= 0 || height <= 0 || bands <= 0 || data.len() != expected {
             return Err(Error::Invalid(format!(
@@ -172,7 +178,7 @@ impl VipsImage {
             )
         };
         if ptr.is_null() {
-            return Err(Error::Vips(last_error()));
+            return Err(Error::Vips(Vips::last_error()));
         }
         Ok(VipsImage(ptr))
     }
@@ -199,7 +205,7 @@ impl VipsImage {
         unsafe {
             let ptr = sys::vips_image_write_to_memory(self.0, &mut size);
             if ptr.is_null() {
-                return Err(Error::Vips(last_error()));
+                return Err(Error::Vips(Vips::last_error()));
             }
             let bytes = std::slice::from_raw_parts(ptr as *const u8, size).to_vec();
             sys::g_free(ptr);
@@ -303,78 +309,85 @@ impl Drop for Outputs {
     }
 }
 
-/// Run the operation `op` with the given inputs.
-pub fn call(op: &str, args: &[(&str, Arg)]) -> Result<Outputs> {
-    init()?;
-    THREAD_GUARD.with(|_| {});
-    let c_op = CString::new(op).map_err(|_| Error::Invalid("operation name".into()))?;
-    // SAFETY: every pointer passed below is valid for the call; the operation
-    // is owned by `Outputs` or unreferenced on the error paths.
-    unsafe {
-        let mut operation = sys::vips_operation_new(c_op.as_ptr());
-        if operation.is_null() {
-            return Err(Error::Vips(last_error()));
-        }
-        for (name, arg) in args {
-            set_property(operation, name, arg)?;
-        }
-        // On success the cache hands back a (possibly different) built
-        // operation and consumes ours.
-        if sys::vips_cache_operation_buildp(&mut operation) != 0 {
-            sys::vips_object_unref_outputs(operation as *mut _);
-            sys::g_object_unref(operation as *mut c_void);
-            return Err(Error::Vips(last_error()));
-        }
-        Ok(Outputs { op: operation })
-    }
-}
+/// Operations of libvips, run by name.
+pub struct VipsOperation;
 
-unsafe fn set_property(op: *mut sys::VipsOperation, name: &str, arg: &Arg) -> Result<()> {
-    let c_name = CString::new(name).map_err(|_| Error::Invalid("property name".into()))?;
-    unsafe {
-        let mut value: sys::GValue = std::mem::zeroed();
-        // Kept alive until after the property is set.
-        let mut _c_str = None;
-        match arg {
-            Arg::Int(v) => {
-                sys::g_value_init(&mut value, G_TYPE_INT);
-                sys::g_value_set_int(&mut value, *v);
+impl VipsOperation {
+    /// Run the operation `op` with the given inputs.
+    pub fn call(op: &str, args: &[(&str, Arg)]) -> Result<Outputs> {
+        Vips::init()?;
+        THREAD_GUARD.with(|_| {});
+        let c_op = CString::new(op).map_err(|_| Error::Invalid("operation name".into()))?;
+        // SAFETY: every pointer passed below is valid for the call; the operation
+        // is owned by `Outputs` or unreferenced on the error paths.
+        unsafe {
+            let mut operation = sys::vips_operation_new(c_op.as_ptr());
+            if operation.is_null() {
+                return Err(Error::Vips(Vips::last_error()));
             }
-            Arg::Double(v) => {
-                sys::g_value_init(&mut value, G_TYPE_DOUBLE);
-                sys::g_value_set_double(&mut value, *v);
+            for (name, arg) in args {
+                Self::set_property(operation, name, arg)?;
             }
-            Arg::Bool(v) => {
-                sys::g_value_init(&mut value, G_TYPE_BOOLEAN);
-                sys::g_value_set_boolean(&mut value, *v as i32);
+            // On success the cache hands back a (possibly different) built
+            // operation and consumes ours.
+            if sys::vips_cache_operation_buildp(&mut operation) != 0 {
+                sys::vips_object_unref_outputs(operation as *mut _);
+                sys::g_object_unref(operation as *mut c_void);
+                return Err(Error::Vips(Vips::last_error()));
             }
-            Arg::Str(v) => {
-                let c = CString::new(*v).map_err(|_| Error::Invalid("string argument".into()))?;
-                sys::g_value_init(&mut value, G_TYPE_STRING);
-                sys::g_value_set_string(&mut value, c.as_ptr());
-                _c_str = Some(c);
-            }
-            Arg::Enum(nick) => {
-                let text = CString::new(format!("{name}={nick}"))
-                    .map_err(|_| Error::Invalid("enum argument".into()))?;
-                if sys::vips_object_set_from_string(op as *mut _, text.as_ptr()) != 0 {
-                    return Err(Error::Vips(last_error()));
-                }
-                return Ok(());
-            }
-            Arg::Blob(bytes) => {
-                let blob = sys::vips_blob_copy(bytes.as_ptr() as *const c_void, bytes.len());
-                sys::g_value_init(&mut value, sys::vips_blob_get_type());
-                sys::g_value_set_boxed(&mut value, blob as *const c_void);
-                sys::vips_area_unref(blob as *mut sys::VipsArea);
-            }
-            Arg::Image(img) => {
-                sys::g_value_init(&mut value, sys::vips_image_get_type());
-                sys::g_value_set_object(&mut value, img.as_ptr() as *mut c_void);
-            }
+            Ok(Outputs { op: operation })
         }
-        sys::g_object_set_property(op as *mut _, c_name.as_ptr(), &value);
-        sys::g_value_unset(&mut value);
     }
-    Ok(())
+
+    /// Set the input `name` of the operation `op` from `arg`.
+    unsafe fn set_property(op: *mut sys::VipsOperation, name: &str, arg: &Arg) -> Result<()> {
+        let c_name = CString::new(name).map_err(|_| Error::Invalid("property name".into()))?;
+        unsafe {
+            let mut value: sys::GValue = std::mem::zeroed();
+            // Kept alive until after the property is set.
+            let mut _c_str = None;
+            match arg {
+                Arg::Int(v) => {
+                    sys::g_value_init(&mut value, G_TYPE_INT);
+                    sys::g_value_set_int(&mut value, *v);
+                }
+                Arg::Double(v) => {
+                    sys::g_value_init(&mut value, G_TYPE_DOUBLE);
+                    sys::g_value_set_double(&mut value, *v);
+                }
+                Arg::Bool(v) => {
+                    sys::g_value_init(&mut value, G_TYPE_BOOLEAN);
+                    sys::g_value_set_boolean(&mut value, *v as i32);
+                }
+                Arg::Str(v) => {
+                    let c =
+                        CString::new(*v).map_err(|_| Error::Invalid("string argument".into()))?;
+                    sys::g_value_init(&mut value, G_TYPE_STRING);
+                    sys::g_value_set_string(&mut value, c.as_ptr());
+                    _c_str = Some(c);
+                }
+                Arg::Enum(nick) => {
+                    let text = CString::new(format!("{name}={nick}"))
+                        .map_err(|_| Error::Invalid("enum argument".into()))?;
+                    if sys::vips_object_set_from_string(op as *mut _, text.as_ptr()) != 0 {
+                        return Err(Error::Vips(Vips::last_error()));
+                    }
+                    return Ok(());
+                }
+                Arg::Blob(bytes) => {
+                    let blob = sys::vips_blob_copy(bytes.as_ptr() as *const c_void, bytes.len());
+                    sys::g_value_init(&mut value, sys::vips_blob_get_type());
+                    sys::g_value_set_boxed(&mut value, blob as *const c_void);
+                    sys::vips_area_unref(blob as *mut sys::VipsArea);
+                }
+                Arg::Image(img) => {
+                    sys::g_value_init(&mut value, sys::vips_image_get_type());
+                    sys::g_value_set_object(&mut value, img.as_ptr() as *mut c_void);
+                }
+            }
+            sys::g_object_set_property(op as *mut _, c_name.as_ptr(), &value);
+            sys::g_value_unset(&mut value);
+        }
+        Ok(())
+    }
 }
