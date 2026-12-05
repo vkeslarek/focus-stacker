@@ -1,0 +1,144 @@
+# assertions.txt
+assert_eq||
+assert_eq||
+assert_eq||"&str \"stack\"" "[u8;2] [1,2]" "f32 0.5" "u32 64"
+assert_eq||"(file)[dead_code]" "many[clippy::too_many_arguments]" "Kept[unused]"
+assert_eq||"(file)[unused]" "a[dead_code]"
+assert_eq||"Alone" "Once"
+assert_eq||"BGRAImage" "bgra" "image"
+assert_eq||"Fine::bare" "Kind" "Kind::First" "Bare" "Bare::method"
+assert_eq||"Frame::img" "scale::dir" "scale::a" "scale::b" "scale::res" "Frame::fmt::f"
+assert_eq||"Kind::Shape::height"
+assert_eq||"MAXIMUM_LINES" "maximum" "lines"
+assert_eq||"Run::go[panic]" "Run::go[expect]" "Run::go[unwrap]"
+assert_eq||"Shape::area" "Shape::name" "Square"
+assert_eq||"a" "c"
+assert_eq||"a" "c"
+assert_eq||"assert_close||2.5" "assert_matches||1e-6"
+assert_eq||"assert_eq||1"
+assert_eq||"assert_eq||2"
+assert_eq||"assert_eq||\"stack\""
+assert_eq||"assert_eq||false"
+assert_eq||"assert_within||0.5"
+assert_eq||"assert|! &&|true" "assert||||"
+assert_eq||"assert|<|0.5"
+assert_eq||"assert|<|0.5"
+assert_eq||"assert||"
+assert_eq||"assert||"
+assert_eq||"keep the vocabulary sorted, one word per line, no duplicates"
+assert_eq||"main" "helper" "extern::puts"
+assert_eq||"one" "two"
+assert_eq||"raw[unsafe_fn]" "Marker[unsafe_trait]" "Handle[unsafe_impl]" "(file)[extern_block]" "call[unsafe_block]"
+assert_eq||"real_data"
+assert_eq||"same"
+assert_eq||"should_panic|explodes|should_panic(expected=\"boom\")" "should_panic|plain|should_panic"
+assert_eq||"src/broken.rs"
+assert_eq||"src/stack/settings.rs" "Params" "src/other.rs" "Level"
+assert_eq||"stacker-core" "stacker-core-fixtures" "ui-kit"
+assert_eq||"stacker-core" "ui-kit"
+assert_eq||"test_of_101" "plain_of_61"
+assert_eq||"tests/a.rs (file)[feature=\"slow\"]" "tests/a.rs d[windows]" "tests/a.rs inner[all(test,unix)]"
+assert_eq||"to_f32_rgb16" "to" "rgb"
+assert_eq||"u32 64"
+assert_eq||"x.allow" 2 "src/a.rs"
+assert_eq||0 "Cargo.toml"
+assert_eq||0 "helpers"
+assert_eq||0 "language: starts at main"
+assert_eq||0 "twice"
+assert_eq||0 4
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||13
+assert_eq||2
+assert_eq||2
+assert_eq||2
+assertions_of||"assert!(!frame.is_empty()); assert!(a && !b);"
+assertions_of||"assert!(a || b); assert!(!ready && true);"
+assertions_of||"assert!(error < 0.5); assert!(count == -3);"
+assertions_of||"assert!(error < 0.6); assert!(count == -3);"
+assertions_of||"assert!(error > 0.5); assert!(count == -3);"
+assertions_of||"assert!(frame.is_empty()); assert!(a && !b);"
+assertions_of||"assert!(matches!(x, Some(_)));"
+assertions_of||"assert!(x < 0.5); assert_eq!(y, 2);"
+assertions_of||"assert!(x < 0.5);"
+assertions_of||"assert_eq!(done, false); assert_eq!(c, 'y', \"{c}\");"
+assertions_of||"assert_eq!(done, true); assert_eq!(c, 'y', \"{c}\");"
+assertions_of||"assert_eq!(name, \"stack\"); assert_eq!(c, 'x', \"{c}\");"
+assertions_of||"assert_eq!(name, \"stacks\"); assert_eq!(c, 'x', \"{c}\");"
+assertions_of||"assert_eq!(offset(first, 1), 2.5); assert!(n.count() >= 4);"
+assertions_of||"assert_eq!(shift(a, 1), 2.5); assert!(m.len() >= 4);"
+assertions_of||"assert_matches(&solved, &truth, 1e-6); Fit::assert_close(a, 2.5);"
+assertions_of||"checker.assert_within(a, 0.5); other(a);"
+assertions||
+assertions||
+assertions||
+assertions||
+assertions||
+assertions||
+assertions||
+assert|! &&|"`{word}` is not a lowercase word"
+assert|!|
+assert|!|"`{}` has no expansion or reason" ", "
+assert|!|"a row without a word: {}"
+assert|!|"src/testkits.rs"
+assert|!|"{} has no source files"
+assert|==|"`{word}` is not in the glossary"
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||"[lib]\nproc-macro = false\n"
+assert||"[package]\nname = \"a\"\n"
+assert||"every_function.allow" "{text}"
+assert||"every_function: src/align/chain.rs inner::solve" "{report}"
+assert||"line 1"
+assert||"line 2: src/a.rs gone" "{report}"
+assert||"lists `gone` but no such target exists" "{text}"
+assert||"no guard module for {}"
+assert||"no-such-crate" "{text}"
+assert||"src/a.rs one two"
+assert||"src/broken.rs"
+assert||"src/testkit.rs"
+assert||"src/testkit/mod.rs"
+assert||"stacker-core -> stacker-core (dev-dependency) is in the design" "{text}"
+assert||"stacker-core -> ui-kit (dev-dependency)" "{text}"
+assert||"stacker-core"
+assert||"stacker-ui -> ui-kit (dependency) is in the design" "{missing}"
+assert||"target `beta` is not in targets.txt" "{text}"
+assert||"ui-kit -> stacker-core (dependency)" "{text}"
+assert||"ui-kit -> stacker-core (dev-dependency)" "{text}"
+assert||"ui-kit"
+assert||"{named}"
+assert||"{name}:\n  {}" "\n  "
+assert||"{name}:\n  {}" "\n  "
+assert||"{} / {}: {}"
+assert||"{} has no `{test}`"
+assert||"{} has no allowance file for {}"
+assert||"{}"
+assert||"{}" "\n"
+assert||"{}" "\n"
+assert||0 "debt"
+assert||1 "debt"

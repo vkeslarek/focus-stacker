@@ -908,7 +908,7 @@ mod tests {
     use super::*;
 
     /// The crates whose tests are pinned.
-    const PINNED: [&str; 3] = ["stacker-core", "ui-kit", "stacker-ui"];
+    const PINNED: [&str; 4] = ["stacker-core", "ui-kit", "stacker-ui", "code-rules"];
 
     /// The pin files of the pinned crates.
     struct PinFiles;
