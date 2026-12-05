@@ -1,7 +1,5 @@
 # targets.txt
-api_browser
-api_surface
-api_wizard
+api
 decoding
 library
 real_decode

@@ -34,7 +34,7 @@ src/stack/pipeline.rs process_group_full
 src/stack/pipeline.rs resolve_chain
 src/stack/settings.rs tests::align_params_live_in_stack_settings_with_documented_defaults
 src/testkit/tiffcheck.rs read_tags
-tests/api_browser.rs api_group_header_copy
-tests/api_surface.rs surface
-tests/api_wizard.rs api_full_flow_open_to_finish
+tests/api/api_browser.rs api_group_header_copy
+tests/api/api_surface.rs surface
+tests/api/api_wizard.rs api_full_flow_open_to_finish
 tests/real_memory.rs real_groups_stack_under_5gb_peak_rss
