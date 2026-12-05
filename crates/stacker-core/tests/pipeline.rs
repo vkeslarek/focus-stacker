@@ -400,14 +400,7 @@ fn with_brightness_steps(mut stack: SynthStack) -> SynthStack {
             .iter()
             .map(|&v| (v as f64 * 0.6 + 4000.0 * k as f64) as u16)
             .collect();
-        f.image = Arc::new(
-            Rgb16::new(
-                SynthStack::SMALL_SIZE.width,
-                SynthStack::SMALL_SIZE.height,
-                data,
-            )
-            .unwrap(),
-        );
+        f.image = Arc::new(Rgb16::new(f.image.width, f.image.height, data).unwrap());
     }
     stack
 }

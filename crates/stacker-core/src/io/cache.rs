@@ -1329,6 +1329,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn cache_releases_consumed_pages() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let base = base("release");
         // Light tests (the user ordered small data): 6 frames of 800 x 600
         // instead of 10 of 2000 x 1500. Unreleased pages would still grow

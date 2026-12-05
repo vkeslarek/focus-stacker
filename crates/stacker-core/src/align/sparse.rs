@@ -699,9 +699,10 @@ mod tests {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = Transform::identity();
         let (a, _) = pair(&truth);
-        // An 8 x 8 grid instead of 16 x 16 (light tests): with 640 x 427 pixels
-        // the cells keep about 4000 px each, as many as the 16 x 16 cells of
-        // the 2000 px frame had a quarter of, so no cell is starved by chance.
+        // An 8 x 8 grid instead of 16 x 16 (light tests): at 640 x 427 a cell
+        // holds 80 x 53 = 4240 px, about 40% of a 16 x 16 cell of the 2000 px
+        // frame (10375 px); a 16 x 16 grid here would leave only 40 x 26 = 1040
+        // px per cell.
         let grid = 8u32;
         // The normalised coordinates u, v span -1..1 over half the width.
         let s = select_samples(&a, None, grid, 0.05, a.width as f64 / 2.0);
