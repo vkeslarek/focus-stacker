@@ -1330,9 +1330,12 @@ mod tests {
     #[test]
     fn cache_releases_consumed_pages() {
         let base = base("release");
-        let (w, h) = (2000u32, 1500u32);
+        // Light tests (the user ordered small data): 6 frames of 800 x 600
+        // instead of 10 of 2000 x 1500. Unreleased pages would still grow
+        // RssFile by 6 frames, three times the bound below.
+        let (w, h) = (800u32, 600u32);
         let frame_kb = (w as u64 * h as u64 * 6) / 1024;
-        let sources: Vec<Arc<dyn FrameSource>> = (0..10)
+        let sources: Vec<Arc<dyn FrameSource>> = (0..6)
             .map(|i| {
                 Arc::new(MemorySource {
                     name: format!("f{i}"),
@@ -1370,7 +1373,7 @@ mod tests {
         let grown = rss_file_kb().saturating_sub(before);
         assert!(
             grown < 2 * frame_kb,
-            "RssFile grew by {grown} kB over 10 frames of {frame_kb} kB"
+            "RssFile grew by {grown} kB over 6 frames of {frame_kb} kB"
         );
         let _ = std::fs::remove_dir_all(&base);
     }

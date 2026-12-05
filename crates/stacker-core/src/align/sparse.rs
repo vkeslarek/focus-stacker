@@ -628,14 +628,16 @@ mod tests {
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
 
+    // Light tests (the user ordered small data that validates the algorithm,
+    // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
     const SIZE: Size = Size {
-        width: 2000,
-        height: 1333,
+        width: 640,
+        height: 427,
     };
 
     fn truth() -> Transform {
-        let centre = Transform::translation(1000.0, 666.5);
-        Transform::translation(-31.0, 18.0)
+        let centre = Transform::translation(320.0, 213.5);
+        Transform::translation(-10.0, 6.0)
             .compose(&centre)
             .compose(&Transform::similarity(1.03, 0.7f64.to_radians(), 0.0, 0.0))
             .compose(&centre.inverse())
@@ -653,21 +655,22 @@ mod tests {
 
     #[test]
     fn sparse_refinement_matches_dense_ecc_on_synthetic() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         // Every model on a pair whose truth is a member of it.
         let cases = [
-            (Model::Translation, Transform::translation(14.0, -9.0)),
+            (Model::Translation, Transform::translation(4.5, -3.0)),
             (
                 Model::ScaleTranslation,
-                Transform::translation(14.0, -9.0)
+                Transform::translation(4.5, -3.0)
                     .compose(&Transform::similarity(1.02, 0.0, 0.0, 0.0)),
             ),
             (Model::Similarity, truth()),
             (
                 Model::Perspective,
                 Transform([
-                    [1.01, 0.004, -12.0],
-                    [-0.003, 0.995, 8.0],
-                    [3e-6, -2e-6, 1.0],
+                    [1.01, 0.004, -4.0],
+                    [-0.003, 0.995, 2.5],
+                    [9e-6, -6e-6, 1.0],
                 ]),
             ),
         ];
@@ -693,11 +696,16 @@ mod tests {
 
     #[test]
     fn sparse_samples_cover_every_grid_cell() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = Transform::identity();
         let (a, _) = pair(&truth);
-        let grid = 16u32;
-        let s = select_samples(&a, None, grid, 0.05, 1000.0);
-        assert_eq!(s.per_cell.len(), 256);
+        // An 8 x 8 grid instead of 16 x 16 (light tests): with 640 x 427 pixels
+        // the cells keep about 4000 px each, as many as the 16 x 16 cells of
+        // the 2000 px frame had a quarter of, so no cell is starved by chance.
+        let grid = 8u32;
+        // The normalised coordinates u, v span -1..1 over half the width.
+        let s = select_samples(&a, None, grid, 0.05, a.width as f64 / 2.0);
+        assert_eq!(s.per_cell.len(), 64);
         let cell_pixels = (a.width / grid) * (a.height / grid);
         for (c, &n) in s.per_cell.iter().enumerate() {
             assert!(

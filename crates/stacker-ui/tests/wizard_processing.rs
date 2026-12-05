@@ -185,14 +185,16 @@ async fn cancel_button_cancels_batch(cx: &mut TestAppContext) {
     });
 }
 
-/// Six frames of 2000 x 1333 with a region of frame 3 displaced, written as
+/// Six small frames with frame 3 showing another scene, written as
 /// TIFFs; one library group, the wizard open on the Method step.
 fn outlier_setup(
     cx: &mut TestAppContext,
     name: &str,
 ) -> (AnyWindowHandle, Entity<AppShell>, PathBuf, GroupId) {
     let dir = temp_dir(name);
-    stacker_core::testkit::synth::write_displaced_stack(&dir).unwrap();
+    stacker_core::testkit::synth::SynthStack::drifting_with_foreign_frame()
+        .write_as_numbered_tiffs(&dir)
+        .unwrap();
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
     group_items(cx, &shell, 0, 5);
@@ -209,7 +211,7 @@ async fn processing_step_reinclude_refuses_group(cx: &mut TestAppContext) {
     settle(cx, "batch", |cx| batch_finished(cx, &shell));
     with_window(cx, window, |_, _| {});
 
-    // The displaced frame is listed with its class and metrics, off.
+    // The foreign frame is listed with its class and metrics, off.
     let run = rows(cx, &shell).remove(0);
     let RunDetail::Output { .. } = &run.detail else {
         panic!("the group is done: {:?}", run.detail);

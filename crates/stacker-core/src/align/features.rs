@@ -314,9 +314,13 @@ mod tests {
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
 
+    // Light tests (the user ordered small data that validates the algorithm,
+    // not scale): 1000 x 667 instead of 2000 x 1333; translations scale with
+    // it. The number of SIFT matches grows with the area, and the floor of
+    // 100 matches below needs this size (640 px gives 97).
     const SIZE: Size = Size {
-        width: 2000,
-        height: 1333,
+        width: 1000,
+        height: 667,
     };
 
     fn matches_under(t: &Transform) -> Matches {
@@ -327,8 +331,8 @@ mod tests {
     }
 
     fn similarity_truth() -> Transform {
-        let centre = Transform::translation(1000.0, 666.5);
-        Transform::translation(23.0, -17.0)
+        let centre = Transform::translation(500.0, 333.5);
+        Transform::translation(11.5, -8.5)
             .compose(&centre)
             .compose(&Transform::similarity(1.03, 0.8f64.to_radians(), 0.0, 0.0))
             .compose(&centre.inverse())
@@ -336,6 +340,7 @@ mod tests {
 
     #[test]
     fn estimate_recovers_similarity_from_features() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = similarity_truth();
         let m = matches_under(&truth);
         assert!(m.pairs.len() > 100, "only {} matches", m.pairs.len());
@@ -346,12 +351,13 @@ mod tests {
 
     #[test]
     fn estimate_respects_model_degrees_of_freedom() {
-        // Translation-only data: shift of (30, -12) px.
-        let m = matches_under(&Transform::translation(30.0, -12.0));
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
+        // Translation-only data: shift of (15, -6) px.
+        let m = matches_under(&Transform::translation(15.0, -6.0));
         let e = estimate(Model::Translation, &m).unwrap();
         let (s, r, tx, ty) = e.transform.decompose();
         assert_eq!((s, r), (1.0, 0.0));
-        assert!((tx - 30.0).abs() < 0.5 && (ty + 12.0).abs() < 0.5);
+        assert!((tx - 15.0).abs() < 0.5 && (ty + 6.0).abs() < 0.5);
         // Data with scale and rotation: the constrained fits stay in their model.
         let m = matches_under(&similarity_truth());
         let e = estimate(Model::ScaleTranslation, &m).unwrap();
@@ -365,6 +371,7 @@ mod tests {
 
     #[test]
     fn estimate_reports_inlier_statistics() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let m = matches_under(&similarity_truth());
         let e = estimate(Model::Similarity, &m).unwrap();
         assert_eq!(e.matches, m.pairs.len());

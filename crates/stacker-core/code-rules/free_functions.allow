@@ -428,7 +428,6 @@ src/testkit/synth.rs corner_error
 src/testkit/synth.rs psnr
 src/testkit/synth.rs random_similarities
 src/testkit/synth.rs tests::band_stats
-src/testkit/synth.rs write_displaced_stack
 src/testkit/synth.rs write_stack_as_tiffs
 src/testkit/tiffcheck.rs read_tags
 tests/align.rs ignore

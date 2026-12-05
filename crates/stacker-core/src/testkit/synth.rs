@@ -213,45 +213,80 @@ pub fn write_stack_as_tiffs(stack: &SynthStack, dir: &Path) -> Result<Vec<PathBu
         .collect()
 }
 
-/// Writes six TIFFs `a_00.tif`..`a_05.tif` of 2000 x 1333 into `dir`, one
-/// second apart: a drifting, breathing stack in which frame 3 has a region
-/// displaced, so the outlier check flags it. Lets a UI test, which may name
-/// only `stacker_core::testkit`, build the stack the re-fuse proof needs.
-pub fn write_displaced_stack(dir: &Path) -> Result<()> {
-    use super::fabricate::displace_region;
-    let centre = Transform::translation(1000.0, 666.5);
-    let transforms = (0..6)
-        .map(|k| {
-            let f = k as f64 / 5.0;
-            Transform::translation(30.0 * f, -24.0 * f)
-                .compose(&centre)
-                .compose(&Transform::similarity(
-                    1.0 + 0.03 * f,
-                    (0.6 * f).to_radians(),
-                    0.0,
-                    0.0,
-                ))
-                .compose(&centre.inverse())
+impl SynthStack {
+    /// The size of the small stacks that the always-run tests share. The user
+    /// ordered light tests that validate the algorithm only, not scale or
+    /// memory (those live in the `real_*` targets): at this size SIFT still
+    /// finds many matches and a frame is 0.9 MB.
+    pub const SMALL_SIZE: Size = Size {
+        width: 480,
+        height: 320,
+    };
+
+    /// `frames` frames of `size` that drift monotonically from the first to
+    /// the last, within the ranges of STK-02 AC 7: a shift of 1.5% of the
+    /// width and 1.8% of the height, 3% of zoom and 0.6 degrees of rotation
+    /// about the centre. Shifts scale with `size`, so the geometry means the
+    /// same at every size.
+    pub fn drifting(size: Size, frames: usize, seed: u64) -> Self {
+        let (w, h) = (size.width as f64, size.height as f64);
+        let centre = Transform::translation(w / 2.0, h / 2.0);
+        let transforms = (0..frames)
+            .map(|k| {
+                let f = k as f64 / (frames - 1).max(1) as f64;
+                Transform::translation(0.015 * w * f, -0.018 * h * f)
+                    .compose(&centre)
+                    .compose(&Transform::similarity(
+                        1.0 + 0.03 * f,
+                        (0.6 * f).to_radians(),
+                        0.0,
+                        0.0,
+                    ))
+                    .compose(&centre.inverse())
+            })
+            .collect();
+        build_stack(&StackSpec {
+            size,
+            frames,
+            bands: BandLayout::Diagonal,
+            blur_sigma_per_step: 0.8,
+            transforms,
+            seed,
         })
-        .collect();
-    let mut stack = build_stack(&StackSpec {
-        size: Size {
-            width: 2000,
-            height: 1333,
-        },
-        frames: 6,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 0.8,
-        transforms,
-        seed: 5,
-    });
-    stack.frames[3].image = Arc::new(displace_region(&stack.frames[3].image, 0.10, 40, 0));
-    for (k, f) in stack.frames.iter().enumerate() {
-        let path = dir.join(format!("a_{k:02}.tif"));
-        files::write_tiff(&path, &f.image, true, None)?;
-        files::set_mtime(&path, 1_000 + k as i64)?;
     }
-    Ok(())
+
+    /// The stack of the processing proofs: six drifting frames of
+    /// [`Self::SMALL_SIZE`] in which frame 3 shows another scene on its right
+    /// 45%. It still aligns, on the left part, but its photometric metrics
+    /// fail, so processing leaves it out (OUT-01). A displaced region would be
+    /// the more literal outlier, but the tile metric only sees one on frames
+    /// of about 1000 px, which is not light; `tests/outlier.rs` proves that
+    /// rule on its own, at the size it needs. A whole other scene would not
+    /// align at all and would fail the group.
+    pub fn drifting_with_foreign_frame() -> Self {
+        let mut stack = Self::drifting(Self::SMALL_SIZE, 6, 5);
+        let foreign = render(&Scene::new(404), Self::SMALL_SIZE, &Transform::identity());
+        let mut image = (*stack.frames[3].image).clone();
+        let width = image.width as usize;
+        let first = width * 55 / 100;
+        for y in 0..image.height as usize {
+            let row = (y * width + first) * 3..(y + 1) * width * 3;
+            image.data[row.clone()].copy_from_slice(&foreign.data[row]);
+        }
+        stack.frames[3].image = Arc::new(image);
+        stack
+    }
+
+    /// Writes the stack as `a_00.tif`.. into `dir`, one second apart. Lets a
+    /// UI test, which may name only `stacker_core::testkit`, build the stack.
+    pub fn write_as_numbered_tiffs(&self, dir: &Path) -> Result<()> {
+        for (k, f) in self.frames.iter().enumerate() {
+            let path = dir.join(format!("a_{k:02}.tif"));
+            files::write_tiff(&path, &f.image, true, None)?;
+            files::set_mtime(&path, 1_000 + k as i64)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

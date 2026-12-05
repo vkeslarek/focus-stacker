@@ -257,14 +257,16 @@ mod tests {
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
 
+    // Light tests (the user ordered small data that validates the algorithm,
+    // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
     const SIZE: Size = Size {
-        width: 2000,
-        height: 1333,
+        width: 640,
+        height: 427,
     };
 
     fn truth() -> Transform {
-        let centre = Transform::translation(1000.0, 666.5);
-        Transform::translation(-31.0, 18.0)
+        let centre = Transform::translation(320.0, 213.5);
+        Transform::translation(-10.0, 6.0)
             .compose(&centre)
             .compose(&Transform::similarity(1.03, 0.7f64.to_radians(), 0.0, 0.0))
             .compose(&centre.inverse())
@@ -283,6 +285,7 @@ mod tests {
 
     #[test]
     fn refine_improves_similarity_to_subpixel() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = truth();
         let (a, b) = pair(&truth);
         // Two pixels off in x and one in y.
@@ -296,8 +299,9 @@ mod tests {
 
     #[test]
     fn refine_keeps_result_inside_model() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth =
-            Transform::translation(14.0, -9.0).compose(&Transform::similarity(1.02, 0.0, 0.0, 0.0));
+            Transform::translation(4.5, -3.0).compose(&Transform::similarity(1.02, 0.0, 0.0, 0.0));
         let (a, b) = pair(&truth);
         let init = Transform::translation(1.0, 1.0).compose(&truth);
         let t = refine(&a, &b, &init, Model::ScaleTranslation).unwrap();
@@ -318,6 +322,7 @@ mod tests {
 
     #[test]
     fn refine_reports_non_convergence_on_unrelated_images() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let a = luminance(&render(&Scene::new(1), SIZE, &Transform::identity()));
         let b = luminance(&render(&Scene::new(2), SIZE, &Transform::identity()));
         for model in [Model::Translation, Model::Similarity, Model::Perspective] {
@@ -328,6 +333,7 @@ mod tests {
 
     #[test]
     fn align_params_change_alignment_behaviour() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = truth();
         let (a, b) = pair(&truth);
         let init = Transform::translation(2.0, -1.0).compose(&truth);

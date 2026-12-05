@@ -2,6 +2,7 @@
 
 pub mod fabricate;
 pub mod files;
+pub mod heavy;
 pub mod scene;
 pub mod synth;
 pub mod tiffcheck;

@@ -45,13 +45,16 @@ mod tests {
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
 
+    // Light tests (the user ordered small data that validates the algorithm,
+    // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it
+    // and the perspective terms, in 1/px, grow by the same ratio.
     const SIZE: Size = Size {
-        width: 2000,
-        height: 1333,
+        width: 640,
+        height: 427,
     };
 
     fn about_centre(t: Transform) -> Transform {
-        let c = Transform::translation(1000.0, 666.5);
+        let c = Transform::translation(320.0, 213.5);
         c.compose(&t).compose(&c.inverse())
     }
 
@@ -65,14 +68,16 @@ mod tests {
 
     #[test]
     fn auto_picks_scale_translation_for_pure_breathing() {
-        let t = Transform::translation(12.0, -8.0)
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
+        let t = Transform::translation(4.0, -2.5)
             .compose(&about_centre(Transform::similarity(1.04, 0.0, 0.0, 0.0)));
         assert_eq!(chosen(&t), Model::ScaleTranslation);
     }
 
     #[test]
     fn auto_picks_similarity_when_rotation_present() {
-        let t = Transform::translation(12.0, -8.0).compose(&about_centre(Transform::similarity(
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
+        let t = Transform::translation(4.0, -2.5).compose(&about_centre(Transform::similarity(
             1.02,
             1.0f64.to_radians(),
             0.0,
@@ -83,11 +88,12 @@ mod tests {
 
     #[test]
     fn auto_picks_perspective_only_when_it_explains_the_data() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         // A genuine homography: the scale changes by about 10% across the frame.
         let h = about_centre(Transform([
-            [1.0, 0.02, 4.0],
-            [-0.01, 1.0, -3.0],
-            [8e-5, 5e-5, 1.0],
+            [1.0, 0.02, 1.3],
+            [-0.01, 1.0, -1.0],
+            [2.5e-4, 1.6e-4, 1.0],
         ]));
         assert_eq!(chosen(&h), Model::Perspective);
     }

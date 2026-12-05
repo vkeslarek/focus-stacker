@@ -197,14 +197,16 @@ mod tests {
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
 
+    // Light tests (the user ordered small data that validates the algorithm,
+    // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
     const SIZE: Size = Size {
-        width: 2000,
-        height: 1333,
+        width: 640,
+        height: 427,
     };
 
     fn truth() -> Transform {
-        let centre = Transform::translation(1000.0, 666.5);
-        Transform::translation(6.0, -5.0)
+        let centre = Transform::translation(320.0, 213.5);
+        Transform::translation(2.0, -1.5)
             .compose(&centre)
             .compose(&Transform::similarity(1.012, 0.3f64.to_radians(), 0.0, 0.0))
             .compose(&centre.inverse())
@@ -219,6 +221,7 @@ mod tests {
 
     #[test]
     fn align_pair_returns_transform_and_metrics() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = truth();
         let (a, b) = planes(&truth, 1.0);
         let r = align_pair(&a, &b, Model::Similarity).unwrap();
@@ -238,9 +241,14 @@ mod tests {
 
     #[test]
     fn align_pair_falls_back_to_ecc_with_few_features() {
+        let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = truth();
-        // Frame b is blurred (sigma 32 px) until SIFT finds fewer than 12 inliers.
-        let (a, b) = planes(&truth, 32.0);
+        // Frame b is blurred (sigma 12 px) until SIFT finds fewer than 12
+        // inliers. The user ordered light tests: on this 640 px frame, the 32 px
+        // sigma of the 2000 px version leaves ECC too little to converge on
+        // (corner error 6 px), while 12 px still takes SIFT below 12 inliers
+        // (7) and ECC alone recovers the pair (0.25 px, bound 1 px).
+        let (a, b) = planes(&truth, 12.0);
         let r = align_pair(&a, &b, Model::Similarity).unwrap();
         assert!(r.ecc_only, "{} inliers", r.inliers);
         assert!(r.inliers < MIN_INLIERS);

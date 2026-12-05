@@ -1358,7 +1358,6 @@ tests/align.rs frames_of_different_pixel_dimensions_align
 tests/align.rs ignore
 tests/align.rs parallel_links_match_serial_links
 tests/align.rs refs
-tests/align.rs similarity_recovery_within_half_pixel_at_2000px
 tests/api_browser.rs api_drag_preview_caption_and_hint
 tests/api_browser.rs api_empty_folder_copy
 tests/api_browser.rs api_group_header_copy
