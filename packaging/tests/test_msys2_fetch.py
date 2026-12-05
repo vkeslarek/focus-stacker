@@ -76,6 +76,31 @@ class LockTests(Env):
         self.assertEqual(data["meta"]["skip"], sorted(["python", P + "pytool"]))
         self.assertEqual(data["dll"]["libx.dll"]["license"], "MIT")
 
+    def _db(self):
+        return make_db([
+            (P + "app", "1.0-1", "a" * 64, [P + "lib", "virt"], []),
+            (P + "lib", "2.0-1", "b" * 64, [], []),
+            (P + "other", "3.0-1", "c" * 64, [P + "dep"], []),
+            (P + "dep", "1.0-1", "d" * 64, [], []),
+            (P + "impl", "1.0-1", "e" * 64, [], ["virt=1"]),
+        ])
+
+    def test_partial_relock_keeps_earlier_pins_and_roots_consistent(self):
+        db = self._db()
+        pin = self.root / "msys2.toml"
+        m.lock(db, [P + "app"], [], pin_file=pin)
+        m.lock(db, [P + "other"], [], pin_file=pin)
+        data = tomllib.loads(pin.read_text())
+        self.assertEqual(data["meta"]["roots"], sorted([P + "app", P + "other"]))
+        self.assertEqual(sorted(data["package"]),
+                         sorted([P + "app", P + "lib", P + "impl", P + "other", P + "dep"]))
+
+    def test_skip_naming_a_virtual_package_is_applied(self):
+        pin = self.root / "msys2.toml"
+        names = m.lock(self._db(), [P + "app"], ["virt"], pin_file=pin)
+        self.assertEqual(names, sorted([P + "app", P + "lib"]))
+        self.assertNotIn(P + "impl", tomllib.loads(pin.read_text())["package"])
+
 
 def write_pin(root, name, payload):
     sha = hashlib.sha256(payload).hexdigest()
@@ -136,14 +161,16 @@ class FetchTests(Env):
         pcdir.mkdir(parents=True)
         (pcdir / "zlib.pc").write_text(
             "prefix=/ucrt64\nlibdir=${prefix}/lib\nincludedir=/ucrt64/include\nName: zlib\n"
-            "Libs: -L${libdir} -lz\n")
+            "Libs: -L/ucrt64/lib -L${libdir} -lz\nCflags: -I/ucrt64/include/zlib -I${includedir}\n")
         m.rewrite_pc_prefix(tree)
         m.rewrite_pc_prefix(tree)  # idempotent
         text = (pcdir / "zlib.pc").read_text()
         want = str((tree / "ucrt64").resolve())
         self.assertIn(f"prefix={want}\n", text)
         self.assertIn(f"includedir={want}/include\n", text)
-        self.assertEqual(text.count(want), 2)
+        self.assertIn(f"Libs: -L{want}/lib -L${{libdir}} -lz\n", text)
+        self.assertIn(f"Cflags: -I{want}/include/zlib -I${{includedir}}\n", text)
+        self.assertEqual(text.count(want), 4)
         self.assertNotIn("=/ucrt64", text)
 
     def test_msys2_fetch_holds_lock(self):
