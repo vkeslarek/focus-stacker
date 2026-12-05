@@ -5,8 +5,8 @@ use std::rc::Rc;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::Button as BaseButton;
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, ParentElement as _, Pixels,
-    RenderOnce, SharedString, Styled as _, Window, div, hsla, px, relative,
+    App, ClickEvent, ElementId, FocusHandle, FontWeight, Hsla, IntoElement, ParentElement as _,
+    Pixels, RenderOnce, SharedString, Styled as _, Window, div, hsla, px, relative,
 };
 
 use crate::icon::{Icon, IconName};
@@ -139,6 +139,7 @@ pub struct Button {
     loading: bool,
     disabled: bool,
     tooltip: Option<SharedString>,
+    handle: Option<FocusHandle>,
     on_click: Option<ClickHandler>,
 }
 
@@ -156,8 +157,15 @@ impl Button {
             loading: false,
             disabled: false,
             tooltip: None,
+            handle: None,
             on_click: None,
         }
+    }
+
+    /// Uses a caller-owned input handle, so the caller can give the button the keyboard.
+    pub fn track_focus(mut self, handle: &FocusHandle) -> Self {
+        self.handle = Some(handle.clone());
+        self
     }
 
     /// Sets the variant.
@@ -283,6 +291,9 @@ impl RenderOnce for Button {
             .accessibility_label(label.clone());
         if let Some(text) = self.tooltip {
             button = button.tooltip(text);
+        }
+        if let Some(handle) = &self.handle {
+            button = button.track_focus(handle);
         }
         if self.loading {
             button = button.loading(true);
