@@ -11,7 +11,6 @@ use stacker_core::io::icc::srgb_primaries_bt709_curve;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, EventSink, Progress};
-use stacker_core::library::GroupId;
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::stack::pipeline::{
     AlignedGroup, GroupEvent, GroupJob, process_group, process_group_full, refuse_group,
@@ -19,7 +18,7 @@ use stacker_core::stack::pipeline::{
 use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack, corner_error};
 use stacker_core::testkit::tiffcheck::read_tags;
-use stacker_core_fixtures::TemporaryFolder;
+use stacker_core_fixtures::{GroupJobBuilder, TemporaryFolder};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -62,15 +61,6 @@ fn drifting_stack() -> SynthStack {
     stack_with(transforms, 11)
 }
 
-fn job(dir: &Path, frames: Vec<Arc<dyn FrameSource>>) -> GroupJob {
-    GroupJob {
-        group: GroupId(1),
-        name: "Group 1".into(),
-        dir: dir.to_path_buf(),
-        frames,
-    }
-}
-
 #[derive(Default)]
 struct Events(Mutex<Vec<GroupEvent>>);
 
@@ -93,7 +83,7 @@ fn group_output_is_written_at_a4_path_with_crop_dimensions() {
     let paths = TemporaryFolder::write_group_files(&drifting_stack(), &dir, "synth_", 1_000);
     let events = Events::default();
     let out = process_group(
-        &job(&dir, TemporaryFolder::file_sources(&paths)),
+        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &events,
         &CancelToken::new(),
@@ -128,7 +118,7 @@ fn rerun_never_overwrites_existing_output() {
     let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
     let run = || {
         process_group(
-            &job(&dir, TemporaryFolder::file_sources(&paths)),
+            &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
             &StackSettings::default(),
             &Events::default(),
             &CancelToken::new(),
@@ -249,7 +239,7 @@ fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
     frames[2] = Arc::new(Undecodable("synth_02.tif".into()));
     let events = Events::default();
     let out = process_group(
-        &job(&dir, frames),
+        &GroupJobBuilder::for_frames(&dir, frames),
         &StackSettings::default(),
         &events,
         &CancelToken::new(),
@@ -281,7 +271,7 @@ fn unwritable_stacked_dir_fails_group_with_os_error() {
     // A file where the output directory must go.
     std::fs::write(dir.join("stacked"), b"in the way").unwrap();
     let err = process_group(
-        &job(&dir, TemporaryFolder::file_sources(&paths)),
+        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
         &CancelToken::new(),
@@ -302,7 +292,7 @@ fn unalignable_frame_fails_group_naming_the_frame() {
     stack.frames[2].image = foreign.frames[2].image.clone();
     let paths = TemporaryFolder::write_group_files(&stack, &dir, "synth_", 1_000);
     let err = process_group(
-        &job(&dir, TemporaryFolder::file_sources(&paths)),
+        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
         &CancelToken::new(),
@@ -327,7 +317,7 @@ fn cancelled_group_leaves_no_tiff_and_no_partial() {
         }
     };
     let result = process_group(
-        &job(&dir, TemporaryFolder::file_sources(&paths)),
+        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &sink,
         &cancel,
@@ -352,7 +342,7 @@ fn memory_job(stack: &SynthStack, dir: &Path) -> GroupJob {
             }) as Arc<dyn FrameSource>
         })
         .collect();
-    job(dir, frames)
+    GroupJobBuilder::for_frames(dir, frames)
 }
 
 /// Records the mean of every frame it is given; the frames carry a brightness

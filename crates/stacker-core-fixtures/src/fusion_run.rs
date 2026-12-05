@@ -1,13 +1,53 @@
 //! Helpers that compare a fused or aligned result with its ground truth.
 
-use stacker_core::image::Rgb16;
+use crate::{StackFrames, SyntheticBracket};
+use stacker_core::fusion::FusionMethod;
+use stacker_core::fusion::dmap::DepthMap;
+use stacker_core::fusion::pmax::Pyramid;
+use stacker_core::image::{Rgb16, Size};
+use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::files;
 use std::path::Path;
+use std::sync::OnceLock;
 
 /// Helpers that compare a result with the ground truth of a synthetic stack.
 pub struct FusionRun;
 
 impl FusionRun {
+    /// A progress sink that ignores every event.
+    pub fn quiet(_: Progress) {}
+
+    /// The fusion of `frames` with `method`, which must not fail.
+    pub fn fuse(method: &dyn FusionMethod, frames: &StackFrames, size: Size) -> Rgb16 {
+        method
+            .fuse(frames, size, &Self::quiet, &CancelToken::new())
+            .unwrap()
+    }
+
+    /// The depth map fusion of the shared stack with default parameters, computed once.
+    pub fn fused_depth_map() -> &'static Rgb16 {
+        static OUT: OnceLock<Rgb16> = OnceLock::new();
+        OUT.get_or_init(|| {
+            Self::fuse(
+                &DepthMap::default(),
+                &StackFrames::of(SyntheticBracket::stack()),
+                SyntheticBracket::SIZE,
+            )
+        })
+    }
+
+    /// The pyramid fusion of the shared stack with default parameters, computed once.
+    pub fn fused_pyramid() -> &'static Rgb16 {
+        static OUT: OnceLock<Rgb16> = OnceLock::new();
+        OUT.get_or_init(|| {
+            Self::fuse(
+                &Pyramid::default(),
+                &StackFrames::of(SyntheticBracket::stack()),
+                SyntheticBracket::SIZE,
+            )
+        })
+    }
+
     /// Mean absolute error against `truth` over the samples within 16 px of a band
     /// boundary and over all other samples: `(near, far)`.
     pub fn seam_errors(out: &Rgb16, truth: &Rgb16, bands: usize) -> (f64, f64) {

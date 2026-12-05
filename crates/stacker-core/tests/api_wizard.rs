@@ -2,45 +2,10 @@
 //! folder to the finished batch and the re-fuse (Wizard AC 3-20, API AC 9).
 
 use stacker_core::api::*;
-use stacker_core::image::Size;
-use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
-use stacker_core_fixtures::TemporaryFolder;
+use stacker_core::testkit::synth::SynthStack;
+use stacker_core_fixtures::{SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant};
-
-fn stack(seed: u64) -> SynthStack {
-    build_stack(&StackSpec {
-        // Light tests (the user ordered small data that validates the algorithm,
-        // not scale or memory): 480 x 360 instead of 800 x 600.
-        size: Size {
-            width: 480,
-            height: 360,
-        },
-        frames: 4,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 1.2,
-        transforms: vec![],
-        seed,
-    })
-}
-
-fn stacks() -> &'static (SynthStack, SynthStack) {
-    static STACKS: OnceLock<(SynthStack, SynthStack)> = OnceLock::new();
-    STACKS.get_or_init(|| (stack(3), stack(4)))
-}
-
-fn pump_until(s: &mut Stacker, what: &str, mut done: impl FnMut(&Stacker) -> bool) {
-    let start = Instant::now();
-    while !done(s) {
-        assert!(
-            start.elapsed() < Duration::from_secs(180),
-            "timeout: {what}"
-        );
-        s.pump();
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
+use std::sync::Arc;
 
 fn all_ready(s: &Stacker) -> bool {
     s.browser().sections.iter().all(|sec| {
@@ -66,7 +31,7 @@ fn make_group(s: &mut Stacker, first: u32, last: u32) {
 fn open(dir: &Path) -> Stacker {
     let mut s = Stacker::new(Arc::new(|| {}));
     s.execute(Command::OpenFolder(dir.to_path_buf())).unwrap();
-    pump_until(&mut s, "thumbnails", all_ready);
+    SessionDriver::pump_stacker_through_batch(&mut s, "thumbnails", all_ready);
     s
 }
 
@@ -102,8 +67,8 @@ fn batch_over(s: &Stacker) -> bool {
 fn api_full_flow_open_to_finish() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = TemporaryFolder::create("apiw_full_flow");
-    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
-    TemporaryFolder::write_group_files(&stacks().1, &dir, "b_", 5_000);
+    TemporaryFolder::write_group_files(&SyntheticBracket::two_stacks().0, &dir, "a_", 1_000);
+    TemporaryFolder::write_group_files(&SyntheticBracket::two_stacks().1, &dir, "b_", 5_000);
     let mut s = open(&dir);
     make_group(&mut s, 0, 3);
     make_group(&mut s, 4, 7);
@@ -230,7 +195,7 @@ fn api_full_flow_open_to_finish() {
     assert_eq!(s.batch_bar(), None);
     assert_eq!(s.execute(Command::CloseWizard), Err(ApiError::BatchRunning));
 
-    pump_until(&mut s, "the batch", batch_over);
+    SessionDriver::pump_stacker_through_batch(&mut s, "the batch", batch_over);
     let p = processing(&s);
     assert_eq!(p.heading, "Batch finished");
     assert_eq!(p.summary, "2 stacked · 0 failed");
@@ -289,8 +254,8 @@ fn api_full_flow_open_to_finish() {
 fn api_cancel_batch_command_ends_the_batch() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = TemporaryFolder::create("apiw_cancel");
-    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
-    TemporaryFolder::write_group_files(&stacks().1, &dir, "b_", 5_000);
+    TemporaryFolder::write_group_files(&SyntheticBracket::two_stacks().0, &dir, "a_", 1_000);
+    TemporaryFolder::write_group_files(&SyntheticBracket::two_stacks().1, &dir, "b_", 5_000);
     let mut s = open(&dir);
     make_group(&mut s, 0, 3);
     make_group(&mut s, 4, 7);
@@ -305,7 +270,7 @@ fn api_cancel_batch_command_ends_the_batch() {
     s.execute(Command::Next).unwrap();
     s.execute(Command::StartStacking).unwrap();
     s.execute(Command::CancelBatch).unwrap();
-    pump_until(&mut s, "the cancelled batch", batch_over);
+    SessionDriver::pump_stacker_through_batch(&mut s, "the cancelled batch", batch_over);
 
     // Wizard AC 14.
     let p = processing(&s);
@@ -348,7 +313,7 @@ fn refuse_through_api_reuses_alignment() {
     s.execute(Command::OpenWizard).unwrap();
     s.execute(Command::Next).unwrap();
     s.execute(Command::StartStacking).unwrap();
-    pump_until(&mut s, "the batch", batch_over);
+    SessionDriver::pump_stacker_through_batch(&mut s, "the batch", batch_over);
 
     // The foreign frame was left out; the group shows it, opened.
     let p = processing(&s);
@@ -398,7 +363,7 @@ fn refuse_through_api_reuses_alignment() {
         "a second click finds the group busy"
     );
     let mut seen = vec![row.chip.label.clone()];
-    pump_until(&mut s, "the re-fuse", |s| {
+    SessionDriver::pump_stacker_through_batch(&mut s, "the re-fuse", |s| {
         let label = processing(s).rows[0].chip.label.clone();
         if seen.last() != Some(&label) {
             seen.push(label.clone());

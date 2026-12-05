@@ -9,16 +9,13 @@ use stacker_core::image::{Plane, Rgb16, Size};
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::CancelToken;
-use stacker_core::library::GroupId;
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::outlier::tiles::tile_residuals;
 use stacker_core::outlier::{GroupAnalysis, Level, Metric, MetricValue};
-use stacker_core::stack::pipeline::{GroupJob, classify_group};
-use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::fabricate::displace_region;
 use stacker_core::testkit::scene::{Scene, render};
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
-use std::path::PathBuf;
+use stacker_core_fixtures::ClassificationRun;
 use std::sync::Arc;
 
 // The user ordered light tests that validate the algorithm on small data, not
@@ -159,36 +156,6 @@ fn replace_frame(frames: &mut [MemorySource], k: usize, image: Rgb16) {
     frames[k].image = Arc::new(image);
 }
 
-fn shared(frames: &[MemorySource]) -> Vec<Arc<dyn FrameSource>> {
-    frames
-        .iter()
-        .map(|f| {
-            Arc::new(MemorySource {
-                name: f.name.clone(),
-                meta: f.meta.clone(),
-                image: f.image.clone(),
-            }) as Arc<dyn FrameSource>
-        })
-        .collect()
-}
-
-fn classify(
-    frames: Vec<Arc<dyn FrameSource>>,
-    cancel: &CancelToken,
-) -> stacker_core::Result<GroupAnalysis> {
-    let job = GroupJob {
-        group: GroupId(1),
-        name: "Group 1".into(),
-        dir: PathBuf::new(),
-        frames,
-    };
-    classify_group(&job, &StackSettings::default(), cancel)
-}
-
-fn run(frames: &[MemorySource]) -> GroupAnalysis {
-    classify(shared(frames), &CancelToken::new()).unwrap()
-}
-
 fn classes(a: &GroupAnalysis) -> Vec<FrameClass> {
     a.frames.iter().map(|f| f.class).collect()
 }
@@ -204,7 +171,7 @@ fn only_bad_excluded(a: &GroupAnalysis, bad: usize) {
 #[test]
 fn every_frame_classified_with_three_metric_families() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let a = run(&clean_stack());
+    let a = ClassificationRun::analyze(&clean_stack());
     assert_eq!(a.frames.len(), FRAMES);
     let geometric = |m: Metric| {
         matches!(
@@ -244,7 +211,7 @@ fn displaced_region_frame_is_excluded() {
     .build();
     let moved = displace_region(&frames[2].image, 0.10, DISPLACEMENT_PX, 0);
     replace_frame(&mut frames, 2, moved);
-    only_bad_excluded(&run(&frames), 2);
+    only_bad_excluded(&ClassificationRun::analyze(&frames), 2);
 }
 
 #[test]
@@ -253,13 +220,13 @@ fn different_scene_frame_is_excluded() {
     let mut frames = clean_stack();
     let other = render(&Scene::new(404), SIZE, &Transform::identity());
     replace_frame(&mut frames, BAD, other);
-    only_bad_excluded(&run(&frames), BAD);
+    only_bad_excluded(&ClassificationRun::analyze(&frames), BAD);
 }
 
 #[test]
 fn clean_stack_is_all_included() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let a = run(&clean_stack());
+    let a = ClassificationRun::analyze(&clean_stack());
     assert_eq!(
         classes(&a),
         vec![FrameClass::Included; FRAMES],
@@ -290,9 +257,9 @@ fn undecodable_frame_is_excluded_with_decoder_message() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let frames = clean_stack();
     let broken = Arc::new(Undecodable("Corrupt CR3: unexpected end of file"));
-    let mut sources = shared(&frames);
+    let mut sources = ClassificationRun::shared(&frames);
     sources.insert(2, broken);
-    let a = classify(sources, &CancelToken::new()).unwrap();
+    let a = ClassificationRun::classify(sources, &CancelToken::new()).unwrap();
     assert_eq!(a.frames.len(), FRAMES + 1);
     assert_eq!(a.frames[2].class, FrameClass::Excluded);
     let message = a.frames[2].decode_error.as_deref().unwrap();
@@ -313,6 +280,6 @@ fn classification_stops_on_cancel() {
     let frames = clean_stack();
     let token = CancelToken::new();
     token.cancel();
-    let r = classify(shared(&frames), &token);
+    let r = ClassificationRun::classify(ClassificationRun::shared(&frames), &token);
     assert!(matches!(r, Err(Error::Cancelled)));
 }

@@ -9,6 +9,7 @@ use stacker_core::io::thumb::load_thumbnail;
 use stacker_core::library::ItemId;
 use stacker_core::testkit::files;
 use stacker_core::testkit::scene::{Scene, render};
+use stacker_core_fixtures::{GroupingRun, SyntheticBracket, TemporaryFolder};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -16,13 +17,6 @@ const SIZE: Size = Size {
     width: 512,
     height: 384,
 };
-
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 /// Writes `scene` seen through `t` as `name` with the given capture time.
 fn write_frame(dir: &Path, name: &str, scene: u64, t: &Transform, time: i64) -> PathBuf {
@@ -58,7 +52,7 @@ fn verdict(a: &Path, b: &Path) -> stacker_core::grouping::verify::PairVerdict {
 
 #[test]
 fn verifier_accepts_same_scene_with_5_percent_scale() {
-    let dir = temp_dir("verify_scale");
+    let dir = TemporaryFolder::create("verify_scale");
     let a = write_frame(&dir, "a.png", 3, &Transform::identity(), 1000);
     let b = write_frame(&dir, "b.png", 3, &about_centre(1.05, 0.0, 0.0), 1001);
     let v = verdict(&a, &b);
@@ -68,7 +62,7 @@ fn verifier_accepts_same_scene_with_5_percent_scale() {
 
 #[test]
 fn verifier_rejects_different_scene() {
-    let dir = temp_dir("verify_different");
+    let dir = TemporaryFolder::create("verify_different");
     let a = write_frame(&dir, "a.png", 3, &Transform::identity(), 1000);
     let b = write_frame(&dir, "b.png", 4, &Transform::identity(), 1001);
     let v = verdict(&a, &b);
@@ -77,7 +71,7 @@ fn verifier_rejects_different_scene() {
 
 #[test]
 fn verifier_rejects_large_reframing() {
-    let dir = temp_dir("verify_reframe");
+    let dir = TemporaryFolder::create("verify_reframe");
     let a = write_frame(&dir, "a.png", 3, &Transform::identity(), 1000);
     // 20% of the diagonal (640 px): 128 px along x and y combined is 0.2 * 640.
     let diagonal = (SIZE.width as f64).hypot(SIZE.height as f64);
@@ -97,38 +91,7 @@ fn verifier_rejects_large_reframing() {
 use stacker_core::grouping::group_automatically;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::jobs::{CancelToken, Progress};
-use stacker_core::testkit::synth::{BandLayout, StackSpec, build_stack, write_stack_as_tiffs};
 use std::sync::Mutex;
-
-const BRACKET: Size = Size {
-    width: 320,
-    height: 240,
-};
-
-/// Writes one focus bracket of `frames` frames of scene `seed` into `dir`,
-/// capture times `start`, `start + 2`, ..., and returns its paths.
-fn bracket(
-    dir: &Path,
-    seed: u64,
-    frames: usize,
-    start: i64,
-    transforms: Vec<Transform>,
-) -> Vec<PathBuf> {
-    std::fs::create_dir_all(dir).unwrap();
-    let stack = build_stack(&StackSpec {
-        size: BRACKET,
-        frames,
-        bands: BandLayout::Vertical,
-        blur_sigma_per_step: 1.5,
-        transforms,
-        seed,
-    });
-    let paths = write_stack_as_tiffs(&stack, dir).unwrap();
-    for (k, p) in paths.iter().enumerate() {
-        files::set_mtime(p, start + 2 * k as i64).unwrap();
-    }
-    paths
-}
 
 fn items_of(paths: &[PathBuf]) -> Vec<GroupingItem> {
     paths
@@ -138,22 +101,12 @@ fn items_of(paths: &[PathBuf]) -> Vec<GroupingItem> {
         .collect()
 }
 
-fn run(items: &[GroupingItem]) -> Vec<Vec<u32>> {
-    let verifier = SiftVerifier::new();
-    let groups =
-        group_automatically(items, &verifier, &|_: Progress| {}, &CancelToken::new()).unwrap();
-    groups
-        .into_iter()
-        .map(|g| g.into_iter().map(|id| id.0).collect())
-        .collect()
-}
-
 #[test]
 fn auto_grouping_separates_scenes_and_keeps_brackets_together() {
-    let dir = temp_dir("auto_three");
+    let dir = TemporaryFolder::create("auto_three");
     let mut paths = Vec::new();
     for (b, seed) in [11u64, 12, 13].into_iter().enumerate() {
-        paths.extend(bracket(
+        paths.extend(SyntheticBracket::write_focus_bracket(
             &dir.join(format!("b{b}")),
             seed,
             5,
@@ -161,7 +114,7 @@ fn auto_grouping_separates_scenes_and_keeps_brackets_together() {
             vec![],
         ));
     }
-    let groups = run(&items_of(&paths));
+    let groups = GroupingRun::automatic(&items_of(&paths));
     assert_eq!(
         groups,
         vec![
@@ -174,25 +127,42 @@ fn auto_grouping_separates_scenes_and_keeps_brackets_together() {
 
 #[test]
 fn unmatched_item_stays_ungrouped() {
-    let dir = temp_dir("auto_single");
-    let mut paths = bracket(&dir.join("a"), 21, 4, 1_000_000, vec![]);
-    paths.extend(bracket(&dir.join("s"), 22, 1, 1_000_009, vec![]));
-    paths.extend(bracket(&dir.join("b"), 23, 4, 1_000_012, vec![]));
-    let groups = run(&items_of(&paths));
+    let dir = TemporaryFolder::create("auto_single");
+    let mut paths = SyntheticBracket::write_focus_bracket(&dir.join("a"), 21, 4, 1_000_000, vec![]);
+    paths.extend(SyntheticBracket::write_focus_bracket(
+        &dir.join("s"),
+        22,
+        1,
+        1_000_009,
+        vec![],
+    ));
+    paths.extend(SyntheticBracket::write_focus_bracket(
+        &dir.join("b"),
+        23,
+        4,
+        1_000_012,
+        vec![],
+    ));
+    let groups = GroupingRun::automatic(&items_of(&paths));
     assert_eq!(groups, vec![vec![0, 1, 2, 3], vec![5, 6, 7, 8]]);
     assert!(groups.iter().all(|g| !g.contains(&4)));
 }
 
 #[test]
 fn focus_sweep_with_5_percent_magnification_stays_one_group() {
-    let dir = temp_dir("auto_breathing");
+    let dir = TemporaryFolder::create("auto_breathing");
     let n = 10;
     // Cumulative 5%: frame k is magnified by 1.05^(k / (n - 1)).
     let transforms = (0..n)
-        .map(|k| about_centre_in(BRACKET, 1.05f64.powf(k as f64 / (n - 1) as f64)))
+        .map(|k| {
+            about_centre_in(
+                SyntheticBracket::FOCUS_BRACKET_SIZE,
+                1.05f64.powf(k as f64 / (n - 1) as f64),
+            )
+        })
         .collect();
-    let paths = bracket(&dir, 31, n, 1_000_000, transforms);
-    let groups = run(&items_of(&paths));
+    let paths = SyntheticBracket::write_focus_bracket(&dir, 31, n, 1_000_000, transforms);
+    let groups = GroupingRun::automatic(&items_of(&paths));
     assert_eq!(groups, vec![(0..n as u32).collect::<Vec<_>>()]);
 }
 
@@ -206,8 +176,8 @@ type MetaEdit = fn(&mut FrameMeta);
 
 #[test]
 fn camera_lens_focal_or_size_change_splits_groups() {
-    let dir = temp_dir("auto_meta");
-    let paths = bracket(&dir, 41, 15, 1_000_000, vec![]);
+    let dir = TemporaryFolder::create("auto_meta");
+    let paths = SyntheticBracket::write_focus_bracket(&dir, 41, 15, 1_000_000, vec![]);
     let mut items = items_of(&paths);
     // Each change persists from its frame on, so the sweep is cut four times.
     let edits: [(usize, MetaEdit); 4] = [
@@ -225,9 +195,12 @@ fn camera_lens_focal_or_size_change_splits_groups() {
         }
     }
     // Control: without the metadata changes the sweep is one group.
-    assert_eq!(run(&items_of(&paths)), vec![(0..15).collect::<Vec<u32>>()]);
     assert_eq!(
-        run(&items),
+        GroupingRun::automatic(&items_of(&paths)),
+        vec![(0..15).collect::<Vec<u32>>()]
+    );
+    assert_eq!(
+        GroupingRun::automatic(&items),
         vec![
             vec![0, 1, 2],
             vec![3, 4, 5],
@@ -240,9 +213,15 @@ fn camera_lens_focal_or_size_change_splits_groups() {
 
 #[test]
 fn grouping_reports_progress_and_honours_cancel() {
-    let dir = temp_dir("auto_progress");
-    let mut paths = bracket(&dir.join("a"), 51, 3, 1_000_000, vec![]);
-    paths.extend(bracket(&dir.join("b"), 52, 3, 1_000_010, vec![]));
+    let dir = TemporaryFolder::create("auto_progress");
+    let mut paths = SyntheticBracket::write_focus_bracket(&dir.join("a"), 51, 3, 1_000_000, vec![]);
+    paths.extend(SyntheticBracket::write_focus_bracket(
+        &dir.join("b"),
+        52,
+        3,
+        1_000_010,
+        vec![],
+    ));
     let items = items_of(&paths);
     let verifier = SiftVerifier::new();
 

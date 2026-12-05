@@ -3,14 +3,8 @@
 use stacker_core::image::{Rgb16, Rgba8};
 use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, SelectMode, scan_dir};
 use stacker_core::testkit::files;
+use stacker_core_fixtures::TemporaryFolder;
 use std::path::{Path, PathBuf};
-
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 fn tiny() -> Rgb16 {
     Rgb16::new(4, 4, vec![1000; 48]).unwrap()
@@ -31,7 +25,7 @@ fn names(lib: &Library) -> Vec<String> {
 
 #[test]
 fn listing_filters_supported_extensions_and_sorts_by_capture_time() {
-    let dir = temp_dir("lib_listing");
+    let dir = TemporaryFolder::create("lib_listing");
     // File names sort differently from capture times on purpose.
     raster(&dir, "a_late.jpg", 3_000_000);
     raster(&dir, "C_UPPER.TIF", 1_000_000);
@@ -55,12 +49,12 @@ fn listing_filters_supported_extensions_and_sorts_by_capture_time() {
 
 #[test]
 fn empty_directory_reports_no_images_message() {
-    let only_txt = temp_dir("lib_empty");
+    let only_txt = TemporaryFolder::create("lib_empty");
     std::fs::write(only_txt.join("notes.txt"), "x").unwrap();
     let lib = Library::open(scan_dir(&only_txt).unwrap());
     assert_eq!(lib.empty_message(), Some("No images in this folder"));
 
-    let with_image = temp_dir("lib_not_empty");
+    let with_image = TemporaryFolder::create("lib_not_empty");
     raster(&with_image, "a.jpg", 1_000_000);
     let lib = Library::open(scan_dir(&with_image).unwrap());
     assert_eq!(lib.empty_message(), None);
@@ -69,7 +63,7 @@ fn empty_directory_reports_no_images_message() {
 #[test]
 fn undecodable_file_keeps_error_state_with_message() {
     use stacker_core::library::ItemState;
-    let dir = temp_dir("lib_error");
+    let dir = TemporaryFolder::create("lib_error");
     raster(&dir, "ok.jpg", 1_000_000);
     files::corrupt_file(&dir.join("bad.cr3")).unwrap();
     let mut lib = Library::open(scan_dir(&dir).unwrap());
@@ -108,7 +102,7 @@ fn undecodable_file_keeps_error_state_with_message() {
 /// Six decodable files `f0.jpg` .. `f5.jpg` in capture order (ids 0..=5) and
 /// one undecodable `bad.cr3` (id 6, the newest). Returns the library and its directory.
 fn fixture(name: &str) -> (Library, PathBuf) {
-    let dir = temp_dir(name);
+    let dir = TemporaryFolder::create(name);
     for k in 0..6 {
         raster(&dir, &format!("f{k}.jpg"), 1_000_000 + 1000 * k);
     }

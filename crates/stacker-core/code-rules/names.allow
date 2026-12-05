@@ -3042,13 +3042,6 @@ tests/api_browser.rs api_thumbnail_returns_the_decoded_preview::dir
 tests/api_browser.rs api_thumbnail_returns_the_decoded_preview::s
 tests/api_browser.rs api_thumbnail_returns_the_decoded_preview::s
 tests/api_browser.rs api_thumbnail_returns_the_decoded_preview::t
-tests/api_browser.rs bracket::dir
-tests/api_browser.rs bracket::i
-tests/api_browser.rs bracket::img
-tests/api_browser.rs bracket::n
-tests/api_browser.rs pump_until::s
-tests/api_browser.rs temp_dir
-tests/api_browser.rs temp_dir::dir
 tests/api_surface.rs api_surface_matches_design::d
 tests/api_surface.rs api_surface_names_no_worker_type::c
 tests/api_surface.rs api_surface_names_no_worker_type::l
@@ -3123,7 +3116,6 @@ tests/api_wizard.rs open::s
 tests/api_wizard.rs output_of::dir
 tests/api_wizard.rs processing::p
 tests/api_wizard.rs processing::s
-tests/api_wizard.rs pump_until::s
 tests/api_wizard.rs refuse_through_api_reuses_alignment::dir
 tests/api_wizard.rs refuse_through_api_reuses_alignment::l
 tests/api_wizard.rs refuse_through_api_reuses_alignment::p
@@ -3167,9 +3159,7 @@ tests/batch.rs cancel_stops_batch_without_partial_tiff::rec
 tests/batch.rs failed_group_records_reason_and_batch_continues::dir1
 tests/batch.rs failed_group_records_reason_and_batch_continues::dir2
 tests/batch.rs failed_group_records_reason_and_batch_continues::rec
-tests/batch.rs job::dir
 tests/batch.rs kind::s
-tests/batch.rs run::rec
 tests/ffi.rs vips_call_by_name_creates_image::img
 tests/ffi.rs vips_error_text_is_returned::msg
 tests/ffi.rs vips_error_text_is_returned::msg
@@ -3213,9 +3203,6 @@ tests/grouping.rs about_centre::dy
 tests/grouping.rs about_centre_in::c
 tests/grouping.rs auto_grouping_separates_scenes_and_keeps_brackets_together::b
 tests/grouping.rs auto_grouping_separates_scenes_and_keeps_brackets_together::dir
-tests/grouping.rs bracket::dir
-tests/grouping.rs bracket::k
-tests/grouping.rs bracket::p
 tests/grouping.rs camera_lens_focal_or_size_change_splits_groups::dir
 tests/grouping.rs camera_lens_focal_or_size_change_splits_groups::m
 tests/grouping.rs camera_lens_focal_or_size_change_splits_groups::m
@@ -3229,9 +3216,6 @@ tests/grouping.rs grouping_reports_progress_and_honours_cancel::p
 tests/grouping.rs grouping_reports_progress_and_honours_cancel::w
 tests/grouping.rs items_of::i
 tests/grouping.rs items_of::p
-tests/grouping.rs run::g
-tests/grouping.rs temp_dir
-tests/grouping.rs temp_dir::dir
 tests/grouping.rs unmatched_item_stays_ungrouped::dir
 tests/grouping.rs unmatched_item_stays_ungrouped::g
 tests/grouping.rs verdict::a
@@ -3309,8 +3293,6 @@ tests/io.rs supported_extensions_are_case_insensitive::e
 tests/io.rs supported_extensions_are_case_insensitive::e
 tests/io.rs supported_extensions_are_case_insensitive::ext
 tests/io.rs supported_extensions_are_case_insensitive::ext
-tests/io.rs temp_dir
-tests/io.rs temp_dir::dir
 tests/io.rs testkit_writes_tiff_png_jpeg::dir
 tests/io.rs thumbnail_fits_max_side_for_jpeg_png_tiff
 tests/io.rs thumbnail_fits_max_side_for_jpeg_png_tiff::dir
@@ -3393,8 +3375,6 @@ tests/library.rs removed_items_become_ungrouped::lib
 tests/library.rs stack_action_visible_only_with_selected_group::a
 tests/library.rs stack_action_visible_only_with_selected_group::b
 tests/library.rs stack_action_visible_only_with_selected_group::lib
-tests/library.rs temp_dir
-tests/library.rs temp_dir::dir
 tests/library.rs undecodable_file_keeps_error_state_with_message::dir
 tests/library.rs undecodable_file_keeps_error_state_with_message::i
 tests/library.rs undecodable_file_keeps_error_state_with_message::i
@@ -3427,7 +3407,6 @@ tests/outlier.rs get::v
 tests/outlier.rs only_bad_excluded::a
 tests/outlier.rs only_bad_excluded::k
 tests/outlier.rs replace_frame::k
-tests/outlier.rs shared::f
 tests/outlier.rs textureless_tiles_are_not_counted::a
 tests/outlier.rs textureless_tiles_are_not_counted::b
 tests/outlier.rs textureless_tiles_are_not_counted::i
@@ -3466,7 +3445,6 @@ tests/pipeline.rs frame_decode_failure_in_batch_is_excluded_and_group_continues:
 tests/pipeline.rs group_output_is_written_at_a4_path_with_crop_dimensions::dir
 tests/pipeline.rs group_output_is_written_at_a4_path_with_crop_dimensions::e
 tests/pipeline.rs group_output_is_written_at_a4_path_with_crop_dimensions::r
-tests/pipeline.rs job::dir
 tests/pipeline.rs memory_job::dir
 tests/pipeline.rs memory_job::f
 tests/pipeline.rs processing_leaves_excluded_frames_out_of_blend::a
@@ -3609,9 +3587,6 @@ tests/real_speed.rs rss_split_kb::l
 tests/real_speed.rs rss_split_kb::v
 tests/session.rs all_thumbs_settled::i
 tests/session.rs all_thumbs_settled::s
-tests/session.rs bracket::dir
-tests/session.rs bracket::i
-tests/session.rs bracket::n
 tests/session.rs group_names::g
 tests/session.rs group_names::s
 tests/session.rs grouping_reports_progress_and_session_stays_usable::dir
@@ -3624,17 +3599,13 @@ tests/session.rs navigation_replaces_listing_and_discards_groups::i
 tests/session.rs navigation_replaces_listing_and_discards_groups::s
 tests/session.rs navigation_replaces_listing_and_discards_groups::s
 tests/session.rs navigation_replaces_listing_and_discards_groups::sub
-tests/session.rs pump_until::s
 tests/session.rs regroup_after_manual_edit_requires_confirmation::dir
 tests/session.rs regroup_after_manual_edit_requires_confirmation::s
 tests/session.rs regroup_after_manual_edit_requires_confirmation::s
 tests/session.rs regroup_after_manual_edit_requires_confirmation::s
-tests/session.rs scene_frame::t
 tests/session.rs stop_grouping_keeps_groups::dir
 tests/session.rs stop_grouping_keeps_groups::s
 tests/session.rs stop_grouping_keeps_groups::s
-tests/session.rs temp_dir
-tests/session.rs temp_dir::dir
 tests/session.rs thumbnails_arrive_for_every_listed_item::dir
 tests/session.rs thumbnails_arrive_for_every_listed_item::i
 tests/session.rs thumbnails_arrive_for_every_listed_item::s
@@ -3674,7 +3645,6 @@ tests/session_stack.rs navigation_during_batch_asks_to_cancel::s
 tests/session_stack.rs open_wizard_covers_selected_groups::f
 tests/session_stack.rs open_wizard_covers_selected_groups::s
 tests/session_stack.rs open_wizard_covers_selected_groups::w
-tests/session_stack.rs pump_until::s
 tests/session_stack.rs reinclude_refuses_group_reusing_alignment::d
 tests/session_stack.rs reinclude_refuses_group_reusing_alignment::dir
 tests/session_stack.rs reinclude_refuses_group_reusing_alignment::f

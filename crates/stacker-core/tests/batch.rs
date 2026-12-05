@@ -1,44 +1,11 @@
 //! The batch state machine and runner on synthetic TIFF groups (STK-01, STK-04).
 
-use stacker_core::image::Size;
 use stacker_core::io::raster::decode_raster;
 use stacker_core::jobs::{CancelToken, EventSink};
 use stacker_core::library::GroupId;
-use stacker_core::stack::batch::{BatchEvent, BatchState, GroupRunState, run_batch};
-use stacker_core::stack::pipeline::GroupJob;
-use stacker_core::stack::settings::StackSettings;
-use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
-use stacker_core_fixtures::{FusionRun, TemporaryFolder};
-use std::path::Path;
+use stacker_core::stack::batch::{BatchEvent, BatchState, GroupRunState};
+use stacker_core_fixtures::{FusionRun, GroupJobBuilder, SyntheticBracket, TemporaryFolder};
 use std::sync::{Arc, Mutex};
-
-// Light tests (the user ordered small data that validates the algorithm, not
-// scale or memory): 480 x 360 instead of 800 x 600.
-const SIZE: Size = Size {
-    width: 480,
-    height: 360,
-};
-
-fn stack(seed: u64) -> SynthStack {
-    build_stack(&StackSpec {
-        size: SIZE,
-        frames: 4,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 1.2,
-        transforms: vec![],
-        seed,
-    })
-}
-
-fn job(id: u32, dir: &Path, prefix: &str, stack: &SynthStack) -> GroupJob {
-    let paths = TemporaryFolder::write_group_files(stack, dir, prefix, 1_000 + 100 * id as i64);
-    GroupJob {
-        group: GroupId(id),
-        name: format!("Group {id}"),
-        dir: dir.to_path_buf(),
-        frames: TemporaryFolder::file_sources(&paths),
-    }
-}
 
 /// Collects every event; `on_event` runs after each, for tests that react.
 struct Recorder {
@@ -70,10 +37,6 @@ impl EventSink<BatchEvent> for Recorder {
     }
 }
 
-fn run(jobs: Vec<GroupJob>, rec: &Arc<Recorder>, cancel: CancelToken) {
-    run_batch(jobs, StackSettings::default(), rec.clone(), cancel);
-}
-
 fn kind(s: &GroupRunState) -> &'static str {
     match s {
         GroupRunState::Queued => "queued",
@@ -90,10 +53,13 @@ fn kind(s: &GroupRunState) -> &'static str {
 fn batch_reports_state_and_progress_per_group() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = TemporaryFolder::create("batch_states");
-    let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
+    let jobs = vec![
+        GroupJobBuilder::for_stack(1, &dir, "a_", &SyntheticBracket::from_seed(3)),
+        GroupJobBuilder::for_stack(2, &dir, "b_", &SyntheticBracket::from_seed(4)),
+    ];
     let ids = [GroupId(1), GroupId(2)];
     let rec = Recorder::new(|_| {});
-    run(jobs, &rec, CancelToken::new());
+    GroupJobBuilder::run_batch(jobs, &rec, CancelToken::new());
 
     // Replay the events and watch each group.
     let mut state = BatchState::new(&ids);
@@ -150,9 +116,14 @@ fn batch_reports_state_and_progress_per_group() {
 fn batch_reports_checking_state_with_pair_count() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = TemporaryFolder::create("batch_checking");
-    let jobs = vec![job(1, &dir, "a_", &stack(3))];
+    let jobs = vec![GroupJobBuilder::for_stack(
+        1,
+        &dir,
+        "a_",
+        &SyntheticBracket::from_seed(3),
+    )];
     let rec = Recorder::new(|_| {});
-    run(jobs, &rec, CancelToken::new());
+    GroupJobBuilder::run_batch(jobs, &rec, CancelToken::new());
     let events = rec.events.lock().unwrap().clone();
 
     // Four frames make three neighbour pairs: 0/3 first, then 1/3, 2/3, 3/3.
@@ -221,11 +192,17 @@ fn batch_reports_checking_state_with_pair_count() {
 fn batch_writes_one_tiff_per_group() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = TemporaryFolder::create("batch_two");
-    let (s1, s2) = (stack(3), stack(4));
-    let jobs = vec![job(1, &dir, "a_", &s1), job(2, &dir, "b_", &s2)];
+    let (s1, s2) = (
+        SyntheticBracket::from_seed(3),
+        SyntheticBracket::from_seed(4),
+    );
+    let jobs = vec![
+        GroupJobBuilder::for_stack(1, &dir, "a_", &s1),
+        GroupJobBuilder::for_stack(2, &dir, "b_", &s2),
+    ];
     let ids = [GroupId(1), GroupId(2)];
     let rec = Recorder::new(|_| {});
-    run(jobs, &rec, CancelToken::new());
+    GroupJobBuilder::run_batch(jobs, &rec, CancelToken::new());
     let state = rec.state(&ids);
     assert_eq!(
         TemporaryFolder::stacked_outputs(&dir),
@@ -248,7 +225,10 @@ fn batch_writes_one_tiff_per_group() {
 fn cancel_stops_batch_without_partial_tiff() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = TemporaryFolder::create("batch_cancel");
-    let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
+    let jobs = vec![
+        GroupJobBuilder::for_stack(1, &dir, "a_", &SyntheticBracket::from_seed(3)),
+        GroupJobBuilder::for_stack(2, &dir, "b_", &SyntheticBracket::from_seed(4)),
+    ];
     let ids = [GroupId(1), GroupId(2)];
     let cancel = CancelToken::new();
     let trigger = cancel.clone();
@@ -258,7 +238,7 @@ fn cancel_stops_batch_without_partial_tiff() {
             trigger.cancel();
         }
     });
-    run(jobs, &rec, cancel);
+    GroupJobBuilder::run_batch(jobs, &rec, cancel);
     let state = rec.state(&ids);
     assert_eq!(state.groups[0].state, GroupRunState::Cancelled);
     assert_eq!(state.groups[1].state, GroupRunState::Cancelled);
@@ -278,12 +258,12 @@ fn failed_group_records_reason_and_batch_continues() {
     // The first group cannot create its output directory.
     std::fs::write(dir1.join("stacked"), b"in the way").unwrap();
     let jobs = vec![
-        job(1, &dir1, "a_", &stack(3)),
-        job(2, &dir2, "b_", &stack(4)),
+        GroupJobBuilder::for_stack(1, &dir1, "a_", &SyntheticBracket::from_seed(3)),
+        GroupJobBuilder::for_stack(2, &dir2, "b_", &SyntheticBracket::from_seed(4)),
     ];
     let ids = [GroupId(1), GroupId(2)];
     let rec = Recorder::new(|_| {});
-    run(jobs, &rec, CancelToken::new());
+    GroupJobBuilder::run_batch(jobs, &rec, CancelToken::new());
     let state = rec.state(&ids);
     match &state.groups[0].state {
         GroupRunState::Failed { reason } => assert!(!reason.is_empty()),

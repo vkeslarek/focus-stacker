@@ -3,15 +3,8 @@
 use stacker_core::ffi::vips::{self, Arg};
 use stacker_core::image::Rgb16;
 use stacker_core::testkit::files;
-use std::path::{Path, PathBuf};
-
-/// A fresh directory under the target dir, removed first if present.
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
+use stacker_core_fixtures::TemporaryFolder;
+use std::path::Path;
 
 fn ramp(width: u32, height: u32) -> Rgb16 {
     let mut data = Vec::new();
@@ -38,7 +31,7 @@ const USHORT: i32 = 2;
 
 #[test]
 fn testkit_writes_tiff_png_jpeg() {
-    let dir = temp_dir("t9");
+    let dir = TemporaryFolder::create("t9");
     let image = ramp(13, 7);
     for (file, loader, format) in [
         ("a.tif", "tiffload", USHORT),
@@ -85,7 +78,7 @@ fn supported_extensions_are_case_insensitive() {
 #[test]
 fn raster_without_exif_uses_modification_time() {
     use stacker_core::io::meta::{FileKind, TimeSource, read_meta};
-    let dir = temp_dir("t10");
+    let dir = TemporaryFolder::create("t10");
     let path = dir.join("plain.png");
     files::write_image(&path, &ramp(9, 5)).unwrap();
     files::set_mtime(&path, 1_600_000_000).unwrap();
@@ -117,7 +110,7 @@ const PATCHES: [f64; 5] = [0.0, 0.2, 0.5, 0.8, 1.0];
 #[test]
 fn raster_is_converted_to_bt709_curve_16bit() {
     use stacker_core::io::raster::decode_raster;
-    let dir = temp_dir("t11_curve");
+    let dir = TemporaryFolder::create("t11_curve");
 
     // 16-bit TIFF: input codes are exact, tolerance 1/65535.
     let codes16: Vec<u16> = PATCHES
@@ -166,7 +159,7 @@ fn raster_is_converted_to_bt709_curve_16bit() {
 #[test]
 fn raster_grey_and_alpha_inputs_become_rgb() {
     use stacker_core::io::raster::decode_raster;
-    let dir = temp_dir("t11_grey");
+    let dir = TemporaryFolder::create("t11_grey");
     let grey = [0u8, 51, 128, 204, 255];
     // Grey: 1 band. Grey + alpha: 2 bands. RGBA: 4 bands.
     let cases: [(&str, Vec<u8>, u32); 3] = [
@@ -203,7 +196,7 @@ fn raster_grey_and_alpha_inputs_become_rgb() {
 fn file_source_decodes_raster_by_extension() {
     use stacker_core::Error;
     use stacker_core::io::source::{FileSource, FrameSource};
-    let dir = temp_dir("t12_file");
+    let dir = TemporaryFolder::create("t12_file");
     let image = ramp(6, 4);
     for ext in ["tif", "png", "TIF"] {
         let path = dir.join(format!("f.{ext}"));
@@ -297,7 +290,7 @@ fn memory_source_returns_its_image() {
 #[test]
 fn thumbnail_fits_max_side_for_jpeg_png_tiff() {
     use stacker_core::io::thumb::load_thumbnail;
-    let dir = temp_dir("t13_fit");
+    let dir = TemporaryFolder::create("t13_fit");
     for ext in ["jpg", "png", "tif"] {
         let landscape = dir.join(format!("l.{ext}"));
         files::write_image(&landscape, &ramp(40, 20)).unwrap();
@@ -321,7 +314,7 @@ fn thumbnail_fits_max_side_for_jpeg_png_tiff() {
 fn corrupt_file_yields_decoder_message() {
     use stacker_core::Error;
     use stacker_core::io::thumb::load_thumbnail;
-    let dir = temp_dir("t13_corrupt");
+    let dir = TemporaryFolder::create("t13_corrupt");
     let jpg = dir.join("bad.jpg");
     let cr3 = dir.join("bad.cr3");
     files::corrupt_file(&jpg).unwrap();
@@ -339,7 +332,7 @@ fn corrupt_file_yields_decoder_message() {
 #[test]
 fn tiffcheck_reads_tags_of_known_files() {
     use stacker_core::testkit::tiffcheck::read_tags;
-    let dir = temp_dir("t15");
+    let dir = TemporaryFolder::create("t15");
     let image = ramp(11, 6);
     let icc = stacker_core::io::icc::srgb_primaries_bt709_curve();
 
@@ -384,7 +377,7 @@ fn tiff_is_rgb16_deflate_with_icc() {
     use stacker_core::io::icc::srgb_primaries_bt709_curve;
     use stacker_core::io::tiff::write_tiff16;
     use stacker_core::testkit::tiffcheck::read_tags;
-    let dir = temp_dir("t16_tags");
+    let dir = TemporaryFolder::create("t16_tags");
     let path = dir.join("out.tif");
     write_tiff16(&path, &ramp(23, 9), &srgb_primaries_bt709_curve()).unwrap();
     let t = read_tags(&path).unwrap();
@@ -401,7 +394,7 @@ fn tiff_is_rgb16_deflate_with_icc() {
 fn tiff_pixels_roundtrip_exactly() {
     use stacker_core::io::icc::srgb_primaries_bt709_curve;
     use stacker_core::io::tiff::write_tiff16;
-    let dir = temp_dir("t16_roundtrip");
+    let dir = TemporaryFolder::create("t16_roundtrip");
     let path = dir.join("out.tif");
     // Values across the whole 16-bit range, including 0 and 65535.
     let data: Vec<u16> = (0..17 * 5 * 3)
@@ -428,7 +421,7 @@ fn tiff_pixels_roundtrip_exactly() {
 fn icc_profile_maps_bt709_ramp_to_srgb() {
     use stacker_core::io::icc::srgb_primaries_bt709_curve;
     use stacker_core::io::tiff::write_tiff16;
-    let dir = temp_dir("t16_icc");
+    let dir = TemporaryFolder::create("t16_icc");
     let path = dir.join("ramp.tif");
     let n = 33u32;
     let codes: Vec<f64> = (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
@@ -501,7 +494,7 @@ fn failed_write_leaves_no_file() {
     use stacker_core::Error;
     use stacker_core::io::icc::srgb_primaries_bt709_curve;
     use stacker_core::io::tiff::write_tiff16;
-    let dir = temp_dir("t16_fail");
+    let dir = TemporaryFolder::create("t16_fail");
     let path = dir.join("missing_dir").join("out.tif");
     match write_tiff16(&path, &ramp(4, 4), &srgb_primaries_bt709_curve()) {
         Err(Error::Io(_) | Error::Vips(_)) => {}
@@ -516,7 +509,7 @@ fn failed_write_leaves_no_file() {
 #[test]
 fn output_path_follows_a4() {
     use stacker_core::io::output_path::output_path;
-    let dir = temp_dir("t17_a4");
+    let dir = TemporaryFolder::create("t17_a4");
     let first = dir.join("sub").join("IMG_0042.CR3");
     let got = output_path(&dir, &first);
     assert_eq!(got, dir.join("stacked").join("IMG_0042_stack.tif"));
@@ -532,7 +525,7 @@ fn output_path_follows_a4() {
 #[test]
 fn existing_output_gets_numeric_suffix() {
     use stacker_core::io::output_path::output_path;
-    let dir = temp_dir("t17_suffix");
+    let dir = TemporaryFolder::create("t17_suffix");
     let out = dir.join("stacked");
     std::fs::create_dir_all(&out).unwrap();
     let first = dir.join("IMG_1.CR3");

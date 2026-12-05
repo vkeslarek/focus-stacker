@@ -1,56 +1,31 @@
 //! The session's wizard and batch on synthetic TIFF stacks written to temp
 //! directories (STK-01, WIZ-01, EDIT-01).
 
-use stacker_core::image::Size;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::raster::decode_raster;
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::library::{EditError, EditOp, GroupId, ItemId, ItemState};
 use stacker_core::session::{NavOutcome, Session, SessionError};
 use stacker_core::stack::batch::GroupRunState;
-use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
+use stacker_core::testkit::synth::SynthStack;
 use stacker_core::testkit::tiffcheck::read_tags;
 use stacker_core::wizard::Step;
-use stacker_core_fixtures::{FusionRun, TemporaryFolder};
+use stacker_core_fixtures::{FusionRun, SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
-
-// Light tests (the user ordered small data that validates the algorithm, not
-// scale or memory): 480 x 360 instead of 800 x 600.
-const SIZE: Size = Size {
-    width: 480,
-    height: 360,
-};
-
-fn stack(seed: u64) -> SynthStack {
-    build_stack(&StackSpec {
-        size: SIZE,
-        frames: 4,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 1.2,
-        transforms: vec![],
-        seed,
-    })
-}
-
-/// Two stacks of different scenes, built once for all tests.
-fn stacks() -> &'static (SynthStack, SynthStack) {
-    static STACKS: OnceLock<(SynthStack, SynthStack)> = OnceLock::new();
-    STACKS.get_or_init(|| (stack(3), stack(4)))
-}
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// A directory with the frames `a_00..a_03` and `b_00..b_03`, opened in a
 /// session with both brackets grouped by hand: Group 1 is `a_`, Group 2 `b_`.
 fn session_with_two_groups(name: &str) -> (Session, PathBuf) {
     let dir = TemporaryFolder::create(name);
-    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
-    TemporaryFolder::write_group_files(&stacks().1, &dir, "b_", 5_000);
+    TemporaryFolder::write_group_files(&SyntheticBracket::two_stacks().0, &dir, "a_", 1_000);
+    TemporaryFolder::write_group_files(&SyntheticBracket::two_stacks().1, &dir, "b_", 5_000);
     let mut s = Session::new(Arc::new(|| {}));
     assert_eq!(s.open_dir(&dir), NavOutcome::Opened);
-    pump_until(&mut s, "thumbnails", |s| {
+    SessionDriver::pump_session_through_batch(&mut s, "thumbnails", |s| {
         s.library()
             .items()
             .iter()
@@ -72,21 +47,8 @@ fn items_named(s: &Session, prefix: &str) -> Vec<ItemId> {
         .collect()
 }
 
-/// Pumps until `done` holds; fails after 120 s.
-fn pump_until(s: &mut Session, what: &str, mut done: impl FnMut(&Session) -> bool) {
-    let start = Instant::now();
-    while !done(s) {
-        assert!(
-            start.elapsed() < Duration::from_secs(120),
-            "timeout: {what}"
-        );
-        s.pump();
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
 fn wait_batch_finished(s: &mut Session) {
-    pump_until(s, "batch", |s| {
+    SessionDriver::pump_session_through_batch(s, "batch", |s| {
         s.wizard().unwrap().batch().unwrap().finished()
     });
 }
@@ -319,7 +281,10 @@ fn two_selected_groups_produce_two_tiffs_end_to_end() {
         TemporaryFolder::stacked_outputs(&dir),
         vec!["a_00_stack.tif".to_string(), "b_00_stack.tif".to_string()]
     );
-    for (run, truth) in batch.groups.iter().zip([&stacks().0, &stacks().1]) {
+    for (run, truth) in batch.groups.iter().zip([
+        &SyntheticBracket::two_stacks().0,
+        &SyntheticBracket::two_stacks().1,
+    ]) {
         let GroupRunState::Done { output } = &run.state else {
             panic!("group {:?} is {:?}", run.group, run.state);
         };
@@ -328,8 +293,10 @@ fn two_selected_groups_produce_two_tiffs_end_to_end() {
         assert_eq!(tags.samples_per_pixel, 3);
         // Identity-geometry frames: the crop loses at most a couple of pixels.
         assert!(
-            (SIZE.width - 4..=SIZE.width).contains(&tags.width)
-                && (SIZE.height - 4..=SIZE.height).contains(&tags.height),
+            (SyntheticBracket::GROUP_SIZE.width - 4..=SyntheticBracket::GROUP_SIZE.width)
+                .contains(&tags.width)
+                && (SyntheticBracket::GROUP_SIZE.height - 4..=SyntheticBracket::GROUP_SIZE.height)
+                    .contains(&tags.height),
             "{}x{}",
             tags.width,
             tags.height
@@ -370,13 +337,13 @@ fn fingerprint(dir: &Path) -> Vec<(String, u64, std::time::SystemTime, u64)> {
 fn source_files_are_never_modified() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = TemporaryFolder::create("sess_stack_untouched");
-    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
+    TemporaryFolder::write_group_files(&SyntheticBracket::two_stacks().0, &dir, "a_", 1_000);
     let before = fingerprint(&dir);
     assert_eq!(before.len(), 4);
 
     let mut s = Session::new(Arc::new(|| {}));
     s.open_dir(&dir);
-    pump_until(&mut s, "thumbnails", |s| {
+    SessionDriver::pump_session_through_batch(&mut s, "thumbnails", |s| {
         s.library()
             .items()
             .iter()
@@ -384,7 +351,7 @@ fn source_files_are_never_modified() {
     });
     // Group automatically, then edit by hand.
     s.group_automatically();
-    pump_until(&mut s, "grouping", |s| !s.grouping_running());
+    SessionDriver::pump_session_through_batch(&mut s, "grouping", |s| !s.grouping_running());
     let items = items_named(&s, "a_");
     if s.library().groups().is_empty() {
         s.edit(EditOp::CreateGroup {
@@ -442,7 +409,7 @@ fn reinclude_refuses_group_reusing_alignment() {
         })
     }));
     s.open_dir(&dir);
-    pump_until(&mut s, "thumbnails", |s| {
+    SessionDriver::pump_session_through_batch(&mut s, "thumbnails", |s| {
         s.library()
             .items()
             .iter()

@@ -1,56 +1,19 @@
 //! The browser presenters through the facade: toolbar, cards, empty state and
 //! status bar (Browser AC 3, 4, 6, 19).
 
-use stacker_core::align::model::Transform;
 use stacker_core::api::*;
-use stacker_core::image::Size;
 use stacker_core::testkit::files;
-use stacker_core::testkit::scene::{Scene, render};
-use std::path::{Path, PathBuf};
+use stacker_core_fixtures::{SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
-
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
-/// `n` identical frames one second apart: they form one group.
-fn bracket(dir: &Path, n: usize) {
-    let img = render(
-        &Scene::new(7),
-        Size {
-            width: 96,
-            height: 64,
-        },
-        &Transform::identity(),
-    );
-    for i in 0..n {
-        let path = dir.join(format!("f{i}.png"));
-        files::write_image(&path, &img).unwrap();
-        files::set_mtime(&path, 1_000_000 + i as i64).unwrap();
-    }
-}
 
 fn stacker() -> Stacker {
     Stacker::new(Arc::new(|| {}))
 }
 
-fn pump_until(s: &mut Stacker, what: &str, mut done: impl FnMut(&Stacker) -> bool) {
-    let start = Instant::now();
-    while !done(s) {
-        assert!(start.elapsed() < Duration::from_secs(60), "timeout: {what}");
-        s.pump();
-        std::thread::sleep(Duration::from_millis(2));
-    }
-}
-
 #[test]
 fn api_loading_card_copy() {
-    let dir = temp_dir("apib_loading");
-    bracket(&dir, 5);
+    let dir = TemporaryFolder::create("apib_loading");
+    SyntheticBracket::write_identical_frames(&dir, "f", 5, 1_000_000);
     let mut s = stacker();
     s.execute(Command::OpenFolder(dir)).unwrap();
     let view = s.browser();
@@ -74,14 +37,14 @@ fn api_loading_card_copy() {
 
 #[test]
 fn api_grouping_card_copy_and_progress() {
-    let dir = temp_dir("apib_grouping");
-    bracket(&dir, 5);
+    let dir = TemporaryFolder::create("apib_grouping");
+    SyntheticBracket::write_identical_frames(&dir, "f", 5, 1_000_000);
     let mut s = stacker();
     s.execute(Command::OpenFolder(dir)).unwrap();
     s.execute(Command::GroupAutomatically).unwrap();
 
     let mut seen_running = false;
-    pump_until(&mut s, "grouping", |s| {
+    SessionDriver::pump_stacker_until(&mut s, "grouping", |s| {
         let view = s.browser();
         if let Some(CalloutView::Progress {
             title,
@@ -136,10 +99,10 @@ fn api_grouping_card_copy_and_progress() {
 
 #[test]
 fn api_empty_folder_copy() {
-    let dir = temp_dir("apib_empty");
+    let dir = TemporaryFolder::create("apib_empty");
     std::fs::create_dir(dir.join("Alps")).unwrap();
     std::fs::create_dir(dir.join("Coast")).unwrap();
-    bracket(&dir.join("Coast"), 3);
+    SyntheticBracket::write_identical_frames(&dir.join("Coast"), "f", 3, 1_000_000);
     let mut s = stacker();
     s.execute(Command::OpenFolder(dir)).unwrap();
     let view = s.browser();
@@ -170,26 +133,26 @@ fn api_empty_folder_copy() {
 #[test]
 fn api_status_bar_copy() {
     // Empty folder: "No images · <f> folder(s)".
-    let empty = temp_dir("apib_status_empty");
+    let empty = TemporaryFolder::create("apib_status_empty");
     std::fs::create_dir(empty.join("a")).unwrap();
     std::fs::create_dir(empty.join("b")).unwrap();
     let mut s = stacker();
     s.execute(Command::OpenFolder(empty)).unwrap();
     assert_eq!(s.browser().status.summary, "No images · 2 folders");
-    let one = temp_dir("apib_status_one_folder");
+    let one = TemporaryFolder::create("apib_status_one_folder");
     std::fs::create_dir(one.join("a")).unwrap();
     s.execute(Command::OpenFolder(one)).unwrap();
     assert_eq!(s.browser().status.summary, "No images · 1 folder");
 
     // Not grouped, grouping, grouped.
-    let dir = temp_dir("apib_status");
-    bracket(&dir, 5);
+    let dir = TemporaryFolder::create("apib_status");
+    SyntheticBracket::write_identical_frames(&dir, "f", 5, 1_000_000);
     s.execute(Command::OpenFolder(dir)).unwrap();
     assert_eq!(s.browser().status.summary, "5 photos · not grouped yet");
     assert_eq!(s.browser().status.selection, None);
     s.execute(Command::GroupAutomatically).unwrap();
     assert_eq!(s.browser().status.summary, "5 photos · grouping…");
-    pump_until(&mut s, "grouping", |s| s.browser().callout.is_none());
+    SessionDriver::pump_stacker_until(&mut s, "grouping", |s| s.browser().callout.is_none());
     assert_eq!(
         s.browser().status.summary,
         "5 photos · 1 group · 0 ungrouped"
@@ -233,8 +196,8 @@ fn api_status_bar_copy() {
 
 #[test]
 fn api_group_header_copy() {
-    let dir = temp_dir("apib_header");
-    bracket(&dir, 5);
+    let dir = TemporaryFolder::create("apib_header");
+    SyntheticBracket::write_identical_frames(&dir, "f", 5, 1_000_000);
     let broken = dir.join("broken.cr3");
     files::corrupt_file(&broken).unwrap();
     files::set_mtime(&broken, 2_000_000).unwrap();
@@ -319,7 +282,7 @@ fn api_group_header_copy() {
     assert!(s.browser().sections[0].check.as_ref().unwrap().checked);
 
     // The Ungrouped header counts thumbnails while they load, then stops.
-    pump_until(&mut s, "previews", |s| {
+    SessionDriver::pump_stacker_until(&mut s, "previews", |s| {
         let view = s.browser();
         match &view.sections.last().unwrap().loading {
             Some(p) => {
@@ -339,8 +302,8 @@ fn api_group_header_copy() {
 
 #[test]
 fn api_selection_bar_copy_and_enabled() {
-    let dir = temp_dir("apib_selection");
-    bracket(&dir, 5);
+    let dir = TemporaryFolder::create("apib_selection");
+    SyntheticBracket::write_identical_frames(&dir, "f", 5, 1_000_000);
     let mut s = stacker();
     s.execute(Command::OpenFolder(dir)).unwrap();
     assert_eq!(s.browser().selection, None, "nothing selected, no bar");
@@ -398,11 +361,11 @@ fn api_selection_bar_copy_and_enabled() {
 
 #[test]
 fn api_drag_preview_caption_and_hint() {
-    let dir = temp_dir("apib_drag");
-    bracket(&dir, 6);
+    let dir = TemporaryFolder::create("apib_drag");
+    SyntheticBracket::write_identical_frames(&dir, "f", 6, 1_000_000);
     let mut s = stacker();
     s.execute(Command::OpenFolder(dir)).unwrap();
-    pump_until(&mut s, "thumbnails", |s| {
+    SessionDriver::pump_stacker_until(&mut s, "thumbnails", |s| {
         s.browser().sections.iter().all(|sec| {
             sec.tiles
                 .iter()
@@ -454,12 +417,12 @@ fn api_drag_preview_caption_and_hint() {
 
 #[test]
 fn api_thumbnail_returns_the_decoded_preview() {
-    let dir = temp_dir("apib_thumbnail");
-    bracket(&dir, 2);
+    let dir = TemporaryFolder::create("apib_thumbnail");
+    SyntheticBracket::write_identical_frames(&dir, "f", 2, 1_000_000);
     let mut s = stacker();
     s.execute(Command::OpenFolder(dir)).unwrap();
     assert_eq!(s.thumbnail(ItemId(0)), None, "nothing is decoded yet");
-    pump_until(&mut s, "a thumbnail", |s| s.thumbnail(ItemId(0)).is_some());
+    SessionDriver::pump_stacker_until(&mut s, "a thumbnail", |s| s.thumbnail(ItemId(0)).is_some());
     let t = s.thumbnail(ItemId(0)).unwrap();
     assert!(t.width > 0 && t.height > 0);
     assert_eq!(t.rgba.len(), (t.width * t.height * 4) as usize);
