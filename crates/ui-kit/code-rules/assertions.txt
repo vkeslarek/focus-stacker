@@ -340,7 +340,7 @@ assert_eq||22.0 "Md tag"
 assert_eq||24.0
 assert_eq||24.0
 assert_eq||24.0 24.0
-assert_eq||24.0 24.0 "stepper dot {i}"
+assert_eq||24.0 24.0 "stepper dot {index}"
 assert_eq||24.0 24.0 "{name:?} size"
 assert_eq||24.0 64.0
 assert_eq||28.0
@@ -444,7 +444,7 @@ assert_ne||"primary" true
 assert_ne||"ready" true
 assert_ne||"ready" true
 assert_ne||"sw-on" true
-assert_ne||"{a:?} vs {b:?}"
+assert_ne||"{first_tone:?} vs {second_tone:?}"
 assert_ne||30 true
 assert_ne||true "{id}"
 assert_rgba||"dark accent_line" "#86A4FF" 0.6
@@ -498,7 +498,7 @@ assert|<|0.005 "{label} alpha {} != {a}"
 assert|<|0.25 0.75
 assert|<|1.0 -1.0 1e-3
 assert|> && >|0.0 0.0
-assert|>= && <=|0.0 "{id} is cut off: {b:?}"
+assert|>= && <=|0.0 "{id} is cut off: {control_bounds:?}"
 assert|>=|120.0 "the bar keeps 120 px at least"
 assert|>=|18.0 "min width 18"
 assert|>=|44.0 "{id}"

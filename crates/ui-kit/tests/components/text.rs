@@ -10,8 +10,11 @@ use ui_kit::theme::{Mode, Palette, Tone, TypeScale};
 use ui_kit::{Text, TextStyle};
 use ui_kit_fixtures::ProbeWindow;
 
+/// A file name too long for the 120 px slot.
 const LONG: &str = "DSC04819_a_very_long_group_name_that_does_not_fit_in_its_slot.ARW";
 
+/// Every text constructor uses its type scale step, with the design's size, weight and mono flag,
+/// and the palette maps tones to text colours.
 #[test]
 fn text_helpers_use_type_scale() {
     let scale = TypeScale::standard();
@@ -38,9 +41,9 @@ fn text_helpers_use_type_scale() {
         assert_eq!(style.token(&scale), token, "{style:?}");
     }
     // The design's steps: 17/600, 14/600, 13/400, 12/500, 11.5/400, 11/400 mono.
-    let px_weight = |s: TextStyle| {
-        let t = s.token(&scale);
-        (f32::from(t.size), t.weight.0, t.mono)
+    let px_weight = |style: TextStyle| {
+        let token = style.token(&scale);
+        (f32::from(token.size), token.weight.0, token.mono)
     };
     assert_eq!(px_weight(TextStyle::Title), (17.0, 600.0, false));
     assert_eq!(px_weight(TextStyle::Section), (14.0, 600.0, false));
@@ -49,12 +52,13 @@ fn text_helpers_use_type_scale() {
     assert_eq!(px_weight(TextStyle::Caption), (11.5, 400.0, false));
     assert_eq!(px_weight(TextStyle::Mono), (11.0, 400.0, true));
 
-    let p = Palette::of(Mode::Dark);
-    assert_eq!(p.tone(Tone::Neutral), p.text);
-    assert_eq!(p.tone(Tone::Muted), p.text_secondary);
-    assert_eq!(p.tone(Tone::Danger), p.danger);
+    let palette = Palette::of(Mode::Dark);
+    assert_eq!(palette.tone(Tone::Neutral), palette.text);
+    assert_eq!(palette.tone(Tone::Muted), palette.text_secondary);
+    assert_eq!(palette.tone(Tone::Danger), palette.danger);
 }
 
+/// A 120 px slot holding a truncated mono text and a short body text.
 struct Slot;
 
 impl Render for Slot {
@@ -66,6 +70,7 @@ impl Render for Slot {
     }
 }
 
+/// Truncated text is cut to its slot but keeps its full label readable.
 #[gpui_kit::test]
 fn truncated_text_keeps_full_label(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));

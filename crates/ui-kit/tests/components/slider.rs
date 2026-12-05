@@ -9,18 +9,26 @@ use ui_kit::SliderField;
 use ui_kit::theme::Mode;
 use ui_kit_fixtures::ProbeWindow;
 
-/// The ID of a part of the field `radius`.
-fn part(name: &'static str) -> ElementId {
-    (ElementId::from("radius"), name).into()
+/// The ids of the parts of the radius field, and its slider value.
+struct RadiusField;
+
+impl RadiusField {
+    /// The ID of a part of the field `radius`.
+    fn part(name: &'static str) -> ElementId {
+        (ElementId::from("radius"), name).into()
+    }
+
+    /// The current value of the slider `state`; the end of a range.
+    fn value_of(state: &Entity<SliderState>, cx: &mut TestAppContext) -> f32 {
+        cx.read_entity(state, |slider_state, _| match slider_state.value() {
+            SliderValue::Single(value) => value,
+            SliderValue::Range(_, end) => end,
+        })
+    }
 }
 
-fn value_of(state: &Entity<SliderState>, cx: &mut TestAppContext) -> f32 {
-    cx.read_entity(state, |s, _| match s.value() {
-        SliderValue::Single(v) => v,
-        SliderValue::Range(_, end) => end,
-    })
-}
-
+/// The field shows its label, value, range and help; a dot appears once the value differs from
+/// the default; a drag toward the end raises the value.
 #[gpui_kit::test]
 fn slider_field_value_tag_and_modified_dot(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
@@ -35,9 +43,9 @@ fn slider_field_value_tag_and_modified_dot(cx: &mut TestAppContext) {
     });
     let modified = std::rc::Rc::new(std::cell::Cell::new(false));
     let flag = modified.clone();
-    let s = state.clone();
+    let state_clone = state.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(200.0)), move |_, _| {
-        SliderField::new("radius", &s, "Smoothing radius", "16 px")
+        SliderField::new("radius", &state_clone, "Smoothing radius", "16 px")
             .modified(flag.get())
             .range("2 px", "64 px")
             .help("Evens out the depth map.")
@@ -45,16 +53,22 @@ fn slider_field_value_tag_and_modified_dot(cx: &mut TestAppContext) {
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        assert_eq!(window.find(part("label")).label(), Some("Smoothing radius"));
-        assert_eq!(window.find(part("value")).label(), Some("16 px"));
-        assert_eq!(window.find(part("min")).label(), Some("2 px"));
-        assert_eq!(window.find(part("max")).label(), Some("64 px"));
         assert_eq!(
-            window.find(part("help")).label(),
+            window.find(RadiusField::part("label")).label(),
+            Some("Smoothing radius")
+        );
+        assert_eq!(
+            window.find(RadiusField::part("value")).label(),
+            Some("16 px")
+        );
+        assert_eq!(window.find(RadiusField::part("min")).label(), Some("2 px"));
+        assert_eq!(window.find(RadiusField::part("max")).label(), Some("64 px"));
+        assert_eq!(
+            window.find(RadiusField::part("help")).label(),
             Some("Evens out the depth map.")
         );
         assert!(
-            window.try_find(part("modified")).is_none(),
+            window.try_find(RadiusField::part("modified")).is_none(),
             "no dot while the value is the default"
         );
     })
@@ -64,7 +78,7 @@ fn slider_field_value_tag_and_modified_dot(cx: &mut TestAppContext) {
     modified.set(true);
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        let dot = window.find(part("modified"));
+        let dot = window.find(RadiusField::part("modified"));
         assert_eq!(dot.label(), Some("Changed from default"));
         assert_eq!(dot.bounds().size.width, px(6.0));
         assert_eq!(dot.bounds().size.height, px(6.0));
@@ -77,18 +91,18 @@ fn slider_field_value_tag_and_modified_dot(cx: &mut TestAppContext) {
             .expect("the slider reports the slider role");
         assert_eq!(slider.label(), Some("Smoothing radius"));
         assert!(!slider.disabled().unwrap_or(false));
-        let b = slider.bounds();
-        let y = b.origin.y + b.size.height / 2.0;
+        let bounds = slider.bounds();
+        let y = bounds.origin.y + bounds.size.height / 2.0;
         window.drag(
-            point(b.origin.x + px(2.0), y),
-            point(b.origin.x + b.size.width, y),
+            point(bounds.origin.x + px(2.0), y),
+            point(bounds.origin.x + bounds.size.width, y),
             cx,
         );
     })
     .unwrap();
     assert!(
-        value_of(&state, cx) > 16.0,
+        RadiusField::value_of(&state, cx) > 16.0,
         "dragging toward the end raised the value from 16, got {}",
-        value_of(&state, cx)
+        RadiusField::value_of(&state, cx)
     );
 }

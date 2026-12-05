@@ -14,6 +14,8 @@ use ui_kit::components::tooltip::{TOOLTIP_BODY_ID, TOOLTIP_TITLE_ID};
 use ui_kit::theme::Mode;
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
+/// A tooltip is hidden until hovered, then shows its title and body; a text-only tooltip has no
+/// title.
 #[gpui_kit::test]
 fn tooltip_shows_title_and_body(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
@@ -82,13 +84,19 @@ fn tooltip_shows_title_and_body(cx: &mut TestAppContext) {
 #[test]
 fn tooltip_tokens_are_inverted_in_both_themes() {
     use ui_kit::theme::Palette;
-    let (d, l) = (Palette::dark(), Palette::light());
+    let (dark, light) = (Palette::dark(), Palette::light());
     assert_eq!(
-        (ColourHex::hex(d.tooltip), ColourHex::hex(d.tooltip_text)),
+        (
+            ColourHex::hex(dark.tooltip),
+            ColourHex::hex(dark.tooltip_text)
+        ),
         ("#EDEFF2".into(), "#111317".into())
     );
     assert_eq!(
-        (ColourHex::hex(l.tooltip), ColourHex::hex(l.tooltip_text)),
+        (
+            ColourHex::hex(light.tooltip),
+            ColourHex::hex(light.tooltip_text)
+        ),
         ("#1B1D22".into(), "#F2F3F5".into())
     );
 }

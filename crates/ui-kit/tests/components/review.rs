@@ -15,63 +15,62 @@ use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Button, ButtonSize, ButtonVariant, Disclosure, ReviewRow};
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
-fn rows(
-    prefix: &'static str,
-    busy: bool,
-    log: &Rc<RefCell<Vec<(&'static str, bool)>>>,
-) -> impl IntoElement {
-    let log_a = log.clone();
-    let log_b = log.clone();
-    div()
-        .child(
-            ReviewRow::new(
-                (prefix.to_string() + "-a").leak() as &'static str,
-                "DSC04816.ARW",
-                "Excluded",
-                Tone::Danger,
-            )
-            .subtitle("#05")
-            .reason("Too much movement between frames")
-            .detail("shift 14.2 px · overlap 61%")
-            .toggle_label("Use in fusion", true)
-            .on(true)
-            .disabled(busy)
-            .first(true)
-            .on_toggle(move |next, _, _, _| log_a.borrow_mut().push(("a", next))),
-        )
-        .child(
-            ReviewRow::new(
-                (prefix.to_string() + "-b").leak() as &'static str,
-                "DSC04820.ARW",
-                "Suspect",
-                Tone::Warning,
-            )
-            .subtitle("#09")
-            .reason("Sharpness differs from its neighbours")
-            .warning("Used in the fusion. Check this area in the result.")
-            .detail("sharpness 0.41 · expected 0.78")
-            .toggle_label("Used", false)
-            .on(true)
-            .disabled(busy)
-            .on_toggle(move |next, _, _, _| log_b.borrow_mut().push(("b", next))),
-        )
-}
+/// The three "Frames left out" sections of the review sheet: collapsed, changed and busy.
+struct LeftOutSections;
 
-#[gpui_kit::test]
-fn disclosure_review_row_states(cx: &mut TestAppContext) {
-    // The changed label is drawn in the accent, an unchanged one in secondary text.
-    let p = Palette::dark();
-    assert_eq!(ColourHex::hex(toggle_label_color(true, &p)), "#86A4FF");
-    assert_eq!(ColourHex::hex(toggle_label_color(false, &p)), "#A7ADB6");
+impl LeftOutSections {
+    /// Two review rows, an excluded one and a suspect one, with ids prefixed by `prefix`. `busy`
+    /// disables them. Their toggles push `("a" or "b", next)` on `log`.
+    fn rows(
+        prefix: &'static str,
+        busy: bool,
+        log: &Rc<RefCell<Vec<(&'static str, bool)>>>,
+    ) -> impl IntoElement {
+        let first_log = log.clone();
+        let second_log = log.clone();
+        div()
+            .child(
+                ReviewRow::new(
+                    (prefix.to_string() + "-a").leak() as &'static str,
+                    "DSC04816.ARW",
+                    "Excluded",
+                    Tone::Danger,
+                )
+                .subtitle("#05")
+                .reason("Too much movement between frames")
+                .detail("shift 14.2 px · overlap 61%")
+                .toggle_label("Use in fusion", true)
+                .on(true)
+                .disabled(busy)
+                .first(true)
+                .on_toggle(move |next, _, _, _| first_log.borrow_mut().push(("a", next))),
+            )
+            .child(
+                ReviewRow::new(
+                    (prefix.to_string() + "-b").leak() as &'static str,
+                    "DSC04820.ARW",
+                    "Suspect",
+                    Tone::Warning,
+                )
+                .subtitle("#09")
+                .reason("Sharpness differs from its neighbours")
+                .warning("Used in the fusion. Check this area in the result.")
+                .detail("sharpness 0.41 · expected 0.78")
+                .toggle_label("Used", false)
+                .on(true)
+                .disabled(busy)
+                .on_toggle(move |next, _, _, _| second_log.borrow_mut().push(("b", next))),
+            )
+    }
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let log: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();
-    let opened: Rc<RefCell<Vec<bool>>> = Rc::default();
-    let refused = Rc::new(RefCell::new(0));
-    let (l, o, r) = (log.clone(), opened.clone(), refused.clone());
-    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {
-        let o = o.clone();
-        let r = r.clone();
+    /// The column of the three sections. A click on the first one pushes its next state on
+    /// `opened`; a toggle pushes on `log`; the Re-fuse button adds one to `refused`.
+    fn element(
+        log: &Rc<RefCell<Vec<(&'static str, bool)>>>,
+        opened: &Rc<RefCell<Vec<bool>>>,
+        refused: &Rc<RefCell<i32>>,
+    ) -> gpui_kit::AnyElement {
+        let (opened, refused) = (opened.clone(), refused.clone());
         div()
             .flex()
             .flex_col()
@@ -79,13 +78,13 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
             .child(
                 Disclosure::new("normal", "Frames left out")
                     .trailing("2 excluded · 1 suspect")
-                    .body(rows("n", false, &l))
-                    .on_toggle(move |next, _, _, _| o.borrow_mut().push(next)),
+                    .body(Self::rows("n", false, log))
+                    .on_toggle(move |next, _, _, _| opened.borrow_mut().push(next)),
             )
             .child(
                 Disclosure::new("changed", "Frames left out")
                     .expanded(true)
-                    .body(rows("c", false, &l))
+                    .body(Self::rows("c", false, log))
                     .footer(
                         div()
                             .flex()
@@ -96,14 +95,14 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
                                 Button::new("go", "Re-fuse group")
                                     .variant(ButtonVariant::Primary)
                                     .size(ButtonSize::Sm)
-                                    .on_click(move |_, _, _| *r.borrow_mut() += 1),
+                                    .on_click(move |_, _, _| *refused.borrow_mut() += 1),
                             ),
                     ),
             )
             .child(
                 Disclosure::new("busy", "Frames left out")
                     .expanded(true)
-                    .body(rows("b", true, &l))
+                    .body(Self::rows("b", true, log))
                     .footer(
                         Button::new("busy-go", "Re-fusing…")
                             .variant(ButtonVariant::Primary)
@@ -112,6 +111,31 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
                     ),
             )
             .into_any_element()
+    }
+}
+
+/// A collapsed section draws no panel, an expanded one shows its rows and footer, a busy one
+/// disables its switches, and the gestures reach their handlers.
+#[gpui_kit::test]
+fn disclosure_review_row_states(cx: &mut TestAppContext) {
+    // The changed label is drawn in the accent, an unchanged one in secondary text.
+    let palette = Palette::dark();
+    assert_eq!(
+        ColourHex::hex(toggle_label_color(true, &palette)),
+        "#86A4FF"
+    );
+    assert_eq!(
+        ColourHex::hex(toggle_label_color(false, &palette)),
+        "#A7ADB6"
+    );
+
+    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    let log: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();
+    let opened: Rc<RefCell<Vec<bool>>> = Rc::default();
+    let refused = Rc::new(RefCell::new(0));
+    let (log_clone, opened_clone, refused_clone) = (log.clone(), opened.clone(), refused.clone());
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {
+        LeftOutSections::element(&log_clone, &opened_clone, &refused_clone)
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);

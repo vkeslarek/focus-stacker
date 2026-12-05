@@ -10,31 +10,32 @@ use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Badge, BadgeSize, BadgeTone, Indicator, Tag, TagColors, TagSize};
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
+/// Each tone is the pill of the sheet: the chip wash and text colours, and the six tones differ.
 #[test]
 fn tag_tone_colours_match_the_chips() {
-    let p = Palette::dark();
-    let rgba = |c: gpui_kit::Hsla| (ColourHex::hex(c), (c.a * 100.0).round() as u32);
+    let palette = Palette::dark();
+    let rgba = |colour: gpui_kit::Hsla| (ColourHex::hex(colour), (colour.a * 100.0).round() as u32);
     // "Queued": #23262B wash, #A7ADB6 text.
-    let queued = TagColors::of(Tone::Muted, &p);
+    let queued = TagColors::of(Tone::Muted, &palette);
     assert_eq!(
         (ColourHex::hex(queued.bg), ColourHex::hex(queued.fg)),
         ("#23262B".into(), "#A7ADB6".into())
     );
     // "Checking frames" / "Aligning": 13% #86A4FF wash, #86A4FF text.
-    let blue = TagColors::of(Tone::Accent, &p);
+    let blue = TagColors::of(Tone::Accent, &palette);
     assert_eq!(rgba(blue.bg), ("#86A4FF".to_string(), 13));
     assert_eq!(ColourHex::hex(blue.fg), "#86A4FF");
     // "Stacked": 13% #52C98F wash, #52C98F text.
-    let green = TagColors::of(Tone::Success, &p);
+    let green = TagColors::of(Tone::Success, &palette);
     assert_eq!(rgba(green.bg), ("#52C98F".to_string(), 13));
     assert_eq!(ColourHex::hex(green.fg), "#52C98F");
     // "Suspect": 13% #F1B34D; "Excluded": 13% #F47A73.
-    let amber = TagColors::of(Tone::Warning, &p);
+    let amber = TagColors::of(Tone::Warning, &palette);
     assert_eq!(
         (rgba(amber.bg), ColourHex::hex(amber.fg)),
         (("#F1B34D".to_string(), 13), "#F1B34D".to_string())
     );
-    let red = TagColors::of(Tone::Danger, &p);
+    let red = TagColors::of(Tone::Danger, &palette);
     assert_eq!(
         (rgba(red.bg), ColourHex::hex(red.fg)),
         (("#F47A73".to_string(), 13), "#F47A73".to_string())
@@ -48,17 +49,18 @@ fn tag_tone_colours_match_the_chips() {
         Tone::Warning,
         Tone::Danger,
     ];
-    for (i, a) in tones.iter().enumerate() {
-        for b in &tones[i + 1..] {
+    for (index, first_tone) in tones.iter().enumerate() {
+        for second_tone in &tones[index + 1..] {
             assert_ne!(
-                TagColors::of(*a, &p),
-                TagColors::of(*b, &p),
-                "{a:?} vs {b:?}"
+                TagColors::of(*first_tone, &palette),
+                TagColors::of(*second_tone, &palette),
+                "{first_tone:?} vs {second_tone:?}"
             );
         }
     }
 }
 
+/// Tags, badges and indicators draw their label, height and width by size and tone.
 #[gpui_kit::test]
 fn tag_badge_indicator_tones(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));

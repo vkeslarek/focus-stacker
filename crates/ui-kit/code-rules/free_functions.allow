@@ -37,12 +37,6 @@ tests/theme/initialisation.rs names_family
 tests/purity.rs banned_words
 tests/purity.rs parts
 tests/purity.rs rust_files
-tests/components/review.rs rows
-tests/components/segmented.rs segment
-tests/components/segmented.rs windows
-tests/components/slider.rs part
-tests/components/slider.rs value_of
 tests/theme/tokens.rs alpha
 tests/theme/tokens.rs assert_hex
 tests/theme/tokens.rs assert_rgba
-tests/components/toolbar.rs bar

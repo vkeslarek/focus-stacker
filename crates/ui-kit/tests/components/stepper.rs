@@ -11,11 +11,11 @@ use ui_kit::theme::{Mode, Palette};
 use ui_kit::{PhaseState, PhaseTrack, StepState, Stepper};
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
-#[gpui_kit::test]
-fn stepper_and_phase_track_states(cx: &mut TestAppContext) {
-    // Colours, dark theme, from the two sheets.
-    let p = Palette::dark();
-    let done = StepState::Done.colors(&p);
+/// The step and phase colours of the dark theme, from the two sheets.
+#[test]
+fn stepper_and_phase_track_colours() {
+    let palette = Palette::dark();
+    let done = StepState::Done.colors(&palette);
     assert_eq!(
         (
             ColourHex::hex(done.bg),
@@ -24,7 +24,7 @@ fn stepper_and_phase_track_states(cx: &mut TestAppContext) {
         ),
         ("#3A62DE".into(), "#FFFFFF".into(), "#3A62DE".into())
     );
-    let current = StepState::Current.colors(&p);
+    let current = StepState::Current.colors(&palette);
     assert_eq!(
         (
             ColourHex::hex(current.bg),
@@ -36,39 +36,47 @@ fn stepper_and_phase_track_states(cx: &mut TestAppContext) {
         (ColourHex::hex(current.fg), ColourHex::hex(current.line)),
         ("#86A4FF".into(), "#86A4FF".into())
     );
-    let upcoming = StepState::Upcoming.colors(&p);
+    let upcoming = StepState::Upcoming.colors(&palette);
     assert_eq!(upcoming.bg.a, 0.0);
     assert_eq!(
         (ColourHex::hex(upcoming.fg), ColourHex::hex(upcoming.line)),
         ("#7F8690".into(), "#272A30".into())
     );
-    let ok = PhaseState::Done.colors(&p);
+    let ok = PhaseState::Done.colors(&palette);
     assert_eq!(
         (ColourHex::hex(ok.fg), ColourHex::hex(ok.line)),
         ("#52C98F".into(), "#52C98F".into())
     );
-    let bad = PhaseState::Failed.colors(&p);
+    let bad = PhaseState::Failed.colors(&palette);
     assert_eq!(
         (ColourHex::hex(bad.fg), ColourHex::hex(bad.line)),
         ("#F47A73".into(), "#F47A73".into())
     );
-    let now = PhaseState::Current.colors(&p);
+    let now = PhaseState::Current.colors(&palette);
     assert_eq!(ColourHex::hex(now.line), "#86A4FF");
-    assert_eq!(PhaseState::Pending.colors(&p).bg.a, 0.0);
+    assert_eq!(PhaseState::Pending.colors(&palette).bg.a, 0.0);
     assert_eq!(
-        ColourHex::hex(PhaseState::Failed.label_color(&p)),
+        ColourHex::hex(PhaseState::Failed.label_color(&palette)),
         "#F47A73"
     );
     assert_eq!(
-        ColourHex::hex(PhaseState::Current.label_color(&p)),
+        ColourHex::hex(PhaseState::Current.label_color(&palette)),
         "#E9EBEE"
     );
-    assert_eq!(ColourHex::hex(PhaseState::Done.label_color(&p)), "#A7ADB6");
     assert_eq!(
-        ColourHex::hex(PhaseState::Pending.label_color(&p)),
+        ColourHex::hex(PhaseState::Done.label_color(&palette)),
+        "#A7ADB6"
+    );
+    assert_eq!(
+        ColourHex::hex(PhaseState::Pending.label_color(&palette)),
         "#7F8690"
     );
+}
 
+/// The stepper marks its steps done, current and upcoming with 24 px dots, and the phase track
+/// follows each phase state with 14 px dots.
+#[gpui_kit::test]
+fn stepper_and_phase_track_states(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(700.0), px(200.0)), |_, _| {
         gpui_kit::div()
@@ -116,15 +124,15 @@ fn stepper_and_phase_track_states(cx: &mut TestAppContext) {
             assert_eq!(step.value(), Some(state), "{id}");
             assert_eq!(step.selected(), Some(selected), "{id}");
         }
-        for i in 0..3 {
+        for index in 0..3 {
             let dot = window
-                .find(ProbeWindow::at_text("wiz", &format!("dot-{i}")))
+                .find(ProbeWindow::at_text("wiz", &format!("dot-{index}")))
                 .bounds()
                 .size;
             assert_eq!(
                 (dot.width, dot.height),
                 (px(24.0), px(24.0)),
-                "stepper dot {i}"
+                "stepper dot {index}"
             );
         }
         // A finished run: the last step is done too, none is current.
@@ -138,9 +146,9 @@ fn stepper_and_phase_track_states(cx: &mut TestAppContext) {
             ("phase-1", "Check frames", "pending"),
             ("phase-2", "Fuse", "pending"),
         ] {
-            let ph = window.find(ProbeWindow::at_text("failed-row", id));
-            assert_eq!(ph.label(), Some(label), "{id}");
-            assert_eq!(ph.value(), Some(state), "{id}");
+            let phase = window.find(ProbeWindow::at_text("failed-row", id));
+            assert_eq!(phase.label(), Some(label), "{id}");
+            assert_eq!(phase.value(), Some(state), "{id}");
         }
         for (id, state) in [
             ("phase-0", "done"),

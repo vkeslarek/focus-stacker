@@ -15,6 +15,7 @@ use ui_kit::{
 };
 use ui_kit_fixtures::ProbeWindow;
 
+/// The folders of the breadcrumb.
 const CRUMBS: [&str; 6] = [
     "Pictures",
     "2026",
@@ -24,24 +25,33 @@ const CRUMBS: [&str; 6] = [
     "Group 1 originals",
 ];
 
-fn bar(clicked: Rc<RefCell<Vec<usize>>>) -> impl IntoElement {
-    Toolbar::new("bar")
-        .leading(Divider::vertical())
-        .leading(IconButton::new("up", IconName::ArrowUp, "Up one folder"))
-        .center(
-            Breadcrumb::new("path", CRUMBS)
-                .on_navigate(move |i, _, _| clicked.borrow_mut().push(i)),
-        )
-        .trailing(Button::new("open", "Open folder…"))
-        .trailing(Button::new("group", "Group Automatically"))
-        .trailing(
-            Button::new("go", "Focus stacking")
-                .variant(ButtonVariant::Primary)
-                .badge(3),
-        )
-        .trailing(IconButton::new("prefs", IconName::Sliders, "Preferences"))
+/// The toolbar sheet of the main screen.
+struct ToolbarSheet;
+
+impl ToolbarSheet {
+    /// The toolbar of the main screen: Up, the breadcrumb, and four actions. A breadcrumb
+    /// navigation pushes its index on `clicked`.
+    fn bar(clicked: Rc<RefCell<Vec<usize>>>) -> impl IntoElement {
+        Toolbar::new("bar")
+            .leading(Divider::vertical())
+            .leading(IconButton::new("up", IconName::ArrowUp, "Up one folder"))
+            .center(
+                Breadcrumb::new("path", CRUMBS)
+                    .on_navigate(move |index, _, _| clicked.borrow_mut().push(index)),
+            )
+            .trailing(Button::new("open", "Open folder…"))
+            .trailing(Button::new("group", "Group Automatically"))
+            .trailing(
+                Button::new("go", "Focus stacking")
+                    .variant(ButtonVariant::Primary)
+                    .badge(3),
+            )
+            .trailing(IconButton::new("prefs", IconName::Sliders, "Preferences"))
+    }
 }
 
+/// The bar is 52 px high with every control whole, the breadcrumb is what gives way in a narrow
+/// window, a wide window shows the whole path, and the status bar keeps its slots.
 #[gpui_kit::test]
 fn toolbar_clips_breadcrumb_first(cx: &mut TestAppContext) {
     let at = |root: &'static str, name: &'static str| ProbeWindow::at_shared(root, name);
@@ -53,7 +63,7 @@ fn toolbar_clips_breadcrumb_first(cx: &mut TestAppContext) {
             .flex()
             .flex_col()
             .w_full()
-            .child(bar(log.clone()))
+            .child(ToolbarSheet::bar(log.clone()))
             .child(
                 StatusBar::new("status")
                     .left("12 images")
@@ -72,10 +82,10 @@ fn toolbar_clips_breadcrumb_first(cx: &mut TestAppContext) {
 
         // Every leading and trailing control is whole inside the window.
         for id in ["up", "open", "group", "go", "prefs"] {
-            let b = window.find(id).bounds();
+            let control_bounds = window.find(id).bounds();
             assert!(
-                b.left() >= px(0.0) && b.right() <= width,
-                "{id} is cut off: {b:?}"
+                control_bounds.left() >= px(0.0) && control_bounds.right() <= width,
+                "{id} is cut off: {control_bounds:?}"
             );
         }
         // The controls keep their natural width: the buttons are wider than 60 px.
