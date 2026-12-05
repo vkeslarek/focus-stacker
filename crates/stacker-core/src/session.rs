@@ -363,7 +363,7 @@ impl Session {
     }
 
     /// Starts the batch for the wizard's plan: the toggled-on frames of every
-    /// group, which are locked until each group is final.
+    /// group, which are locked until each group is final and whose group checks clear.
     pub fn start_processing(&mut self) -> Result<(), SessionError> {
         let dir = self.dir.clone().ok_or(SessionError::NoDirectory)?;
         let wizard = self.wizard.as_mut().ok_or(SessionError::NoWizard)?;
@@ -371,6 +371,10 @@ impl Session {
         let settings = *wizard.settings();
         let ids: Vec<GroupId> = plan.iter().map(|p| p.group).collect();
         self.library.lock_groups(&ids);
+        // The batch owns these groups now: their checks clear (UI design system U13).
+        for id in &ids {
+            self.library.select_group(*id, false);
+        }
         let jobs: Vec<GroupJob> = plan
             .iter()
             .map(|p| GroupJob {

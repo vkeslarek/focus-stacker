@@ -1338,3 +1338,33 @@ fn api_first_done_group_with_left_out_frames_opens() {
         Err(ApiError::UnknownGroup(GroupId(9)))
     );
 }
+
+#[test]
+fn api_start_stacking_unchecks_the_batch_groups() {
+    // UI design system U13: `Main.dc.html` `minWiz` clears the checks.
+    let dir = temp_dir("api_start_unchecks");
+    let mut stacker = open_wizard(&dir);
+    for section in stacker.browser().sections {
+        if matches!(section.key, SectionKey::Group(_)) {
+            assert!(section.check.as_ref().is_some_and(|c| c.checked));
+        }
+    }
+    to_method(&mut stacker);
+    assert_eq!(stacker.execute(Command::StartStacking), Ok(Outcome::Done));
+    let view = stacker.browser();
+    let groups: Vec<_> = view
+        .sections
+        .iter()
+        .filter(|s| matches!(s.key, SectionKey::Group(_)))
+        .collect();
+    assert_eq!(groups.len(), 2);
+    for section in groups {
+        let check = section
+            .check
+            .as_ref()
+            .expect("the group keeps its check box");
+        assert!(!check.checked, "{} is still checked", section.title);
+        assert!(!check.enabled, "{} is locked", section.title);
+    }
+    assert_eq!(view.toolbar.stack_action, None);
+}
