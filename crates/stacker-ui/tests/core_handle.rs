@@ -1,0 +1,68 @@
+//! T42: the handle pumps core events into view updates (API AC 3, Migration AC 3).
+
+mod common;
+
+use gpui_kit::{AppContext, TestAppContext};
+use stacker_core::api::{Command, TileState};
+use stacker_ui::core_handle::{CoreChanged, CoreHandle};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+#[gpui_kit::test]
+async fn core_handle_pump_updates_views(cx: &mut TestAppContext) {
+    // Worker threads are real; the test scheduler must wait for them.
+    cx.executor().allow_parking();
+    let dir = common::temp_dir("core_handle_pump");
+    common::bracket(&dir, "a", 3, 1_000);
+
+    let handle = cx.new(CoreHandle::new);
+    let changes = Rc::new(Cell::new(0usize));
+    let counter = changes.clone();
+    let _subscription = cx.update(|cx| {
+        cx.subscribe(&handle, move |_, _: &CoreChanged, _| {
+            counter.set(counter.get() + 1)
+        })
+    });
+
+    handle.update(cx, |handle, cx| {
+        handle
+            .execute(Command::OpenFolder(dir.clone()), cx)
+            .expect("the folder opens");
+    });
+    cx.run_until_parked();
+    let after_open = changes.get();
+    assert!(after_open >= 1, "execute announces its change");
+
+    // The test never pumps: only the handle's foreground task does.
+    let start = Instant::now();
+    let ready = |cx: &mut TestAppContext| {
+        handle.update(cx, |handle, _| {
+            let tiles: Vec<_> = handle
+                .browser()
+                .sections
+                .iter()
+                .flat_map(|s| s.tiles.iter())
+                .map(|t| t.state.clone())
+                .collect();
+            tiles.len() == 3 && tiles.iter().all(|s| *s == TileState::Ready)
+        })
+    };
+    while !ready(cx) {
+        assert!(
+            start.elapsed() < Duration::from_secs(60),
+            "thumbnails never arrived"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        cx.run_until_parked();
+    }
+    assert!(changes.get() > after_open, "the pump announced the change");
+
+    // A ready tile has its gpui image, converted once.
+    handle.update(cx, |handle, _| {
+        let item = handle.browser().sections[0].tiles[0].item;
+        let a = handle.image(item).expect("a ready thumbnail has an image");
+        let b = handle.image(item).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&a, &b));
+    });
+}

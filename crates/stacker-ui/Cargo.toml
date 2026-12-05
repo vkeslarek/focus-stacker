@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 gpui-kit = "=0.12.0"
 stacker-core = { path = "../stacker-core" }
+ui-kit = { path = "../ui-kit" }
 image = { version = "0.25", default-features = false }
 async-channel = "2"
 

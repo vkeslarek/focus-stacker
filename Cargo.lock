@@ -6897,6 +6897,7 @@ dependencies = [
  "gpui-kit",
  "image",
  "stacker-core",
+ "ui-kit",
 ]
 
 [[package]]
