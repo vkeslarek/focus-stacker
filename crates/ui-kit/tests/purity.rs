@@ -21,22 +21,63 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The banned words found as whole words (identifiers like `text_align` and
-/// `focus_handle` are one word), case-insensitive, with the `-s`, `-ed` and
-/// `-ing` forms.
+/// gpui's own API names, which hold a banned word as a part. Only these identifiers may.
+const GPUI_NAMES: [&str; 6] = [
+    "focus_handle",
+    "track_focus",
+    "FocusHandle",
+    "text_align",
+    "TextAlign",
+    "focus_visible",
+];
+
+/// The parts of an identifier: split on `_` and on camelCase boundaries
+/// (`FocusStackPanel` is `Focus`, `Stack`, `Panel`; `RAWFile` is `RAW`, `File`).
+fn parts(ident: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for piece in ident.split('_') {
+        let chars: Vec<char> = piece.chars().collect();
+        let mut current = String::new();
+        for (i, &c) in chars.iter().enumerate() {
+            let boundary = i > 0
+                && c.is_ascii_uppercase()
+                && (chars[i - 1].is_ascii_lowercase()
+                    || chars[i - 1].is_ascii_digit()
+                    || chars.get(i + 1).is_some_and(|n| n.is_ascii_lowercase())
+                        && chars[i - 1].is_ascii_uppercase());
+            if boundary && !current.is_empty() {
+                out.push(std::mem::take(&mut current));
+            }
+            current.push(c);
+        }
+        if !current.is_empty() {
+            out.push(current);
+        }
+    }
+    out
+}
+
+/// The banned words found in `text`: every identifier is split into its snake_case and CamelCase
+/// parts, and each part is tested case-insensitively with the `-s`, `-ed` and `-ing` forms. The
+/// gpui API names in [`GPUI_NAMES`] are the only identifiers exempt.
 fn banned_words(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for word in text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
-        let lower = word.to_ascii_lowercase();
-        for banned in BANNED {
-            let forms = [
-                banned.to_string(),
-                format!("{banned}s"),
-                format!("{banned}ed"),
-                format!("{banned}ing"),
-            ];
-            if forms.contains(&lower) {
-                found.push(word.to_string());
+        if GPUI_NAMES.contains(&word) {
+            continue;
+        }
+        for part in parts(word) {
+            let lower = part.to_ascii_lowercase();
+            for banned in BANNED {
+                let forms = [
+                    banned.to_string(),
+                    format!("{banned}s"),
+                    format!("{banned}ed"),
+                    format!("{banned}ing"),
+                ];
+                if forms.contains(&lower) {
+                    found.push(part.clone());
+                }
             }
         }
     }
@@ -80,4 +121,13 @@ fn purity_scan_catches_a_domain_word() {
         ["Focus", "stacking", "RAW"]
     );
     assert!(banned_words("draw the text_align and focus_handle fields").is_empty());
+    // A domain word inside an identifier is caught, in snake_case and in CamelCase.
+    assert_eq!(banned_words("let stack_view = 1;"), ["stack"]);
+    assert_eq!(banned_words("struct FocusStackPanel;"), ["Focus", "Stack"]);
+    assert_eq!(banned_words("fn load_raw_frame()"), ["raw"]);
+    assert_eq!(banned_words("RAWFile"), ["RAW"]);
+    assert_eq!(banned_words("TiffReader"), ["Tiff"]);
+    // The exemption is the named gpui API only, not any identifier with a banned part.
+    assert_eq!(banned_words("focus_handle_of_stack"), ["focus", "stack"]);
+    assert!(banned_words("rawness crawl drawn").is_empty());
 }
