@@ -11,10 +11,10 @@ pub mod theme;
 pub use components::{
     ActionTile, Alert, Badge, BadgeSize, BadgeTone, Button, ButtonSize, ButtonVariant, Callout,
     Card, Checkbox, ChoiceCardGroup, ChoiceOption, Dialog, Disclosure, DotColors, EmptyState,
-    IconButton, ImageTile, Indicator, MediaCard, Modal, PhaseState, PhaseTrack, ProgressBar,
-    ProgressSize, RadioCardGroup, ReviewRow, SectionHeader, Segment, SegmentedControl, Skeleton,
-    SkeletonShape, Slider, SliderField, Spinner, StepState, Stepper, Switch, Tag, TagColors,
-    TagSize, Text, TextStyle, TileState, Tooltip,
+    IconButton, ImageTile, Indicator, ListRow, MediaCard, Modal, PhaseState, PhaseTrack,
+    ProgressBar, ProgressSize, RadioCardGroup, ReviewRow, SectionHeader, Segment, SegmentedControl,
+    Skeleton, SkeletonShape, Slider, SliderField, Spinner, StepState, Stepper, Switch, Tag,
+    TagColors, TagSize, Text, TextStyle, TileState, Tooltip,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};
