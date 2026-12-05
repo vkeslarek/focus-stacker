@@ -60,6 +60,11 @@ class SoCollectTests(unittest.TestCase):
                        dyn=lambda p: " 0x1d (RUNPATH) Library runpath: [/opt/x]\n")
         self.assertIn("RUNPATH", str(cm.exception))
 
+    def test_allowlist_globs_are_case_sensitive(self):
+        allow = sc.parse_allowlist("libGL*.so.*\n")
+        self.assertTrue(sc.is_allowed("libGLX.so.0", allow))
+        self.assertFalse(sc.is_allowed("libglib-2.0.so.0", allow))
+
     def test_not_found_is_named_and_fails(self):
         ldd = LDD + "\tlibgone.so.9 => not found\n"
         with self.assertRaises(sc.CollectError) as cm:

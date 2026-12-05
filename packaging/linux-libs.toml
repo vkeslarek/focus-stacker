@@ -206,6 +206,12 @@ version = "2.84.4-3~deb13u5"
 license = "LGPL-2.1-or-later"
 license_files = ["/usr/share/doc/libglib2.0-0t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
 
+[lib."libglib-2.0.so.0"]
+package = "libglib2.0-0t64"
+version = "2.84.4-3~deb13u5"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libglib2.0-0t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
 [lib."libgmodule-2.0.so.0"]
 package = "libglib2.0-0t64"
 version = "2.84.4-3~deb13u5"

@@ -11,6 +11,7 @@ the executable and `lib/*`. `check` re-runs `ldd` under `env -i` and fails when 
 library resolves outside `<folder>/lib`.
 """
 import argparse
+import fnmatch
 import os
 import re
 import shutil
@@ -19,7 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dll_collect import is_allowed, parse_allowlist  # noqa: E402  (same matching rules as the Windows side)
+
 
 C_LOCALE = dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C")
 
@@ -29,6 +30,15 @@ class CollectError(Exception):
 
 
 # ---------------------------------------------------------------- pure parsing
+
+def parse_allowlist(text):
+    """One name or glob per line; `#` starts a comment. Sonames are case-sensitive (libGL* is not libglib*)."""
+    return [line.split("#", 1)[0].strip() for line in text.splitlines() if line.split("#", 1)[0].strip()]
+
+
+def is_allowed(name, allow):
+    return any(fnmatch.fnmatchcase(name, pat) for pat in allow)
+
 
 _NOT_FOUND = re.compile(r"^\s*(\S+)\s+=>\s+not found\s*$")
 _RESOLVED = re.compile(r"^\s*(\S+)\s+=>\s+(\S+)\s+\(0x[0-9a-fA-F]+\)\s*$")
