@@ -1,14 +1,5 @@
 # targets.txt
 boundary
 browser
-frame_strip
-frames_step
-left_out_panel
-method_step
-processing_step
-run_list
 shell
-wizard_frames
-wizard_method
-wizard_processing
-wizard_shell
+wizard
