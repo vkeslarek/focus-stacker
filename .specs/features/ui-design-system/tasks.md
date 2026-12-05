@@ -1407,10 +1407,10 @@ T67
 
 **Done when**:
 
-- [ ] Tests `browser_screen_shows_toolbar_tiles_sections_and_bars`, `decode_error_tile_shows_tooltip`, `folder_error_alert_shown`, `window_minimum_size_keeps_toolbar_buttons`, `light_theme_applies_light_palette`, `drag_onto_group_moves_selected_tiles`, `navigating_during_batch_asks_before_cancelling` pass
-- [ ] Every ported test keeps its name and assertion; the count of tests in the five files is not lower than before
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1` and the Build line
-- [ ] Test count: 7 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `browser_screen_shows_toolbar_tiles_sections_and_bars`, `decode_error_tile_shows_tooltip`, `folder_error_alert_shown`, `window_minimum_size_keeps_toolbar_buttons`, `light_theme_applies_light_palette`, `drag_onto_group_moves_selected_tiles`, `navigating_during_batch_asks_before_cancelling` pass
+- [x] Every ported test keeps its name and assertion; the count of tests in the five files is not lower than before
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1` and the Build line
+- [x] Test count: 7 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: build

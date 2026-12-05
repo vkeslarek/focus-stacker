@@ -1,15 +1,19 @@
-//! The application shell: installs the design-system theme at start and keeps
-//! every window in the variant the core's `SetTheme` command names. The old
-//! views stay mounted inside it until the new screens replace them.
+//! The application shell: installs the design-system theme at start, keeps
+//! every window in the variant the core's `SetTheme` command names, owns the
+//! `CoreHandle` and mounts the screens over it: the browser, and the dialogs
+//! the core asks for.
 
 use crate::core_handle::CoreHandle;
-use crate::views::app::AppView;
+use crate::dispatch::{Dispatch, Images};
+use crate::screens::{BrowserScreen, BrowserState, ConfirmDialog, DragState};
 use gpui_kit::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
+    App, AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Point,
+    Render, Styled, Window, div,
 };
-use stacker_core::api::ThemeChoice;
+use stacker_core::api::{Command, GroupId, ItemId, ThemeChoice};
 use std::cell::Cell;
 use std::path::Path;
+use std::rc::Rc;
 use ui_kit::theme::{ActiveTokens, Mode};
 
 /// The kit's variant of the core's theme choice.
@@ -33,24 +37,35 @@ pub fn apply_theme(choice: ThemeChoice, cx: &mut App) {
 
 pub struct AppShell {
     handle: Entity<CoreHandle>,
-    content: Entity<AppView>,
+    browser: Option<BrowserState>,
+    /// The drag in progress, while the pointer is over a group that takes it.
+    drag: Option<DragState>,
+    /// Takes the keyboard when a confirmation opens: Cancel is the safe choice.
+    cancel_focus: FocusHandle,
+    confirm_open: bool,
     /// The variant of the last frame this shell drew.
     drawn_mode: Cell<Mode>,
 }
 
 impl AppShell {
-    /// Opens `start_dir` right away in the old browser view.
+    /// Opens `start_dir` right away.
     pub fn new(start_dir: &Path, cx: &mut Context<Self>) -> Self {
         let handle = cx.new(CoreHandle::new);
-        let content = cx.new(|cx| AppView::new(start_dir, cx));
+        cx.observe(&handle, |_, _, cx| cx.notify()).detach();
+        handle.update(cx, |h, cx| {
+            let _ = h.dispatch(Command::OpenFolder(start_dir.to_path_buf()), cx);
+        });
         AppShell {
             handle,
-            content,
+            browser: None,
+            drag: None,
+            cancel_focus: cx.focus_handle(),
+            confirm_open: false,
             drawn_mode: Cell::new(Mode::Dark),
         }
     }
 
-    /// The handle through which theme commands reach the core.
+    /// The handle through which commands reach the core.
     pub fn handle(&self) -> &Entity<CoreHandle> {
         &self.handle
     }
@@ -59,11 +74,85 @@ impl AppShell {
     pub fn drawn_mode(&self) -> Mode {
         self.drawn_mode.get()
     }
+
+    /// Sends commands to the core; a refused one changes nothing.
+    fn dispatch(&self) -> Dispatch {
+        let handle = self.handle.clone();
+        Rc::new(move |command, _: &mut Window, cx: &mut App| {
+            handle.update(cx, |h, cx| {
+                let _ = h.dispatch(command, cx);
+            });
+        })
+    }
+
+    fn images(&self) -> Images {
+        let handle = self.handle.clone();
+        Rc::new(move |item, cx: &mut App| handle.update(cx, |h, _| h.image(item)))
+    }
+
+    /// Records what the core says about dragging `item` over `group`.
+    fn hover(
+        &mut self,
+        item: ItemId,
+        group: GroupId,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let preview = self.handle.read(cx).drag_preview(item, group);
+        self.drag = Some(DragState {
+            preview,
+            group,
+            position,
+        });
+        cx.notify();
+    }
 }
 
 impl Render for AppShell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drawn_mode.set(cx.tokens().mode);
-        div().size_full().child(self.content.clone())
+        // A drag that has ended leaves no ghost and no drop hint.
+        if !cx.has_active_drag() {
+            self.drag = None;
+        }
+        let dispatch = self.dispatch();
+        let (browser, batch, confirmation) = self.handle.update(cx, |h, _| {
+            (
+                h.browser().clone(),
+                h.batch_bar().cloned(),
+                h.confirmation().cloned(),
+            )
+        });
+        let state = match &self.browser {
+            Some(state) => state.clone(),
+            None => {
+                let state = BrowserState::new(&browser.status, dispatch.clone(), window, cx);
+                self.browser = Some(state.clone());
+                state
+            }
+        };
+        let shell = cx.entity().downgrade();
+        let screen = BrowserScreen::new(&browser, &state, self.images(), dispatch.clone())
+            .batch_bar(batch.as_ref())
+            .drag(self.drag.as_ref())
+            .on_drag_hover(move |item, group, position, _, cx| {
+                shell
+                    .update(cx, |shell, cx| shell.hover(item, group, position, cx))
+                    .ok();
+            });
+
+        let mut root = div().relative().size_full().child(screen);
+        match &confirmation {
+            Some(asked) => {
+                if !self.confirm_open {
+                    self.confirm_open = true;
+                    self.cancel_focus.focus(window, cx);
+                }
+                root = root
+                    .child(ConfirmDialog::new(asked, dispatch).cancel_focus(&self.cancel_focus));
+            }
+            None => self.confirm_open = false,
+        }
+        root
     }
 }

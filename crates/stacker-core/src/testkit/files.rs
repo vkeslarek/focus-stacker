@@ -14,6 +14,21 @@ fn path_str(path: &Path) -> Result<&str> {
         .ok_or_else(|| Error::Invalid(format!("path is not UTF-8: {}", path.display())))
 }
 
+/// Write the synthetic scene of `seed`, `width` x `height`, to `path` (the
+/// format follows the extension, as `write_image`). Lets a test that may name
+/// only `stacker_core::testkit` make frames of a size the outlier metrics need.
+pub fn write_scene(path: &Path, seed: u64, width: u32, height: u32) -> Result<()> {
+    use crate::align::model::Transform;
+    use crate::image::Size;
+    use crate::testkit::scene::{Scene, render};
+    let frame = render(
+        &Scene::new(seed),
+        Size { width, height },
+        &Transform::identity(),
+    );
+    write_image(path, &frame)
+}
+
 /// Write `image` as 16-bit TIFF, 16-bit PNG or 8-bit JPEG, chosen by the
 /// extension of `path`.
 pub fn write_image(path: &Path, image: &Rgb16) -> Result<()> {

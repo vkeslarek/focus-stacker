@@ -166,6 +166,15 @@ pub(in crate::api) fn selection(session: &Session, shell: &Shell) -> Option<Sele
     let any_grouped = selected
         .iter()
         .any(|&id| library.item(id).is_some_and(|i| i.group.is_some()));
+    // Frames selected before their group joined a batch stay selected, but
+    // the editing actions refuse them.
+    let any_locked = selected.iter().any(|&id| {
+        library
+            .item(id)
+            .and_then(|i| i.group)
+            .and_then(|g| library.group(g))
+            .is_some_and(|g| g.locked)
+    });
     let action = |label: &str, enabled: bool| ActionView {
         label: label.to_owned(),
         enabled,
@@ -173,8 +182,8 @@ pub(in crate::api) fn selection(session: &Session, shell: &Shell) -> Option<Sele
     };
     Some(SelectionView {
         text: text::frames_selected(selected.len()),
-        new_group: action(text::NEW_GROUP_FROM_SELECTION, true),
-        remove: action(text::REMOVE_FROM_GROUP, any_grouped),
+        new_group: action(text::NEW_GROUP_FROM_SELECTION, !any_locked),
+        remove: action(text::REMOVE_FROM_GROUP, any_grouped && !any_locked),
         clear: action(text::CLEAR_SELECTION, true),
     })
 }

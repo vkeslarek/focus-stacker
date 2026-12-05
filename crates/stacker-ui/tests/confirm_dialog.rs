@@ -147,20 +147,12 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
 /// `groups` brackets of four 480 x 320 frames, one group each, and a folder
 /// `other` to leave for.
 fn batch_core(name: &str, groups: u32) -> (Core, std::path::PathBuf) {
-    use stacker_core::testkit::{files, scene};
+    use stacker_core::testkit::files;
     let dir = common::temp_dir(name);
-    let frame = scene::render(
-        &scene::Scene::new(7),
-        stacker_core::image::Size {
-            width: 480,
-            height: 320,
-        },
-        &stacker_core::align::model::Transform::identity(),
-    );
     for g in 0..groups {
         for i in 0..4 {
             let path = dir.join(format!("g{g}_{i}.png"));
-            files::write_image(&path, &frame).unwrap();
+            files::write_scene(&path, 7, 480, 320).unwrap();
             files::set_mtime(&path, 1_000 * (i64::from(g) + 1) + i64::from(i)).unwrap();
         }
     }

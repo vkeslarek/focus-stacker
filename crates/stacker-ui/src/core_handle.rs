@@ -99,6 +99,11 @@ impl CoreHandle {
         if result.is_ok() && navigates {
             self.thumbs.clear();
         }
+        if result.is_err() {
+            // A refused command leaves the revision alone, but a folder that
+            // cannot be opened still sets the alert: rebuild the views.
+            self.cache = ViewCache::default();
+        }
         if let (Ok(_), Some(choice)) = (&result, theme) {
             apply_theme(choice, cx);
         }

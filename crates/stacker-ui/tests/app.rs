@@ -1,21 +1,17 @@
-//! T71: the application view (BROW-01, BROW-02, STK-01).
+//! T71: the application (BROW-01, BROW-02, STK-01). The first two tests run
+//! through `AppShell` (T56); the full flow waits for the wizard screen (T63).
+#![cfg(feature = "fixtures")]
 
 mod common;
+mod widget_support;
 
 use common::{all_frames_on, group_ids, open_host, settle, temp_dir, thumbs_settled, with_window};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
-use stacker_core::align::model::Transform;
-use stacker_core::image::Size;
-use stacker_core::library::{EditOp, ItemId};
 use stacker_core::testkit::files;
-use stacker_core::testkit::scene::{Scene, render};
 use stacker_ui::bridge::CoreBridge;
 use stacker_ui::views::app::AppView;
-use stacker_ui::views::navigation::open_dir_guarded;
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 fn tiffs(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir.join("stacked")) else {
@@ -41,126 +37,156 @@ async fn app_opens_start_directory_and_lists_images(cx: &mut TestAppContext) {
     let dir = temp_dir("app_start");
     common::bracket(&dir, "shot", 3, 1_000);
     // The window is built the way `main` builds it: from the start directory.
-    let slot: Rc<RefCell<Option<Entity<CoreBridge>>>> = Rc::default();
-    let (window, _host_bridge) = {
-        let (slot, start) = (slot.clone(), dir.clone());
-        open_host(cx, &dir, move |_, cx| {
-            let app = AppView::new(&start, cx);
-            *slot.borrow_mut() = Some(app.bridge().clone());
-            app
-        })
-    };
-    let bridge = slot.borrow().clone().expect("the app built its bridge");
-    settle(cx, "thumbnails", |cx| thumbs_settled(cx, &bridge));
+    let (window, shell) = widget_support::open_shell(cx, &dir);
+    widget_support::settle(cx, "thumbnails", |cx| {
+        widget_support::thumbs_ready(cx, &shell)
+    });
 
-    assert_eq!(
-        bridge.read_with(cx, |b, _| b
-            .session()
-            .current_dir()
-            .map(|d| d.to_path_buf())),
-        Some(dir)
-    );
+    let view = widget_support::browser_view(cx, &shell);
+    let current = view
+        .toolbar
+        .crumbs
+        .iter()
+        .find(|c| c.current)
+        .map(|c| c.path.clone());
+    assert_eq!(current, Some(dir));
     with_window(cx, window, |w, _| {
         for (n, name) in ["shot0.png", "shot1.png", "shot2.png"].iter().enumerate() {
             let tile = w.find(("item", n as u32));
             assert_eq!(tile.label(), Some(*name));
-            assert!(w.try_find(("thumb", n as u32)).is_some());
+            assert!(
+                w.try_find((gpui_kit::ElementId::from(("item", n as u32)), "skeleton"))
+                    .is_none()
+            );
         }
         assert!(w.try_find("toolbar").is_some());
     });
 }
 
 /// `groups` brackets of four 480 x 320 frames, one library group each, in an
-/// `AppView` window, thumbnails ready.
-fn batch_app(
+/// `AppShell` window, thumbnails ready.
+fn batch_shell(
     cx: &mut TestAppContext,
     name: &str,
-    groups: usize,
-) -> (AnyWindowHandle, Entity<CoreBridge>, PathBuf) {
+    groups: u32,
+) -> (AnyWindowHandle, Entity<stacker_ui::app::AppShell>, PathBuf) {
     let dir = temp_dir(name);
-    let frame = render(
-        &Scene::new(7),
-        Size {
-            width: 480,
-            height: 320,
-        },
-        &Transform::identity(),
-    );
     for g in 0..groups {
         for i in 0..4 {
             let path = dir.join(format!("g{g}_{i}.png"));
-            files::write_image(&path, &frame).unwrap();
-            files::set_mtime(&path, 1_000 * (g as i64 + 1) + i as i64).unwrap();
+            files::write_scene(&path, 7, 480, 320).unwrap();
+            files::set_mtime(&path, 1_000 * (i64::from(g) + 1) + i).unwrap();
         }
     }
     std::fs::create_dir_all(dir.join("other")).unwrap();
-    let (window, bridge) = open_host(cx, &dir, AppView::from_bridge);
-    settle(cx, "thumbnails", |cx| thumbs_settled(cx, &bridge));
+    let (window, shell) = widget_support::open_shell(cx, &dir);
+    widget_support::settle(cx, "thumbnails", |cx| {
+        widget_support::thumbs_ready(cx, &shell)
+    });
     for g in 0..groups {
-        let items = (0..4).map(|i| ItemId((g * 4 + i) as u32)).collect();
-        bridge.update(cx, |b, cx| {
-            b.edit(EditOp::CreateGroup { items }, cx).unwrap();
-        });
+        widget_support::group_items(cx, &shell, g * 4, g * 4 + 3);
     }
-    (window, bridge, dir)
+    (window, shell, dir)
 }
 
-/// Selects every group, opens the wizard and starts the batch.
-fn start_batch(cx: &mut TestAppContext, window: AnyWindowHandle, bridge: &Entity<CoreBridge>) {
-    for id in group_ids(cx, bridge) {
-        bridge.update(cx, |b, cx| b.select_group(id, true, cx));
+/// Checks every group, opens the wizard and starts the batch.
+fn start_batch_shell(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) {
+    use stacker_core::api::Command;
+    for group in widget_support::group_ids(&widget_support::browser_view(cx, shell)) {
+        widget_support::command(
+            cx,
+            shell,
+            Command::SetGroupChecked {
+                group,
+                checked: true,
+            },
+        )
+        .unwrap();
     }
-    with_window(cx, window, |w, cx| w.click("focus-stacking", cx));
-    cx.run_until_parked();
-    all_frames_on(cx, bridge);
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    with_window(cx, window, |w, cx| w.click("wizard-start", cx));
-    assert!(bridge.read_with(cx, |b, _| b.session().batch_running()));
+    for c in [Command::OpenWizard, Command::Next, Command::StartStacking] {
+        widget_support::command(cx, shell, c).unwrap();
+    }
+}
+
+fn batch_running(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) -> bool {
+    let handle = shell.read_with(cx, |s, _| s.handle().clone());
+    handle.update(cx, |h, _| {
+        h.wizard().is_some_and(|w| {
+            matches!(
+                &w.body,
+                stacker_core::api::WizardBody::Processing(p) if p.heading.starts_with("Stacking")
+            )
+        })
+    })
+}
+
+fn current_dir(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) -> PathBuf {
+    widget_support::browser_view(cx, shell)
+        .toolbar
+        .crumbs
+        .iter()
+        .find(|c| c.current)
+        .map(|c| c.path.clone())
+        .expect("a current crumb")
 }
 
 #[gpui_kit::test]
 async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext) {
-    let (window, bridge, dir) = batch_app(cx, "app_nav_guard", 6);
-    start_batch(cx, window, &bridge);
+    use stacker_core::api::Command;
+    let (window, shell, dir) = batch_shell(cx, "app_nav_guard", 6);
+    start_batch_shell(cx, &shell);
+    assert!(batch_running(cx, &shell));
     let other = dir.join("other");
+    let dialog = |part: &'static str| (gpui_kit::ElementId::from("confirm-dialog"), part);
 
-    // The wizard is modal while the batch runs, so the navigation is asked for
-    // the way a shortcut or the folder prompt would: through the guard.
-    // "Keep running" leaves the listing and the batch alone.
-    with_window(cx, window, |w, cx| {
-        open_dir_guarded(bridge.clone(), other.clone(), w, cx)
-    });
+    // Leaving the folder is asked for the way a shortcut or the folder prompt
+    // would: through the command. "Keep stacking" leaves the listing and the
+    // batch alone.
+    assert!(matches!(
+        widget_support::command(cx, &shell, Command::OpenFolder(other.clone())),
+        Ok(stacker_core::api::Outcome::NeedsConfirmation(_))
+    ));
     cx.run_until_parked();
     with_window(cx, window, |w, _| {
-        assert!(w.try_find("ok").is_some(), "the dialog is open");
-        assert!(w.find("ok").label().unwrap().contains("Cancel batch"));
-        assert!(w.find("cancel").label().unwrap().contains("Keep running"));
+        assert!(
+            w.try_find(dialog("confirm")).is_some(),
+            "the dialog is open"
+        );
+        assert!(
+            w.find(dialog("confirm"))
+                .label()
+                .unwrap()
+                .contains("Cancel batch")
+        );
+        assert!(
+            w.find(dialog("cancel"))
+                .label()
+                .unwrap()
+                .contains("Keep stacking")
+        );
     });
-    with_window(cx, window, |w, cx| w.click("cancel", cx));
+    with_window(cx, window, |w, cx| w.click(dialog("cancel"), cx));
     cx.run_until_parked();
-    assert_eq!(
-        bridge.read_with(cx, |b, _| b
-            .session()
-            .current_dir()
-            .map(|d| d.to_path_buf())),
-        Some(dir.clone())
+    assert_eq!(current_dir(cx, &shell), dir);
+    assert!(batch_running(cx, &shell));
+    assert!(
+        !widget_support::browser_view(cx, &shell)
+            .sections
+            .iter()
+            .all(|s| s.tiles.is_empty())
     );
-    assert!(bridge.read_with(cx, |b, _| b.session().batch_running()));
-    assert!(!bridge.read_with(cx, |b, _| b.library().items().is_empty()));
 
-    // "Cancel batch" navigates and the batch ends cancelled.
-    with_window(cx, window, |w, cx| {
-        open_dir_guarded(bridge.clone(), other.clone(), w, cx)
-    });
+    // "Cancel batch and leave" navigates and the batch ends cancelled.
+    assert!(matches!(
+        widget_support::command(cx, &shell, Command::OpenFolder(other.clone())),
+        Ok(stacker_core::api::Outcome::NeedsConfirmation(_))
+    ));
     cx.run_until_parked();
-    with_window(cx, window, |w, cx| w.click("ok", cx));
-    settle(cx, "navigation", |cx| {
-        bridge.read_with(cx, |b, _| {
-            b.session().current_dir().map(|d| d.to_path_buf()) == Some(other.clone())
-        })
-    });
-    assert!(!bridge.read_with(cx, |b, _| b.session().batch_running()));
-    assert!(bridge.read_with(cx, |b, _| b.session().wizard().is_none()));
+    with_window(cx, window, |w, cx| w.click(dialog("confirm"), cx));
+    widget_support::settle(cx, "navigation", |cx| current_dir(cx, &shell) == other);
+    assert!(!batch_running(cx, &shell));
+    let handle = shell.read_with(cx, |s, _| s.handle().clone());
+    assert!(handle.update(cx, |h, _| h.wizard().is_none()));
     // The worker stops after the current frame operation: wait for it, then
     // the batch has not stacked every group.
     std::thread::sleep(std::time::Duration::from_secs(3));
