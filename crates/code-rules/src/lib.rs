@@ -1,0 +1,33 @@
+//! # Purpose
+//! The guards of `docs/rust-practices.md`. Every rule is a ratchet: the findings of a rule over
+//! one crate are compared with the lines of `crates/<crate>/code-rules/<rule>.allow`, and the
+//! test fails when the two sets differ in either direction. A change that adds a violation fails;
+//! a change that fixes one deletes its line.
+//!
+//! # Module map
+//! - `workspace`: finds the workspace and its crates' sources.
+//! - `file`: one parsed `.rs` file and the facts the rules read.
+//! - `facts`: the walk over the syntax tree that collects those facts.
+//! - `rule`: the `Rule` trait and the `Finding` it returns.
+//! - `allowance`: the allowance files and the comparison with the findings.
+//! - `guard`: runs one rule over one crate.
+//! - `rules`: the rules themselves.
+//!
+//! # Data path
+//! crate folder → `SourceTree::files` → `Rule::findings` → `Allowance::compare` → `Verdict`.
+#![deny(missing_docs)]
+
+pub mod allowance;
+pub mod facts;
+pub mod file;
+pub mod guard;
+pub mod rule;
+pub mod rules;
+pub mod workspace;
+
+pub use allowance::{Allowance, AllowanceFailure, Line, Verdict};
+pub use facts::{DocLine, Facts, FunctionFact, FunctionParent, ItemFact, ItemKind, Suppression};
+pub use file::{ParseFailure, RustFile};
+pub use guard::Guard;
+pub use rule::{Finding, Rule};
+pub use workspace::{SourceTree, Workspace};

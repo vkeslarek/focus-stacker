@@ -1,0 +1,11 @@
+[package]
+name = "code-rules"
+description = "Guards that hold the project's code rules as ratchets: findings are compared with per-crate allowance files."
+edition.workspace = true
+version.workspace = true
+publish = false
+license.workspace = true
+
+[dependencies]
+syn = { version = "2", features = ["full", "visit"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
