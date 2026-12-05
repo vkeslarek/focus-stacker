@@ -6,4 +6,4 @@ pub mod wizard;
 
 pub use browser::{BrowserScreen, BrowserState, DragState};
 pub use confirm::ConfirmDialog;
-pub use wizard::FramesStep;
+pub use wizard::{FramesStep, MethodStep};
