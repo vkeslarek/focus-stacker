@@ -5,7 +5,7 @@
 
 use crate::core_handle::CoreHandle;
 use crate::dispatch::{Dispatch, Images};
-use crate::screens::{BrowserScreen, BrowserState, ConfirmDialog, DragState};
+use crate::screens::{BrowserScreen, BrowserState, ConfirmDialog, DragState, StackingWizard};
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Point,
     Render, Styled, Window, div,
@@ -38,6 +38,8 @@ pub fn apply_theme(choice: ThemeChoice, cx: &mut App) {
 pub struct AppShell {
     handle: Entity<CoreHandle>,
     browser: Option<BrowserState>,
+    /// The wizard modal, kept while a wizard exists so minimizing keeps its state.
+    wizard: Option<Entity<StackingWizard>>,
     /// The drag in progress, while the pointer is over a group that takes it.
     drag: Option<DragState>,
     /// Takes the keyboard when a confirmation opens: Cancel is the safe choice.
@@ -58,6 +60,7 @@ impl AppShell {
         AppShell {
             handle,
             browser: None,
+            wizard: None,
             drag: None,
             cancel_focus: cx.focus_handle(),
             confirm_open: false,
@@ -116,9 +119,10 @@ impl Render for AppShell {
             self.drag = None;
         }
         let dispatch = self.dispatch();
-        let (browser, batch, confirmation) = self.handle.update(cx, |h, _| {
+        let (browser, wizard, batch, confirmation) = self.handle.update(cx, |h, _| {
             (
                 h.browser().clone(),
+                h.wizard().cloned(),
                 h.batch_bar().cloned(),
                 h.confirmation().cloned(),
             )
@@ -142,6 +146,23 @@ impl Render for AppShell {
             });
 
         let mut root = div().relative().size_full().child(screen);
+        match wizard {
+            Some(view) if !view.minimized => {
+                let modal = match &self.wizard {
+                    Some(modal) => modal.clone(),
+                    None => {
+                        let (images, dispatch) = (self.images(), dispatch.clone());
+                        let modal = cx.new(|cx| StackingWizard::new(images, dispatch, cx));
+                        self.wizard = Some(modal.clone());
+                        modal
+                    }
+                };
+                modal.update(cx, |modal, cx| modal.set_view(&view, window, cx));
+                root = root.child(modal);
+            }
+            Some(_) => {}
+            None => self.wizard = None,
+        }
         match &confirmation {
             Some(asked) => {
                 if !self.confirm_open {

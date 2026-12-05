@@ -213,6 +213,47 @@ pub fn write_stack_as_tiffs(stack: &SynthStack, dir: &Path) -> Result<Vec<PathBu
         .collect()
 }
 
+/// Writes six TIFFs `a_00.tif`..`a_05.tif` of 2000 x 1333 into `dir`, one
+/// second apart: a drifting, breathing stack in which frame 3 has a region
+/// displaced, so the outlier check flags it. Lets a UI test, which may name
+/// only `stacker_core::testkit`, build the stack the re-fuse proof needs.
+pub fn write_displaced_stack(dir: &Path) -> Result<()> {
+    use super::fabricate::displace_region;
+    let centre = Transform::translation(1000.0, 666.5);
+    let transforms = (0..6)
+        .map(|k| {
+            let f = k as f64 / 5.0;
+            Transform::translation(30.0 * f, -24.0 * f)
+                .compose(&centre)
+                .compose(&Transform::similarity(
+                    1.0 + 0.03 * f,
+                    (0.6 * f).to_radians(),
+                    0.0,
+                    0.0,
+                ))
+                .compose(&centre.inverse())
+        })
+        .collect();
+    let mut stack = build_stack(&StackSpec {
+        size: Size {
+            width: 2000,
+            height: 1333,
+        },
+        frames: 6,
+        bands: BandLayout::Diagonal,
+        blur_sigma_per_step: 0.8,
+        transforms,
+        seed: 5,
+    });
+    stack.frames[3].image = Arc::new(displace_region(&stack.frames[3].image, 0.10, 40, 0));
+    for (k, f) in stack.frames.iter().enumerate() {
+        let path = dir.join(format!("a_{k:02}.tif"));
+        files::write_tiff(&path, &f.image, true, None)?;
+        files::set_mtime(&path, 1_000 + k as i64)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -18,13 +18,9 @@ const LEGACY: &[&str] = &[
     "src/views/wizard/method.rs",
     "src/views/wizard/mod.rs",
     "src/views/wizard/processing.rs",
-    "tests/app.rs",
     "tests/bridge.rs",
     "tests/common/mod.rs",
     "tests/thumbnails.rs",
-    "tests/wizard_method.rs",
-    "tests/wizard_processing.rs",
-    "tests/wizard_shell.rs",
 ];
 
 const NEEDLE: &str = concat!("stacker", "_core::");

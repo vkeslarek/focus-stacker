@@ -1564,10 +1564,10 @@ T67
 
 **Done when**:
 
-- [ ] Tests `wizard_modal_shell_header_stepper_footer`, `minimize_hides_wizard_and_shows_batch_bar`, `wizard_close_before_processing_and_after_end`, `back_keeps_switches_and_choices` pass
-- [ ] Every ported wizard test keeps its name and assertion, except the button label "Start stacking"
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1` and the Build line
-- [ ] Test count: 4 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `wizard_modal_shell_header_stepper_footer`, `minimize_hides_wizard_and_shows_batch_bar`, `wizard_close_before_processing_and_after_end`, `back_keeps_switches_and_choices` pass
+- [x] Every ported wizard test keeps its name and assertion, except the button label "Start stacking"
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1` and the Build line
+- [x] Test count: 4 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: build

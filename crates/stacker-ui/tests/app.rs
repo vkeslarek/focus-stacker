@@ -1,17 +1,18 @@
 //! T71: the application (BROW-01, BROW-02, STK-01). The first two tests run
-//! through `AppShell` (T56); the full flow waits for the wizard screen (T63).
+//! through `AppShell` (T56), and so does the full flow (T63).
 #![cfg(feature = "fixtures")]
 
 mod common;
 mod widget_support;
 
-use common::{all_frames_on, group_ids, open_host, settle, temp_dir, thumbs_settled, with_window};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
 use stacker_core::testkit::files;
-use stacker_ui::bridge::CoreBridge;
-use stacker_ui::views::app::AppView;
 use std::path::{Path, PathBuf};
+use widget_support::{
+    all_frames_on, batch_finished, browser_view, group_ids, settle, temp_dir, thumbs_ready,
+    with_window, wizard_open, wizard_view,
+};
 
 fn tiffs(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir.join("stacked")) else {
@@ -21,15 +22,6 @@ fn tiffs(dir: &Path) -> Vec<PathBuf> {
         .map(|e| e.unwrap().path())
         .filter(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("tif" | "tiff")))
         .collect()
-}
-
-fn finished(cx: &mut TestAppContext, bridge: &Entity<CoreBridge>) -> bool {
-    bridge.read_with(cx, |b, _| {
-        b.session()
-            .wizard()
-            .and_then(|w| w.batch())
-            .is_some_and(|b| b.finished())
-    })
 }
 
 #[gpui_kit::test]
@@ -203,45 +195,43 @@ async fn full_flow_from_folder_to_tiffs(cx: &mut TestAppContext) {
     // Two brackets far apart in time: two groups.
     // Frames large enough for the outlier metrics (they compare planes reduced
     // to 1/8), so processing does not leave them out as unmeasurable.
-    let frame = stacker_core::testkit::scene::render(
-        &stacker_core::testkit::scene::Scene::new(7),
-        stacker_core::image::Size {
-            width: 480,
-            height: 320,
-        },
-        &stacker_core::align::model::Transform::identity(),
-    );
     for (prefix, base) in [("a", 1_000), ("b", 100_000)] {
         for i in 0..3 {
             let path = dir.join(format!("{prefix}{i}.png"));
-            stacker_core::testkit::files::write_image(&path, &frame).unwrap();
-            stacker_core::testkit::files::set_mtime(&path, base + i).unwrap();
+            files::write_scene(&path, 7, 480, 320).unwrap();
+            files::set_mtime(&path, base + i).unwrap();
         }
     }
-    let (window, bridge) = open_host(cx, &dir, AppView::from_bridge);
-    settle(cx, "thumbnails", |cx| thumbs_settled(cx, &bridge));
+    let (window, shell) = widget_support::open_shell(cx, &dir);
+    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
 
     with_window(cx, window, |w, cx| w.click("group-automatically", cx));
     settle(cx, "grouping", |cx| {
-        bridge.read_with(cx, |b, _| !b.session().grouping_running())
+        !matches!(
+            browser_view(cx, &shell).toolbar.group_button,
+            stacker_core::api::GroupButtonView::Running { .. }
+        )
     });
-    let groups = group_ids(cx, &bridge);
+    let groups = group_ids(&browser_view(cx, &shell));
     assert_eq!(groups.len(), 2, "two brackets, two groups");
 
     for g in &groups {
-        with_window(cx, window, |w, cx| w.click(("group-select", g.0), cx));
+        with_window(cx, window, |w, cx| {
+            w.click(
+                widget_support::at(widget_support::at(("group", g.0), "header"), "checkbox"),
+                cx,
+            );
+        });
     }
     with_window(cx, window, |w, cx| w.click("focus-stacking", cx));
     cx.run_until_parked();
-    all_frames_on(cx, &bridge);
+    all_frames_on(cx, &shell);
     with_window(cx, window, |w, cx| w.click("wizard-next", cx));
     with_window(cx, window, |w, cx| w.click("wizard-start", cx));
-    settle(cx, "batch", |cx| finished(cx, &bridge));
+    settle(cx, "batch", |cx| batch_finished(cx, &shell));
     with_window(cx, window, |w, cx| w.click("wizard-close", cx));
-    settle(cx, "dialog closed", |cx| {
-        with_window(cx, window, |w, _| w.try_find("wizard-dialog").is_none())
-    });
+    settle(cx, "dialog closed", |cx| !wizard_open(cx, window));
 
-    assert!(bridge.read_with(cx, |b, _| b.session().wizard().is_none()));
+    assert!(wizard_view(cx, &shell).is_none());
     assert_eq!(tiffs(&dir).len(), 2, "one TIFF per group");
 }

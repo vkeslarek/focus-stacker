@@ -81,12 +81,16 @@ impl RenderOnce for LeftOutPanel {
         };
         let footer = div()
             .flex()
+            .w_full()
             .items_center()
             .justify_between()
             .gap(px(16.0))
             .child(
                 div()
                     .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
                     .items_center()
                     .gap(px(8.0))
                     .child(
@@ -100,7 +104,7 @@ impl RenderOnce for LeftOutPanel {
                             .id(("left-out-note", group.0)),
                     ),
             )
-            .child(refuse);
+            .child(div().flex_none().child(refuse));
 
         let toggle = dispatch.clone();
         Disclosure::new(("left-out", group.0), view.label.clone())
