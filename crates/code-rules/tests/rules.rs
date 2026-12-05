@@ -54,6 +54,24 @@ mod engine {
         }
     }
 
+    /// A target that reads `image_tests` fails unless its `[[test]]` table requires `real-data`.
+    #[test]
+    fn a_real_data_target_without_the_feature_is_flagged() {
+        let manifest = "[[test]]\nname = \"gated\"\nrequired-features = [\"real-data\"]\n\n[[test]]\nname = \"open\"\n";
+        // Spelled in two parts, so this target does not itself read the folder name.
+        let marker = ["image", "tests"].join("_");
+        let folder_text = format!("let folder = \"{marker}\";");
+        let sources = vec![
+            ("gated".to_string(), folder_text.clone()),
+            ("open".to_string(), folder_text.clone()),
+            ("absent".to_string(), folder_text),
+            ("light".to_string(), "let x = 1;".to_string()),
+        ];
+        let flagged = TestTargets::real_data_without_feature(manifest, &sources);
+        assert_eq!(flagged.len(), 2, "{flagged:?}");
+        assert!(flagged[0].contains("`open`") && flagged[1].contains("`absent`"));
+    }
+
     /// A finding the allowance file does not list fails, and the verdict names its file, item
     /// and rule.
     #[test]
@@ -954,6 +972,19 @@ mod tests {
         let mut failures = Vec::new();
         for name in PINNED {
             if let Err(text) = TestTargets::check(&workspace.crate_named(name)) {
+                failures.push(text);
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// Every target whose file reads `image_tests` has `required-features = ["real-data"]`.
+    #[test]
+    fn real_data_targets_require_the_feature() {
+        let workspace = Workspace::locate();
+        let mut failures = Vec::new();
+        for tree in workspace.crates() {
+            if let Err(text) = TestTargets::check_real_data(&tree) {
                 failures.push(text);
             }
         }
