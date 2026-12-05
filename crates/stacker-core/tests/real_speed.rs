@@ -7,7 +7,7 @@
 
 use stacker_core::align::features::FeatureDetector;
 use stacker_core::align::model::{Model, Point, Transform, TransformMode};
-use stacker_core::align::pair::{align_matched, pair_matches};
+use stacker_core::align::pair::{PairAligner, PairMatches};
 use stacker_core::align::{WorkRes, align_stack_with};
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::jobs::{CancelToken, Progress};
@@ -252,8 +252,9 @@ fn real_first_bracket_fast_alignment_matches_reference() {
             .as_ref()
             .map(|pair| pair.model)
             .unwrap_or(Model::Similarity);
-        let matches = pair_matches(&plane, &next).unwrap();
-        let reference = align_matched(&plane, &next, &matches, model, None, &original, 0).unwrap();
+        let matches = PairMatches::of(&plane, &next).unwrap();
+        let reference =
+            PairAligner::align_matched(&plane, &next, &matches, model, None, &original, 0).unwrap();
         let relative =
             alignment.transforms[link + 1].compose(&alignment.transforms[link].inverse());
         let error = RealStackRun::corner_error(&relative, &reference.transform, width, height);

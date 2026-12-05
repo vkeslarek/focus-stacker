@@ -1,7 +1,6 @@
 # method_length - stacker-core
 src/align/chain.rs adjust_similarities
 src/align/mod.rs align_planes
-src/align/pair.rs align_matched
 src/align/refine.rs refine_with_correlation
 src/align/sparse.rs gauss_newton_step
 src/align/sparse.rs select_samples

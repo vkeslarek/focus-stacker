@@ -18,7 +18,7 @@ use crate::stack::settings::{AlignParams, SkipLinks};
 use crate::{Error, Result};
 use chain::{Link, solve_chain};
 use model::{Model, Transform, TransformMode};
-use pair::{PairResult, align_matched, pair_matches};
+use pair::{PairAligner, PairMatches, PairResult};
 use rayon::prelude::*;
 
 /// Resolution the planes are aligned at.
@@ -85,15 +85,15 @@ pub(crate) fn align_link(
     params: &AlignParams,
     min_level: u32,
 ) -> Result<PairResult> {
-    let m = pair_matches(a, b)?;
+    let m = PairMatches::of(a, b)?;
     let model = match model_of(mode) {
         Some(model) => model,
         // Too few matches to choose: ECC alone, with the richer simple model.
-        None => auto::choose_auto(&m.matches)
+        None => auto::AutoModelChoice::choose(&m.matches)
             .map(|(model, _)| model)
             .unwrap_or(Model::Similarity),
     };
-    align_matched(a, b, &m, model, prior, params, min_level)
+    PairAligner::align_matched(a, b, &m, model, prior, params, min_level)
 }
 
 /// Whether the skip link (k, k + 2) is computed: always, or as a bridge when
@@ -400,7 +400,7 @@ fn align_planes(
         .filter(|k| !unreached.contains(k))
         .map(|k| (sizes[k], transforms[k]))
         .collect();
-    let crop = crop::common_crop(&frames, sizes[solution.reference])?;
+    let crop = crop::CommonCrop::of(&frames, sizes[solution.reference])?;
     Ok(GroupAlignment {
         alignment: Alignment {
             reference: solution.reference,

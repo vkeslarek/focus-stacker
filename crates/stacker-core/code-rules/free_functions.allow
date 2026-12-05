@@ -4,9 +4,6 @@ build.rs windows_clang_args
 examples/ab_regulariser.rs group_files
 examples/ab_regulariser.rs main  # language: a binary, example or build script starts at main
 examples/ab_regulariser.rs run
-src/align/auto.rs choose_auto
-src/align/auto.rs tests::about_centre
-src/align/auto.rs tests::chosen
 src/align/chain.rs add_equation
 src/align/chain.rs adjust_similarities
 src/align/chain.rs compose_along_tree
@@ -20,7 +17,6 @@ src/align/chain.rs tests::assert_matches
 src/align/chain.rs tests::exact_link
 src/align/chain.rs tests::narrowest
 src/align/chain.rs tests::noisy_link
-src/align/crop.rs common_crop
 src/align/mod.rs align_cached
 src/align/mod.rs align_link
 src/align/mod.rs align_planes
@@ -30,20 +26,6 @@ src/align/mod.rs model_of
 src/align/mod.rs skip_needed
 src/align/mod.rs unreached_error
 src/align/mod.rs work_plane
-src/align/model.rs fit
-src/align/model.rs tests::close
-src/align/model.rs tests::pairs
-src/align/model.rs tests::points
-src/align/pair.rs align_matched
-src/align/pair.rs align_pair
-src/align/pair.rs align_pair_from
-src/align/pair.rs diag
-src/align/pair.rs matching_scale
-src/align/pair.rs pair_matches
-src/align/pair.rs prepared
-src/align/pair.rs tests::planes
-src/align/pair.rs tests::truth
-src/align/pair.rs to_plane_coordinates
 src/align/refine.rs corner_shift
 src/align/refine.rs ecc_level
 src/align/refine.rs ecc_run

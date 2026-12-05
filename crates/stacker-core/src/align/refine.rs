@@ -6,7 +6,7 @@
 //! the missing similarity mode"); the answer is always the last projection,
 //! never the raw affine.
 
-use super::model::{Model, Point, Transform, fit};
+use super::model::{Model, Point, Transform};
 use super::sparse::refine_sparse;
 use crate::image::Plane;
 use crate::stack::settings::AlignParams;
@@ -231,7 +231,7 @@ fn project(model: Model, t: &Transform, a: &Plane) -> Result<Transform> {
                     (p, t.apply(p))
                 })
                 .collect();
-            fit(model, &pairs)
+            model.fit(&pairs)
         }
     }
 }

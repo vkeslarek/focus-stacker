@@ -3,7 +3,7 @@
 
 use super::settings::{MethodChoice, StackSettings};
 use crate::align::chain::{Link, solve_chain};
-use crate::align::crop::common_crop;
+use crate::align::crop::CommonCrop;
 use crate::align::model::Transform;
 use crate::align::resample::resample_strip;
 use crate::align::{Alignment, GroupAlignment, align_cached, align_link, unreached_error};
@@ -380,7 +380,7 @@ fn resolve_chain(
         .copied()
         .zip(transforms.iter().copied())
         .collect();
-    let crop = common_crop(&frames, sizes[solution.reference])?;
+    let crop = CommonCrop::of(&frames, sizes[solution.reference])?;
     Ok(Resolved {
         transforms,
         crop,

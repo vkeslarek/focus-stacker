@@ -30,6 +30,51 @@ pub enum Model {
     Perspective,
 }
 
+impl Model {
+    /// Least-squares transform taking each `.0` (reference point) to its `.1`
+    /// (frame point). Translation, scale+translation and similarity only.
+    pub fn fit(self, pairs: &[(Point, Point)]) -> Result<Transform> {
+        let need = if self == Model::Translation { 1 } else { 2 };
+        if pairs.len() < need {
+            return Err(Error::Invalid(format!(
+                "{self:?} fit needs {need} point pairs, got {}",
+                pairs.len()
+            )));
+        }
+        let n = pairs.len() as f64;
+        let mean = |f: fn(&(Point, Point)) -> Point| {
+            let (sx, sy) = pairs
+                .iter()
+                .map(f)
+                .fold((0.0, 0.0), |a, p| (a.0 + p.x, a.1 + p.y));
+            Point::new(sx / n, sy / n)
+        };
+        let (ma, mb) = (mean(|p| p.0), mean(|p| p.1));
+        // Centred sums: dot = sum a.b, cross = sum a x b, var = sum |a|^2.
+        let (mut dot, mut cross, mut var) = (0.0, 0.0, 0.0);
+        for (a, b) in pairs {
+            let (ax, ay, bx, by) = (a.x - ma.x, a.y - ma.y, b.x - mb.x, b.y - mb.y);
+            dot += ax * bx + ay * by;
+            cross += ax * by - ay * bx;
+            var += ax * ax + ay * ay;
+        }
+        let (c, s) = match self {
+            Model::Translation => (1.0, 0.0),
+            Model::ScaleTranslation | Model::Similarity if var <= 0.0 => {
+                return Err(Error::Invalid("all reference points coincide".into()));
+            }
+            Model::ScaleTranslation => (dot / var, 0.0),
+            Model::Similarity => (dot / var, cross / var),
+            Model::Perspective => {
+                return Err(Error::Invalid("fit does not support Perspective".into()));
+            }
+        };
+        let tx = mb.x - (c * ma.x - s * ma.y);
+        let ty = mb.y - (s * ma.x + c * ma.y);
+        Ok(Transform([[c, -s, tx], [s, c, ty], [0.0, 0.0, 1.0]]))
+    }
+}
+
 /// What the user picks in the wizard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransformMode {
@@ -127,79 +172,47 @@ impl Transform {
     }
 }
 
-/// Least-squares transform taking each `.0` (reference point) to its `.1`
-/// (frame point). Translation, scale+translation and similarity only.
-pub fn fit(model: Model, pairs: &[(Point, Point)]) -> Result<Transform> {
-    let need = if model == Model::Translation { 1 } else { 2 };
-    if pairs.len() < need {
-        return Err(Error::Invalid(format!(
-            "{model:?} fit needs {need} point pairs, got {}",
-            pairs.len()
-        )));
-    }
-    let n = pairs.len() as f64;
-    let mean = |f: fn(&(Point, Point)) -> Point| {
-        let (sx, sy) = pairs
-            .iter()
-            .map(f)
-            .fold((0.0, 0.0), |a, p| (a.0 + p.x, a.1 + p.y));
-        Point::new(sx / n, sy / n)
-    };
-    let (ma, mb) = (mean(|p| p.0), mean(|p| p.1));
-    // Centred sums: dot = sum a.b, cross = sum a x b, var = sum |a|^2.
-    let (mut dot, mut cross, mut var) = (0.0, 0.0, 0.0);
-    for (a, b) in pairs {
-        let (ax, ay, bx, by) = (a.x - ma.x, a.y - ma.y, b.x - mb.x, b.y - mb.y);
-        dot += ax * bx + ay * by;
-        cross += ax * by - ay * bx;
-        var += ax * ax + ay * ay;
-    }
-    let (c, s) = match model {
-        Model::Translation => (1.0, 0.0),
-        Model::ScaleTranslation | Model::Similarity if var <= 0.0 => {
-            return Err(Error::Invalid("all reference points coincide".into()));
-        }
-        Model::ScaleTranslation => (dot / var, 0.0),
-        Model::Similarity => (dot / var, cross / var),
-        Model::Perspective => {
-            return Err(Error::Invalid("fit does not support Perspective".into()));
-        }
-    };
-    let tx = mb.x - (c * ma.x - s * ma.y);
-    let ty = mb.y - (s * ma.x + c * ma.y);
-    Ok(Transform([[c, -s, tx], [s, c, ty], [0.0, 0.0, 1.0]]))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn points() -> Vec<Point> {
-        (0..24)
-            .map(|i| {
-                let i = i as f64;
-                Point::new(
-                    100.0 + 37.0 * (i * 1.7).sin() * i,
-                    80.0 + 29.0 * (i * 0.9).cos() * i,
-                )
-            })
-            .collect()
-    }
+    /// The sample points and pairs the fit tests use.
+    struct FitPoints;
 
-    fn pairs(t: &Transform) -> Vec<(Point, Point)> {
-        points().into_iter().map(|p| (p, t.apply(p))).collect()
-    }
+    impl FitPoints {
+        /// 24 points spread over the frame.
+        fn points() -> Vec<Point> {
+            (0..24)
+                .map(|i| {
+                    let i = i as f64;
+                    Point::new(
+                        100.0 + 37.0 * (i * 1.7).sin() * i,
+                        80.0 + 29.0 * (i * 0.9).cos() * i,
+                    )
+                })
+                .collect()
+        }
 
-    fn close(a: Point, b: Point, tol: f64) -> bool {
-        (a.x - b.x).abs() < tol && (a.y - b.y).abs() < tol
+        /// The points paired with their images under `t`.
+        fn pairs(t: &Transform) -> Vec<(Point, Point)> {
+            FitPoints::points()
+                .into_iter()
+                .map(|p| (p, t.apply(p)))
+                .collect()
+        }
+
+        /// Whether `a` and `b` are within `tol` on both axes.
+        fn close(a: Point, b: Point, tol: f64) -> bool {
+            (a.x - b.x).abs() < tol && (a.y - b.y).abs() < tol
+        }
     }
 
     #[test]
     fn fit_recovers_exact_similarity_from_points() {
         let truth = Transform::similarity(1.037, 0.9f64.to_radians(), 31.5, -12.25);
-        let fitted = fit(Model::Similarity, &pairs(&truth)).unwrap();
-        for p in points() {
-            assert!(close(fitted.apply(p), truth.apply(p), 1e-9));
+        let fitted = Model::Similarity.fit(&FitPoints::pairs(&truth)).unwrap();
+        for p in FitPoints::points() {
+            assert!(FitPoints::close(fitted.apply(p), truth.apply(p), 1e-9));
         }
         let (s, r, tx, ty) = fitted.decompose();
         assert!((s - 1.037).abs() < 1e-12);
@@ -211,13 +224,17 @@ mod tests {
     fn fit_scale_translation_has_zero_rotation() {
         // Exact scale+translation data is recovered.
         let truth = Transform::similarity(1.04, 0.0, 12.0, 7.0);
-        let fitted = fit(Model::ScaleTranslation, &pairs(&truth)).unwrap();
-        for p in points() {
-            assert!(close(fitted.apply(p), truth.apply(p), 1e-9));
+        let fitted = Model::ScaleTranslation
+            .fit(&FitPoints::pairs(&truth))
+            .unwrap();
+        for p in FitPoints::points() {
+            assert!(FitPoints::close(fitted.apply(p), truth.apply(p), 1e-9));
         }
         // Rotated data still gives a rotation-free result.
         let rotated = Transform::similarity(1.04, 1.0f64.to_radians(), 12.0, 7.0);
-        let fitted = fit(Model::ScaleTranslation, &pairs(&rotated)).unwrap();
+        let fitted = Model::ScaleTranslation
+            .fit(&FitPoints::pairs(&rotated))
+            .unwrap();
         assert_eq!(fitted.0[1][0], 0.0);
         assert_eq!(fitted.0[0][1], 0.0);
         let (s, r, _, _) = fitted.decompose();
@@ -228,8 +245,8 @@ mod tests {
     #[test]
     fn fit_translation_has_unit_scale() {
         let truth = Transform::similarity(1.05, 0.5f64.to_radians(), 5.0, -3.0);
-        let data = pairs(&truth);
-        let fitted = fit(Model::Translation, &data).unwrap();
+        let data = FitPoints::pairs(&truth);
+        let fitted = Model::Translation.fit(&data).unwrap();
         let (s, r, tx, ty) = fitted.decompose();
         assert_eq!((s, r), (1.0, 0.0));
         // The offset is the mean displacement.
@@ -237,19 +254,23 @@ mod tests {
         let mx = data.iter().map(|(a, b)| b.x - a.x).sum::<f64>() / n;
         let my = data.iter().map(|(a, b)| b.y - a.y).sum::<f64>() / n;
         assert!((tx - mx).abs() < 1e-9 && (ty - my).abs() < 1e-9);
-        assert!(fit(Model::Similarity, &data[..1]).is_err());
-        assert!(fit(Model::Perspective, &data).is_err());
+        assert!(Model::Similarity.fit(&data[..1]).is_err());
+        assert!(Model::Perspective.fit(&data).is_err());
     }
 
     #[test]
     fn compose_and_inverse_are_consistent() {
         let a = Transform::similarity(1.02, 0.3, 10.0, -4.0);
         let b = Transform([[1.1, 0.05, 3.0], [-0.02, 0.97, 8.0], [1e-5, 2e-5, 1.0]]);
-        for p in points() {
+        for p in FitPoints::points() {
             // compose applies the right-hand transform first.
-            assert!(close(a.compose(&b).apply(p), a.apply(b.apply(p)), 1e-9));
-            assert!(close(b.inverse().apply(b.apply(p)), p, 1e-7));
-            assert!(close(a.inverse().apply(a.apply(p)), p, 1e-9));
+            assert!(FitPoints::close(
+                a.compose(&b).apply(p),
+                a.apply(b.apply(p)),
+                1e-9
+            ));
+            assert!(FitPoints::close(b.inverse().apply(b.apply(p)), p, 1e-7));
+            assert!(FitPoints::close(a.inverse().apply(a.apply(p)), p, 1e-9));
         }
         let id = a.compose(&a.inverse());
         for (i, row) in id.0.iter().enumerate() {
@@ -265,10 +286,14 @@ mod tests {
         let t = Transform::similarity(1.03, 0.4f64.to_radians(), 20.0, -6.0);
         let (sx, sy) = (0.5, 0.25);
         let ts = t.scaled(sx, sy);
-        for p in points() {
+        for p in FitPoints::points() {
             let q = t.apply(p);
             let want = Point::new(q.x * sx, q.y * sy);
-            assert!(close(ts.apply(Point::new(p.x * sx, p.y * sy)), want, 1e-9));
+            assert!(FitPoints::close(
+                ts.apply(Point::new(p.x * sx, p.y * sy)),
+                want,
+                1e-9
+            ));
         }
     }
 }

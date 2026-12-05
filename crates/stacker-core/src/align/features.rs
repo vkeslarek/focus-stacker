@@ -3,7 +3,7 @@
 //! Points are continuous pixel coordinates (centres at `i + 0.5`) of plane `a`
 //! (the reference side) and plane `b`; an estimate maps `a` to `b`.
 
-use super::model::{Model, Point, Transform, fit};
+use super::model::{Model, Point, Transform};
 use crate::image::{Plane, Rgb16};
 use crate::{Error, Result};
 use opencv::core::{CV_8U, DMatch, KeyPoint, Mat, Point2f, Vector, no_array};
@@ -188,7 +188,7 @@ impl RobustEstimator {
                 }
                 sample
             };
-            let Ok(t) = fit(model, &sample) else { continue };
+            let Ok(t) = model.fit(&sample) else { continue };
             let count = pairs
                 .iter()
                 .filter(|p| Self::residual(&t, p) <= INLIER_PX)
@@ -206,7 +206,7 @@ impl RobustEstimator {
     fn refine_on_inliers(model: Model, pairs: &[(Point, Point)], t: &mut Transform) {
         for _ in 0..3 {
             let inliers = Self::select(pairs, &Self::mask_of(t, pairs));
-            match fit(model, &inliers) {
+            match model.fit(&inliers) {
                 Ok(next) => *t = next,
                 Err(_) => return,
             }
