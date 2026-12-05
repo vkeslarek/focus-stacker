@@ -9,6 +9,10 @@ license.workspace = true
 # View-data for every artboard state (screens tests, pictures example).
 fixtures = []
 
+[[example]]
+name = "screens"
+required-features = ["fixtures"]
+
 [dependencies]
 gpui-kit = "=0.12.0"
 stacker-core = { path = "../stacker-core" }
