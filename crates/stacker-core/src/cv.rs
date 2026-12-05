@@ -5,6 +5,11 @@ use crate::image::Plane;
 use opencv::boxed_ref::BoxedRef;
 use opencv::core::{CV_32FC1, Mat, MatTraitConstManual};
 
+/// Version string of the OpenCV library that is loaded.
+pub fn version() -> String {
+    opencv::core::get_version_string().unwrap_or_else(|e| format!("unknown ({e})"))
+}
+
 /// View a plane as a `Mat` without copying; the borrow ends with the result.
 pub fn plane_as_mat(p: &Plane) -> Result<BoxedRef<'_, Mat>> {
     Ok(Mat::new_rows_cols_with_data(

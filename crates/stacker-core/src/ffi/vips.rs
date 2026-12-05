@@ -43,6 +43,14 @@ pub fn init() -> Result<()> {
     }
 }
 
+/// Version string reported by the linked library (`vips_version_string()`).
+pub fn version() -> String {
+    // SAFETY: vips_version_string returns a static NUL-terminated string.
+    unsafe { CStr::from_ptr(sys::vips_version_string()) }
+        .to_string_lossy()
+        .into_owned()
+}
+
 /// Take libvips' error buffer text and clear it.
 pub fn last_error() -> String {
     // SAFETY: vips_error_buffer returns a NUL-terminated string owned by libvips.

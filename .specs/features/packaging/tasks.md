@@ -501,9 +501,9 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] Tests `version_prints_app_and_three_library_versions`, `licenses_prints_embedded_notices`, `other_args_fall_through_to_gui` pass
-- [ ] Gate check passes: Run core, then Run ui
-- [ ] Test count: 3 new tests pass; no test deleted
+- [x] Tests `version_prints_app_and_three_library_versions`, `licenses_prints_embedded_notices`, `other_args_fall_through_to_gui` pass
+- [x] Gate check passes: Run core, then Run ui
+- [x] Test count: 3 new tests pass; no test deleted
 
 **Tests**: unit
 **Gate**: full
