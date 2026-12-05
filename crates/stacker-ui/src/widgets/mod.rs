@@ -9,6 +9,7 @@ pub mod folder_grid;
 pub mod frame_strip;
 pub mod group_section;
 pub mod grouping_callout;
+pub mod run_list;
 pub mod selection_bar;
 
 pub use app_status_bar::AppStatusBar;
@@ -20,4 +21,5 @@ pub use group_section::{
     DragGhost, DraggedTile, GroupSection, drag_sources, section_id, tile_height,
 };
 pub use grouping_callout::GroupingCallout;
+pub use run_list::{RunList, check_summary_text};
 pub use selection_bar::SelectionBar;
