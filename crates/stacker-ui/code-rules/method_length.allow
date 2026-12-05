@@ -1,0 +1,17 @@
+# method_length - stacker-ui
+src/app.rs AppShell::render
+src/fixtures.rs fixture
+src/fixtures.rs left_out
+src/fixtures.rs wizard_frames
+src/fixtures.rs wizard_method
+src/fixtures.rs wizard_processing
+src/screens/browser.rs BrowserScreen::render
+src/screens/wizard/method.rs MethodStep::param
+src/screens/wizard/method.rs MethodStep::render
+src/screens/wizard/method.rs MethodStep::set_view
+src/screens/wizard/mod.rs StackingWizard::render
+src/widgets/app_toolbar.rs AppToolbar::render
+src/widgets/group_section.rs GroupSection::render
+src/widgets/left_out_panel.rs LeftOutPanel::render
+tests/app_status_bar.rs thumbnail_slider_reflows_grid
+tests/fixtures.rs fixtures_cover_every_artboard_state

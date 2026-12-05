@@ -1,7 +1,7 @@
 //! The guards of the workspace. `engine` tests the ratchet on in-memory sources; one module per
 //! crate holds that crate's guard tests.
 
-use ::code_rules::rules::FreeFunctions;
+use ::code_rules::rules::{FreeFunctions, MethodLength};
 use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
 
 /// A rule that reports every function, so the engine tests have findings to compare.
@@ -32,6 +32,13 @@ mod engine {
         /// One source file at `path`, parsed.
         fn parsed(path: &str, source: &str) -> Vec<RustFile> {
             vec![RustFile::from_source(path, source).expect("the test source parses")]
+        }
+
+        /// A function called `name`, with `attribute` above it, that is `lines` lines long from
+        /// its `fn` line to its closing brace.
+        fn function_of(attribute: &str, name: &str, lines: usize) -> String {
+            let body = "    let _ = 0;\n".repeat(lines - 2);
+            format!("{attribute}\nfn {name}() {{\n{body}}}\n")
         }
     }
 
@@ -132,6 +139,24 @@ mod engine {
             .collect();
         assert_eq!(found, vec!["main", "helper", "extern::puts"]);
     }
+    /// A function under a test attribute may be 100 lines; any other function may be 60.
+    #[test]
+    fn a_test_function_is_measured_against_100_lines() {
+        let source = [
+            Sources::function_of("#[test]", "test_of_100", 100),
+            Sources::function_of("#[test]", "test_of_101", 101),
+            Sources::function_of("", "plain_of_60", 60),
+            Sources::function_of("", "plain_of_61", 61),
+            Sources::function_of("#[gpui_kit::test]", "windowed_of_100", 100),
+        ]
+        .concat();
+        let files = Sources::parsed("src/long.rs", &source);
+        let found: Vec<String> = Guard::findings(&files, &MethodLength)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(found, vec!["test_of_101", "plain_of_61"]);
+    }
 }
 
 /// The guards of `stacker-core`.
@@ -143,6 +168,12 @@ mod stacker_core {
     #[test]
     fn free_functions() {
         Guard::run("stacker-core", &FreeFunctions);
+    }
+
+    /// Every function of `stacker-core` over its length limit is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn method_length() {
+        Guard::run("stacker-core", &MethodLength);
     }
 }
 
@@ -156,6 +187,12 @@ mod ui_kit {
     fn free_functions() {
         Guard::run("ui-kit", &FreeFunctions);
     }
+
+    /// Every function of `ui-kit` over its length limit is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn method_length() {
+        Guard::run("ui-kit", &MethodLength);
+    }
 }
 
 /// The guards of `stacker-ui`.
@@ -168,6 +205,12 @@ mod stacker_ui {
     fn free_functions() {
         Guard::run("stacker-ui", &FreeFunctions);
     }
+
+    /// Every function of `stacker-ui` over its length limit is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn method_length() {
+        Guard::run("stacker-ui", &MethodLength);
+    }
 }
 
 /// The guards of `code-rules` itself.
@@ -178,5 +221,11 @@ mod code_rules {
     #[test]
     fn free_functions() {
         Guard::run("code-rules", &FreeFunctions);
+    }
+
+    /// No function of `code-rules` is over its length limit.
+    #[test]
+    fn method_length() {
+        Guard::run("code-rules", &MethodLength);
     }
 }
