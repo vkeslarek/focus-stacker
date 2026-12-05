@@ -125,10 +125,10 @@ T18 → T19 → T20 → T21 → T22
 
 **Done when**:
 
-- [ ] `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` exits 0
-- [ ] `x86_64-w64-mingw32ucrt-objdump -p` of the scratch hello-world `.exe` lists `api-ms-win-crt-` or `ucrtbase` DLLs and no `msvcrt.dll`
-- [ ] Gate check passes: the `**Build**` line (the host build does not compile the patched crate)
-- [ ] Test count: Run core and Run ui counts unchanged; no test deleted
+- [x] `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` exits 0
+- [x] `x86_64-w64-mingw32ucrt-objdump -p` of the scratch hello-world `.exe` lists `api-ms-win-crt-` or `ucrtbase` DLLs and no `msvcrt.dll`
+- [x] Gate check passes: the `**Build**` line (the host build does not compile the patched crate)
+- [x] Test count: Run core and Run ui counts unchanged; no test deleted
 
 **Tests**: none
 **Gate**: build

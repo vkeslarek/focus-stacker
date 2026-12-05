@@ -13,3 +13,6 @@ opt-level = 3
 
 [profile.test.package.stacker-core]
 opt-level = 3
+
+[patch.crates-io]
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
