@@ -518,7 +518,7 @@ assert_eq||"f0.png" "f1.png" "f2.png" "f3.png"
 assert_eq||"failed at progress {progress_at}"
 assert_eq||"frame {frame_index}"
 assert_eq||"from" "{report}"
-assert_eq||"f{i}.png"
+assert_eq||"f{index}.png"
 assert_eq||"gTRC" "rTRC"
 assert_eq||"halve_rows, frame {k}"
 assert_eq||"image_tests/ was changed"
@@ -1323,7 +1323,7 @@ assert|>=|10 "({dx}, {dy}): only {count} pixels differ"
 assert|>=|12 "coverage {}"
 assert|>=|35.0 "PSNR {peak_ratio}"
 assert|>=|35.0 "PSNR {peak_ratio}"
-assert|>=|35.0 "group {:?}: PSNR {db:.1} dB"
+assert|>=|35.0 "group {:?}: PSNR {peak_ratio:.1} dB"
 assert|>=|35.0 "group {:?}: PSNR {peak_ratio:.1} dB"
 assert|>=|4
 assert|>=|50
@@ -1524,8 +1524,8 @@ assert||1 "Back kept the choices"
 assert||1 0
 assert||1 0 true "an included frame cannot be switched"
 assert||1 1
-assert||1 2 "{name} decoded {n} times"
-assert||1 2 "{name} decoded {n} times"
+assert||1 2 "{name} decoded {count} times"
+assert||1 2 "{name} decoded {count} times"
 assert||1 2 false
 assert||1 2 true
 assert||1.0 1.05 1e-12 "scale {s}"

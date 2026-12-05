@@ -9,3 +9,5 @@ depth_map_output_within_input_min_max  # renamed to depth_map_output_within_inpu
 pyramid_fusion_psnr_at_least_35db  # renamed to pyramid_fusion_psnr_at_least_35_decibels (whole words)
 depth_map_fusion_psnr_at_least_35db  # renamed to depth_map_fusion_psnr_at_least_35_decibels (whole words)
 unwritable_stacked_dir_fails_group_with_os_error  # renamed to unwritable_stacked_directory_fails_group_with_os_error (whole words)
+start_aligns_toggled_on_and_blends_non_excluded  # renamed to start_aligns_toggled_on_and_blends_frames_not_excluded (whole words)
+method_step_exposes_modes_methods_and_default_params  # renamed to method_step_exposes_modes_methods_and_default_parameters (whole words)
