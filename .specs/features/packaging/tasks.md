@@ -658,7 +658,7 @@ Any failure removes this run's `dist/` output. Fill the `dll` licence rows of `m
 **Done when**:
 
 - [x] The zip is in `dist/`, and its size and DLL count are written in `## Handoff`
-- [ ] The user's Windows walk results are recorded under **Walked**
+- [x] The user's Windows walk results are recorded under **Walked**
 - [x] Gate check passes: the `**Build**` line, then Full, then Run pkg
 
 **Tests**: none
@@ -773,7 +773,7 @@ Any failure removes this run's `dist/` output. Also write `packaging/linux-libs.
 **Done when**:
 
 - [x] The tar.gz is in `dist/`, and the floor, size and count are written in `## Handoff`
-- [ ] The user's Linux walk result is recorded under **Walked**
+- [x] The user's Linux walk result is recorded under **Walked**
 - [x] Gate check passes: the `**Build**` line, then Full, then Run pkg
 
 **Tests**: none
@@ -946,8 +946,8 @@ The feature's live state, written as it happens - a compaction gives no warning.
 **Linux walk list for the user (C21):** copy `dist/focus-stacker-0.1.0-linux-x86_64.tar.gz` to a second Linux machine (glibc 2.39 or newer, no `-dev` packages, no libvips/LibRaw/OpenCV installed), or a fresh user account on this one; `tar -xzf` it into a folder with a space in its name. Run `./focus-stacker --version` (four lines, exit 0) and `--licenses`. Start `./focus-stacker` from a file manager and from a terminal: the window draws (Wayland and X11 if both are available). Open a folder of CR3 or JPEG files, see thumbnails, stack a group; `stacked/<stem>_stack.tif` opens. Report the distribution and glibc version of the machine.
 **T22 gate (2026-12-05):** `cargo build --workspace --all-targets` and `cargo clippy --workspace --all-targets -- -D warnings` exit 0, `cargo fmt --check` clean, Run core and Run ui exit 0 (348 tests passed in total, 0 failed), Run pkg 29 tests OK.
 **Dispatched:** batch 1 (T1-T5), Sonnet, from 050e7ac; it returned with T1-T5 done (3863dfe), spike S1 PASS (UCRT, no msvcrt.dll). Dispatched: batch 2 (T6-T12), Sonnet, from 4094380; it returned with T6-T12 done (835340b): the Windows exe builds and `--version` exits 0 under Wine (needed an `icuuc.dll` stub, so `icuuc.dll` joins the Windows allowlist in T13). Dispatched: batch 3 (T13-T17), Sonnet, from b41147c; it returned with T13-T17 done (4b7dd3f): `dist/focus-stacker-0.1.0-windows-x86_64.zip`, 62 MiB, 89 DLLs; `--version`/`--licenses` exit 0 under Wine, the GUI cannot open under Wine (no D3D11/DirectComposition), so C27 waits for the user's real-Windows walk. Decided under AFK delegation: batch 4 proceeds without waiting for that walk; **Walked** stays pending. Dispatched: batch 4 (T18-T22), Sonnet, from 4aed58f; it returned with T18-T22 done (1d93395, 89470c6, f1a82c3, 8f53c1a, then the T22 record): `dist/focus-stacker-0.1.0-linux-x86_64.tar.gz`, 55 MiB, 107 libraries, glibc floor 2.39, clean run passes, Linux walk pending; the gate `validate_tasks.py packaging --execute` passed on 2026-12-05. Plan (whole phases, about 7 tasks each): batch 1 = Phases 1-2 (T1-T5); batch 2 = Phases 3-4 (T6-T12); batch 3 = Phases 5-6 (T13-T17, ends with the Windows zip and the user's Windows walk); batch 4 = Phase 7 (T18-T22, Linux). Each dispatch is written here, with its `HEAD`, before it is sent.
-**Walked:** pending: the user's Windows walk (C6, C7, C26, C27; the user was AFK when the zip was produced)
-**Walked (Linux):** pending: the user's Linux walk (C21; the user was AFK when the tar.gz was produced)
+**Walked:** 2026-12-05, the user walked the Windows zip on their Windows PC (C6, C7, C26, C27): pass - user: "Cara, rodou liso e perfeito nos dois OSs!"
+**Walked (Linux):** 2026-12-05, the user walked the Linux tar.gz (C21): pass - user: "Cara, rodou liso e perfeito nos dois OSs!"
 
 ---
 
