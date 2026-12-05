@@ -94,7 +94,7 @@ async fn processing_step_lists_group_states_and_progress(cx: &mut TestAppContext
 
 #[gpui_kit::test]
 async fn processing_step_shows_final_states_outliers_and_close(cx: &mut TestAppContext) {
-    let (window, shell, _dir, ids) = setup(cx, "wiz_proc_final", 8, Some(1));
+    let (window, shell, dir, ids) = setup(cx, "wiz_proc_final", 8, Some(1));
     with_window(cx, window, |w, cx| w.click("wizard-start", cx));
     with_window(cx, window, |w, _| {
         assert!(w.try_find("wizard-close").is_none(), "batch not finished");
@@ -121,6 +121,10 @@ async fn processing_step_shows_final_states_outliers_and_close(cx: &mut TestAppC
     let RunDetail::Output { path_text } = &runs[0].detail else {
         panic!("first group is done: {:?}", runs[0].detail);
     };
+    assert!(
+        dir.join(path_text).exists(),
+        "the done group's output file exists: {path_text}"
+    );
     let RunDetail::Failure { reason } = &runs[1].detail else {
         panic!("second group failed: {:?}", runs[1].detail);
     };
@@ -141,9 +145,9 @@ async fn processing_step_shows_final_states_outliers_and_close(cx: &mut TestAppC
     assert_eq!(chip(cx, window, ids[1]), "Failed");
     assert_eq!(chip(cx, window, ids[7]), "Cancelled");
 
-    // Neither a failed nor a cancelled group lists outliers.
+    // Neither a clean, a failed nor a cancelled group lists outliers.
     with_window(cx, window, |w, _| {
-        for g in [ids[1], ids[7]] {
+        for g in [ids[0], ids[1], ids[7]] {
             assert!(w.try_find(("left-out", g.0)).is_none());
         }
     });
