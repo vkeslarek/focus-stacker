@@ -1,7 +1,8 @@
 //! The guards of the workspace. `engine` tests the ratchet on in-memory sources; one module per
 //! crate holds that crate's guard tests.
 
-use code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
+use ::code_rules::rules::FreeFunctions;
+use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
 
 /// A rule that reports every function, so the engine tests have findings to compare.
 struct EveryFunction;
@@ -24,16 +25,21 @@ impl Rule for EveryFunction {
 mod engine {
     use super::*;
 
-    /// One source file of the test crate, parsed.
-    fn parsed(path: &str, source: &str) -> Vec<RustFile> {
-        vec![RustFile::from_source(path, source).expect("the test source parses")]
+    /// In-memory source files for the engine tests.
+    struct Sources;
+
+    impl Sources {
+        /// One source file at `path`, parsed.
+        fn parsed(path: &str, source: &str) -> Vec<RustFile> {
+            vec![RustFile::from_source(path, source).expect("the test source parses")]
+        }
     }
 
     /// A finding the allowance file does not list fails, and the verdict names its file, item
     /// and rule.
     #[test]
     fn an_unlisted_finding_fails_and_names_file_item_and_rule() {
-        let files = parsed("src/align/chain.rs", "mod inner { fn solve() {} }");
+        let files = Sources::parsed("src/align/chain.rs", "mod inner { fn solve() {} }");
         let allowance = Allowance::parse("every_function.allow", "").expect("an empty file parses");
         let verdict = Guard::check(&files, &EveryFunction, &allowance);
         assert_eq!(verdict.unlisted.len(), 1);
@@ -48,7 +54,7 @@ mod engine {
     /// A line that no finding matches fails, and the verdict prints the line to delete.
     #[test]
     fn a_stale_line_fails_and_is_printed() {
-        let files = parsed("src/a.rs", "fn kept() {}");
+        let files = Sources::parsed("src/a.rs", "fn kept() {}");
         let text = "src/a.rs kept\nsrc/a.rs gone\n";
         let allowance = Allowance::parse("every_function.allow", text).expect("the file parses");
         let verdict = Guard::check(&files, &EveryFunction, &allowance);
@@ -111,5 +117,66 @@ mod engine {
             let files = tree.files().expect("every source file parses");
             assert!(!files.is_empty(), "{} has no source files", tree.name());
         }
+    }
+    /// Only functions under a test attribute are exempt from the free-function rule: `main` and
+    /// an `extern` declaration are findings, a method is not a free function.
+    #[test]
+    fn only_test_functions_are_exempt_from_the_free_function_rule() {
+        let source = "fn main() {}\nfn helper() {}\nextern \"C\" { fn puts(); }\n\
+                      #[test] fn plain() {}\n#[gpui_kit::test] fn windowed() {}\n\
+                      struct Owner;\nimpl Owner { fn method() {} }\n";
+        let files = Sources::parsed("src/main.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &FreeFunctions)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(found, vec!["main", "helper", "extern::puts"]);
+    }
+}
+
+/// The guards of `stacker-core`.
+mod stacker_core {
+    use super::*;
+
+    /// Every free function of `stacker-core` is listed in its allowance file, and no listed line
+    /// is stale.
+    #[test]
+    fn free_functions() {
+        Guard::run("stacker-core", &FreeFunctions);
+    }
+}
+
+/// The guards of `ui-kit`.
+mod ui_kit {
+    use super::*;
+
+    /// Every free function of `ui-kit` is listed in its allowance file, and no listed line is
+    /// stale.
+    #[test]
+    fn free_functions() {
+        Guard::run("ui-kit", &FreeFunctions);
+    }
+}
+
+/// The guards of `stacker-ui`.
+mod stacker_ui {
+    use super::*;
+
+    /// Every free function of `stacker-ui` is listed in its allowance file, and no listed line
+    /// is stale.
+    #[test]
+    fn free_functions() {
+        Guard::run("stacker-ui", &FreeFunctions);
+    }
+}
+
+/// The guards of `code-rules` itself.
+mod code_rules {
+    use super::*;
+
+    /// `code-rules` has no free function at all.
+    #[test]
+    fn free_functions() {
+        Guard::run("code-rules", &FreeFunctions);
     }
 }
