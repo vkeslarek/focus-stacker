@@ -184,6 +184,8 @@ GPL-3.0-compatible licences for shipped libraries (PKG-30): the crate list above
 
 **T5 result (2026-12-05): OpenCV 4.10.0 built.** DLLs in `prefix/bin` (and import libraries `.dll.a` in `prefix/lib`): `libopencv_{core,imgproc,features2d,flann,calib3d,video}4100.dll`, so `OPENCV_LINK_LIBS=opencv_video4100,opencv_calib3d4100,opencv_features2d4100,opencv_flann4100,opencv_imgproc4100,opencv_core4100`; headers in `prefix/include/opencv4` (`opencv2/` below it). `video` builds without `dnn` (configure reports `To be built: calib3d core features2d flann imgproc video`). Imports: `libz-1.dll` (MSYS2 zlib), `libwinpthread-1.dll`, `libgcc_s_seh-1.dll`, `libstdc++-6.dll`, UCRT api sets, KERNEL32; no `msvcrt`. Cost at 2 jobs under `light.sh`: 330 ninja steps, 6 min 12 s wall, largest process 479 MB resident, machine usage peaked near 3.0 GB with the desktop; peak build tree not measured (deleted after install); prefix 47 MB, DLLs 27 MB. MSYS2 tree: 84 pinned packages, 107 MB downloaded, 849 MB extracted, `pkg-config --modversion vips` = 8.19.0.
 
+**S3 result (2026-12-05): PASS.** `ldd` of the host binary (`target/debug/focus-stacker`; no release host binary existed and the closure is the same libraries) lists 129 entries (`linux-vdso`, the loader, 127 libraries): 22 are system under `allow-linux.txt` (the seed, plus `libGLX.so.0`/`libGLdispatch.so.0` through the `libGL*` glob), 107 are bundled. Maximum versions seen on the executable alone: `GLIBC_2.39`, `GLIBCXX_3.4.29`. Vulkan and Wayland are not `NEEDED`. The seed needed no additions.
+
 S2 (static LibRaw and OpenCV) and S4 (static libvips for Windows) are gone with the static plan, and the own builds of libvips, libtiff and LibRaw are gone with the answers to Q1 and Q2.
 
 ---

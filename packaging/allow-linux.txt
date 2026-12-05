@@ -1,0 +1,29 @@
+# System libraries that stay on the host, one name or glob per line, each with a reason.
+# Everything else in the ldd closure is bundled into lib/ (no line may name LibRaw, libvips,
+# GLib, GObject, OpenCV, libtiff or a codec).
+linux-vdso.so.1          # kernel-provided virtual object, not a file
+ld-linux-x86-64.so.2     # the dynamic loader of the host glibc
+libc.so.6                # glibc: must match the host kernel and loader
+libm.so.6                # glibc math, versioned with libc
+libdl.so.2               # glibc, versioned with libc
+libpthread.so.0          # glibc, versioned with libc
+librt.so.1               # glibc, versioned with libc
+libresolv.so.2           # glibc resolver, versioned with libc
+libgcc_s.so.1            # GCC runtime, backward compatible, present on every desktop
+libstdc++.so.6           # C++ runtime, backward compatible; the floor is printed by so_collect.py
+libX11.so.6              # X11 client: tied to the host display server
+libX11-xcb.so.1          # X11/XCB bridge, tied to the host display server
+libXau.so.6              # X11 authorisation, part of the host X stack
+libXdmcp.so.6            # X11 display manager protocol, part of the host X stack
+libXext.so.6             # X11 extensions, part of the host X stack
+libXrender.so.1          # X11 render extension, part of the host X stack
+libxcb*.so.*             # XCB and its extension libraries, part of the host X stack
+libxkbcommon.so.0        # keyboard layouts, reads the host's XKB data
+libxkbcommon-x11.so.0    # XKB over X11, reads the host's XKB data
+libwayland-*.so.0        # Wayland client, tied to the host compositor
+libvulkan.so.1           # Vulkan loader, the host owns the GPU driver ICDs (loaded with dlopen)
+libGL*.so.*              # OpenGL/GLX dispatch, tied to the host GPU driver
+libEGL.so.1              # EGL dispatch, tied to the host GPU driver
+libdrm.so.2              # kernel DRM interface, tied to the host GPU driver
+libfontconfig.so.1       # reads the host's font configuration
+libfreetype.so.6         # font rasteriser shared with the host's fontconfig and GPU stack

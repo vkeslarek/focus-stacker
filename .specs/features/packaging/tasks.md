@@ -680,8 +680,8 @@ Any failure removes this run's `dist/` output. Fill the `dll` licence rows of `m
 
 **Done when**:
 
-- [ ] Every allowlist line has a reason, and no line names LibRaw, libvips, GLib, GObject, OpenCV, libtiff or any codec
-- [ ] Gate check passes: `cargo fmt --all -- --check` (no code changes)
+- [x] Every allowlist line has a reason, and no line names LibRaw, libvips, GLib, GObject, OpenCV, libtiff or any codec
+- [x] Gate check passes: `cargo fmt --all -- --check` (no code changes)
 
 **Tests**: none
 **Gate**: build
