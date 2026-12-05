@@ -14,6 +14,8 @@ pub mod sys {
     include!(concat!(env!("OUT_DIR"), "/libraw_ffi.rs"));
 }
 
+#[cfg(windows)]
+use crate::ffi::memory::MappedFile;
 use crate::image::Rgb16;
 use crate::{Error, Result};
 #[cfg(unix)]
@@ -108,7 +110,7 @@ pub struct LibRawHandle {
     ptr: *mut sys::libraw_data_t,
     path: PathBuf,
     #[cfg(windows)]
-    _map: memmap2::Mmap,
+    _map: MappedFile,
 }
 
 impl LibRawHandle {
@@ -166,12 +168,9 @@ impl LibRawHandle {
     /// Opens `path` with LibRaw from a memory map of the file.
     #[cfg(windows)]
     pub fn open(path: &Path) -> Result<Self> {
-        let file = std::fs::File::open(path)
-            .map_err(|e| Error::Raw(format!("{}: {e}", path.display())))?;
-        // SAFETY: the file is a camera original that is never modified while
-        // it is decoded.
-        let map = unsafe { memmap2::Mmap::map(&file) }
-            .map_err(|e| Error::Raw(format!("{}: {e}", path.display())))?;
+        // The file is a camera original that is never modified while it is decoded.
+        let map =
+            MappedFile::open(path).map_err(|e| Error::Raw(format!("{}: {e}", path.display())))?;
         // The mapping is a field of the handle, so it outlives LibRaw's use
         // of the buffer; `Drop` closes LibRaw before the field is dropped.
         let handle = LibRawHandle {
@@ -181,7 +180,11 @@ impl LibRawHandle {
         };
         // SAFETY: the handle is valid and the buffer holds `len` bytes.
         let rc = unsafe {
-            sys::libraw_open_buffer(handle.ptr, handle._map.as_ptr().cast(), handle._map.len())
+            sys::libraw_open_buffer(
+                handle.ptr,
+                handle._map.bytes().as_ptr().cast(),
+                handle._map.byte_count(),
+            )
         };
         Self::check_file(rc, path)?;
         Ok(handle)

@@ -12,7 +12,7 @@ use crate::fusion::dmap::{DepthMap, DepthMapParams};
 use crate::fusion::pmax::Pyramid;
 use crate::fusion::{AlignedFrame, AlignedFrames, FusionMethod, StripSpan};
 use crate::image::{Rect, Rgb16, Size, StripF32};
-use crate::io::cache::{CachedFrames, FrameCache, decode_threads};
+use crate::io::cache::{CachedFrames, DecodeWorkers, FrameCache};
 use crate::io::icc::srgb_primaries_bt709_curve;
 use crate::io::output_path::output_path;
 use crate::io::source::FrameSource;
@@ -195,7 +195,7 @@ fn prepare(
     let preparing = |p: Progress| sink.send(GroupEvent::Preparing(p));
     let built = FrameCache::build_dropping_for(
         &job.frames,
-        decode_threads(colour),
+        DecodeWorkers::threads(colour),
         colour,
         cancel,
         &preparing,
@@ -523,7 +523,7 @@ pub fn refuse_group(
     let preparing = |p: Progress| sink.send(GroupEvent::Preparing(p));
     let built = FrameCache::build_dropping_for(
         &sources,
-        decode_threads(method.needs_colour_cache()),
+        DecodeWorkers::threads(method.needs_colour_cache()),
         method.needs_colour_cache(),
         cancel,
         &preparing,

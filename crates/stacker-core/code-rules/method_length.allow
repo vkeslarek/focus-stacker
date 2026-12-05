@@ -22,7 +22,6 @@ src/fusion/dmap/render.rs blend
 src/fusion/pmax.rs Pyramid::fold_strip
 src/fusion/pmax.rs Pyramid::fuse
 src/grouping/verify.rs SiftVerifier::same_scene
-src/io/cache/mod.rs FrameCache::build_with
 src/io/icc.rs srgb_primaries_bt709_curve
 src/outlier/classify.rs classify
 src/outlier/tiles.rs tile_residuals

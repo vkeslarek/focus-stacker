@@ -7,39 +7,44 @@ use std::time::{Duration, SystemTime};
 /// Directories older than this are leftovers of a run that was killed.
 pub(super) const STALE_AFTER: Duration = Duration::from_secs(24 * 3600);
 
-/// `$XDG_CACHE_HOME/focus-stacker`, else `~/.cache/focus-stacker`; on Windows
-/// `%LOCALAPPDATA%\focus-stacker\cache`.
-pub fn cache_base() -> Result<PathBuf> {
-    let get = |k: &str| std::env::var(k).ok();
-    crate::platform::cache_base_for(crate::platform::Os::current(), &get)
-}
+/// Where the frame caches of a run live on disk.
+pub struct CacheLocation;
 
-/// [`cache_base`] for given values of the two environment variables.
-pub fn cache_base_from(xdg_cache_home: Option<&str>, home: Option<&str>) -> Result<PathBuf> {
-    match (xdg_cache_home.filter(|v| !v.is_empty()), home) {
-        (Some(xdg), _) => Ok(Path::new(xdg).join("focus-stacker")),
-        (None, Some(home)) if !home.is_empty() => {
-            Ok(Path::new(home).join(".cache").join("focus-stacker"))
-        }
-        _ => Err(Error::Invalid(
-            "no cache directory: neither XDG_CACHE_HOME nor HOME is set".into(),
-        )),
+impl CacheLocation {
+    /// `$XDG_CACHE_HOME/focus-stacker`, else `~/.cache/focus-stacker`; on Windows
+    /// `%LOCALAPPDATA%\focus-stacker\cache`.
+    pub fn base() -> Result<PathBuf> {
+        let get = |k: &str| std::env::var(k).ok();
+        crate::platform::cache_base_for(crate::platform::Os::current(), &get)
     }
-}
 
-/// Removes the run directories of `base` last modified more than `max_age` ago.
-pub fn clean_stale(base: &Path, max_age: Duration) {
-    let Ok(entries) = std::fs::read_dir(base) else {
-        return;
-    };
-    let now = SystemTime::now();
-    for e in entries.flatten() {
-        let old = e
-            .metadata()
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > max_age));
-        if old {
-            let _ = std::fs::remove_dir_all(e.path());
+    /// [`CacheLocation::base`] for given values of the two environment variables.
+    pub fn base_from(xdg_cache_home: Option<&str>, home: Option<&str>) -> Result<PathBuf> {
+        match (xdg_cache_home.filter(|v| !v.is_empty()), home) {
+            (Some(xdg), _) => Ok(Path::new(xdg).join("focus-stacker")),
+            (None, Some(home)) if !home.is_empty() => {
+                Ok(Path::new(home).join(".cache").join("focus-stacker"))
+            }
+            _ => Err(Error::Invalid(
+                "no cache directory: neither XDG_CACHE_HOME nor HOME is set".into(),
+            )),
+        }
+    }
+
+    /// Removes the run directories of `base` last modified more than `max_age` ago.
+    pub fn clean_stale(base: &Path, max_age: Duration) {
+        let Ok(entries) = std::fs::read_dir(base) else {
+            return;
+        };
+        let now = SystemTime::now();
+        for e in entries.flatten() {
+            let old = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > max_age));
+            if old {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
         }
     }
 }
@@ -51,17 +56,17 @@ mod tests {
     #[test]
     fn cache_base_follows_xdg_then_home() {
         assert_eq!(
-            cache_base_from(Some("/x/cache"), Some("/home/u")).unwrap(),
+            CacheLocation::base_from(Some("/x/cache"), Some("/home/u")).unwrap(),
             PathBuf::from("/x/cache/focus-stacker")
         );
         assert_eq!(
-            cache_base_from(None, Some("/home/u")).unwrap(),
+            CacheLocation::base_from(None, Some("/home/u")).unwrap(),
             PathBuf::from("/home/u/.cache/focus-stacker")
         );
         assert_eq!(
-            cache_base_from(Some(""), Some("/home/u")).unwrap(),
+            CacheLocation::base_from(Some(""), Some("/home/u")).unwrap(),
             PathBuf::from("/home/u/.cache/focus-stacker")
         );
-        assert!(cache_base_from(None, None).is_err());
+        assert!(CacheLocation::base_from(None, None).is_err());
     }
 }

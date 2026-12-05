@@ -2,7 +2,7 @@
 //! the Windows rules are tested on Linux.
 
 use crate::error::{Error, Result};
-use crate::io::cache::cache_base_from;
+use crate::io::cache::CacheLocation;
 use std::path::{Path, PathBuf};
 
 /// The operating systems the application packages for.
@@ -27,7 +27,9 @@ impl Os {
 /// else `~/.cache/focus-stacker`. Windows: `%LOCALAPPDATA%\focus-stacker\cache`.
 pub fn cache_base_for(os: Os, env: &dyn Fn(&str) -> Option<String>) -> Result<PathBuf> {
     match os {
-        Os::Linux => cache_base_from(env("XDG_CACHE_HOME").as_deref(), env("HOME").as_deref()),
+        Os::Linux => {
+            CacheLocation::base_from(env("XDG_CACHE_HOME").as_deref(), env("HOME").as_deref())
+        }
         Os::Windows => match env("LOCALAPPDATA").filter(|v| !v.is_empty()) {
             Some(base) => Ok(Path::new(&base).join("focus-stacker").join("cache")),
             None => Err(Error::Invalid(

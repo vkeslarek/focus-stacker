@@ -1,8 +1,1 @@
 # unsafe_sites - stacker-core
-src/io/cache/frame_file.rs AlignedBuf::as_mut[unsafe_block]
-src/io/cache/frame_file.rs AlignedBuf::drop[unsafe_block]
-src/io/cache/frame_file.rs AlignedBuf::new[unsafe_block]
-src/io/cache/frame_file.rs as_bytes[unsafe_block]
-src/io/cache/frame_file.rs map[unsafe_block]
-src/io/cache/frame_file.rs view[unsafe_block]
-src/io/cache/mod.rs FrameCache::release_bytes[unsafe_block]

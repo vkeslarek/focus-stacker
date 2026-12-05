@@ -97,7 +97,7 @@ impl RealStackRun {
 
     /// Prints the stage times, the memory after each stage and the fusion timings.
     fn print_report(times: &StageTimes, total: Duration, peak: u64) {
-        let (decode, write) = stacker_core::io::cache::take_build_times();
+        let (decode, write) = stacker_core::io::cache::DecodeWorkers::take_build_times();
         println!(
             "IMG1 cache: decode {decode:.1} s, write {write:.1} s (summed over the decode threads)"
         );
