@@ -1,0 +1,106 @@
+name: Release
+
+# A merge into main builds both packages and, when the version in Cargo.toml has no release yet,
+# publishes them as the GitHub release v<version>. Pull requests that touch the packaging build
+# the packages too (no release), so a broken package never reaches main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: package (linux)
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      # bwrap needs namespaces for the clean-run check of the package.
+      options: --privileged
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: .github/scripts/setup-debian.sh linux
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: package-linux
+      - name: Build the tar.gz
+        run: packaging/package-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: package (windows)
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: .github/scripts/setup-debian.sh windows
+      - name: Cache MSYS2 packages and the OpenCV build
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/focus-stacker-vendor
+          key: vendor-${{ hashFiles('packaging/msys2.toml', 'packaging/vendors.toml', 'packaging/recipes/**', 'packaging/toolchains/**') }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: package-windows
+      - name: Build the zip
+        run: packaging/package-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: [linux, windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version
+        id: version
+        run: |
+          v=$(awk -F'"' '/^version *=/ {print $2; exit}' Cargo.toml)
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.exists == 'false'
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" dist/* \
+            --target "$GITHUB_SHA" --title "Focus Stacker ${{ steps.version.outputs.tag }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Release already published
+        if: steps.version.outputs.exists == 'true'
+        run: echo "${{ steps.version.outputs.tag }} already has a release; bump the version in Cargo.toml to publish a new one."

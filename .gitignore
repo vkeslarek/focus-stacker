@@ -4,3 +4,6 @@
 /.claude/
 __pycache__/
 /dist/
+
+# Specs, designs and verification records stay in the maintainer's checkout.
+/.specs/
