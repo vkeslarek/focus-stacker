@@ -140,6 +140,15 @@ pub struct ImplFact {
     pub trait_name: Option<String>,
 }
 
+/// A name the code declares: an item, a field, a variant, a parameter or a local binding.
+#[derive(Clone, Debug)]
+pub struct IdentifierFact {
+    /// The owner path of the declaration, ending in the name.
+    pub path: String,
+    /// The name as written.
+    pub name: String,
+}
+
 /// Everything the rules read from one file.
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
@@ -155,6 +164,8 @@ pub struct Facts {
     pub macro_definitions: Vec<String>,
     /// The owner path of every module declared in the file.
     pub modules: Vec<String>,
+    /// Every declared name, except the names a trait `impl` takes from its trait.
+    pub identifiers: Vec<IdentifierFact>,
     /// Every `impl` block.
     pub impls: Vec<ImplFact>,
     /// The owner path of every struct, enum, union and type alias declared in the file.
@@ -217,7 +228,11 @@ impl Collector {
         if self.scopes.is_empty() {
             return "(file)".to_string();
         }
-        let names: Vec<&str> = self.scopes.iter().map(|s| s.name.as_str()).collect();
+        let names: Vec<&str> = self
+            .scopes
+            .iter()
+            .map(|scope| scope.name.as_str())
+            .collect();
         names.join("::")
     }
 
@@ -231,18 +246,22 @@ impl Collector {
 
     /// The kind of the innermost scope; a module at the top of the file.
     fn parent_kind(&self) -> ScopeKind {
-        self.scopes.last().map_or(ScopeKind::Module, |s| s.kind)
+        self.scopes
+            .last()
+            .map_or(ScopeKind::Module, |scope| scope.kind)
     }
 
     /// Whether the walk is inside a function body.
     fn in_function(&self) -> bool {
-        self.scopes.iter().any(|s| s.kind == ScopeKind::Function)
+        self.scopes
+            .iter()
+            .any(|scope| scope.kind == ScopeKind::Function)
     }
 
     /// Whether an item with `attributes` sits in test code.
     fn in_test_code(&self, attributes: &[Attribute]) -> bool {
         self.file_is_test
-            || self.scopes.iter().any(|s| s.cfg_test)
+            || self.scopes.iter().any(|scope| scope.cfg_test)
             || Self::has_cfg_test(attributes)
     }
 
@@ -271,7 +290,7 @@ impl Collector {
             };
             list.tokens
                 .to_string()
-                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .split(|character: char| !character.is_alphanumeric() && character != '_')
                 .any(|word| word == "test")
         })
     }
@@ -322,8 +341,20 @@ impl Collector {
         }
     }
 
+    /// Records the declaration of `name` in the current scope.
+    fn declare(&mut self, name: &str) {
+        let fact = IdentifierFact {
+            path: self.path_of(name),
+            name: name.to_string(),
+        };
+        self.facts.identifiers.push(fact);
+    }
+
     /// Records an item that may need a doc comment.
     fn record_item(&mut self, name: &str, kind: ItemKind, attributes: &[Attribute], public: bool) {
+        if self.parent_kind() != ScopeKind::TraitImpl {
+            self.declare(name);
+        }
         let item = ItemFact {
             path: self.path_of(name),
             kind,
@@ -405,8 +436,8 @@ impl Collector {
             );
             if let Ok(list) = parsed {
                 // The first entry is the condition; the others are the attributes it applies.
-                for meta in list.iter().skip(1) {
-                    self.record_suppression(meta, inner);
+                for candidate in list.iter().skip(1) {
+                    self.record_suppression(candidate, inner);
                 }
             }
             return;
@@ -414,9 +445,9 @@ impl Collector {
         self.record_suppression(&attribute.meta, inner);
     }
 
-    /// Records `meta` when it is an `allow(..)` or `expect(..)` list.
-    fn record_suppression(&mut self, meta: &Meta, inner: bool) {
-        let Meta::List(list) = meta else {
+    /// Records `candidate` when it is an `allow(..)` or `expect(..)` list.
+    fn record_suppression(&mut self, candidate: &Meta, inner: bool) {
+        let Meta::List(list) = candidate else {
             return;
         };
         let expecting = list.path.is_ident("expect");
@@ -429,8 +460,11 @@ impl Collector {
         if let Ok(entries) = parsed {
             for entry in entries {
                 if let Meta::Path(path) = entry {
-                    let names: Vec<String> =
-                        path.segments.iter().map(|s| s.ident.to_string()).collect();
+                    let names: Vec<String> = path
+                        .segments
+                        .iter()
+                        .map(|segment| segment.ident.to_string())
+                        .collect();
                     lints.push(names.join("::"));
                 }
             }
@@ -462,6 +496,7 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
         let name = node.ident.to_string();
+        self.declare(&name);
         if node.content.is_some() {
             self.facts.modules.push(self.path_of(&name));
         }
@@ -576,9 +611,9 @@ impl<'ast> Visit<'ast> for Collector {
         self.enter(name, ScopeKind::Other, &node.attrs);
         if let Fields::Named(named) = &node.fields {
             for field in &named.named {
-                if let Some(ident) = &field.ident {
+                if let Some(field_name) = &field.ident {
                     self.record_item(
-                        &ident.to_string(),
+                        &field_name.to_string(),
                         ItemKind::Field,
                         &field.attrs,
                         Self::is_public(&field.vis),
@@ -602,12 +637,15 @@ impl<'ast> Visit<'ast> for Collector {
         );
         self.enter(name, ScopeKind::Other, &node.attrs);
         for variant in &node.variants {
-            self.record_item(
-                &variant.ident.to_string(),
-                ItemKind::Variant,
-                &variant.attrs,
-                true,
-            );
+            let variant_name = variant.ident.to_string();
+            self.record_item(&variant_name, ItemKind::Variant, &variant.attrs, true);
+            if let Fields::Named(named) = &variant.fields {
+                self.enter(variant_name, ScopeKind::Other, &variant.attrs);
+                for field in named.named.iter().filter_map(|field| field.ident.as_ref()) {
+                    self.declare(&field.to_string());
+                }
+                self.leave();
+            }
         }
         visit::visit_item_enum(self, node);
         self.leave();
@@ -713,11 +751,11 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_macro(&mut self, node: &'ast syn::ItemMacro) {
         if node.mac.path.is_ident("macro_rules")
-            && let Some(ident) = &node.ident
+            && let Some(macro_name) = &node.ident
         {
             self.facts
                 .macro_definitions
-                .push(self.path_of(&ident.to_string()));
+                .push(self.path_of(&macro_name.to_string()));
         }
         visit::visit_item_macro(self, node);
     }
@@ -752,5 +790,14 @@ impl<'ast> Visit<'ast> for Collector {
             }
         }
         visit::visit_macro(self, node);
+    }
+
+    fn visit_pat_ident(&mut self, node: &'ast syn::PatIdent) {
+        let name = node.ident.to_string();
+        // A capitalised identifier in a pattern is a unit struct, variant or constant, not a binding.
+        if !name.starts_with(char::is_uppercase) {
+            self.declare(&name);
+        }
+        visit::visit_pat_ident(self, node);
     }
 }

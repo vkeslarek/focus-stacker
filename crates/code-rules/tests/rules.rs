@@ -3,10 +3,12 @@
 
 use ::code_rules::rules::{
     DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, ImplLocation,
-    LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction, RuleCatalog,
-    SingleImplementerTraits, UnsafeSites,
+    LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names, PanicsInProduction,
+    RuleCatalog, SingleImplementerTraits, UnsafeSites,
 };
-use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
+use ::code_rules::{
+    Allowance, AllowanceFailure, Finding, Glossary, Guard, Rule, RustFile, Workspace,
+};
 
 /// A rule that reports every function, so the engine tests have findings to compare.
 struct EveryFunction;
@@ -302,7 +304,7 @@ mod engine {
 
     /// An `allow` or `expect` inside `cfg_attr` is a suppression like any other.
     #[test]
-    fn lint_suppressions_see_through_cfg_attr() {
+    fn lint_suppressions_see_through_cfg_attribute() {
         let source = "#![cfg_attr(feature = \"x\", expect(unused, reason = \"kept\"))]\n\
                       #[cfg_attr(test, allow(dead_code))]\nfn a() {}\n";
         let files = Sources::parsed("src/a.rs", source);
@@ -503,6 +505,123 @@ mod engine {
             .collect();
         assert_eq!(found, vec!["Alone", "Once"]);
     }
+
+    /// `names` splits identifiers into lowercase words (snake case, camel case, runs of capitals,
+    /// digits and number types dropped) and lists the ones outside the allowed words.
+    #[test]
+    fn names_lists_declared_identifiers_with_unknown_words() {
+        assert_eq!(Names::words_of("BGRAImage"), vec!["bgra", "image"]);
+        assert_eq!(Names::words_of("to_f32_rgb16"), vec!["to", "rgb"]);
+        assert_eq!(Names::words_of("MAXIMUM_LINES"), vec!["maximum", "lines"]);
+        let source = "struct Frame { img: u8, width: u8 }\n\
+                      fn scale(dir: u8, count: u8) { let (a, b) = (1, 2); let _ = |res: u8| res; }\n\
+                      impl std::fmt::Debug for Frame { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { Ok(()) } }\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let rule = Names::from_words(&["frame", "width", "scale", "count", "debug"]);
+        let found: Vec<String> = Guard::findings(&files, &rule)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(
+            found,
+            vec![
+                "Frame::img",
+                "scale::dir",
+                "scale::a",
+                "scale::b",
+                "scale::res",
+                "Frame::fmt::f"
+            ]
+        );
+    }
+
+    /// Every rule has a guard test and an allowance file for every workspace member, so no rule
+    /// skips a crate.
+    #[test]
+    fn every_rule_has_a_guard_for_every_crate() {
+        let rules = RuleCatalog::all();
+        assert_eq!(rules.len(), 13);
+        let source = include_str!("rules.rs");
+        for tree in Workspace::locate().crates() {
+            let module = format!("mod {} {{", tree.name().replace('-', "_"));
+            let start = source.find(&module);
+            assert!(start.is_some(), "no guard module for {}", tree.name());
+            let body = &source[start.unwrap_or(0)..];
+            let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+            for rule in &rules {
+                let test = format!("fn {}()", rule.name());
+                assert!(body.contains(&test), "{} has no `{test}`", tree.name());
+                assert!(
+                    tree.allowance_path(rule.name()).is_file(),
+                    "{} has no allowance file for {}",
+                    tree.name(),
+                    rule.name()
+                );
+            }
+        }
+    }
+}
+
+/// The glossary file and the vocabulary that the `names` guard reads.
+mod names {
+    use super::*;
+
+    /// Every acronym of the design's table is in `docs/glossary.md` with an expansion, and every
+    /// short name and library word has its reason.
+    #[test]
+    fn glossary_lists_every_acronym_with_its_expansion() {
+        let path = Workspace::locate().root().join("docs/glossary.md");
+        let text = std::fs::read_to_string(&path).expect("docs/glossary.md exists");
+        let glossary = Glossary::parse(&text);
+        for entry in glossary.entries() {
+            assert!(
+                !entry.words.is_empty(),
+                "a row without a word: {}",
+                entry.meaning
+            );
+            assert!(
+                !entry.meaning.is_empty(),
+                "`{}` has no expansion or reason",
+                entry.words.join(", ")
+            );
+        }
+        let words = glossary.words();
+        let required = [
+            "raw", "cr3", "tiff", "ifd", "png", "jpeg", "jpg", "svg", "exif", "icc", "trc", "xyz",
+            "rgb", "rgba", "bgra", "srgb", "hsla", "bt709", "sift", "ransac", "knn", "ecc", "fft",
+            "fgs", "dmap", "pmax", "dof", "rmse", "mse", "psnr", "zncc", "lcg", "ffi", "api",
+            "cli", "ui", "gpui", "cpu", "gpu", "os", "io", "utf", "xdg", "rss", "kb", "x", "y",
+            "id", "cx", "libraw", "libvips", "vips", "opencv", "rayon",
+        ];
+        for word in required {
+            assert!(
+                words.iter().any(|known| known == word),
+                "`{word}` is not in the glossary"
+            );
+        }
+    }
+
+    /// The vocabulary file is sorted, lowercase, one word per line, so a review sees each new
+    /// word in the diff.
+    #[test]
+    fn vocabulary_is_sorted_lowercase_words() {
+        let path = Names::vocabulary_path(&Workspace::locate());
+        let text = std::fs::read_to_string(&path).expect("the vocabulary file exists");
+        let words: Vec<&str> = text.lines().filter(|line| !line.starts_with('#')).collect();
+        let mut sorted = words.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(
+            words, sorted,
+            "keep the vocabulary sorted, one word per line, no duplicates"
+        );
+        for word in words {
+            assert!(
+                !word.is_empty() && word.chars().all(|character| character.is_ascii_lowercase()),
+                "`{word}` is not a lowercase word"
+            );
+        }
+    }
 }
 
 /// The guards of `stacker-core`.
@@ -580,6 +699,12 @@ mod stacker_core {
     #[test]
     fn single_implementer_traits() {
         Guard::run("stacker-core", &SingleImplementerTraits);
+    }
+
+    /// Every declared identifier of `stacker-core` with a word outside the vocabulary is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn names() {
+        Guard::run("stacker-core", &Names::load(&Workspace::locate()));
     }
 }
 
@@ -659,6 +784,12 @@ mod ui_kit {
     fn single_implementer_traits() {
         Guard::run("ui-kit", &SingleImplementerTraits);
     }
+
+    /// Every declared identifier of `ui-kit` with a word outside the vocabulary is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn names() {
+        Guard::run("ui-kit", &Names::load(&Workspace::locate()));
+    }
 }
 
 /// The guards of `stacker-ui`.
@@ -737,6 +868,12 @@ mod stacker_ui {
     fn single_implementer_traits() {
         Guard::run("stacker-ui", &SingleImplementerTraits);
     }
+
+    /// Every declared identifier of `stacker-ui` with a word outside the vocabulary is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn names() {
+        Guard::run("stacker-ui", &Names::load(&Workspace::locate()));
+    }
 }
 
 /// The guards of `code-rules` itself.
@@ -813,5 +950,11 @@ mod code_rules {
     #[test]
     fn single_implementer_traits() {
         Guard::run("code-rules", &SingleImplementerTraits);
+    }
+
+    /// Every declared identifier of `code-rules` with a word outside the vocabulary is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn names() {
+        Guard::run("code-rules", &Names::load(&Workspace::locate()));
     }
 }

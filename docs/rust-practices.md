@@ -24,7 +24,8 @@ These rules bind every change in this repository, whoever writes it, human or ag
   only where the language requires them: `main`, `#[test]`, `extern "C"` exports. Each exception
   is listed, with its reason.
 - **Names say what things do.** Whole words, no abbreviations, object-oriented names.
-  - Established domain acronyms go in an explicit glossary, and only those are allowed.
+  - Established domain acronyms go in an explicit glossary ([glossary.md](glossary.md)), and only
+    those are allowed. The `names` guard checks every declared identifier against it.
   - A type has one purpose. If it has two, split it.
   - Files are named by their role in the system. No `utils.rs`, `helpers.rs`, `misc.rs` or
     `common.rs`, except in test support.

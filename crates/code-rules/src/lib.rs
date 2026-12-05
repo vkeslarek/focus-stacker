@@ -10,6 +10,7 @@
 //! - `facts`: the walk over the syntax tree that collects those facts.
 //! - `rule`: the `Rule` trait and the `Finding` it returns.
 //! - `allowance`: the allowance files and the comparison with the findings.
+//! - `glossary`: the parsed tables of `docs/glossary.md`.
 //! - `guard`: runs one rule over one crate.
 //! - `rules`: the rules themselves.
 //!
@@ -20,6 +21,7 @@
 pub mod allowance;
 pub mod facts;
 pub mod file;
+pub mod glossary;
 pub mod guard;
 pub mod rule;
 pub mod rules;
@@ -27,10 +29,11 @@ pub mod workspace;
 
 pub use allowance::{Allowance, AllowanceFailure, Line, Verdict};
 pub use facts::{
-    DocLine, Facts, FunctionFact, FunctionParent, ImplFact, ItemFact, ItemKind, SiteFact,
-    Suppression,
+    DocLine, Facts, FunctionFact, FunctionParent, IdentifierFact, ImplFact, ItemFact, ItemKind,
+    SiteFact, Suppression,
 };
 pub use file::{ParseFailure, RustFile};
+pub use glossary::{Glossary, GlossaryEntry};
 pub use guard::Guard;
 pub use rule::{Finding, Rule};
 pub use workspace::{SourceTree, Workspace};

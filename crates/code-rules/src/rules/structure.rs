@@ -41,7 +41,12 @@ impl Rule for ImplLocation {
         }
         let mut findings = Vec::new();
         for file in files {
-            for block in file.facts().impls.iter().filter(|b| b.trait_name.is_none()) {
+            for block in file
+                .facts()
+                .impls
+                .iter()
+                .filter(|block| block.trait_name.is_none())
+            {
                 let Some(homes) = declared.get(block.type_name.as_str()) else {
                     continue;
                 };

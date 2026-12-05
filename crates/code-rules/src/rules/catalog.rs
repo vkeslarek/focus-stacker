@@ -3,9 +3,10 @@
 use crate::rule::Rule;
 use crate::rules::{
     DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, ImplLocation,
-    LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction,
+    LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names, PanicsInProduction,
     SingleImplementerTraits, UnsafeSites,
 };
+use crate::workspace::Workspace;
 
 /// Every rule of the guard crate, in the order of the design table.
 pub struct RuleCatalog;
@@ -19,6 +20,7 @@ impl RuleCatalog {
             Box::new(MissingDocs),
             Box::new(FileHeaders),
             Box::new(DocCodeBlocks),
+            Box::new(Names::load(&Workspace::locate())),
             Box::new(LintSuppressions),
             Box::new(MacroDefinitions),
             Box::new(ForbiddenModuleNames),
