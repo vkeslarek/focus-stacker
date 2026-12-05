@@ -584,9 +584,9 @@ In `stacker-ui/Cargo.toml`, add `[[bin]] name = "focus-stacker"`.
 
 **Done when**:
 
-- [ ] Tests `test_or_expression_accepts_one_side`, `test_and_expression_needs_both`, `test_unaccepted_crate_is_named_and_fails`, `test_shipped_library_without_row_or_incompatible_licence_fails`, `test_gpl2_or_later_and_gcc_runtime_exception_are_accepted`, `test_every_shipped_library_licence_included`, `test_entry_states_version_licence_and_file`, `test_notices_state_package_is_gpl3_as_a_whole` pass (fixture metadata JSON and pin tables)
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 22 tests pass (14 + 8)
+- [x] Tests `test_or_expression_accepts_one_side`, `test_and_expression_needs_both`, `test_unaccepted_crate_is_named_and_fails`, `test_shipped_library_without_row_or_incompatible_licence_fails`, `test_gpl2_or_later_and_gcc_runtime_exception_are_accepted`, `test_every_shipped_library_licence_included`, `test_entry_states_version_licence_and_file`, `test_notices_state_package_is_gpl3_as_a_whole` pass (fixture metadata JSON and pin tables)
+- [x] Gate check passes: Run pkg
+- [x] Test count: 22 tests pass (14 + 8)
 
 **Tests**: unit
 **Gate**: quick
