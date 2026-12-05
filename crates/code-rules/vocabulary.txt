@@ -184,6 +184,7 @@ cancelled
 cancelling
 cancels
 candidate
+candidates
 cannot
 canvas
 capital
@@ -380,6 +381,7 @@ dense
 dependencies
 dependency
 depth
+derivatives
 description
 descriptor
 descriptors
@@ -898,6 +900,7 @@ modification
 modified
 module
 modules
+moments
 mono
 most
 motion
@@ -1304,6 +1307,7 @@ segments
 select
 selected
 selection
+selector
 self
 send
 sent
@@ -1363,6 +1367,7 @@ slice
 slide
 slider
 sliders
+slope
 slot
 slow
 small

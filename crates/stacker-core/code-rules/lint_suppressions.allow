@@ -1,5 +1,4 @@
 # lint_suppressions - stacker-core
-src/align/sparse.rs refine_with_samples[clippy::too_many_arguments]  # debt: never permanent, group the parameters in a type
 src/api/present/text.rs check_summary[dead_code]
 src/api/present/text.rs frame_check[dead_code]
 src/api/present/text.rs group_name[dead_code]

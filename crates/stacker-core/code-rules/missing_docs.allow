@@ -90,15 +90,9 @@ src/align/sparse.rs Params::matrix
 src/align/sparse.rs Params::plus
 src/align/sparse.rs Samples
 src/align/sparse.rs Samples::samples
-src/align/sparse.rs Step
-src/align/sparse.rs evaluate_sample
-src/align/sparse.rs gradient_magnitude
-src/align/sparse.rs refine_with_samples
 src/align/sparse.rs tests::SIZE
-src/align/sparse.rs tests::pair
 src/align/sparse.rs tests::sparse_refinement_matches_dense_ecc_on_synthetic
 src/align/sparse.rs tests::sparse_samples_cover_every_grid_cell
-src/align/sparse.rs tests::truth
 src/api/mod.rs ApiError
 src/api/mod.rs ApiError::BatchRunning
 src/api/mod.rs ApiError::Blocked

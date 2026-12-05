@@ -7,7 +7,7 @@
 //! never the raw affine.
 
 use super::model::{Model, Point, Transform};
-use super::sparse::refine_sparse;
+use super::sparse::SparseRefiner;
 use crate::image::Plane;
 use crate::stack::settings::AlignParams;
 use crate::{Error, Result};
@@ -130,7 +130,7 @@ impl EccRefiner {
         let (t, cc) = if sparse {
             // The start is a member of the model: the projection ran above and
             // `ecc_level` of the coarser level returns members only.
-            refine_sparse(pa, pb, &start, model, settings, iterations as u32)?
+            SparseRefiner::refine(pa, pb, &start, model, settings, iterations as u32)?
         } else {
             Self::ecc_level(
                 pa,
