@@ -1,13 +1,12 @@
 //! CMP AC 2: the kit carries every stroke icon the canvas draws.
 
-mod common;
-
 use gpui_kit::test::{TestSupportExt, TestWindowExt};
 use gpui_kit::{
     AppContext, Context, InteractiveElement, IntoElement, ParentElement, Render, Styled,
     TestAppContext, Window, div, px, size,
 };
 use ui_kit::{Icon, IconName};
+use ui_kit_fixtures::ProbeWindow;
 
 /// The icon names of design.md "Component catalogue", in the file stem form.
 const CANVAS_ICONS: [&str; 22] = [
@@ -75,7 +74,7 @@ fn icons_load_every_name(cx: &mut TestAppContext) {
 
     cx.update(gpui_kit::init);
     let (window, _) =
-        common::open_window(cx, size(px(400.0), px(200.0)), |_, cx| cx.new(|_| Sheet));
+        ProbeWindow::open_window(cx, size(px(400.0), px(200.0)), |_, cx| cx.new(|_| Sheet));
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         for name in IconName::ALL {

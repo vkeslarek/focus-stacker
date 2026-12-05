@@ -3,30 +3,23 @@
 //! the buttons, a checkbox off and on, a switch on and off, a 4 px progress bar
 //! with its percentage and a slider with its value tag.
 
-mod common;
-
 use std::cell::Cell;
 use std::rc::Rc;
 
-use common::open_probe;
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, px,
-    size,
+    AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, px, size,
 };
 use ui_kit::theme::{Mode, Motion};
 use ui_kit::{
     Button, ButtonVariant, Checkbox, IconButton, IconName, ProgressBar, ProgressSize, Skeleton,
     SliderField, Spinner, Switch,
 };
-
-fn part(id: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(id), name).into()
-}
+use ui_kit_fixtures::ProbeWindow;
 
 fn width(window: &gpui_kit::Window, id: &'static str, name: &'static str) -> f32 {
-    f32::from(window.find(part(id, name)).bounds().size.width)
+    f32::from(window.find(ProbeWindow::at(id, name)).bounds().size.width)
 }
 
 #[gpui_kit::test]
@@ -35,7 +28,7 @@ fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let fraction = Rc::new(Cell::new(0.62_f32));
     let f = fraction.clone();
-    let (window, _) = open_probe(cx, size(px(400.0), px(120.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(120.0)), move |_, _| {
         gpui_kit::div()
             .w(px(400.0))
             .child(ProgressBar::new("bar", f.get()).label_row("Progress", "62%"))
@@ -49,21 +42,39 @@ fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
         assert_eq!(track, 400.0);
         assert!((width(window, "bar", "fill") - 0.62 * track).abs() < 0.5);
         assert_eq!(
-            window.find(part("bar", "track")).bounds().size.height,
+            window
+                .find(ProbeWindow::at("bar", "track"))
+                .bounds()
+                .size
+                .height,
             px(4.0)
         );
         assert_eq!(
-            window.find(part("thin", "track")).bounds().size.height,
+            window
+                .find(ProbeWindow::at("thin", "track"))
+                .bounds()
+                .size
+                .height,
             px(2.0)
         );
         assert_eq!(
-            window.find(part("thick", "track")).bounds().size.height,
+            window
+                .find(ProbeWindow::at("thick", "track"))
+                .bounds()
+                .size
+                .height,
             px(6.0)
         );
         assert_eq!(width(window, "thin", "fill"), 400.0, "100% fills the track");
         assert_eq!(width(window, "thick", "fill"), 0.0, "0% is empty");
-        assert_eq!(window.find(part("bar", "label")).label(), Some("Progress"));
-        assert_eq!(window.find(part("bar", "value")).label(), Some("62%"));
+        assert_eq!(
+            window.find(ProbeWindow::at("bar", "label")).label(),
+            Some("Progress")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("bar", "value")).label(),
+            Some("62%")
+        );
     })
     .unwrap();
 
@@ -84,6 +95,7 @@ fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
 /// The Controls sheet: every control in the state it draws.
 #[gpui_kit::test]
 fn controls_states(cx: &mut TestAppContext) {
+    let part = ProbeWindow::at;
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let slider = cx.update(|cx| {
         cx.new(|_| {
@@ -94,7 +106,7 @@ fn controls_states(cx: &mut TestAppContext) {
                 .default_value(16.0)
         })
     });
-    let (window, _) = open_probe(cx, size(px(700.0), px(420.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(700.0), px(420.0)), move |_, _| {
         gpui_kit::div()
             .w(px(500.0))
             .flex()

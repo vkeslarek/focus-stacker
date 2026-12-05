@@ -7558,6 +7558,14 @@ name = "ui-kit"
 version = "0.9.0"
 dependencies = [
  "gpui-kit",
+ "ui-kit-fixtures",
+]
+
+[[package]]
+name = "ui-kit-fixtures"
+version = "0.9.0"
+dependencies = [
+ "gpui-kit",
 ]
 
 [[package]]

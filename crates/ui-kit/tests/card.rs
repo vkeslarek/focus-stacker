@@ -2,38 +2,34 @@
 //! progress, with an action), `Alert` and `EmptyState` draw the panels and
 //! notices of `Main.dc.html` (grouping and loading cards, empty folder).
 
-mod common;
-
 use std::cell::Cell;
 use std::rc::Rc;
 
-use common::{hex, open_probe};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
-    px, size,
+    AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
 use ui_kit::components::card_border;
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Alert, Button, ButtonVariant, Callout, Card, EmptyState, IconName};
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
+use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
 #[gpui_kit::test]
 fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
     // Card borders: the soft line, and the danger line for a failed panel.
     let p = Palette::dark();
-    assert_eq!(hex(card_border(None, &p)), "#1E2125");
-    assert_eq!(hex(card_border(Some(Tone::Danger), &p)), "#F47A73");
+    assert_eq!(ColourHex::hex(card_border(None, &p)), "#1E2125");
+    assert_eq!(
+        ColourHex::hex(card_border(Some(Tone::Danger), &p)),
+        "#F47A73"
+    );
     assert_ne!(card_border(Some(Tone::Danger), &p), card_border(None, &p));
 
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let stopped = Rc::new(Cell::new(0));
     let opened = Rc::new(Cell::new(0));
     let (s, o) = (stopped.clone(), opened.clone());
-    let (window, _) = open_probe(cx, size(px(900.0), px(900.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(900.0)), move |_, _| {
         let (s, o) = (s.clone(), o.clone());
         div()
             .flex()
@@ -76,30 +72,40 @@ fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
         assert!(window.find("failed").visible());
 
         // Callout with progress: icon tile 36 px, title, value, bar at 46%.
-        let tile = window.find(at("grouping", "icon")).bounds().size;
+        let tile = window
+            .find(ProbeWindow::at("grouping", "icon"))
+            .bounds()
+            .size;
         assert_eq!((tile.width, tile.height), (px(36.0), px(36.0)));
         assert_eq!(
-            window.find(at("grouping", "title")).label(),
+            window.find(ProbeWindow::at("grouping", "title")).label(),
             Some("Grouping 93 photos…")
         );
-        assert_eq!(window.find(at("grouping", "value")).label(), Some("46%"));
         assert_eq!(
-            window.find(at("grouping", "body")).label(),
+            window.find(ProbeWindow::at("grouping", "value")).label(),
+            Some("46%")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("grouping", "body")).label(),
             Some("Comparing capture times and framing.")
         );
         let track = window
-            .find((at("grouping", "progress"), "track"))
+            .find((ProbeWindow::at("grouping", "progress"), "track"))
             .bounds()
             .size;
         let fill = window
-            .find((at("grouping", "progress"), "fill"))
+            .find((ProbeWindow::at("grouping", "progress"), "fill"))
             .bounds()
             .size;
         assert_eq!(track.height, px(4.0));
         assert!((f32::from(fill.width) / f32::from(track.width) - 0.46).abs() < 0.01);
         // A callout without progress draws no bar.
-        assert!(window.try_find((at("info", "progress"), "track")).is_none());
-        assert!(window.try_find(at("info", "value")).is_none());
+        assert!(
+            window
+                .try_find((ProbeWindow::at("info", "progress"), "track"))
+                .is_none()
+        );
+        assert!(window.try_find(ProbeWindow::at("info", "value")).is_none());
 
         // Alert: title as label, message as description.
         assert_eq!(window.find("error").label(), Some("Can't open folder"));
@@ -109,13 +115,20 @@ fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
         );
 
         // Empty state: 64 px icon circle, title, body.
-        let icon = window.find(at("empty", "icon")).bounds().size;
+        let icon = window.find(ProbeWindow::at("empty", "icon")).bounds().size;
         assert_eq!((icon.width, icon.height), (px(64.0), px(64.0)));
         assert_eq!(
-            window.find(at("empty", "title")).label(),
+            window.find(ProbeWindow::at("empty", "title")).label(),
             Some("No images in this folder")
         );
-        assert!(window.find(at("empty", "body")).bounds().size.width <= px(380.0));
+        assert!(
+            window
+                .find(ProbeWindow::at("empty", "body"))
+                .bounds()
+                .size
+                .width
+                <= px(380.0)
+        );
 
         // The actions work by click.
         window.click("stop", cx);

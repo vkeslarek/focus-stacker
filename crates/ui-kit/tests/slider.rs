@@ -2,14 +2,12 @@
 //! dot, the range captions and the help of `Components.dc.html` "Controls"
 //! and the Method step; dragging the slider changes its state.
 
-mod common;
-
-use common::open_probe;
 use gpui_kit::component::slider::{SliderState, SliderValue};
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AppContext as _, ElementId, Entity, IntoElement, TestAppContext, point, px, size};
 use ui_kit::SliderField;
 use ui_kit::theme::Mode;
+use ui_kit_fixtures::ProbeWindow;
 
 /// The ID of a part of the field `radius`.
 fn part(name: &'static str) -> ElementId {
@@ -38,7 +36,7 @@ fn slider_field_value_tag_and_modified_dot(cx: &mut TestAppContext) {
     let modified = std::rc::Rc::new(std::cell::Cell::new(false));
     let flag = modified.clone();
     let s = state.clone();
-    let (window, _) = open_probe(cx, size(px(400.0), px(200.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(200.0)), move |_, _| {
         SliderField::new("radius", &s, "Smoothing radius", "16 px")
             .modified(flag.get())
             .range("2 px", "64 px")

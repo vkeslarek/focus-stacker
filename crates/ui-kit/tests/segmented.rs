@@ -2,18 +2,16 @@
 //! reports `checked`, a click on another one emits its value, a click on the
 //! chosen one emits nothing, and a disabled control never emits.
 
-mod common;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, IntoElement, ParentElement as _, TestAppContext, px, size,
 };
 use ui_kit::theme::Mode;
 use ui_kit::{Segment, SegmentedControl};
+use ui_kit_fixtures::ProbeWindow;
 
 fn segment(group: &'static str, value: &'static str) -> ElementId {
     (ElementId::from(group), value).into()
@@ -34,7 +32,7 @@ fn segmented_control_single_selection(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let emitted: Rc<RefCell<Vec<String>>> = Rc::default();
     let log = emitted.clone();
-    let (window, _) = open_probe(cx, size(px(400.0), px(120.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(120.0)), move |_, _| {
         let (a, b) = (log.clone(), log.clone());
         gpui_kit::div()
             .child(

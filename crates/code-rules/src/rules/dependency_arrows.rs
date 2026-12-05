@@ -18,13 +18,14 @@ pub struct DependencyArrows;
 
 impl DependencyArrows {
     /// For each crate: its internal `[dependencies]`, then its internal `[dev-dependencies]`.
-    /// `ui-kit` and `code-rules` are leaves. `stacker-core` has its fixtures crate and itself as
-    /// dev-dependencies: the self-arrow only turns its `testkit` feature on for its tests.
+    /// `code-rules` is a leaf. `ui-kit` has its fixtures crate as its only dev-dependency.
+    /// `stacker-core` has its fixtures crate and itself as dev-dependencies: the self-arrow only
+    /// turns its `testkit` feature on for its tests.
     pub const TABLE: [(
         &'static str,
         &'static [&'static str],
         &'static [&'static str],
-    ); 5] = [
+    ); 6] = [
         ("code-rules", &[], &[]),
         (
             "stacker-core",
@@ -33,7 +34,8 @@ impl DependencyArrows {
         ),
         ("stacker-core-fixtures", &["stacker-core"], &[]),
         ("stacker-ui", &["stacker-core", "ui-kit"], &["stacker-core"]),
-        ("ui-kit", &[], &[]),
+        ("ui-kit", &[], &["ui-kit-fixtures"]),
+        ("ui-kit-fixtures", &[], &[]),
     ];
 
     /// The arrows `manifest` declares towards the crates called `members`. It reads the plain

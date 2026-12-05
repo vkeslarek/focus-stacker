@@ -176,9 +176,6 @@ tests/choice_cards.rs radio_and_choice_card_selection::a
 tests/choice_cards.rs radio_and_choice_card_selection::b
 tests/choice_cards.rs radio_and_choice_card_selection::v
 tests/choice_cards.rs radio_and_choice_card_selection::v
-tests/common/mod.rs hex::c
-tests/common/mod.rs hex::c
-tests/common/mod.rs hex::v
 tests/floating.rs action_and_activity_bars::l
 tests/floating.rs action_and_activity_bars::l
 tests/floating.rs drag_preview_stacks_three_images::b
@@ -270,9 +267,6 @@ tests/tokens.rs assert_rgba::c
 tests/tokens.rs elevation_and_scrim_tokens::a
 tests/tokens.rs elevation_and_scrim_tokens::b
 tests/tokens.rs elevation_and_scrim_tokens::f
-tests/tokens.rs hex::c
-tests/tokens.rs hex::c
-tests/tokens.rs hex::v
 tests/tokens.rs motion_token_is_140ms_ease_out
 tests/tokens.rs motion_token_is_140ms_ease_out::m
 tests/tokens.rs spacing_and_radii_tokens::r

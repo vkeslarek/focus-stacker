@@ -2,43 +2,41 @@
 //! `Components.dc.html` (state chips, class badges, count pills) in their
 //! tones, sizes and dots.
 
-mod common;
-
-use common::{hex, open_probe};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, px, size,
 };
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Badge, BadgeSize, BadgeTone, Indicator, Tag, TagColors, TagSize};
+use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
 #[test]
 fn tag_tone_colours_match_the_chips() {
     let p = Palette::dark();
-    let rgba = |c: gpui_kit::Hsla| (hex(c), (c.a * 100.0).round() as u32);
+    let rgba = |c: gpui_kit::Hsla| (ColourHex::hex(c), (c.a * 100.0).round() as u32);
     // "Queued": #23262B wash, #A7ADB6 text.
     let queued = TagColors::of(Tone::Muted, &p);
     assert_eq!(
-        (hex(queued.bg), hex(queued.fg)),
+        (ColourHex::hex(queued.bg), ColourHex::hex(queued.fg)),
         ("#23262B".into(), "#A7ADB6".into())
     );
     // "Checking frames" / "Aligning": 13% #86A4FF wash, #86A4FF text.
     let blue = TagColors::of(Tone::Accent, &p);
     assert_eq!(rgba(blue.bg), ("#86A4FF".to_string(), 13));
-    assert_eq!(hex(blue.fg), "#86A4FF");
+    assert_eq!(ColourHex::hex(blue.fg), "#86A4FF");
     // "Stacked": 13% #52C98F wash, #52C98F text.
     let green = TagColors::of(Tone::Success, &p);
     assert_eq!(rgba(green.bg), ("#52C98F".to_string(), 13));
-    assert_eq!(hex(green.fg), "#52C98F");
+    assert_eq!(ColourHex::hex(green.fg), "#52C98F");
     // "Suspect": 13% #F1B34D; "Excluded": 13% #F47A73.
     let amber = TagColors::of(Tone::Warning, &p);
     assert_eq!(
-        (rgba(amber.bg), hex(amber.fg)),
+        (rgba(amber.bg), ColourHex::hex(amber.fg)),
         (("#F1B34D".to_string(), 13), "#F1B34D".to_string())
     );
     let red = TagColors::of(Tone::Danger, &p);
     assert_eq!(
-        (rgba(red.bg), hex(red.fg)),
+        (rgba(red.bg), ColourHex::hex(red.fg)),
         (("#F47A73".to_string(), 13), "#F47A73".to_string())
     );
     // The six tones are six different pills.
@@ -64,7 +62,7 @@ fn tag_tone_colours_match_the_chips() {
 #[gpui_kit::test]
 fn tag_badge_indicator_tones(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_probe(cx, size(px(700.0), px(120.0)), |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(700.0), px(120.0)), |_, _| {
         gpui_kit::div()
             .flex()
             .items_start()

@@ -3,24 +3,17 @@
 //! change ("Changes ready.", the action enabled, the changed label in the
 //! accent); and busy (switches disabled, "Re-fusing…").
 
-mod common;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::{hex, open_probe};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
-    px, size,
+    AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
 use ui_kit::components::toggle_label_color;
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Button, ButtonSize, ButtonVariant, Disclosure, ReviewRow};
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
+use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
 fn rows(
     prefix: &'static str,
@@ -68,15 +61,15 @@ fn rows(
 fn disclosure_review_row_states(cx: &mut TestAppContext) {
     // The changed label is drawn in the accent, an unchanged one in secondary text.
     let p = Palette::dark();
-    assert_eq!(hex(toggle_label_color(true, &p)), "#86A4FF");
-    assert_eq!(hex(toggle_label_color(false, &p)), "#A7ADB6");
+    assert_eq!(ColourHex::hex(toggle_label_color(true, &p)), "#86A4FF");
+    assert_eq!(ColourHex::hex(toggle_label_color(false, &p)), "#A7ADB6");
 
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let log: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();
     let opened: Rc<RefCell<Vec<bool>>> = Rc::default();
     let refused = Rc::new(RefCell::new(0));
     let (l, o, r) = (log.clone(), opened.clone(), refused.clone());
-    let (window, _) = open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {
         let o = o.clone();
         let r = r.clone();
         div()
@@ -125,48 +118,64 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
         // Collapsed: the header says so, no panel and no rows.
         assert_eq!(window.find("normal").label(), Some("Frames left out"));
         assert_eq!(window.find("normal").expanded(), Some(false));
-        assert!(window.try_find(at("normal", "body")).is_none());
-        assert!(window.try_find(at("n-a", "title")).is_none());
+        assert!(window.try_find(ProbeWindow::at("normal", "body")).is_none());
+        assert!(window.try_find(ProbeWindow::at("n-a", "title")).is_none());
         // Expanded: panel, both rows, footer.
         assert_eq!(window.find("changed").expanded(), Some(true));
-        assert!(window.find(at("changed", "body")).visible());
-        assert!(window.find(at("changed", "footer")).visible());
+        assert!(window.find(ProbeWindow::at("changed", "body")).visible());
+        assert!(window.find(ProbeWindow::at("changed", "footer")).visible());
         // Row content.
         assert_eq!(
-            window.find(at("c-a", "title")).label(),
+            window.find(ProbeWindow::at("c-a", "title")).label(),
             Some("DSC04816.ARW")
         );
-        assert_eq!(window.find(at("c-a", "subtitle")).label(), Some("#05"));
-        assert_eq!(window.find(at("c-a", "badge")).label(), Some("Excluded"));
         assert_eq!(
-            window.find(at("c-a", "reason")).label(),
+            window.find(ProbeWindow::at("c-a", "subtitle")).label(),
+            Some("#05")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("c-a", "badge")).label(),
+            Some("Excluded")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("c-a", "reason")).label(),
             Some("Too much movement between frames")
         );
         assert_eq!(
-            window.find(at("c-a", "detail")).label(),
+            window.find(ProbeWindow::at("c-a", "detail")).label(),
             Some("shift 14.2 px · overlap 61%")
         );
         assert_eq!(
-            window.find(at("c-a", "toggle-label")).label(),
+            window.find(ProbeWindow::at("c-a", "toggle-label")).label(),
             Some("Use in fusion")
         );
         assert!(
-            window.try_find(at("c-a", "warning")).is_none(),
+            window.try_find(ProbeWindow::at("c-a", "warning")).is_none(),
             "only a suspect row warns"
         );
-        assert_eq!(window.find(at("c-b", "badge")).label(), Some("Suspect"));
         assert_eq!(
-            window.find(at("c-b", "warning")).label(),
+            window.find(ProbeWindow::at("c-b", "badge")).label(),
+            Some("Suspect")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("c-b", "warning")).label(),
             Some("Used in the fusion. Check this area in the result.")
         );
         assert_eq!(
-            window.find(at("c-a", "switch")).label(),
+            window.find(ProbeWindow::at("c-a", "switch")).label(),
             Some("Use DSC04816.ARW")
         );
-        assert_eq!(window.find(at("c-a", "switch")).checked(), Some(true));
+        assert_eq!(
+            window.find(ProbeWindow::at("c-a", "switch")).checked(),
+            Some(true)
+        );
         // Busy: switches and the action are disabled.
         for id in ["b-a", "b-b"] {
-            assert_eq!(window.find(at(id, "switch")).disabled(), Some(true), "{id}");
+            assert_eq!(
+                window.find(ProbeWindow::at(id, "switch")).disabled(),
+                Some(true),
+                "{id}"
+            );
         }
         assert_eq!(window.find("busy-go").label(), Some("Re-fusing…"));
         assert_eq!(window.find("busy-go").disabled(), Some(true));
@@ -178,8 +187,8 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
 
         // Gestures.
         window.click("normal", cx);
-        window.click(at("c-a", "switch"), cx);
-        window.click(at("b-a", "switch"), cx);
+        window.click(ProbeWindow::at("c-a", "switch"), cx);
+        window.click(ProbeWindow::at("b-a", "switch"), cx);
         window.click("go", cx);
     })
     .unwrap();

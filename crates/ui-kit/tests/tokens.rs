@@ -3,27 +3,21 @@
 
 use std::time::Duration;
 
-use gpui_kit::{FontWeight, Hsla, Rgba, px};
+use gpui_kit::{FontWeight, Hsla, px};
 use ui_kit::theme::{Easing, Elevation, Mode, Motion, Palette, Radius, Space, Tokens, TypeScale};
-
-/// `#RRGGBB` of a colour, ignoring alpha.
-fn hex(c: Hsla) -> String {
-    let c: Rgba = c.into();
-    let byte = |v: f32| (v * 255.0).round() as u8;
-    format!("#{:02X}{:02X}{:02X}", byte(c.r), byte(c.g), byte(c.b))
-}
+use ui_kit_fixtures::ColourHex;
 
 fn alpha(c: Hsla) -> f32 {
     c.a
 }
 
 fn assert_hex(label: &str, c: Hsla, expected: &str) {
-    assert_eq!(hex(c), expected, "{label}");
+    assert_eq!(ColourHex::hex(c), expected, "{label}");
     assert!((alpha(c) - 1.0).abs() < 1e-4, "{label} must be opaque");
 }
 
 fn assert_rgba(label: &str, c: Hsla, expected: &str, a: f32) {
-    assert_eq!(hex(c), expected, "{label}");
+    assert_eq!(ColourHex::hex(c), expected, "{label}");
     assert!(
         (alpha(c) - a).abs() < 0.005,
         "{label} alpha {} != {a}",
@@ -194,7 +188,7 @@ fn elevation_and_scrim_tokens() {
         (light.modal[1].offset.y, light.modal[1].blur_radius),
         (px(2.0), px(6.0))
     );
-    assert_eq!(hex(light.modal[0].color), "#10141C");
+    assert_eq!(ColourHex::hex(light.modal[0].color), "#10141C");
 
     assert!(
         (Palette::dark().scrim.a - 0.66).abs() < 0.005,

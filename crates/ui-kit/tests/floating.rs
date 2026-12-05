@@ -3,12 +3,9 @@
 //! progress bar (running and finished), and `DragPreview` stacks up to three
 //! offset layers with a count badge and no tilt (AD-017).
 
-mod common;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
@@ -17,10 +14,7 @@ use gpui_kit::{
 use ui_kit::components::floating::{GHOST_OFFSETS, GHOST_OPACITY};
 use ui_kit::theme::Mode;
 use ui_kit::{ActionBar, ActivityBar, Button, ButtonSize, ButtonVariant, DragPreview, IconName};
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
+use ui_kit_fixtures::ProbeWindow;
 
 fn nested(root: &'static str, mid: &'static str, leaf: &'static str) -> ElementId {
     let inner: ElementId = (ElementId::from(root), mid).into();
@@ -33,7 +27,7 @@ fn action_and_activity_bars(cx: &mut TestAppContext) {
     let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let (l, finished) = (log.clone(), Rc::new(RefCell::new(false)));
     let done = finished.clone();
-    let (window, _) = open_probe(cx, size(px(1000.0), px(500.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(1000.0), px(500.0)), move |_, _| {
         let click = |name: &'static str| {
             let l = l.clone();
             move |_: &_, _: &mut _, _: &mut _| l.borrow_mut().push(name)
@@ -91,7 +85,7 @@ fn action_and_activity_bars(cx: &mut TestAppContext) {
         window.render_frame(cx);
         // The action bar: label, centred, 60 px above the bottom.
         assert_eq!(
-            window.find(at("selection", "label")).label(),
+            window.find(ProbeWindow::at("selection", "label")).label(),
             Some("3 selected")
         );
         let bar = window.find("selection").bounds();
@@ -114,14 +108,20 @@ fn action_and_activity_bars(cx: &mut TestAppContext) {
             (strip.size.width, strip.size.height),
             (px(1000.0), px(44.0))
         );
-        assert_eq!(window.find(at("batch", "state")).label(), Some("Running"));
-        assert_eq!(window.find(at("batch", "title")).label(), Some("Batch"));
         assert_eq!(
-            window.find(at("batch", "detail")).label(),
+            window.find(ProbeWindow::at("batch", "state")).label(),
+            Some("Running")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("batch", "title")).label(),
+            Some("Batch")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("batch", "detail")).label(),
             Some("Group 2 · Checking frames…")
         );
         assert_eq!(
-            window.find(at("batch", "value")).label(),
+            window.find(ProbeWindow::at("batch", "value")).label(),
             Some("1 of 3 done")
         );
         let track = window
@@ -155,7 +155,10 @@ fn action_and_activity_bars(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.refresh();
         window.render_frame(cx);
-        assert_eq!(window.find(at("batch", "state")).label(), Some("Finished"));
+        assert_eq!(
+            window.find(ProbeWindow::at("batch", "state")).label(),
+            Some("Finished")
+        );
     })
     .unwrap();
 }
@@ -167,7 +170,7 @@ fn drag_preview_stacks_three_images(cx: &mut TestAppContext) {
     assert_eq!(GHOST_OPACITY, [1.0, 0.9, 0.75]);
 
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_probe(cx, size(px(600.0), px(300.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(600.0), px(300.0)), move |_, _| {
         div()
             .flex()
             .gap_8()
@@ -180,34 +183,57 @@ fn drag_preview_stacks_three_images(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         // Three items: three layers of 132 x 88, each offset from the front one.
-        let front = window.find(at("three", "layer-0")).bounds();
+        let front = window.find(ProbeWindow::at("three", "layer-0")).bounds();
         assert_eq!((front.size.width, front.size.height), (px(132.0), px(88.0)));
         for (i, (dx, dy)) in GHOST_OFFSETS.iter().enumerate().skip(1) {
             let b = window
-                .find(at("three", ["layer-0", "layer-1", "layer-2"][i]))
+                .find(ProbeWindow::at(
+                    "three",
+                    ["layer-0", "layer-1", "layer-2"][i],
+                ))
                 .bounds();
             assert_eq!(b.size, front.size, "layer {i} has the same size");
             assert_eq!(b.left() - front.left(), px(*dx), "layer {i} dx");
             assert_eq!(b.top() - front.top(), px(*dy), "layer {i} dy");
         }
-        assert_eq!(window.find(at("three", "count")).label(), Some("3"));
         assert_eq!(
-            window.find(at("three", "caption")).label(),
+            window.find(ProbeWindow::at("three", "count")).label(),
+            Some("3")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("three", "caption")).label(),
             Some("Move 3 frames to Group 4")
         );
         // The badge sits on the top right corner, 24 px high.
-        let badge = window.find(at("three", "count")).bounds();
+        let badge = window.find(ProbeWindow::at("three", "count")).bounds();
         assert_eq!(badge.size.height, px(24.0));
         assert_eq!(badge.top() - front.top(), px(-10.0));
         assert_eq!(badge.right() - front.right(), px(16.0));
         // The caption sits under the stack.
-        assert!(window.find(at("three", "caption")).bounds().top() > front.bottom());
+        assert!(
+            window
+                .find(ProbeWindow::at("three", "caption"))
+                .bounds()
+                .top()
+                > front.bottom()
+        );
 
         // One item draws one layer; many items still draw three, and the badge says how many.
-        assert!(window.try_find(at("one", "layer-1")).is_none());
-        assert!(window.try_find(at("many", "layer-3")).is_none());
-        assert!(window.try_find(at("many", "layer-2")).is_some());
-        assert_eq!(window.find(at("many", "count")).label(), Some("25"));
+        assert!(window.try_find(ProbeWindow::at("one", "layer-1")).is_none());
+        assert!(
+            window
+                .try_find(ProbeWindow::at("many", "layer-3"))
+                .is_none()
+        );
+        assert!(
+            window
+                .try_find(ProbeWindow::at("many", "layer-2"))
+                .is_some()
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("many", "count")).label(),
+            Some("25")
+        );
     })
     .unwrap();
 }

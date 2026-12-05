@@ -2,25 +2,18 @@
 //! controls at the minimum window width and clips the breadcrumb first; the
 //! status bar and the divider draw as the design shows.
 
-mod common;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
-    px, size,
+    AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
 use ui_kit::theme::Mode;
 use ui_kit::{
     Breadcrumb, Button, ButtonVariant, Divider, IconButton, IconName, StatusBar, Toolbar,
 };
-
-fn at(root: &'static str, name: impl Into<gpui_kit::SharedString>) -> ElementId {
-    (ElementId::from(root), name.into()).into()
-}
+use ui_kit_fixtures::ProbeWindow;
 
 const CRUMBS: [&str; 6] = [
     "Pictures",
@@ -51,10 +44,11 @@ fn bar(clicked: Rc<RefCell<Vec<usize>>>) -> impl IntoElement {
 
 #[gpui_kit::test]
 fn toolbar_clips_breadcrumb_first(cx: &mut TestAppContext) {
+    let at = |root: &'static str, name: &'static str| ProbeWindow::at_shared(root, name);
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let clicked: Rc<RefCell<Vec<usize>>> = Rc::default();
     let log = clicked.clone();
-    let (window, _) = open_probe(cx, size(px(1024.0), px(200.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(1024.0), px(200.0)), move |_, _| {
         div()
             .flex()
             .flex_col()

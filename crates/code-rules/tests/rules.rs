@@ -850,7 +850,7 @@ mod engine {
             "{text}"
         );
         let none = DependencyArrows::declared_in("[dependencies]\nsyn = \"2\"\n", &members);
-        assert!(DependencyArrows::compare("ui-kit", &none).is_ok());
+        assert!(DependencyArrows::compare("code-rules", &none).is_ok());
         let missing = DependencyArrows::compare("stacker-ui", &none).expect_err("arrows are drawn");
         assert!(
             missing.contains("stacker-ui -> ui-kit (dependency) is in the design"),
@@ -1446,5 +1446,88 @@ mod stacker_core_fixtures {
     #[test]
     fn names() {
         Guard::run("stacker-core-fixtures", &Names::load(&Workspace::locate()));
+    }
+}
+
+/// The guards of `ui-kit-fixtures`.
+mod ui_kit_fixtures {
+    use super::*;
+
+    /// Every free function of `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn free_functions() {
+        Guard::run("ui-kit-fixtures", &FreeFunctions);
+    }
+
+    /// Every function of `ui-kit-fixtures` over its length limit is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn method_length() {
+        Guard::run("ui-kit-fixtures", &MethodLength);
+    }
+
+    /// Every item without a doc comment in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn missing_docs() {
+        Guard::run("ui-kit-fixtures", &MissingDocs);
+    }
+
+    /// Every file without a `//!` header in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn file_headers() {
+        Guard::run("ui-kit-fixtures", &FileHeaders);
+    }
+
+    /// Every doc code block that is not `text` in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn doc_code_blocks() {
+        Guard::run("ui-kit-fixtures", &DocCodeBlocks);
+    }
+
+    /// Every lint suppression in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn lint_suppressions() {
+        Guard::run("ui-kit-fixtures", &LintSuppressions);
+    }
+
+    /// Every `macro_rules!` definition in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn macro_definitions() {
+        Guard::run("ui-kit-fixtures", &MacroDefinitions);
+    }
+
+    /// Every file or module with a forbidden name in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn forbidden_module_names() {
+        Guard::run("ui-kit-fixtures", &ForbiddenModuleNames);
+    }
+
+    /// Every `unwrap`, `expect` and `panic!` outside test code in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn panics_in_production() {
+        Guard::run("ui-kit-fixtures", &PanicsInProduction);
+    }
+
+    /// Every `unsafe` site outside the named files in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn unsafe_sites() {
+        Guard::run("ui-kit-fixtures", &UnsafeSites);
+    }
+
+    /// Every inherent `impl` away from its type in `ui-kit-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn impl_location() {
+        Guard::run("ui-kit-fixtures", &ImplLocation);
+    }
+
+    /// Every trait of `ui-kit-fixtures` with fewer than two implementers is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn single_implementer_traits() {
+        Guard::run("ui-kit-fixtures", &SingleImplementerTraits);
+    }
+
+    /// Every declared identifier of `ui-kit-fixtures` with a word outside the vocabulary is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn names() {
+        Guard::run("ui-kit-fixtures", &Names::load(&Workspace::locate()));
     }
 }

@@ -2,9 +2,6 @@
 //! `Components.dc.html` "Group row in processing": queued, aligning, checking
 //! frames, fusing, done, failed, cancelled and re-fusing.
 
-mod common;
-
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
@@ -15,10 +12,7 @@ use ui_kit::theme::{Mode, Tone};
 use ui_kit::{
     Button, ButtonSize, Disclosure, ListRow, PhaseState, PhaseTrack, ProgressBar, Text, TextStyle,
 };
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
+use ui_kit_fixtures::ProbeWindow;
 
 fn track(id: &'static str, align: &'static str, states: [PhaseState; 3]) -> PhaseTrack {
     PhaseTrack::new(
@@ -45,7 +39,7 @@ fn list_row_states(cx: &mut TestAppContext) {
 
     use PhaseState::{Current as Cur, Done, Failed, Pending as Pend};
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_probe(cx, size(px(1100.0), px(760.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(1100.0), px(760.0)), move |_, _| {
         let bar = |id: &'static str, label: &'static str, value: &'static str, f: f32| {
             ProgressBar::new(id, f).label_row(label, value)
         };
@@ -146,7 +140,10 @@ fn list_row_states(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         let status = |window: &mut gpui_kit::Window, row: &'static str| {
-            window.find(at(row, "status")).label().map(str::to_string)
+            window
+                .find(ProbeWindow::at(row, "status"))
+                .label()
+                .map(str::to_string)
         };
         let phases = |window: &mut gpui_kit::Window, row: &'static str| -> Vec<String> {
             (0..3)
@@ -167,14 +164,17 @@ fn list_row_states(cx: &mut TestAppContext) {
             ("refusing", "Re-fusing"),
         ] {
             assert_eq!(status(window, row).as_deref(), Some(state), "{row}");
-            assert!(window.find(at(row, "title")).label().is_some(), "{row}");
+            assert!(
+                window.find(ProbeWindow::at(row, "title")).label().is_some(),
+                "{row}"
+            );
         }
         assert_eq!(
-            window.find(at("queued", "subtitle")).label(),
+            window.find(ProbeWindow::at("queued", "subtitle")).label(),
             Some("32 frames in")
         );
         assert_eq!(
-            window.find(at("done", "subtitle")).label(),
+            window.find(ProbeWindow::at("done", "subtitle")).label(),
             Some("31 of 32 fused")
         );
 
@@ -258,7 +258,14 @@ fn list_row_states(cx: &mut TestAppContext) {
             Some("stacked/Group 2.tif")
         );
         assert_eq!(window.find("done-left").label(), Some("Frames left out"));
-        assert!(window.find(at("done", "action")).bounds().size.height > px(0.0));
+        assert!(
+            window
+                .find(ProbeWindow::at("done", "action"))
+                .bounds()
+                .size
+                .height
+                > px(0.0)
+        );
         assert_eq!(window.find("done-show").label(), Some("Show in folder"));
 
         // Text states.
@@ -275,8 +282,15 @@ fn list_row_states(cx: &mut TestAppContext) {
             Some("Cancelled. Nothing was written.")
         );
         // Rows with no action draw none; the media is 64 x 42.
-        assert!(window.try_find(at("queued", "action")).is_none());
-        let media = window.find(at("queued", "media")).bounds().size;
+        assert!(
+            window
+                .try_find(ProbeWindow::at("queued", "action"))
+                .is_none()
+        );
+        let media = window
+            .find(ProbeWindow::at("queued", "media"))
+            .bounds()
+            .size;
         assert_eq!((media.width, media.height), (px(64.0), px(42.0)));
     })
     .unwrap();

@@ -2,12 +2,9 @@
 //! "Controls" (checkbox off and on, switch on and off), report them to the
 //! accessibility tree, and a disabled one ignores clicks (35% and 40%).
 
-mod common;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
@@ -15,6 +12,7 @@ use gpui_kit::{
 use ui_kit::components::toggle::{CHECKBOX_DISABLED_OPACITY, SWITCH_DISABLED_OPACITY};
 use ui_kit::theme::Mode;
 use ui_kit::{Checkbox, Switch};
+use ui_kit_fixtures::ProbeWindow;
 
 #[gpui_kit::test]
 fn checkbox_and_switch_states(cx: &mut TestAppContext) {
@@ -23,7 +21,7 @@ fn checkbox_and_switch_states(cx: &mut TestAppContext) {
     // must never appear here.
     let calls: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();
     let log = calls.clone();
-    let (window, _) = open_probe(cx, size(px(600.0), px(120.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(600.0), px(120.0)), move |_, _| {
         let handler = |id: &'static str, log: &Rc<RefCell<Vec<(&'static str, bool)>>>| {
             let log = log.clone();
             move |next: bool, _: &_, _: &mut _, _: &mut _| log.borrow_mut().push((id, next))

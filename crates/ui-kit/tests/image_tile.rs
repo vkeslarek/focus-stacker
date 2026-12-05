@@ -3,26 +3,19 @@
 //! tooltip, being dragged, locked), and `ActionTile` is the clickable folder
 //! tile of `Main.dc.html`.
 
-mod common;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
-    px, size,
+    AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
 use ui_kit::components::image_tile::{DRAGGING_OPACITY, LOCKED_OPACITY, tile_opacity};
 use ui_kit::components::tooltip::{TOOLTIP_BODY_ID, TOOLTIP_TITLE_ID};
 use ui_kit::theme::Mode;
 use ui_kit::{ActionTile, IconName, ImageTile, TileState};
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
+use ui_kit_fixtures::ProbeWindow;
 
 #[gpui_kit::test]
 fn image_tile_states(cx: &mut TestAppContext) {
@@ -35,7 +28,7 @@ fn image_tile_states(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let clicks: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let log = clicks.clone();
-    let (window, _) = open_probe(cx, size(px(1200.0), px(240.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(1200.0), px(240.0)), move |_, _| {
         let tile = |id: &'static str| {
             let log = log.clone();
             ImageTile::new(id, "DSC04815.ARW").on_click(move |_, _, _| log.borrow_mut().push(id))
@@ -61,33 +54,44 @@ fn image_tile_states(cx: &mut TestAppContext) {
         window.render_frame(cx);
         // The image area is 3:2 inside the 4 px padding and 1 px edge of a 140 px tile.
         for id in ["ready", "selected", "error", "loading"] {
-            let area = window.find(at(id, "image")).bounds().size;
+            let area = window.find(ProbeWindow::at(id, "image")).bounds().size;
             assert_eq!(area.width, px(130.0), "{id} image width");
             let ratio = f32::from(area.width) / f32::from(area.height);
             assert!((ratio - 1.5).abs() < 0.01, "{id} image ratio {ratio}");
         }
         // Loading: a skeleton line, no caption.
         assert_eq!(
-            window.find(at("loading", "skeleton")).label(),
+            window.find(ProbeWindow::at("loading", "skeleton")).label(),
             Some("Loading")
         );
-        assert!(window.try_find(at("loading", "caption")).is_none());
+        assert!(
+            window
+                .try_find(ProbeWindow::at("loading", "caption"))
+                .is_none()
+        );
         // Ready: the caption in mono, no check, no badge.
         assert_eq!(
-            window.find(at("ready", "caption")).label(),
+            window.find(ProbeWindow::at("ready", "caption")).label(),
             Some("DSC04815.ARW")
         );
-        assert!(window.try_find(at("ready", "check")).is_none());
-        assert!(window.try_find(at("ready", "badge")).is_none());
-        assert!(window.try_find(at("ready", "skeleton")).is_none());
+        assert!(window.try_find(ProbeWindow::at("ready", "check")).is_none());
+        assert!(window.try_find(ProbeWindow::at("ready", "badge")).is_none());
+        assert!(
+            window
+                .try_find(ProbeWindow::at("ready", "skeleton"))
+                .is_none()
+        );
         // Selected: reported selected, with a 20 px check.
         assert_eq!(window.find("selected").selected(), Some(true));
         assert_ne!(window.find("ready").selected(), Some(true));
-        let check = window.find(at("selected", "check")).bounds().size;
+        let check = window
+            .find(ProbeWindow::at("selected", "check"))
+            .bounds()
+            .size;
         assert_eq!((check.width, check.height), (px(20.0), px(20.0)));
         // Error: the badge names the failure.
         assert_eq!(
-            window.find(at("error", "badge")).label(),
+            window.find(ProbeWindow::at("error", "badge")).label(),
             Some("Can't decode")
         );
         // Locked: reported disabled; the rest are not.
@@ -137,7 +141,7 @@ fn action_tile_opens(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let opened: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let log = opened.clone();
-    let (window, _) = open_probe(cx, size(px(500.0), px(120.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(500.0), px(120.0)), move |_, _| {
         let log = log.clone();
         div()
             .w(px(240.0))
@@ -152,10 +156,16 @@ fn action_tile_opens(cx: &mut TestAppContext) {
         let tile = window.find("folder");
         assert_eq!(tile.label(), Some("Day 2"));
         assert_eq!(tile.bounds().size.height, px(52.0));
-        let icon = window.find(at("folder", "icon")).bounds().size;
+        let icon = window.find(ProbeWindow::at("folder", "icon")).bounds().size;
         assert_eq!((icon.width, icon.height), (px(32.0), px(32.0)));
-        assert_eq!(window.find(at("folder", "title")).label(), Some("Day 2"));
-        assert_eq!(window.find(at("folder", "meta")).label(), Some("93 photos"));
+        assert_eq!(
+            window.find(ProbeWindow::at("folder", "title")).label(),
+            Some("Day 2")
+        );
+        assert_eq!(
+            window.find(ProbeWindow::at("folder", "meta")).label(),
+            Some("93 photos")
+        );
         window.click("folder", cx);
     })
     .unwrap();

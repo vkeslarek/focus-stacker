@@ -2,12 +2,9 @@
 //! "Controls", `IconButton` is 32 x 32, and a disabled button reports it and
 //! ignores clicks.
 
-mod common;
-
 use std::cell::Cell;
 use std::rc::Rc;
 
-use common::{hex, open_probe};
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
@@ -20,6 +17,7 @@ use ui_kit::{
     Button, ButtonSize, ButtonVariant, Checkbox, ChoiceOption, IconButton, IconName, ImageTile,
     RadioCardGroup, ReviewRow, Segment, SegmentedControl, Slider, Switch,
 };
+use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
 /// Fill, border and text of each variant, as `Components.dc.html` "Controls"
 /// draws them in the dark theme.
@@ -28,34 +26,34 @@ fn button_variant_colours_match_the_controls_sheet() {
     let p = Palette::dark();
     let c = |v: ButtonVariant| v.colors(&p, false);
     // "Focus stacking": #3A62DE, white text.
-    assert_eq!(hex(c(ButtonVariant::Primary).bg), "#3A62DE");
-    assert_eq!(hex(c(ButtonVariant::Primary).fg), "#FFFFFF");
+    assert_eq!(ColourHex::hex(c(ButtonVariant::Primary).bg), "#3A62DE");
+    assert_eq!(ColourHex::hex(c(ButtonVariant::Primary).fg), "#FFFFFF");
     // "Open folder…": #1B1D21 with a #272A30 border, #E9EBEE text.
     let secondary = c(ButtonVariant::Secondary);
-    assert_eq!(hex(secondary.bg), "#1B1D21");
-    assert_eq!(hex(secondary.border), "#272A30");
-    assert_eq!(hex(secondary.fg), "#E9EBEE");
+    assert_eq!(ColourHex::hex(secondary.bg), "#1B1D21");
+    assert_eq!(ColourHex::hex(secondary.border), "#272A30");
+    assert_eq!(ColourHex::hex(secondary.fg), "#E9EBEE");
     // "Delete group": transparent, #A7ADB6 text.
     let ghost = c(ButtonVariant::Ghost);
     assert_eq!(ghost.bg.a, 0.0);
-    assert_eq!(hex(ghost.fg), "#A7ADB6");
+    assert_eq!(ColourHex::hex(ghost.fg), "#A7ADB6");
     // "Regroup": #C43D36, white text.
-    assert_eq!(hex(c(ButtonVariant::Danger).bg), "#C43D36");
-    assert_eq!(hex(c(ButtonVariant::Danger).fg), "#FFFFFF");
+    assert_eq!(ColourHex::hex(c(ButtonVariant::Danger).bg), "#C43D36");
+    assert_eq!(ColourHex::hex(c(ButtonVariant::Danger).fg), "#FFFFFF");
     // Danger text: transparent with the danger colour.
     assert_eq!(c(ButtonVariant::DangerText).bg.a, 0.0);
-    assert_eq!(hex(c(ButtonVariant::DangerText).fg), "#F47A73");
+    assert_eq!(ColourHex::hex(c(ButtonVariant::DangerText).fg), "#F47A73");
     // "Next" disabled: #23262B, #272A30 border, #7F8690 text.
     let off = ButtonVariant::Primary.colors(&p, true);
-    assert_eq!(hex(off.bg), "#23262B");
-    assert_eq!(hex(off.border), "#272A30");
-    assert_eq!(hex(off.fg), "#7F8690");
+    assert_eq!(ColourHex::hex(off.bg), "#23262B");
+    assert_eq!(ColourHex::hex(off.border), "#272A30");
+    assert_eq!(ColourHex::hex(off.fg), "#7F8690");
 }
 
 #[gpui_kit::test]
 fn button_draws_each_variant(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_probe(cx, size(px(900.0), px(120.0)), |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(120.0)), |_, _| {
         gpui_kit::div()
             .flex()
             .gap_2()
@@ -112,7 +110,7 @@ fn button_draws_each_variant(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn icon_button_is_32_square(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_probe(cx, size(px(200.0), px(80.0)), |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(200.0), px(80.0)), |_, _| {
         gpui_kit::div()
             .child(IconButton::new("up", IconName::ArrowUp, "Up one folder"))
             .into_any_element()
@@ -134,7 +132,7 @@ fn disabled_components_report_disabled_and_ignore_clicks(cx: &mut TestAppContext
     let off = Rc::new(Cell::new(0));
     let icon_off = Rc::new(Cell::new(0));
     let (a, b, c) = (on.clone(), off.clone(), icon_off.clone());
-    let (window, _) = open_probe(cx, size(px(400.0), px(80.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(80.0)), move |_, _| {
         let (a, b, c) = (a.clone(), b.clone(), c.clone());
         gpui_kit::div()
             .flex()
@@ -176,7 +174,7 @@ fn disabled_toggles_choices_tiles_and_rows_ignore_clicks(cx: &mut TestAppContext
     let slider =
         cx.update(|cx| cx.new(|_| SliderState::new().min(0.0).max(10.0).default_value(5.0)));
     let (l, sl) = (log.clone(), slider.clone());
-    let (window, _) = open_probe(cx, size(px(900.0), px(1600.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(1600.0)), move |_, _| {
         let push = |name: &'static str| {
             let l = l.clone();
             move || l.borrow_mut().push(name)

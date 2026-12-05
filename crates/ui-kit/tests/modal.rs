@@ -2,21 +2,14 @@
 //! 68 px footer) and shrinks to the window minus 24 px on each side; `Dialog`
 //! starts with focus on Cancel and Escape acts as Cancel.
 
-mod common;
-
 use std::cell::Cell;
 use std::rc::Rc;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement, TestAppContext, px, size};
 use ui_kit::theme::Mode;
 use ui_kit::{Dialog, Modal};
-
-/// The ID of the part `name` of the component `root`.
-fn at(root: &'static str, name: &'static str) -> gpui_kit::ElementId {
-    (gpui_kit::ElementId::from(root), name).into()
-}
+use ui_kit_fixtures::ProbeWindow;
 
 fn wizard_modal() -> gpui_kit::AnyElement {
     Modal::new("wiz")
@@ -31,40 +24,57 @@ fn wizard_modal() -> gpui_kit::AnyElement {
 fn modal_shrinks_to_small_window(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     // A roomy window: the design's 1040 x 720.
-    let (big, _) = open_probe(cx, size(px(1400.0), px(900.0)), |_, _| wizard_modal());
+    let (big, _) = ProbeWindow::open_probe(cx, size(px(1400.0), px(900.0)), |_, _| wizard_modal());
     cx.update_window(big, |_, window, cx| {
         window.render_frame(cx);
-        let panel = window.find(at("wiz", "panel")).bounds().size;
+        let panel = window.find(ProbeWindow::at("wiz", "panel")).bounds().size;
         assert_eq!((panel.width, panel.height), (px(1040.0), px(720.0)));
         assert_eq!(window.find("wiz").label(), Some("Focus stacking"));
         let scrim = window.find("wiz").bounds().size;
         assert_eq!((scrim.width, scrim.height), (px(1400.0), px(900.0)));
         assert_eq!(
-            window.find(at("wiz", "header")).bounds().size.height,
+            window
+                .find(ProbeWindow::at("wiz", "header"))
+                .bounds()
+                .size
+                .height,
             px(72.0)
         );
         assert_eq!(
-            window.find(at("wiz", "footer")).bounds().size.height,
+            window
+                .find(ProbeWindow::at("wiz", "footer"))
+                .bounds()
+                .size
+                .height,
             px(68.0)
         );
     })
     .unwrap();
     // 1024 x 700: the window minus 24 px each side, 976 x 652.
-    let (small, _) = open_probe(cx, size(px(1024.0), px(700.0)), |_, _| wizard_modal());
+    let (small, _) =
+        ProbeWindow::open_probe(cx, size(px(1024.0), px(700.0)), |_, _| wizard_modal());
     cx.update_window(small, |_, window, cx| {
         window.render_frame(cx);
-        let panel = window.find(at("wiz", "panel")).bounds();
+        let panel = window.find(ProbeWindow::at("wiz", "panel")).bounds();
         assert_eq!(
             (panel.size.width, panel.size.height),
             (px(976.0), px(652.0))
         );
         assert_eq!((panel.origin.x, panel.origin.y), (px(24.0), px(24.0)));
         assert_eq!(
-            window.find(at("wiz", "header")).bounds().size.height,
+            window
+                .find(ProbeWindow::at("wiz", "header"))
+                .bounds()
+                .size
+                .height,
             px(72.0)
         );
         assert_eq!(
-            window.find(at("wiz", "footer")).bounds().size.height,
+            window
+                .find(ProbeWindow::at("wiz", "footer"))
+                .bounds()
+                .size
+                .height,
             px(68.0)
         );
     })
@@ -79,7 +89,7 @@ fn dialog_escape_acts_as_cancel(cx: &mut TestAppContext) {
     let (a, b) = (cancelled.clone(), confirmed.clone());
     let cancel_handle = cx.update(|cx| cx.focus_handle());
     let handle = cancel_handle.clone();
-    let (window, _) = open_probe(cx, size(px(900.0), px(600.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(600.0)), move |_, _| {
         let (a, b) = (a.clone(), b.clone());
         Dialog::new(
             "regroup",
@@ -98,25 +108,31 @@ fn dialog_escape_acts_as_cancel(cx: &mut TestAppContext) {
         // The owner gives the keyboard to Cancel when it opens the dialog.
         cancel_handle.focus(window, cx);
         window.render_frame(cx);
-        let panel = window.find(at("regroup", "panel")).bounds().size;
+        let panel = window
+            .find(ProbeWindow::at("regroup", "panel"))
+            .bounds()
+            .size;
         assert_eq!(panel.width, px(452.0));
         assert_eq!(
-            window.find(at("regroup", "cancel")).label(),
+            window.find(ProbeWindow::at("regroup", "cancel")).label(),
             Some("Keep groups")
         );
         assert_eq!(
-            window.find(at("regroup", "confirm")).label(),
+            window.find(ProbeWindow::at("regroup", "confirm")).label(),
             Some("Regroup")
         );
         // Cancel holds the keyboard.
-        assert_eq!(window.find(at("regroup", "cancel")).focused(), Some(true));
+        assert_eq!(
+            window.find(ProbeWindow::at("regroup", "cancel")).focused(),
+            Some(true)
+        );
         // Escape acts as Cancel and never confirms.
         window.press("escape", cx);
         assert_eq!((cancelled.get(), confirmed.get()), (1, 0));
         // The buttons work by click.
-        window.click(at("regroup", "confirm"), cx);
+        window.click(ProbeWindow::at("regroup", "confirm"), cx);
         assert_eq!((cancelled.get(), confirmed.get()), (1, 1));
-        window.click(at("regroup", "cancel"), cx);
+        window.click(ProbeWindow::at("regroup", "cancel"), cx);
         assert_eq!((cancelled.get(), confirmed.get()), (2, 1));
     })
     .unwrap();

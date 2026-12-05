@@ -2,11 +2,8 @@
 //! the selection or the first visible row, and the `Strip` draws only the
 //! cards in view.
 
-mod common;
-
 use std::collections::HashSet;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -15,6 +12,7 @@ use gpui_kit::{
 use ui_kit::components::columns_for;
 use ui_kit::theme::Mode;
 use ui_kit::{ImageTile, Strip, TileGrid, TileGridState};
+use ui_kit_fixtures::ProbeWindow;
 
 fn tile(i: usize) -> ElementId {
     ("tile", i).into()
@@ -35,7 +33,7 @@ fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
     let state = TileGridState::new();
     let selected: HashSet<usize> = [31, 40].into_iter().collect();
     let (st, sel) = (state.clone(), selected.clone());
-    let (window, _) = open_probe(cx, size(px(1000.0), px(400.0)), move |window, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(1000.0), px(400.0)), move |window, _| {
         let sel = sel.clone();
         let width = window.viewport_size().width;
         div()
@@ -120,7 +118,7 @@ fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn strip_draws_only_the_visible_cards(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_probe(cx, size(px(600.0), px(200.0)), move |_, cx| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(600.0), px(200.0)), move |_, cx| {
         let strip = cx.new(|_| {
             Strip::new("strip", 200, px(124.0), px(150.0), |i, _, _| {
                 div()

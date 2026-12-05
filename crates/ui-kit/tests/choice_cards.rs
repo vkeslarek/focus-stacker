@@ -2,12 +2,9 @@
 //! descriptions and a "Default" word; the chosen card reports `checked`, a
 //! click on another card emits its value and a click on the chosen one nothing.
 
-mod common;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::open_probe;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, px,
@@ -15,6 +12,7 @@ use gpui_kit::{
 };
 use ui_kit::theme::Mode;
 use ui_kit::{ChoiceCardGroup, ChoiceOption, RadioCardGroup};
+use ui_kit_fixtures::ProbeWindow;
 
 fn card(group: &'static str, value: &'static str) -> ElementId {
     (ElementId::from(group), value).into()
@@ -45,7 +43,7 @@ fn radio_and_choice_card_selection(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let emitted: Rc<RefCell<Vec<String>>> = Rc::default();
     let log = emitted.clone();
-    let (window, _) = open_probe(cx, size(px(640.0), px(400.0)), move |_, _| {
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(640.0), px(400.0)), move |_, _| {
         let (a, b) = (log.clone(), log.clone());
         gpui_kit::div()
             .w(px(600.0))

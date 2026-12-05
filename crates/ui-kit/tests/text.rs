@@ -1,8 +1,6 @@
 //! CMP AC 2 (text helpers) and edge case 2: the helpers use the type scale and
 //! a truncated text keeps its full text in the accessibility label.
 
-mod common;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext, Window, div,
@@ -10,6 +8,7 @@ use gpui_kit::{
 };
 use ui_kit::theme::{Mode, Palette, Tone, TypeScale};
 use ui_kit::{Text, TextStyle};
+use ui_kit_fixtures::ProbeWindow;
 
 const LONG: &str = "DSC04819_a_very_long_group_name_that_does_not_fit_in_its_slot.ARW";
 
@@ -70,7 +69,8 @@ impl Render for Slot {
 #[gpui_kit::test]
 fn truncated_text_keeps_full_label(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = common::open_window(cx, size(px(400.0), px(200.0)), |_, cx| cx.new(|_| Slot));
+    let (window, _) =
+        ProbeWindow::open_window(cx, size(px(400.0), px(200.0)), |_, cx| cx.new(|_| Slot));
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         let cut = window.find(LONG);

@@ -2,16 +2,14 @@
 //! component of the catalogue in both themes, and every interactive component
 //! in it has an element ID and an accessibility label.
 
-mod common;
-
 #[path = "../examples/gallery/catalogue.rs"]
 mod catalogue;
 
-use common::{hex, open_window};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{AppContext as _, ElementId, TestAppContext, px, size};
 use ui_kit::IconName;
 use ui_kit::theme::{Mode, Palette, Tokens};
+use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
 /// design.md "Component catalogue": every component the kit provides.
 const CATALOGUE: [&str; 42] = [
@@ -65,7 +63,7 @@ fn section(name: &'static str) -> ElementId {
 
 fn open(cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_window(cx, size(px(1440.0), px(12000.0)), |_, cx| {
+    let (window, _) = ProbeWindow::open_window(cx, size(px(1440.0), px(12000.0)), |_, cx| {
         cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
     });
     window
@@ -141,8 +139,8 @@ fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(
-            hex(cx.global::<Tokens>().palette.bg),
-            hex(Palette::dark().bg)
+            ColourHex::hex(cx.global::<Tokens>().palette.bg),
+            ColourHex::hex(Palette::dark().bg)
         );
         // The header switch turns the light theme on.
         window.click("theme-switch", cx);
@@ -151,8 +149,8 @@ fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     check(cx, "light");
     cx.update_window(window, |_, _, cx| {
         assert_eq!(
-            hex(cx.global::<Tokens>().palette.bg),
-            hex(Palette::light().bg)
+            ColourHex::hex(cx.global::<Tokens>().palette.bg),
+            ColourHex::hex(Palette::light().bg)
         );
     })
     .unwrap();
