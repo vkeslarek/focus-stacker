@@ -1,4 +1,5 @@
 #![cfg(feature = "real-data")]
+#![cfg(target_os = "linux")]
 //! Stacks every real group of `groups.json` with each fusion method through
 //! the session and checks the outputs and the peak resident memory
 //! (STK-03 AC 14, A19, AD-005). The CR3 files are reached through a directory

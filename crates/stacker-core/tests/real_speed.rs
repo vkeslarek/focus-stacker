@@ -1,4 +1,5 @@
 #![cfg(feature = "real-data")]
+#![cfg(target_os = "linux")]
 //! Speed and accuracy of the full-resolution alignment on IMG1 (29 frames,
 //! 6024x4020; STK-02 AC 7 and 16, STK-03 AC 14). The CR3 files are reached
 //! through a directory of symlinks under the target directory, so every output

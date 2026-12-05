@@ -453,9 +453,9 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] `grep -rn 'std::os::unix\|/proc/self\|O_DIRECT\|advise_range' crates/*/src crates/*/tests` shows only lines inside `cfg(unix)` or `cfg(target_os = "linux")` items
-- [ ] Gate check passes: the `**Build**` line, then Run core
-- [ ] Test count: unchanged; no test deleted
+- [x] `grep -rn 'std::os::unix\|/proc/self\|O_DIRECT\|advise_range' crates/*/src crates/*/tests` shows only lines inside `cfg(unix)` or `cfg(target_os = "linux")` items
+- [x] Gate check passes: the `**Build**` line, then Run core
+- [x] Test count: unchanged; no test deleted
 
 **Tests**: none
 **Gate**: build
