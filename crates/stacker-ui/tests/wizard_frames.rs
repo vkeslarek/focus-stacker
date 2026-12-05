@@ -2,7 +2,6 @@
 //! Ported: same names, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::TestAppContext;

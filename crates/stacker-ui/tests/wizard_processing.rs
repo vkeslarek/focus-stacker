@@ -2,7 +2,6 @@
 //! 11-18; STK-01). Ported: same names, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;

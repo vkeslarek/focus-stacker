@@ -1,7 +1,6 @@
 //! T60: the processing run list (SCRW-03, Wizard AC 11, 12, 18).
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -108,7 +107,7 @@ fn run_list_rows_and_phase_track(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn show_in_folder_runs_effect(cx: &mut TestAppContext) {
     // A real core stacks one group of four frames.
-    let dir = common::temp_dir("run_list_reveal");
+    let dir = widget_support::temp_dir("run_list_reveal");
     for i in 0..4 {
         let path = dir.join(format!("f{i}.png"));
         stacker_core::testkit::files::write_scene(&path, 7, 480, 320).unwrap();

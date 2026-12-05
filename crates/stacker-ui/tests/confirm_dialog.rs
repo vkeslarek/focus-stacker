@@ -1,7 +1,6 @@
 //! T55: the confirmation dialogs (SCRB-03, Browser AC 9, 10, 14, 15).
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -77,8 +76,8 @@ fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContex
 
 #[gpui_kit::test]
 fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("confirm_regroup");
-    common::bracket(&dir, "a", 3, 1_000);
+    let dir = widget_support::temp_dir("confirm_regroup");
+    widget_support::bracket(&dir, "a", 3, 1_000);
     let core = Core::open(&dir);
     core.settle_thumbnails();
     // A manual edit: only items 0 and 1 are grouped.
@@ -148,7 +147,7 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
 /// `other` to leave for.
 fn batch_core(name: &str, groups: u32) -> (Core, std::path::PathBuf) {
     use stacker_core::testkit::files;
-    let dir = common::temp_dir(name);
+    let dir = widget_support::temp_dir(name);
     for g in 0..groups {
         for i in 0..4 {
             let path = dir.join(format!("g{g}_{i}.png"));

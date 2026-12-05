@@ -2,7 +2,6 @@
 //! through `AppShell` (T56), and so does the full flow (T63).
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -27,7 +26,7 @@ fn tiffs(dir: &Path) -> Vec<PathBuf> {
 #[gpui_kit::test]
 async fn app_opens_start_directory_and_lists_images(cx: &mut TestAppContext) {
     let dir = temp_dir("app_start");
-    common::bracket(&dir, "shot", 3, 1_000);
+    widget_support::bracket(&dir, "shot", 3, 1_000);
     // The window is built the way `main` builds it: from the start directory.
     let (window, shell) = widget_support::open_shell(cx, &dir);
     widget_support::settle(cx, "thumbnails", |cx| {

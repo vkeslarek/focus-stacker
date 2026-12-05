@@ -3,7 +3,6 @@
 //! through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -25,8 +24,8 @@ fn app_with_group(
     cx: &mut TestAppContext,
     name: &str,
 ) -> (AnyWindowHandle, Entity<AppShell>, GroupId) {
-    let dir = common::temp_dir(name);
-    common::bracket(&dir, "f", 4, 1_000);
+    let dir = widget_support::temp_dir(name);
+    widget_support::bracket(&dir, "f", 4, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
     group_items(cx, &shell, 0, 1);
@@ -107,7 +106,7 @@ async fn delete_group_button_ungroups_members(cx: &mut TestAppContext) {
 /// A group of four 480 x 320 frames, item 0 selected, whose batch runs while
 /// the wizard is minimized: the group is locked. Another folder to leave for.
 fn locked_app(cx: &mut TestAppContext, name: &str) -> (AnyWindowHandle, Entity<AppShell>, GroupId) {
-    let dir = common::temp_dir(name);
+    let dir = widget_support::temp_dir(name);
     for g in 0..6u32 {
         for i in 0..4u32 {
             let path = dir.join(format!("g{g}_{i}.png"));

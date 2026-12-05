@@ -1,27 +1,7 @@
 //! T47: the UI reaches the core only through `stacker_core::api` (API AC 7,
 //! design.md boundary rule 1). Tests may also use `stacker_core::testkit`.
-//!
-//! The modules written before the facade still import core types; they are
-//! on `LEGACY` until Phase 12 removes them, and the list only shrinks.
 
 use std::path::{Path, PathBuf};
-
-/// Files that predate the facade (`bridge.rs`, `views/`, their tests).
-const LEGACY: &[&str] = &[
-    "src/bridge.rs",
-    "src/thumbnails.rs",
-    "src/views/browser.rs",
-    "src/views/groups.rs",
-    "src/views/navigation.rs",
-    "src/views/toolbar.rs",
-    "src/views/wizard/frames.rs",
-    "src/views/wizard/method.rs",
-    "src/views/wizard/mod.rs",
-    "src/views/wizard/processing.rs",
-    "tests/bridge.rs",
-    "tests/common/mod.rs",
-    "tests/thumbnails.rs",
-];
 
 const NEEDLE: &str = concat!("stacker", "_core::");
 
@@ -113,7 +93,7 @@ fn ui_uses_only_stacker_core_api() {
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
-        if rel == "tests/boundary.rs" || LEGACY.contains(&rel.as_str()) {
+        if rel == "tests/boundary.rs" {
             continue;
         }
         let bad = violations(&rel, &std::fs::read_to_string(path).unwrap());
@@ -126,15 +106,38 @@ fn ui_uses_only_stacker_core_api() {
         "these files use stacker_core outside `api`:\n{}",
         offenders.join("\n")
     );
+}
 
-    // The allow-list names only files that still exist and still need it.
-    for rel in LEGACY {
-        let path = root.join(rel);
-        let source = std::fs::read_to_string(&path)
-            .unwrap_or_else(|_| panic!("{rel} left the legacy list but is gone: remove it"));
+#[test]
+fn no_old_views_tree_or_bridge() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for gone in [
+        "src/views",
+        "src/bridge.rs",
+        "tests/bridge.rs",
+        "tests/common",
+    ] {
+        assert!(!root.join(gone).exists(), "{gone} is gone since Phase 12");
+    }
+    let lib = std::fs::read_to_string(root.join("src/lib.rs")).unwrap();
+    for module in ["views", "bridge"] {
         assert!(
-            !violations(rel, &source).is_empty(),
-            "{rel} is clean now: remove it from LEGACY"
+            !lib.contains(&format!("mod {module};")),
+            "lib.rs declares no `{module}` module"
+        );
+    }
+    let mut files = Vec::new();
+    rust_files(&root.join("src"), &mut files);
+    rust_files(&root.join("tests"), &mut files);
+    for path in files {
+        if path.ends_with("tests/boundary.rs") {
+            continue;
+        }
+        let source = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            !source.contains("CoreBridge"),
+            "{} still names CoreBridge",
+            path.display()
         );
     }
 }

@@ -1,7 +1,6 @@
 //! T52: the floating selection bar (SCRB-01, Browser AC 21 and 22).
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -77,8 +76,8 @@ fn selection_bar_actions(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn clear_selection_hides_bar(cx: &mut TestAppContext) {
     // A real core over three frames: the bar is drawn from its selection view.
-    let dir = common::temp_dir("selection_bar_clear");
-    common::bracket(&dir, "f", 3, 1_000);
+    let dir = widget_support::temp_dir("selection_bar_clear");
+    widget_support::bracket(&dir, "f", 3, 1_000);
     let mut stacker = Stacker::new(std::sync::Arc::new(|| {}));
     stacker.execute(Command::OpenFolder(dir)).unwrap();
     for (item, mode) in [(0, SelectMode::Single), (1, SelectMode::Toggle)] {

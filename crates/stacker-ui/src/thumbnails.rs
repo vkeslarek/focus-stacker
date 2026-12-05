@@ -1,19 +1,13 @@
-//! Core thumbnails (RGBA, straight alpha) as gpui render images (BGRA).
+//! Facade thumbnails (RGBA, straight alpha) as gpui render images (BGRA).
 
 use gpui_kit::RenderImage;
 use image::{Frame, RgbaImage};
-use stacker_core::api::Thumbnail;
-use stacker_core::image::Rgba8;
-use stacker_core::library::ItemId;
+use stacker_core::api::{ItemId, Thumbnail};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// gpui draws `RenderImage` in BGRA order, so red and blue swap places.
-pub fn to_render_image(t: &Rgba8) -> Arc<RenderImage> {
-    bgra_image(t.width, t.height, t.data.clone())
-}
-
-/// The same conversion for the facade's `Thumbnail` (RGBA bytes).
+/// A facade `Thumbnail` (RGBA bytes) as a gpui image. gpui draws
+/// `RenderImage` in BGRA order, so red and blue swap places.
 pub fn thumbnail_to_render_image(t: &Thumbnail) -> Arc<RenderImage> {
     bgra_image(t.width, t.height, t.rgba.to_vec())
 }
@@ -35,13 +29,6 @@ pub struct ThumbCache {
 }
 
 impl ThumbCache {
-    pub fn get_or_convert(&mut self, id: ItemId, thumb: &Rgba8) -> Arc<RenderImage> {
-        self.images
-            .entry(id)
-            .or_insert_with(|| to_render_image(thumb))
-            .clone()
-    }
-
     /// The cached image of `id`, else the converted thumbnail `load` yields.
     pub fn get_or_load(
         &mut self,

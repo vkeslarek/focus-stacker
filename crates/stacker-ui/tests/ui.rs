@@ -2,7 +2,6 @@
 //! smoke tests: same names and outcomes, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::component::ActiveTheme;
@@ -30,8 +29,8 @@ fn window_minimum_size_is_1024_by_700() {
 
 #[gpui_kit::test]
 fn app_view_mounts_toolbar_browser_and_groups(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("app_smoke");
-    common::bracket(&dir, "f", 3, 1_000);
+    let dir = widget_support::temp_dir("app_smoke");
+    widget_support::bracket(&dir, "f", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     group_items(cx, &shell, 0, 1);
     let group = widget_support::group_ids(&widget_support::browser_view(cx, &shell))[0].0;
@@ -46,12 +45,12 @@ fn app_view_mounts_toolbar_browser_and_groups(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn window_minimum_size_keeps_toolbar_buttons(cx: &mut TestAppContext) {
     // A deep folder makes the path as long as it can be.
-    let mut dir = common::temp_dir("ui_min_size");
+    let mut dir = widget_support::temp_dir("ui_min_size");
     for part in ["a_long_folder_name_for_the_path"; 5] {
         dir = dir.join(part);
     }
     std::fs::create_dir_all(&dir).unwrap();
-    common::bracket(&dir, "f", 3, 1_000);
+    widget_support::bracket(&dir, "f", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
     group_items(cx, &shell, 0, 1);
@@ -88,8 +87,8 @@ fn window_minimum_size_keeps_toolbar_buttons(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn light_theme_applies_light_palette(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("ui_light");
-    common::bracket(&dir, "f", 3, 1_000);
+    let dir = widget_support::temp_dir("ui_light");
+    widget_support::bracket(&dir, "f", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     with_window(cx, window, |_, cx| {
         assert_eq!(cx.tokens().mode, Mode::Dark);

@@ -1,7 +1,6 @@
 //! T57: the frame strip of a group panel (SCRW-01, Wizard AC 2, 3, 6).
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -61,8 +60,8 @@ fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn frame_switch_off_dims_and_updates_counts(cx: &mut TestAppContext) {
     // A real core over four frames in one group; the strip reads its view.
-    let dir = common::temp_dir("frame_strip_switch");
-    common::bracket(&dir, "f", 4, 1_000);
+    let dir = widget_support::temp_dir("frame_strip_switch");
+    widget_support::bracket(&dir, "f", 4, 1_000);
     let core = Core::open(&dir);
     core.settle_thumbnails();
     core.open_wizard(&[(0, 3)]);

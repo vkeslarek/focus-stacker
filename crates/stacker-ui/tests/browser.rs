@@ -2,7 +2,6 @@
 //! browser view's tests: same names and outcomes, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -28,8 +27,8 @@ fn names(view: &stacker_core::api::BrowserView) -> Vec<String> {
 
 #[gpui_kit::test]
 async fn browser_tile_shows_thumbnail_and_file_name(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_tiles");
-    common::bracket(&dir, "shot", 3, 1_000);
+    let dir = widget_support::temp_dir("browser_tiles");
+    widget_support::bracket(&dir, "shot", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
 
@@ -48,8 +47,8 @@ async fn browser_tile_shows_thumbnail_and_file_name(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn pending_tiles_show_placeholder_and_window_handles_clicks(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_pending");
-    common::bracket(&dir, "shot", 3, 1_000);
+    let dir = widget_support::temp_dir("browser_pending");
+    widget_support::bracket(&dir, "shot", 3, 1_000);
     // Thumbnails reach the view only when the executor runs the core's pump
     // task, which this test holds back until the end.
     let (window, shell) = open_shell(cx, &dir);
@@ -72,8 +71,8 @@ async fn pending_tiles_show_placeholder_and_window_handles_clicks(cx: &mut TestA
 
 #[gpui_kit::test]
 async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_error");
-    common::bracket(&dir, "ok", 2, 1_000);
+    let dir = widget_support::temp_dir("browser_error");
+    widget_support::bracket(&dir, "ok", 2, 1_000);
     files::corrupt_file(&dir.join("zz_bad.png")).unwrap();
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
@@ -96,8 +95,8 @@ async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn decode_error_tile_shows_tooltip(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_tooltip");
-    common::bracket(&dir, "ok", 2, 1_000);
+    let dir = widget_support::temp_dir("browser_tooltip");
+    widget_support::bracket(&dir, "ok", 2, 1_000);
     files::corrupt_file(&dir.join("zz_bad.png")).unwrap();
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
@@ -124,7 +123,7 @@ async fn decode_error_tile_shows_tooltip(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn empty_folder_shows_no_images_message(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_empty");
+    let dir = widget_support::temp_dir("browser_empty");
     std::fs::write(dir.join("notes.txt"), "not an image").unwrap();
     let (window, _shell) = open_shell(cx, &dir);
     with_window(cx, window, |w, _| {
@@ -137,11 +136,11 @@ async fn empty_folder_shows_no_images_message(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn clicking_subfolder_tile_navigates(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_subdir");
-    common::bracket(&dir, "top", 3, 1_000);
+    let dir = widget_support::temp_dir("browser_subdir");
+    widget_support::bracket(&dir, "top", 3, 1_000);
     let sub = dir.join("inner");
     std::fs::create_dir_all(&sub).unwrap();
-    common::bracket(&sub, "deep", 2, 2_000);
+    widget_support::bracket(&sub, "deep", 2, 2_000);
     let (window, shell) = open_shell(cx, &dir);
     assert_eq!(names(&browser_view(cx, &shell)).len(), 3);
 
@@ -159,8 +158,8 @@ async fn clicking_subfolder_tile_navigates(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn browser_screen_shows_toolbar_tiles_sections_and_bars(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_screen");
-    common::bracket(&dir, "f", 6, 1_000);
+    let dir = widget_support::temp_dir("browser_screen");
+    widget_support::bracket(&dir, "f", 6, 1_000);
     std::fs::create_dir_all(dir.join("inner")).unwrap();
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
@@ -215,8 +214,8 @@ async fn browser_screen_shows_toolbar_tiles_sections_and_bars(cx: &mut TestAppCo
 
 #[gpui_kit::test]
 async fn folder_error_alert_shown(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("browser_alert");
-    common::bracket(&dir, "f", 3, 1_000);
+    let dir = widget_support::temp_dir("browser_alert");
+    widget_support::bracket(&dir, "f", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
     with_window(cx, window, |w, _| {

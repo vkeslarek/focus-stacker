@@ -1,14 +1,12 @@
 //! Presentation layer for the focus stacker. All rules live in `stacker-core`.
 
 pub mod app;
-pub mod bridge;
 pub mod core_handle;
 pub mod dispatch;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
 pub mod screens;
 pub mod thumbnails;
-pub mod views;
 pub mod widgets;
 
 use gpui_kit::{WindowOptions, px, size};

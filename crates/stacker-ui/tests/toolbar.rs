@@ -3,7 +3,6 @@
 //! `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod common;
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
@@ -36,8 +35,8 @@ fn grouping_running(view: &stacker_core::api::BrowserView) -> bool {
 
 #[gpui_kit::test]
 async fn focus_stacking_button_follows_group_selection(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("toolbar_stack");
-    common::bracket(&dir, "f", 3, 1_000);
+    let dir = widget_support::temp_dir("toolbar_stack");
+    widget_support::bracket(&dir, "f", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
     group_items(cx, &shell, 0, 1);
@@ -58,8 +57,8 @@ async fn focus_stacking_button_follows_group_selection(cx: &mut TestAppContext) 
 
 #[gpui_kit::test]
 async fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("toolbar_regroup");
-    common::bracket(&dir, "a", 3, 1_000);
+    let dir = widget_support::temp_dir("toolbar_regroup");
+    widget_support::bracket(&dir, "a", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);
     settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
     // A manual edit: only item 0 and 1 grouped.
@@ -100,8 +99,8 @@ async fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn grouping_progress_is_shown(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("toolbar_progress");
-    common::bracket(&dir, "a", 3, 1_000);
+    let dir = widget_support::temp_dir("toolbar_progress");
+    widget_support::bracket(&dir, "a", 3, 1_000);
     let sub = dir.join("sub");
     std::fs::create_dir_all(&sub).unwrap();
     let (window, shell) = open_shell(cx, &dir);
@@ -126,11 +125,11 @@ async fn grouping_progress_is_shown(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn up_button_navigates_to_parent(cx: &mut TestAppContext) {
-    let dir = common::temp_dir("toolbar_up");
-    common::bracket(&dir, "top", 3, 1_000);
+    let dir = widget_support::temp_dir("toolbar_up");
+    widget_support::bracket(&dir, "top", 3, 1_000);
     let sub = dir.join("inner");
     std::fs::create_dir_all(&sub).unwrap();
-    common::bracket(&sub, "deep", 2, 2_000);
+    widget_support::bracket(&sub, "deep", 2, 2_000);
     let (window, shell) = open_shell(cx, &sub);
     let count = |cx: &mut TestAppContext| {
         browser_view(cx, &shell)
