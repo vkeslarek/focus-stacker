@@ -252,10 +252,10 @@ fn status(summary: &str, selection: Option<&str>) -> StatusView {
         summary: summary.into(),
         selection: selection.map(Into::into),
         thumbnails_label: "Thumbnails".into(),
-        thumbnail_size: 140,
-        thumbnail_min: 80,
-        thumbnail_max: 240,
-        thumbnail_step: 10,
+        thumbnail_size: 132,
+        thumbnail_min: 96,
+        thumbnail_max: 200,
+        thumbnail_step: 4,
     }
 }
 
