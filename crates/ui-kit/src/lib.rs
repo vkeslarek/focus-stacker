@@ -14,8 +14,8 @@ pub use components::{
     Disclosure, Divider, DotColors, DragPreview, EmptyState, IconButton, ImageTile, Indicator,
     ListRow, MediaCard, Modal, PhaseState, PhaseTrack, ProgressBar, ProgressSize, RadioCardGroup,
     ReviewRow, SectionHeader, Segment, SegmentedControl, Skeleton, SkeletonShape, Slider,
-    SliderField, Spinner, StatusBar, StepState, Stepper, Switch, Tag, TagColors, TagSize, Text,
-    TextStyle, TileState, Toolbar, Tooltip,
+    SliderField, Spinner, StatusBar, StepState, Stepper, Strip, Switch, Tag, TagColors, TagSize,
+    Text, TextStyle, TileGrid, TileGridState, TileState, Toolbar, Tooltip,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};
