@@ -10,71 +10,79 @@ use stacker_ui_fixtures::{CommandLog, CommandRecorder, ProbeWindow, WidgetProbe}
 use std::cell::RefCell;
 use std::rc::Rc;
 
-fn method_of(artboard: Artboard) -> MethodView {
-    let WizardBody::Method(method) = fixture(artboard).wizard.expect("a wizard").body else {
-        panic!("the Method step");
-    };
-    method
+/// Draws the Method step from view-data.
+struct MethodStepProbe;
+
+impl MethodStepProbe {
+    /// The Method step view-data of `artboard`.
+    fn view_of(artboard: Artboard) -> MethodView {
+        let WizardBody::Method(method) = fixture(artboard).wizard.expect("a wizard").body else {
+            panic!("the Method step");
+        };
+        method
+    }
+
+    /// Opens a headless window that draws the Method step from `view`, and returns the commands it sends.
+    fn open(cx: &mut TestAppContext, view: MethodView) -> (gpui_kit::AnyWindowHandle, CommandLog) {
+        let (dispatch, log) = CommandRecorder::recording();
+        let slot: Rc<RefCell<Option<Entity<MethodStep>>>> = Rc::default();
+        let (window, _) = WidgetProbe::open(cx, 1280.0, 1400.0, move |window, cx| {
+            let step = slot
+                .borrow_mut()
+                .get_or_insert_with(|| cx.new(|_| MethodStep::new(dispatch.clone())))
+                .clone();
+            step.update(cx, |method_step, cx| {
+                method_step.set_view(&view, window, cx)
+            });
+            step.into_any_element()
+        });
+        (window, log)
+    }
 }
 
-fn open(cx: &mut TestAppContext, view: MethodView) -> (gpui_kit::AnyWindowHandle, CommandLog) {
-    let (dispatch, log) = CommandRecorder::recording();
-    let slot: Rc<RefCell<Option<Entity<MethodStep>>>> = Rc::default();
-    let (window, _) = WidgetProbe::open(cx, 1280.0, 1400.0, move |window, cx| {
-        let step = slot
-            .borrow_mut()
-            .get_or_insert_with(|| cx.new(|_| MethodStep::new(dispatch.clone())))
-            .clone();
-        step.update(cx, |s, cx| s.set_view(&view, window, cx));
-        step.into_any_element()
-    });
-    (window, log)
-}
-
+/// The Method step shows the choices and parameters of its view and sends a command for each change.
 #[gpui_kit::test]
-fn method_step_dispatches_choices_and_params(cx: &mut TestAppContext) {
+fn method_step_dispatches_choices_and_parameters(cx: &mut TestAppContext) {
+    let at = ProbeWindow::at;
     // WizMethod at defaults: Reset is disabled, Auto and Depth map are chosen.
-    let mut view = method_of(Artboard::WizMethod);
+    let mut view = MethodStepProbe::view_of(Artboard::WizMethod);
     assert!(!view.reset.enabled);
-    let (window, log) = open(cx, view.clone());
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        assert_eq!(w.find("reset-defaults").label(), Some("Reset to defaults"));
-        assert_eq!(w.find("reset-defaults").disabled(), Some(true));
+    let (window, log) = MethodStepProbe::open(cx, view.clone());
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(
+            window.find("reset-defaults").label(),
+            Some("Reset to defaults")
+        );
+        assert_eq!(window.find("reset-defaults").disabled(), Some(true));
         // A click on the disabled Reset sends nothing.
-        w.click("reset-defaults", cx);
-        assert_eq!(
-            w.find(ProbeWindow::at("alignment", "Auto")).checked(),
-            Some(true)
-        );
-        assert_eq!(
-            w.find(ProbeWindow::at("fusion", "DepthMap")).checked(),
-            Some(true)
-        );
+        window.click("reset-defaults", cx);
+        assert_eq!(window.find(at("alignment", "Auto")).checked(), Some(true));
+        assert_eq!(window.find(at("fusion", "DepthMap")).checked(), Some(true));
         // The depth-map parameters show, not the pyramid ones.
         assert_eq!(
-            w.find(ProbeWindow::at("param-smoothing-radius", "label"))
-                .label(),
+            window.find(at("param-smoothing-radius", "label")).label(),
             Some("Smoothing radius")
         );
         assert!(
-            w.try_find(ProbeWindow::at("param-pyramid-levels", "label"))
+            window
+                .try_find(at("param-pyramid-levels", "label"))
                 .is_none()
         );
 
-        w.click(ProbeWindow::at("alignment", "Similarity"), cx);
-        w.click(ProbeWindow::at("fusion", "Pyramid"), cx);
+        window.click(at("alignment", "Similarity"), cx);
+        window.click(at("fusion", "Pyramid"), cx);
         // A drag along the radius slider raises it above its 16 px.
-        let slider = w
+        let slider = window
             .find_all_by_role(Role::Slider)
             .into_iter()
             .next()
             .expect("a slider");
-        let b = slider.bounds();
-        let y = b.origin.y + b.size.height / 2.0;
-        w.drag(
-            point(b.origin.x + px(2.0), y),
-            point(b.origin.x + b.size.width, y),
+        let track = slider.bounds();
+        let y = track.origin.y + track.size.height / 2.0;
+        window.drag(
+            point(track.origin.x + px(2.0), y),
+            point(track.origin.x + track.size.width, y),
             cx,
         );
     })
@@ -93,30 +101,28 @@ fn method_step_dispatches_choices_and_params(cx: &mut TestAppContext) {
 
     // With a changed parameter Reset is enabled and sends ResetParams.
     view.reset.enabled = true;
-    let (window, log) = open(cx, view);
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        w.click("reset-defaults", cx);
+    let (window, log) = MethodStepProbe::open(cx, view);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("reset-defaults", cx);
     })
     .unwrap();
     assert_eq!(*log.borrow(), vec![Command::ResetParams]);
 
     // Pyramid: its levels slider, and the activity window as a segmented control.
-    let view = method_of(Artboard::WizPyramid);
-    let (window, log) = open(cx, view);
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    let view = MethodStepProbe::view_of(Artboard::WizPyramid);
+    let (window, log) = MethodStepProbe::open(cx, view);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         assert_eq!(
-            w.find(ProbeWindow::at("param-pyramid-levels", "label"))
-                .label(),
+            window.find(at("param-pyramid-levels", "label")).label(),
             Some("Levels")
         );
         assert_eq!(
-            w.find(ProbeWindow::at("param-activity-window", "5"))
-                .checked(),
+            window.find(at("param-activity-window", "5")).checked(),
             Some(true)
         );
-        w.click(ProbeWindow::at("param-activity-window", "7"), cx);
+        window.click(at("param-activity-window", "7"), cx);
     })
     .unwrap();
     assert_eq!(

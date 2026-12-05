@@ -414,8 +414,8 @@ assert||
 assert||
 assert||
 assert||
-assert||"Done" "{g:?} ended done: {set:?}"
-assert||"Queued" "{g:?} was queued: {set:?}"
+assert||"Done" "{group:?} ended done: {set:?}"
+assert||"Queued" "{group:?} was queued: {set:?}"
 assert||"_stack.tif" "the output file: {name}"
 assert||"a running group shows its progress bar"
 assert||"analysis-progress" 0
@@ -438,7 +438,7 @@ assert||"focus-stacking"
 assert||"focus-stacking"
 assert||"focus-stacking"
 assert||"folder-alert"
-assert||"frames-card" "card of group {g}"
+assert||"frames-card" "card of group {group_number}"
 assert||"frames-card" 1 0
 assert||"frames-error"
 assert||"frames-error" 0
@@ -533,4 +533,4 @@ assert||2
 assert||3 "OpenCV 4." "{}" 3
 assert||4 "title"
 assert||8 "title"
-assert||||"Aligning" "Fusing" "{g:?} was aligning or fusing: {set:?}"
+assert||||"Aligning" "Fusing" "{group:?} was aligning or fusing: {set:?}"

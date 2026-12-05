@@ -10,17 +10,24 @@ use stacker_ui_fixtures::{CommandRecorder, Core, SyntheticFolder, TemporaryFolde
 use std::cell::RefCell;
 use std::rc::Rc;
 
-fn frame_group(artboard: Artboard) -> stacker_core::api::FrameGroupView {
-    let wizard = fixture(artboard).wizard.expect("a wizard");
-    let stacker_core::api::WizardBody::Frames(frames) = wizard.body else {
-        panic!("the Frames step");
-    };
-    frames.groups[0].clone()
+/// The frame groups of the artboards.
+struct FrameStripFixture;
+
+impl FrameStripFixture {
+    /// The first frame group of the Frames step of `artboard`.
+    fn group(artboard: Artboard) -> stacker_core::api::FrameGroupView {
+        let wizard = fixture(artboard).wizard.expect("a wizard");
+        let stacker_core::api::WizardBody::Frames(frames) = wizard.body else {
+            panic!("the Frames step");
+        };
+        frames.groups[0].clone()
+    }
 }
 
+/// The quick actions of a frame strip send their commands: all on, all off and invert.
 #[gpui_kit::test]
 fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
-    let view = frame_group(Artboard::WizFrames);
+    let view = FrameStripFixture::group(Artboard::WizFrames);
     let group = view.group;
     let (dispatch, log) = CommandRecorder::recording();
     let slot: Rc<RefCell<Option<Entity<FrameStrip>>>> = Rc::default();
@@ -33,34 +40,50 @@ fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
             .clone();
         strip.into_any_element()
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        assert_eq!(w.find(("frames-title", group.0)).label(), Some("Group 1"));
-        assert_eq!(w.find(("frames-all-on", group.0)).label(), Some("All on"));
-        assert_eq!(w.find(("frames-all-off", group.0)).label(), Some("All off"));
-        assert_eq!(w.find(("frames-invert", group.0)).label(), Some("Invert"));
-        w.click(("frames-all-on", group.0), cx);
-        w.click(("frames-all-off", group.0), cx);
-        w.click(("frames-invert", group.0), cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(
+            window.find(("frames-title", group.0)).label(),
+            Some("Group 1")
+        );
+        assert_eq!(
+            window.find(("frames-all-on", group.0)).label(),
+            Some("All on")
+        );
+        assert_eq!(
+            window.find(("frames-all-off", group.0)).label(),
+            Some("All off")
+        );
+        assert_eq!(
+            window.find(("frames-invert", group.0)).label(),
+            Some("Invert")
+        );
+        window.click(("frames-all-on", group.0), cx);
+        window.click(("frames-all-off", group.0), cx);
+        window.click(("frames-invert", group.0), cx);
     })
     .unwrap();
-    let act = |op| Command::SetGroupFrames { group, op };
+    let frames_command = |operation| Command::SetGroupFrames {
+        group,
+        op: operation,
+    };
     assert_eq!(
         *log.borrow(),
         vec![
-            act(FramesOp::AllOn),
-            act(FramesOp::AllOff),
-            act(FramesOp::Invert)
+            frames_command(FramesOp::AllOn),
+            frames_command(FramesOp::AllOff),
+            frames_command(FramesOp::Invert)
         ]
     );
 }
 
+/// Switching a frame off dims its card and updates the counts of the strip.
 #[gpui_kit::test]
 fn frame_switch_off_dims_and_updates_counts(cx: &mut TestAppContext) {
     // A real core over four frames in one group; the strip reads its view.
-    let dir = TemporaryFolder::create("frame_strip_switch");
-    SyntheticFolder::write_bracket(&dir, "f", 4, 1_000);
-    let core = Core::open(&dir);
+    let folder = TemporaryFolder::create("frame_strip_switch");
+    SyntheticFolder::write_bracket(&folder, "f", 4, 1_000);
+    let core = Core::open(&folder);
     core.settle_thumbnails();
     core.open_wizard(&[(0, 3)]);
     let first = core.frames().groups[0].clone();
@@ -77,28 +100,28 @@ fn frame_switch_off_dims_and_updates_counts(cx: &mut TestAppContext) {
                 cx.new(|cx| FrameStrip::new(&view, Rc::new(|_, _| None), dispatch.clone(), cx))
             })
             .clone();
-        strip.update(cx, |s, cx| s.set_view(&view, cx));
+        strip.update(cx, |frame_strip, cx| frame_strip.set_view(&view, cx));
         strip.into_any_element()
     });
     let switch = |item: ItemId| (gpui_kit::ElementId::from(("frame", item.0)), "switch");
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        assert_eq!(w.find(switch(ItemId(1))).checked(), Some(true));
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find(switch(ItemId(1))).checked(), Some(true));
         // Switching frame 1 off turns its switch off and the core recounts.
-        w.click(switch(ItemId(1)), cx);
-        w.render_frame(cx);
-        assert_eq!(w.find(switch(ItemId(1))).checked(), Some(false));
-        assert_eq!(w.find(switch(ItemId(0))).checked(), Some(true));
+        window.click(switch(ItemId(1)), cx);
+        window.render_frame(cx);
+        assert_eq!(window.find(switch(ItemId(1))).checked(), Some(false));
+        assert_eq!(window.find(switch(ItemId(0))).checked(), Some(true));
     })
     .unwrap();
     let after = core.frames().groups[0].clone();
     assert_eq!(after.summary, "4 frames · 3 on");
     assert!(!after.frames[1].on);
     assert_eq!(after.group, GroupId(1));
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         assert_eq!(
-            w.find(("frames-summary", 1u32)).label(),
+            window.find(("frames-summary", 1u32)).label(),
             Some("4 frames · 3 on")
         );
     })

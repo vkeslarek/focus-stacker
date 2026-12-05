@@ -6,6 +6,7 @@ use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 use stacker_ui_fixtures::{ProbeWindow, ShellHarness, WizardHarness};
 
+/// The Frames step is ready at once: no group is analysing and every frame is listed.
 #[gpui_kit::test]
 async fn frames_step_is_ready_at_once(cx: &mut TestAppContext) {
     let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, "wiz_frames_ready", 3, 3);
@@ -13,52 +14,62 @@ async fn frames_step_is_ready_at_once(cx: &mut TestAppContext) {
     // No waiting: every group already lists its frames and Next is open; there
     // is no analysis bar and the rows say nothing about classes.
     let view = WizardHarness::view(cx, &shell).unwrap();
-    assert!(view.footer.buttons.iter().all(|b| b.enabled));
+    assert!(view.footer.buttons.iter().all(|button| button.enabled));
     let frames = WizardHarness::frames_view(cx, &shell);
-    ShellHarness::with_window(cx, window, |w, _| {
-        assert_ne!(w.find("wizard-next").disabled(), Some(true));
-        for g in &frames.groups {
-            assert!(w.try_find(("analysis-progress", g.group.0)).is_none());
-            assert_eq!(g.frames.len(), 3);
-            for f in &g.frames {
-                w.find(WizardHarness::frame_switch(f.item));
+    ShellHarness::with_window(cx, window, |window, _| {
+        assert_ne!(window.find("wizard-next").disabled(), Some(true));
+        for group in &frames.groups {
+            assert!(
+                window
+                    .try_find(("analysis-progress", group.group.0))
+                    .is_none()
+            );
+            assert_eq!(group.frames.len(), 3);
+            for frame in &group.frames {
+                window.find(WizardHarness::frame_switch(frame.item));
             }
         }
     });
 }
 
+/// The Frames step lists the frames of each group with their toggles.
 #[gpui_kit::test]
 async fn frames_step_lists_frames_with_toggles(cx: &mut TestAppContext) {
     let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, "wiz_frames_list", 1, 4);
     WizardHarness::open(cx, window, &shell, &ids);
     let (_, cards) = WizardHarness::first_group_frames(cx, &shell);
     assert_eq!(cards.len(), 4);
-    ShellHarness::with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |window, _| {
         for card in &cards {
             // File name and a switch, all on.
-            let row = w.find(ProbeWindow::at_element(("frame", card.item.0), "name"));
+            let row = window.find(ProbeWindow::at_element(("frame", card.item.0), "name"));
             assert_eq!(row.label(), Some(card.name.as_str()));
             assert_eq!(
-                w.find(WizardHarness::frame_switch(card.item)).checked(),
+                window
+                    .find(WizardHarness::frame_switch(card.item))
+                    .checked(),
                 Some(true)
             );
         }
     });
 
     // The switch is a control: clicking it flips the core's toggle, and back.
-    ShellHarness::with_window(cx, window, |w, cx| {
-        w.click(WizardHarness::frame_switch(cards[1].item), cx)
+    ShellHarness::with_window(cx, window, |window, cx| {
+        window.click(WizardHarness::frame_switch(cards[1].item), cx)
     });
     let (_, now) = WizardHarness::first_group_frames(cx, &shell);
     assert!(!now[1].on, "clicking the switch turned the frame off");
-    ShellHarness::with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |window, _| {
         assert_eq!(
-            w.find(WizardHarness::frame_switch(cards[1].item)).checked(),
+            window
+                .find(WizardHarness::frame_switch(cards[1].item))
+                .checked(),
             Some(false)
         );
     });
 }
 
+/// Next is disabled and the footer explains why when a group has too few frames.
 #[gpui_kit::test]
 async fn next_disabled_with_group_message(cx: &mut TestAppContext) {
     let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, "wiz_frames_next", 2, 3);
@@ -66,15 +77,15 @@ async fn next_disabled_with_group_message(cx: &mut TestAppContext) {
     WizardHarness::switch_all_frames_on(cx, &shell);
     let (_, cards) = WizardHarness::first_group_frames(cx, &shell);
 
-    ShellHarness::with_window(cx, window, |w, _| {
-        assert_ne!(w.find("wizard-next").disabled(), Some(true));
-        assert!(w.try_find("wizard-blocked").is_none());
+    ShellHarness::with_window(cx, window, |window, _| {
+        assert_ne!(window.find("wizard-next").disabled(), Some(true));
+        assert!(window.try_find("wizard-blocked").is_none());
     });
 
     // Leave one frame on in the first group.
     for card in &cards[1..] {
-        ShellHarness::with_window(cx, window, |w, cx| {
-            w.click(WizardHarness::frame_switch(card.item), cx)
+        ShellHarness::with_window(cx, window, |window, cx| {
+            window.click(WizardHarness::frame_switch(card.item), cx)
         });
     }
     let message = WizardHarness::view(cx, &shell)
@@ -84,17 +95,20 @@ async fn next_disabled_with_group_message(cx: &mut TestAppContext) {
         .expect("the core says why Next is closed")
         .text;
     assert!(message.ends_with("needs at least 2 frames"), "{message}");
-    ShellHarness::with_window(cx, window, |w, _| {
-        assert_eq!(w.find("wizard-next").disabled(), Some(true));
-        assert_eq!(w.find("wizard-blocked").label(), Some(message.as_str()));
+    ShellHarness::with_window(cx, window, |window, _| {
+        assert_eq!(window.find("wizard-next").disabled(), Some(true));
+        assert_eq!(
+            window.find("wizard-blocked").label(),
+            Some(message.as_str())
+        );
     });
 
     // Back to two frames: enabled again, message gone.
-    ShellHarness::with_window(cx, window, |w, cx| {
-        w.click(WizardHarness::frame_switch(cards[1].item), cx)
+    ShellHarness::with_window(cx, window, |window, cx| {
+        window.click(WizardHarness::frame_switch(cards[1].item), cx)
     });
-    ShellHarness::with_window(cx, window, |w, _| {
-        assert_ne!(w.find("wizard-next").disabled(), Some(true));
-        assert!(w.try_find("wizard-blocked").is_none());
+    ShellHarness::with_window(cx, window, |window, _| {
+        assert_ne!(window.find("wizard-next").disabled(), Some(true));
+        assert!(window.try_find("wizard-blocked").is_none());
     });
 }
