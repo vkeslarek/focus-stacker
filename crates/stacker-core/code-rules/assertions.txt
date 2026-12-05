@@ -570,7 +570,7 @@ assert_eq||"{metric:?} ok"
 assert_eq||"{metric:?}"
 assert_eq||"{metric:?}"
 assert_eq||"{mode:?}"
-assert_eq||"{op:?}"
+assert_eq||"{operation:?}"
 assert_eq||"{params:?}, strip rows {rows}"
 assert_eq||"{v:?}"
 assert_eq||"{v:?}"
@@ -1133,9 +1133,9 @@ assert|!|"the switches are disabled"
 assert|!|"worker type {t} in a public item: {descriptor}"
 assert|!|"{m}::" "view.rs names a worker module: {line}"
 assert|!|"{m}::" "worker module {m} in a public line: {line}"
-assert|!|"{v:?}"
-assert|!|"{v:?}"
 assert|!|"{value:?}"
+assert|!|"{verdict:?}"
+assert|!|"{verdict:?}"
 assert|!|"{} is locked"
 assert|!|"{} is still checked"
 assert|!|0
@@ -1237,7 +1237,7 @@ assert|<|-1.0 3.0 1e-5
 assert|<|-1.012 1e-3
 assert|<|-1.037 1e-12
 assert|<|-1.04 1e-3
-assert|<|-1.05 0.02 "{v:?}"
+assert|<|-1.05 0.02 "{verdict:?}"
 assert|<|-1.0f64 0.5 1e-9
 assert|<|-2.0 1e-9
 assert|<|-4.0 1e-4 "({x},{y})"
@@ -1341,7 +1341,7 @@ assert|>|0 0.1
 assert|>|0.0
 assert|>|0.01 "one iteration {e_few} px, default {e_many} px"
 assert|>|0.1 0.2 9.0 0.3 0 0.9
-assert|>|0.15 "the fabricated reframing: {v:?}"
+assert|>|0.15 "the fabricated reframing: {verdict:?}"
 assert|>|0.8 "ratio {}"
 assert|>|0.95 "blur {sigma} gave ZNCC {z}"
 assert|>|0.995 "gain change gave ZNCC {z}"
@@ -1473,7 +1473,7 @@ assert||"cancelled" "{}"
 assert||"frame {k}"
 assert||"frame {k}"
 assert||"frame {k}"
-assert||"f{k}.jpg"
+assert||"f{index}.jpg"
 assert||"missing real-data file {}"
 assert||"nope"
 assert||"nothing is listed before the group is done"
@@ -1499,7 +1499,7 @@ assert||"{model:?} claimed to converge"
 assert||"{name}: {msg}"
 assert||"{result:?}"
 assert||"{s:?} must be rejected"
-assert||"{v:?}"
+assert||"{verdict:?}"
 assert||"{} inliers"
 assert||"{}" "\n"
 assert||0

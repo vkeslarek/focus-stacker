@@ -921,6 +921,7 @@ notices
 now
 number
 numbered
+numbers
 numeric
 occur
 odd
@@ -944,6 +945,7 @@ opener
 opens
 operand
 operation
+operations
 operators
 option
 options
