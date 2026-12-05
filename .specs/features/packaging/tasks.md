@@ -212,6 +212,143 @@ The SHA-256 is filled from the official release page at Execute time.
 
 ---
 
+### Phase 3: Core portability
+
+```
+T6 → T7 → T8 → T9
+```
+
+### Phase 4: Build integration and CLI
+
+```
+T10 → T11 → T12
+```
+
+### Phase 5: DLL collector, notices, README
+
+```
+T13 → T14 → T15
+```
+
+### Phase 6: Windows zip and walk
+
+The Windows zip is usable at the end of this phase; the user needs it first (Q5 answer).
+
+```
+T16 → T17
+```
+
+### Phase 7: Linux package
+
+S3 seeds the Linux allowlist, then the `.so` collector, the Linux package script, the clean-run check and the Linux walk.
+
+```
+T18 → T19 → T20 → T21 → T22
+```
+
+---
+
+## Task Breakdown
+
+### Phase 1: Spike S1 (gpui on windows-gnu with UCRT)
+
+#### T1: Vendor and patch `gpui-pre-windows`, set the UCRT linker (spike S1)
+
+**What**: Copy `gpui-pre-windows` 0.3.15 into `vendor/gpui-pre-windows`. Remove the shader precompilation from its `build.rs`. Make `RawShaderBytes::new` compile from `include_str!("shaders.hlsl")` with `D3DCompile` in every profile. Add `[patch.crates-io]` to the workspace `Cargo.toml`, and `[target.x86_64-pc-windows-gnu] linker = "x86_64-w64-mingw32ucrt-gcc"` (no `-static` flags) to `.cargo/config.toml`. Link a scratch hello-world (outside the repo, same config) and check its imports. Record the S1 result in design.md "Spikes".
+**Where**: `vendor/gpui-pre-windows/src/directx_renderer.rs`
+**Depends on**: None
+**Reuses**: the crate's own `build_shader_blob` (debug path), with `D3DCompileFromFile` swapped for `D3DCompile` over the embedded source
+**Requirement**: PKG-28, PKG-42
+
+**Done when**:
+
+- [x] `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` exits 0
+- [x] `x86_64-w64-mingw32ucrt-objdump -p` of the scratch hello-world `.exe` lists `api-ms-win-crt-` or `ucrtbase` DLLs and no `msvcrt.dll`
+- [x] Gate check passes: the `**Build**` line (the host build does not compile the patched crate)
+- [x] Test count: Run core and Run ui counts unchanged; no test deleted
+
+**Tests**: none
+**Gate**: build
+
+**Commit**: `build(ui): vendor gpui-pre-windows with runtime shader compilation and link with UCRT mingw`
+
+---
+
+### Phase 2: MSYS2 tree and the OpenCV build
+
+#### T2: Add the MSYS2 fetcher and its pins
+
+**What**: `packaging/msys2_fetch.py` plus `packaging/msys2.toml`. The fetcher:
+- `lock <package>...`: downloads `ucrt64.db`, walks `%DEPENDS%` from the roots of design.md minus the `skip` list, and writes each package's file name, version and SHA-256 into `msys2.toml`, keeping the hand-written `dll` licence rows and `source` pins;
+- fetch: holds `flock` on `FOCUS_STACKER_BUILD_/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock`; downloads to `~/.cache/focus-stacker-vendor/downloads/msys2/`, checks SHA-256, deletes and names a mismatch; names a pin that answers 404 and exits 1; skips a package whose `.done` stamp matches its pin, printing `cached <name>`; extracts with `tar --zstd -xf` into `~/.cache/focus-stacker-vendor/x86_64-pc-windows-gnu/msys2/`;
+- rewrites `prefix=` in every extracted `.pc` file to the absolute `ucrt64` path.
+**Where**: `packaging/msys2_fetch.py`
+**Depends on**: T1 (previous phase)
+**Reuses**: none (standard-library Python, `tomllib`, `subprocess` for `tar`)
+**Requirement**: PKG-12, PKG-13, PKG-14, PKG-37, PKG-38, PKG-43
+
+**Done when**:
+
+- [x] Tests `test_lock_walks_depends_and_skips`, `test_msys2_sha_mismatch_deletes_and_names_archive`, `test_msys2_cached_package_is_skipped`, `test_missing_msys2_pin_is_named`, `test_pc_prefix_is_rewritten_to_cache`, `test_msys2_fetch_holds_lock` pass (network and `tar` stubbed, a fixture `desc` set)
+- [x] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock python3 packaging/msys2_fetch.py` fills the tree, and `PKG_CONFIG_LIBDIR=<tree>/ucrt64/lib/pkgconfig pkg-config --modversion vips` prints the pinned libvips version
+- [x] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
+- [x] Test count: 6 tests pass
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `build(packaging): fetch pinned MSYS2 UCRT64 packages for the Windows target`
+
+---
+
+#### T3: Add the vendor driver and the OpenCV pin
+
+**What**: `packaging/vendor.py <target> [--only <lib>]` plus `packaging/vendors.toml` with the OpenCV 4.10.0 pin (version, URL, SHA-256, licence id, licence files, recipe, targets). The driver:
+- holds `flock` on `FOCUS_STACKER_BUILD_/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock`;
+- downloads to `~/.cache/focus-stacker-vendor/downloads/` and checks SHA-256, deleting and naming a mismatch;
+- skips a library whose `.done` stamp matches its pin, and prints `cached <lib>`;
+- runs `packaging/recipes/<recipe>.sh` with `JOBS=2`, `PREFIX`, `TARGET`, `SRC`, the toolchain files and the MSYS2 tree.
+
+The SHA-256 is filled from the official release page at Execute time.
+**Where**: `packaging/vendor.py`
+**Depends on**: T2
+**Reuses**: the T2 download, stamp and lock helpers
+**Requirement**: PKG-11, PKG-12, PKG-13, PKG-14
+
+**Done when**:
+
+- [x] Tests `test_sha_mismatch_deletes_and_names_archive`, `test_stamped_library_is_skipped`, `test_recipe_gets_two_jobs_and_lock` pass (network and recipe stubbed)
+- [x] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
+- [x] Test count: 9 tests pass (6 + 3)
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `build(packaging): add the vendor driver for the OpenCV build`
+
+---
+
+#### T4: Add the UCRT mingw toolchain files
+
+**What**: A CMake toolchain file and a meson cross file for `x86_64-w64-mingw32ucrt` (UCRT gcc/g++, `windres`, sysroot `/usr/x86_64-w64-mingw32ucrt`, `pkg-config` pointed at the MSYS2 tree only). `vendor.py` passes them to the recipe.
+**Where**: `packaging/toolchains/`
+**Depends on**: T3
+**Reuses**: Debian `mingw-w64-ucrt64` layout, the T2 tree
+**Requirement**: PKG-11
+
+**Done when**:
+
+- [x] A two-line probe project in the scratch directory configures with `cmake -DCMAKE_TOOLCHAIN_FILE=packaging/toolchains/mingw-ucrt.cmake` and with `meson setup --cross-file packaging/toolchains/mingw-ucrt.ini`, and both find zlib from the MSYS2 tree
+- [x] Gate check passes: Run pkg
+- [x] Test count: 9 tests pass
+
+**Tests**: none
+**Gate**: quick
+
+**Commit**: `build(packaging): add the UCRT mingw cmake toolchain and meson cross files`
+
+---
+
 #### T5: Add the minimal OpenCV recipe for Windows
 
 **What**: OpenCV 4.10.0 built shared for `x86_64-pc-windows-gnu` with `BUILD_LIST=core,imgproc,features2d,flann,calib3d,video` and every option in design.md OFF, against MSYS2 zlib. Record in design.md the DLL names (for `OPENCV_LINK_LIBS`), whether `video` needed `dnn`, the build time and the peak disk.
