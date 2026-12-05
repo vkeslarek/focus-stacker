@@ -1,7 +1,5 @@
 # targets.txt
 components
 gallery
-icons
-init
 purity
-tokens
+theme

@@ -38,7 +38,7 @@ tests/components/choice_cards.rs part
 tests/components/floating.rs nested
 tests/gallery.rs open
 tests/gallery.rs section
-tests/init.rs names_family
+tests/theme/initialisation.rs names_family
 tests/components/layout.rs tile
 tests/components/list_row.rs tid
 tests/components/list_row.rs track
@@ -52,7 +52,7 @@ tests/components/segmented.rs segment
 tests/components/segmented.rs windows
 tests/components/slider.rs part
 tests/components/slider.rs value_of
-tests/tokens.rs alpha
-tests/tokens.rs assert_hex
-tests/tokens.rs assert_rgba
+tests/theme/tokens.rs alpha
+tests/theme/tokens.rs assert_hex
+tests/theme/tokens.rs assert_rgba
 tests/components/toolbar.rs bar

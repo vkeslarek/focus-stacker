@@ -708,6 +708,7 @@ infinite
 inherent
 inherited
 initial
+initialisation
 injected
 inlier
 inliers
