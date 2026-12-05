@@ -1368,3 +1368,25 @@ fn api_start_stacking_unchecks_the_batch_groups() {
     }
     assert_eq!(view.toolbar.stack_action, None);
 }
+#[test]
+fn api_set_param_refuses_a_non_finite_value_and_changes_nothing() {
+    let dir = temp_dir("api_param_nan");
+    let mut stacker = open_wizard(&dir);
+    to_method(&mut stacker);
+    let before = *stacker.session.wizard().unwrap().settings();
+    for key in [
+        ParamKey::SmoothingRadius,
+        ParamKey::TransitionWidth,
+        ParamKey::PyramidLevels,
+        ParamKey::ActivityWindow,
+    ] {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let Err(ApiError::Blocked(message)) = stacker.execute(Command::SetParam { key, value })
+            else {
+                panic!("{key:?} {value} must be refused");
+            };
+            assert!(message.contains(&format!("{key:?}")), "{message}");
+        }
+    }
+    assert_eq!(*stacker.session.wizard().unwrap().settings(), before);
+}
