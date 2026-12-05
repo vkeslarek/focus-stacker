@@ -34,6 +34,10 @@ LIB_ACCEPTED = CRATE_ACCEPTED | {
     "libtiff", "libpng-2.0", "IJG", "bzip2-1.0.6", "curl", "X11", "OLDAP-2.8",
     "Public-Domain", "FTL",  # FTL is compatible with GPL-3.0 (not with GPL-2.0-only)
     "NCSA", "HPND", "ICU", "Libpng", "BSD-1-Clause", "0BSD", "MIT-0", "Python-2.0", "CFITSIO",
+    # Cyrus SASL (libsasl2, pulled in by libldap <- libcurl <- libcfitsio <- libvips): BSD-3-Clause plus
+    # a clause that redistributions retain a CMU acknowledgement. GPL-3.0 section 7(b) allows terms
+    # that require preserving specified reasonable legal notices, and the notices carry the text.
+    "BSD-3-Clause-Attribution",
     "GFDL-1.3-or-later", "GFDL-1.2-or-later",  # documentation licences of the GCC runtime packages
 }
 LICENSE_FILE_RX = re.compile(r"^(licen[sc]e|copying|notice)", re.I)

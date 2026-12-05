@@ -1,0 +1,639 @@
+# One row per library that may land in lib/: Debian package and version, SPDX licence of the library
+# itself (not of its packaging or documentation), and the licence texts shipped in LICENSES/libs/<soname>/.
+# Written from the first package-mode closure (Debian 13, dpkg -S, the package's copyright file).
+
+[lib."libIex-3_1.so.30"]
+package = "libopenexr-3-1-30"
+version = "3.2.12-1~deb13u2"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libopenexr-3-1-30/copyright"]
+
+[lib."libIlmThread-3_1.so.30"]
+package = "libopenexr-3-1-30"
+version = "3.2.12-1~deb13u2"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libopenexr-3-1-30/copyright"]
+
+[lib."libImath-3_1.so.29"]
+package = "libimath-3-1-29t64"
+version = "3.1.12-1+b3"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libimath-3-1-29t64/copyright"]
+
+[lib."libLerc.so.4"]
+package = "liblerc4"
+version = "4.0.0+ds-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/liblerc4/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libOpenEXR-3_1.so.30"]
+package = "libopenexr-3-1-30"
+version = "3.2.12-1~deb13u2"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libopenexr-3-1-30/copyright"]
+
+[lib."libOpenEXRCore-3_1.so.30"]
+package = "libopenexr-3-1-30"
+version = "3.2.12-1~deb13u2"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libopenexr-3-1-30/copyright"]
+
+[lib."libacl.so.1"]
+package = "libacl1"
+version = "2.3.2-2+b1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libacl1/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libaec.so.0"]
+package = "libaec0"
+version = "1.1.3-1+b1"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libaec0/copyright"]
+
+[lib."libarchive.so.13"]
+package = "libarchive13t64"
+version = "3.7.4-4+deb13u1"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libarchive13t64/copyright"]
+
+[lib."libatomic.so.1"]
+package = "libatomic1"
+version = "14.2.0-19"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1"
+license_files = ["/usr/share/doc/libatomic1/copyright", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libblas.so.3"]
+package = "libblas3"
+version = "3.12.1-6"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libblas3/copyright"]
+
+[lib."libblkid.so.1"]
+package = "libblkid1"
+version = "2.41.5-0+deb13u1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libblkid1/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libbrotlicommon.so.1"]
+package = "libbrotli1"
+version = "1.1.0-2+deb13u1"
+license = "MIT"
+license_files = ["/usr/share/doc/libbrotli1/copyright"]
+
+[lib."libbrotlidec.so.1"]
+package = "libbrotli1"
+version = "1.1.0-2+deb13u1"
+license = "MIT"
+license_files = ["/usr/share/doc/libbrotli1/copyright"]
+
+[lib."libbz2.so.1.0"]
+package = "libbz2-1.0"
+version = "1.0.8-6"
+license = "bzip2-1.0.6"
+license_files = ["/usr/share/doc/libbz2-1.0/copyright"]
+
+[lib."libcairo-gobject.so.2"]
+package = "libcairo-gobject2"
+version = "1.18.4-1+b1"
+license = "LGPL-2.1-only OR MPL-1.1"
+license_files = ["/usr/share/doc/libcairo-gobject2/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libcairo.so.2"]
+package = "libcairo2"
+version = "1.18.4-1+b1"
+license = "LGPL-2.1-only OR MPL-1.1"
+license_files = ["/usr/share/doc/libcairo2/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libcfitsio.so.10"]
+package = "libcfitsio10t64"
+version = "4.6.2-2"
+license = "CFITSIO"
+license_files = ["/usr/share/doc/libcfitsio10t64/copyright"]
+
+[lib."libcgif.so.0"]
+package = "libcgif0"
+version = "0.5.0-1"
+license = "MIT"
+license_files = ["/usr/share/doc/libcgif0/copyright"]
+
+[lib."libcom_err.so.2"]
+package = "libcom-err2"
+version = "1.47.2-3+b12"
+license = "MIT"
+license_files = ["/usr/share/doc/libcom-err2/copyright"]
+
+[lib."libcrypto.so.3"]
+package = "libssl3t64"
+version = "3.5.9-1~deb13u1"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libssl3t64/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libcurl-gnutls.so.4"]
+package = "libcurl3t64-gnutls"
+version = "8.14.1-2+deb13u7"
+license = "curl"
+license_files = ["/usr/share/doc/libcurl3t64-gnutls/copyright"]
+
+[lib."libcurl.so.4"]
+package = "libcurl4t64"
+version = "8.14.1-2+deb13u7"
+license = "curl"
+license_files = ["/usr/share/doc/libcurl4t64/copyright"]
+
+[lib."libdatrie.so.1"]
+package = "libdatrie1"
+version = "0.2.13-3+b1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libdatrie1/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libdav1d.so.7"]
+package = "libdav1d7"
+version = "1.5.1-1"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libdav1d7/copyright"]
+
+[lib."libdeflate.so.0"]
+package = "libdeflate0"
+version = "1.23-2"
+license = "MIT"
+license_files = ["/usr/share/doc/libdeflate0/copyright"]
+
+[lib."libexif.so.12"]
+package = "libexif12"
+version = "0.6.25-1+deb13u1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libexif12/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libexpat.so.1"]
+package = "libexpat1"
+version = "2.9.0-1~deb13u1"
+license = "MIT"
+license_files = ["/usr/share/doc/libexpat1/copyright"]
+
+[lib."libffi.so.8"]
+package = "libffi8"
+version = "3.4.8-2"
+license = "MIT"
+license_files = ["/usr/share/doc/libffi8/copyright"]
+
+[lib."libfftw3.so.3"]
+package = "libfftw3-double3"
+version = "3.3.10-2+b1"
+license = "GPL-2.0-or-later"
+license_files = ["/usr/share/doc/libfftw3-double3/copyright", "/usr/share/common-licenses/GPL-2"]
+
+[lib."libfribidi.so.0"]
+package = "libfribidi0"
+version = "1.0.16-1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libfribidi0/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libgdk_pixbuf-2.0.so.0"]
+package = "libgdk-pixbuf-2.0-0"
+version = "2.42.12+dfsg-4+deb13u1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libgdk-pixbuf-2.0-0/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libgfortran.so.5"]
+package = "libgfortran5"
+version = "14.2.0-19"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1"
+license_files = ["/usr/share/doc/libgfortran5/copyright", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libgio-2.0.so.0"]
+package = "libglib2.0-0t64"
+version = "2.84.4-3~deb13u5"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libglib2.0-0t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libgmodule-2.0.so.0"]
+package = "libglib2.0-0t64"
+version = "2.84.4-3~deb13u5"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libglib2.0-0t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libgmp.so.10"]
+package = "libgmp10"
+version = "2:6.3.0+dfsg-3"
+license = "LGPL-3.0-only OR GPL-2.0-or-later"
+license_files = ["/usr/share/doc/libgmp10/copyright", "/usr/share/common-licenses/LGPL-3", "/usr/share/common-licenses/GPL-2", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libgnutls.so.30"]
+package = "libgnutls30t64"
+version = "3.8.9-3+deb13u4"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libgnutls30t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libgobject-2.0.so.0"]
+package = "libglib2.0-0t64"
+version = "2.84.4-3~deb13u5"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libglib2.0-0t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libgomp.so.1"]
+package = "libgomp1"
+version = "14.2.0-19"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1"
+license_files = ["/usr/share/doc/libgomp1/copyright", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libgraphite2.so.3"]
+package = "libgraphite2-3"
+version = "1.3.14-2+deb13u1"
+license = "LGPL-2.1-or-later OR MPL-1.1 OR GPL-2.0-or-later"
+license_files = ["/usr/share/doc/libgraphite2-3/copyright", "/usr/share/common-licenses/LGPL-2.1", "/usr/share/common-licenses/GPL-2"]
+
+[lib."libgssapi_krb5.so.2"]
+package = "libgssapi-krb5-2"
+version = "1.21.3-5+deb13u2"
+license = "MIT"
+license_files = ["/usr/share/doc/libgssapi-krb5-2/copyright"]
+
+[lib."libharfbuzz.so.0"]
+package = "libharfbuzz0b"
+version = "10.2.0-1+deb13u1"
+license = "MIT"
+license_files = ["/usr/share/doc/libharfbuzz0b/copyright"]
+
+[lib."libhdf5_serial.so.310"]
+package = "libhdf5-310"
+version = "1.14.5+repack-3"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libhdf5-310/copyright"]
+
+[lib."libhogweed.so.6"]
+package = "libhogweed6t64"
+version = "3.10.1-1"
+license = "LGPL-3.0-only OR GPL-2.0-or-later"
+license_files = ["/usr/share/doc/libhogweed6t64/copyright", "/usr/share/common-licenses/LGPL-3", "/usr/share/common-licenses/GPL-2", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libhwy.so.1"]
+package = "libhwy1t64"
+version = "1.2.0-2+b2"
+license = "Apache-2.0 OR BSD-3-Clause"
+license_files = ["/usr/share/doc/libhwy1t64/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libidn2.so.0"]
+package = "libidn2-0"
+version = "2.3.8-2"
+license = "GPL-2.0-or-later OR LGPL-3.0-or-later"
+license_files = ["/usr/share/doc/libidn2-0/copyright", "/usr/share/common-licenses/LGPL-3", "/usr/share/common-licenses/GPL-2", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libimagequant.so.0"]
+package = "libimagequant0"
+version = "2.18.0-1+b2"
+license = "GPL-3.0-or-later"
+license_files = ["/usr/share/doc/libimagequant0/copyright", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libjbig.so.0"]
+package = "libjbig0"
+version = "2.1-6.1+b2"
+license = "GPL-2.0-or-later"
+license_files = ["/usr/share/doc/libjbig0/copyright", "/usr/share/common-licenses/GPL-2"]
+
+[lib."libjpeg.so.62"]
+package = "libjpeg62-turbo"
+version = "1:2.1.5-4"
+license = "BSD-3-Clause AND IJG AND Zlib"
+license_files = ["/usr/share/doc/libjpeg62-turbo/copyright"]
+
+[lib."libk5crypto.so.3"]
+package = "libk5crypto3"
+version = "1.21.3-5+deb13u2"
+license = "MIT"
+license_files = ["/usr/share/doc/libk5crypto3/copyright"]
+
+[lib."libkeyutils.so.1"]
+package = "libkeyutils1"
+version = "1.6.3-6"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libkeyutils1/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libkrb5.so.3"]
+package = "libkrb5-3"
+version = "1.21.3-5+deb13u2"
+license = "MIT"
+license_files = ["/usr/share/doc/libkrb5-3/copyright"]
+
+[lib."libkrb5support.so.0"]
+package = "libkrb5support0"
+version = "1.21.3-5+deb13u2"
+license = "MIT"
+license_files = ["/usr/share/doc/libkrb5support0/copyright"]
+
+[lib."liblapack.so.3"]
+package = "liblapack3"
+version = "3.12.1-6"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/liblapack3/copyright"]
+
+[lib."liblber.so.2"]
+package = "libldap2"
+version = "2.6.10+dfsg-1"
+license = "OLDAP-2.8"
+license_files = ["/usr/share/doc/libldap2/copyright"]
+
+[lib."liblcms2.so.2"]
+package = "liblcms2-2"
+version = "2.16-2+deb13u2"
+license = "MIT"
+license_files = ["/usr/share/doc/liblcms2-2/copyright"]
+
+[lib."libldap.so.2"]
+package = "libldap2"
+version = "2.6.10+dfsg-1"
+license = "OLDAP-2.8"
+license_files = ["/usr/share/doc/libldap2/copyright"]
+
+[lib."liblz4.so.1"]
+package = "liblz4-1"
+version = "1.10.0-4"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/liblz4-1/copyright"]
+
+[lib."liblzma.so.5"]
+package = "liblzma5"
+version = "5.8.1-1+deb13u2"
+license = "0BSD"
+license_files = ["/usr/share/doc/liblzma5/copyright"]
+
+[lib."libmatio.so.13"]
+package = "libmatio13"
+version = "1.5.28-2"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libmatio13/copyright"]
+
+[lib."libmount.so.1"]
+package = "libmount1"
+version = "2.41.5-0+deb13u1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libmount1/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libnettle.so.8"]
+package = "libnettle8t64"
+version = "3.10.1-1"
+license = "LGPL-3.0-only OR GPL-2.0-or-later"
+license_files = ["/usr/share/doc/libnettle8t64/copyright", "/usr/share/common-licenses/LGPL-3", "/usr/share/common-licenses/GPL-2", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libnghttp2.so.14"]
+package = "libnghttp2-14"
+version = "1.64.0-1.1+deb13u2"
+license = "MIT"
+license_files = ["/usr/share/doc/libnghttp2-14/copyright"]
+
+[lib."libnghttp3.so.9"]
+package = "libnghttp3-9"
+version = "1.8.0-1"
+license = "MIT"
+license_files = ["/usr/share/doc/libnghttp3-9/copyright"]
+
+[lib."libngtcp2.so.16"]
+package = "libngtcp2-16"
+version = "1.11.0-1+deb13u1"
+license = "MIT"
+license_files = ["/usr/share/doc/libngtcp2-16/copyright"]
+
+[lib."libngtcp2_crypto_gnutls.so.8"]
+package = "libngtcp2-crypto-gnutls8"
+version = "1.11.0-1+deb13u1"
+license = "MIT"
+license_files = ["/usr/share/doc/libngtcp2-crypto-gnutls8/copyright"]
+
+[lib."libopencv_calib3d.so.410"]
+package = "libopencv-calib3d410"
+version = "4.10.0+dfsg-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libopencv-calib3d410/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libopencv_core.so.410"]
+package = "libopencv-core410"
+version = "4.10.0+dfsg-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libopencv-core410/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libopencv_dnn.so.410"]
+package = "libopencv-dnn410"
+version = "4.10.0+dfsg-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libopencv-dnn410/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libopencv_features2d.so.410"]
+package = "libopencv-features2d410"
+version = "4.10.0+dfsg-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libopencv-features2d410/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libopencv_flann.so.410"]
+package = "libopencv-flann410"
+version = "4.10.0+dfsg-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libopencv-flann410/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libopencv_imgproc.so.410"]
+package = "libopencv-imgproc410"
+version = "4.10.0+dfsg-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libopencv-imgproc410/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libopencv_video.so.410"]
+package = "libopencv-video410"
+version = "4.10.0+dfsg-5"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libopencv-video410/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libopenjp2.so.7"]
+package = "libopenjp2-7"
+version = "2.5.3-2.1~deb13u2"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libopenjp2-7/copyright"]
+
+[lib."libp11-kit.so.0"]
+package = "libp11-kit0"
+version = "0.25.5-3"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libp11-kit0/copyright"]
+
+[lib."libpango-1.0.so.0"]
+package = "libpango-1.0-0"
+version = "1.56.3-1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libpango-1.0-0/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libpangocairo-1.0.so.0"]
+package = "libpangocairo-1.0-0"
+version = "1.56.3-1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libpangocairo-1.0-0/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libpangoft2-1.0.so.0"]
+package = "libpangoft2-1.0-0"
+version = "1.56.3-1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libpangoft2-1.0-0/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libpcre2-8.so.0"]
+package = "libpcre2-8-0"
+version = "10.46-1~deb13u3"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libpcre2-8-0/copyright"]
+
+[lib."libpixman-1.so.0"]
+package = "libpixman-1-0"
+version = "0.44.0-3"
+license = "MIT"
+license_files = ["/usr/share/doc/libpixman-1-0/copyright"]
+
+[lib."libpng16.so.16"]
+package = "libpng16-16t64"
+version = "1.6.48-1+deb13u6"
+license = "Libpng"
+license_files = ["/usr/share/doc/libpng16-16t64/copyright"]
+
+[lib."libprotobuf.so.32"]
+package = "libprotobuf32t64"
+version = "3.21.12-11+deb13u1"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libprotobuf32t64/copyright"]
+
+[lib."libpsl.so.5"]
+package = "libpsl5t64"
+version = "0.21.2-1.1+b1"
+license = "MIT"
+license_files = ["/usr/share/doc/libpsl5t64/copyright"]
+
+[lib."libraw_r.so.23"]
+package = "libraw23t64"
+version = "0.21.4-2+deb13u1"
+license = "LGPL-2.1-only OR CDDL-1.0"
+license_files = ["/usr/share/doc/libraw23t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."librsvg-2.so.2"]
+package = "librsvg2-2"
+version = "2.60.0+dfsg-1+deb13u1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/librsvg2-2/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."librtmp.so.1"]
+package = "librtmp1"
+version = "2.4+20151223.gitfa8646d.1-2+b5"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/librtmp1/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libsasl2.so.2"]
+package = "libsasl2-2"
+version = "2.1.28+dfsg1-9"
+license = "BSD-3-Clause-Attribution"
+license_files = ["/usr/share/doc/libsasl2-2/copyright"]
+
+[lib."libselinux.so.1"]
+package = "libselinux1"
+version = "3.8.1-1"
+license = "Public-Domain"
+license_files = ["/usr/share/doc/libselinux1/copyright"]
+
+[lib."libsharpyuv.so.0"]
+package = "libsharpyuv0"
+version = "1.5.0-0.1"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libsharpyuv0/copyright"]
+
+[lib."libspng.so.0"]
+package = "libspng0"
+version = "0.7.4-2"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libspng0/copyright"]
+
+[lib."libssh2.so.1"]
+package = "libssh2-1t64"
+version = "1.11.1-1+deb13u2"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libssh2-1t64/copyright"]
+
+[lib."libssl.so.3"]
+package = "libssl3t64"
+version = "3.5.9-1~deb13u1"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libssl3t64/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libsz.so.2"]
+package = "libsz2"
+version = "1.1.3-1+b1"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libsz2/copyright"]
+
+[lib."libtasn1.so.6"]
+package = "libtasn1-6"
+version = "4.20.0-2+deb13u1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libtasn1-6/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libtbb.so.12"]
+package = "libtbb12"
+version = "2022.1.0-1+deb13u1"
+license = "Apache-2.0"
+license_files = ["/usr/share/doc/libtbb12/copyright", "/usr/share/common-licenses/Apache-2.0"]
+
+[lib."libthai.so.0"]
+package = "libthai0"
+version = "0.1.29-2+b1"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libthai0/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libtiff.so.6"]
+package = "libtiff6"
+version = "4.7.0-3+deb13u3"
+license = "libtiff"
+license_files = ["/usr/share/doc/libtiff6/copyright"]
+
+[lib."libunistring.so.5"]
+package = "libunistring5"
+version = "1.3-2"
+license = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+license_files = ["/usr/share/doc/libunistring5/copyright", "/usr/share/common-licenses/LGPL-3", "/usr/share/common-licenses/GPL-2", "/usr/share/common-licenses/GPL-3"]
+
+[lib."libvips.so.42"]
+package = "libvips42t64"
+version = "8.16.1-1+deb13u2"
+license = "LGPL-2.1-or-later"
+license_files = ["/usr/share/doc/libvips42t64/copyright", "/usr/share/common-licenses/LGPL-2.1"]
+
+[lib."libwebp.so.7"]
+package = "libwebp7"
+version = "1.5.0-0.1"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libwebp7/copyright"]
+
+[lib."libwebpdemux.so.2"]
+package = "libwebpdemux2"
+version = "1.5.0-0.1"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libwebpdemux2/copyright"]
+
+[lib."libwebpmux.so.3"]
+package = "libwebpmux3"
+version = "1.5.0-0.1"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libwebpmux3/copyright"]
+
+[lib."libxml2.so.2"]
+package = "libxml2"
+version = "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
+license = "MIT"
+license_files = ["/usr/share/doc/libxml2/copyright"]
+
+[lib."libxxhash.so.0"]
+package = "libxxhash0"
+version = "0.8.3-2"
+license = "BSD-2-Clause"
+license_files = ["/usr/share/doc/libxxhash0/copyright"]
+
+[lib."libz.so.1"]
+package = "zlib1g"
+version = "1:1.3.dfsg+really1.3.1-1+deb13u1"
+license = "Zlib"
+license_files = ["/usr/share/doc/zlib1g/copyright"]
+
+[lib."libzstd.so.1"]
+package = "libzstd1"
+version = "1.5.7+dfsg-1+deb13u1"
+license = "BSD-3-Clause"
+license_files = ["/usr/share/doc/libzstd1/copyright"]

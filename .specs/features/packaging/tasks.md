@@ -729,9 +729,9 @@ Any failure removes this run's `dist/` output. Also write `packaging/linux-libs.
 
 **Done when**:
 
-- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock packaging/package-linux.sh` exits 0, prints `glibc floor:`, and the extracted `focus-stacker --version` prints four lines
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 28 tests pass
+- [x] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock packaging/package-linux.sh` exits 0, prints `glibc floor:`, and the extracted `focus-stacker --version` prints four lines
+- [x] Gate check passes: Run pkg
+- [x] Test count: 28 tests pass
 
 **Tests**: none
 **Gate**: quick
