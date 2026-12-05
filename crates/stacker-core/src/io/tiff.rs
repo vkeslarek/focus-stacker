@@ -6,34 +6,39 @@ use crate::{Error, Result};
 use std::ffi::OsString;
 use std::path::Path;
 
-/// Write `image` as 16-bit RGB TIFF, deflate with horizontal predictor, with
-/// `icc` embedded. The data goes to `<path>.partial` first and is renamed on
-/// success, so a failed write leaves neither the file nor the partial.
-pub fn write_tiff16(path: &Path, image: &Rgb16, icc: &[u8]) -> Result<()> {
-    let img = VipsImage::from_u16(&image.data, image.width as i32, image.height as i32, 3)?;
-    img.set_blob("icc-profile-data", icc)?;
+/// Writes the 16-bit output TIFF.
+pub struct TiffWriter;
 
-    let mut partial = OsString::from(path.as_os_str());
-    partial.push(".partial");
-    let partial = std::path::PathBuf::from(partial);
-    let file = partial
-        .to_str()
-        .ok_or_else(|| Error::Invalid(format!("path is not UTF-8: {}", partial.display())))?;
+impl TiffWriter {
+    /// Write `image` as 16-bit RGB TIFF, deflate with horizontal predictor, with
+    /// `icc` embedded. The data goes to `<path>.partial` first and is renamed on
+    /// success, so a failed write leaves neither the file nor the partial.
+    pub fn write(path: &Path, image: &Rgb16, icc: &[u8]) -> Result<()> {
+        let img = VipsImage::from_u16(&image.data, image.width as i32, image.height as i32, 3)?;
+        img.set_blob("icc-profile-data", icc)?;
 
-    let saved = VipsOperation::call(
-        "tiffsave",
-        &[
-            ("in", Arg::Image(&img)),
-            ("filename", Arg::Str(file)),
-            ("compression", Arg::Enum("deflate")),
-            ("predictor", Arg::Enum("horizontal")),
-        ],
-    );
-    let result = saved
-        .map(|_| ())
-        .and_then(|()| std::fs::rename(&partial, path).map_err(Error::from));
-    if result.is_err() {
-        let _ = std::fs::remove_file(&partial);
+        let mut partial = OsString::from(path.as_os_str());
+        partial.push(".partial");
+        let partial = std::path::PathBuf::from(partial);
+        let file = partial
+            .to_str()
+            .ok_or_else(|| Error::Invalid(format!("path is not UTF-8: {}", partial.display())))?;
+
+        let saved = VipsOperation::call(
+            "tiffsave",
+            &[
+                ("in", Arg::Image(&img)),
+                ("filename", Arg::Str(file)),
+                ("compression", Arg::Enum("deflate")),
+                ("predictor", Arg::Enum("horizontal")),
+            ],
+        );
+        let result = saved
+            .map(|_| ())
+            .and_then(|()| std::fs::rename(&partial, path).map_err(Error::from));
+        if result.is_err() {
+            let _ = std::fs::remove_file(&partial);
+        }
+        result
     }
-    result
 }

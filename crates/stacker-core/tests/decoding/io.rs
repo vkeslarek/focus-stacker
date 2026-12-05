@@ -394,7 +394,7 @@ fn tiff_check_reads_tags_of_known_files() {
     use stacker_core::testkit::tiffcheck::read_tags;
     let directory = TemporaryFolder::create("t15");
     let image = ImageFiles::ramp(11, 6);
-    let icc = stacker_core::io::icc::srgb_primaries_bt709_curve();
+    let icc = stacker_core::io::icc::IccProfile::srgb_primaries_bt709_curve();
 
     let plain = directory.join("plain.tif");
     files::write_tiff(&plain, &image, false, None).unwrap();
@@ -435,15 +435,15 @@ fn tiff_check_reads_tags_of_known_files() {
 /// The exported TIFF is RGB with three 16-bit samples, deflate compression with a predictor, and the sRGB-primaries BT.709-curve ICC profile, and leaves no partial file.
 #[test]
 fn tiff_is_rgb16_deflate_with_icc() {
-    use stacker_core::io::icc::srgb_primaries_bt709_curve;
-    use stacker_core::io::tiff::write_tiff16;
+    use stacker_core::io::icc::IccProfile;
+    use stacker_core::io::tiff::TiffWriter;
     use stacker_core::testkit::tiffcheck::read_tags;
     let directory = TemporaryFolder::create("t16_tags");
     let path = directory.join("out.tif");
-    write_tiff16(
+    TiffWriter::write(
         &path,
         &ImageFiles::ramp(23, 9),
-        &srgb_primaries_bt709_curve(),
+        &IccProfile::srgb_primaries_bt709_curve(),
     )
     .unwrap();
     let tags = read_tags(&path).unwrap();
@@ -452,15 +452,15 @@ fn tiff_is_rgb16_deflate_with_icc() {
     assert_eq!(tags.compression, 8);
     assert_eq!(tags.predictor, 2);
     assert_eq!((tags.width, tags.height), (23, 9));
-    assert_eq!(tags.icc, Some(srgb_primaries_bt709_curve()));
+    assert_eq!(tags.icc, Some(IccProfile::srgb_primaries_bt709_curve()));
     assert!(!directory.join("out.tif.partial").exists());
 }
 
 /// Every 16-bit sample written to a TIFF is read back unchanged, from 0 to 65535.
 #[test]
 fn tiff_pixels_roundtrip_exactly() {
-    use stacker_core::io::icc::srgb_primaries_bt709_curve;
-    use stacker_core::io::tiff::write_tiff16;
+    use stacker_core::io::icc::IccProfile;
+    use stacker_core::io::tiff::TiffWriter;
     let directory = TemporaryFolder::create("t16_roundtrip");
     let path = directory.join("out.tif");
     // Values across the whole 16-bit range, including 0 and 65535.
@@ -468,7 +468,7 @@ fn tiff_pixels_roundtrip_exactly() {
         .map(|index| ((index * 977) % 65536) as u16)
         .collect();
     let image = Rgb16::new(17, 5, data).unwrap();
-    write_tiff16(&path, &image, &srgb_primaries_bt709_curve()).unwrap();
+    TiffWriter::write(&path, &image, &IccProfile::srgb_primaries_bt709_curve()).unwrap();
     let out = VipsOperation::call(
         "tiffload",
         &[("filename", Arg::Str(path.to_str().unwrap()))],
@@ -487,8 +487,8 @@ fn tiff_pixels_roundtrip_exactly() {
 /// Converting the exported TIFF with its embedded profile gives sRGB values within two 8-bit steps of the reference BT.709 decode followed by the sRGB encode, as 16-bit output.
 #[test]
 fn icc_profile_maps_bt709_ramp_to_srgb() {
-    use stacker_core::io::icc::srgb_primaries_bt709_curve;
-    use stacker_core::io::tiff::write_tiff16;
+    use stacker_core::io::icc::IccProfile;
+    use stacker_core::io::tiff::TiffWriter;
     let directory = TemporaryFolder::create("t16_icc");
     let path = directory.join("ramp.tif");
     let count = 33u32;
@@ -502,10 +502,10 @@ fn icc_profile_maps_bt709_ramp_to_srgb() {
             [code, code, code]
         })
         .collect();
-    write_tiff16(
+    TiffWriter::write(
         &path,
         &Rgb16::new(count, 1, data).unwrap(),
-        &srgb_primaries_bt709_curve(),
+        &IccProfile::srgb_primaries_bt709_curve(),
     )
     .unwrap();
 
@@ -566,14 +566,14 @@ fn icc_profile_maps_bt709_ramp_to_srgb() {
 #[test]
 fn failed_write_leaves_no_file() {
     use stacker_core::Error;
-    use stacker_core::io::icc::srgb_primaries_bt709_curve;
-    use stacker_core::io::tiff::write_tiff16;
+    use stacker_core::io::icc::IccProfile;
+    use stacker_core::io::tiff::TiffWriter;
     let directory = TemporaryFolder::create("t16_fail");
     let path = directory.join("missing_dir").join("out.tif");
-    match write_tiff16(
+    match TiffWriter::write(
         &path,
         &ImageFiles::ramp(4, 4),
-        &srgb_primaries_bt709_curve(),
+        &IccProfile::srgb_primaries_bt709_curve(),
     ) {
         Err(Error::Io(_) | Error::Vips(_)) => {}
         other => panic!("expected Io or Vips error, got ok={}", other.is_ok()),
@@ -592,16 +592,16 @@ fn failed_write_leaves_no_file() {
 /// The output path is `<folder>/stacked/<first frame stem>_stack.tif` (rule A4), neither creating the folder nor canonicalising a relative folder.
 #[test]
 fn output_path_follows_a4() {
-    use stacker_core::io::output_path::output_path;
+    use stacker_core::io::output_path::OutputPath;
     let directory = TemporaryFolder::create("t17_a4");
     let first = directory.join("sub").join("IMG_0042.CR3");
-    let got = output_path(&directory, &first);
+    let got = OutputPath::next_free(&directory, &first);
     assert_eq!(got, directory.join("stacked").join("IMG_0042_stack.tif"));
     // Neither the output directory is created nor `dir` canonicalised.
     assert!(!directory.join("stacked").exists());
     let relative = Path::new("photos/day1");
     assert_eq!(
-        output_path(relative, Path::new("a.b.jpg")),
+        OutputPath::next_free(relative, Path::new("a.b.jpg")),
         Path::new("photos/day1/stacked/a.b_stack.tif")
     );
 }
@@ -609,19 +609,19 @@ fn output_path_follows_a4() {
 /// An output that already exists is never overwritten: the path gets the next numeric suffix, `-2`, `-3`, and so on.
 #[test]
 fn existing_output_gets_numeric_suffix() {
-    use stacker_core::io::output_path::output_path;
+    use stacker_core::io::output_path::OutputPath;
     let directory = TemporaryFolder::create("t17_suffix");
     let out = directory.join("stacked");
     std::fs::create_dir_all(&out).unwrap();
     let first = directory.join("IMG_1.CR3");
     std::fs::write(out.join("IMG_1_stack.tif"), b"x").unwrap();
     assert_eq!(
-        output_path(&directory, &first),
+        OutputPath::next_free(&directory, &first),
         out.join("IMG_1_stack-2.tif")
     );
     std::fs::write(out.join("IMG_1_stack-2.tif"), b"x").unwrap();
     assert_eq!(
-        output_path(&directory, &first),
+        OutputPath::next_free(&directory, &first),
         out.join("IMG_1_stack-3.tif")
     );
 }

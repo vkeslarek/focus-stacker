@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use crate::library::{GroupId, ItemId, SelectMode};
-pub use crate::platform::{Os, start_dir_for};
+pub use crate::platform::Os;
 pub use view::*;
 
 /// Versions of the native libraries that are loaded (`--version`).

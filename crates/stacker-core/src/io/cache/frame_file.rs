@@ -72,9 +72,8 @@ impl FrameFile {
         data: &[u16],
         open: &dyn Fn(&Path) -> std::io::Result<File>,
     ) -> Result<()> {
-        let refused = |e: &std::io::Error| {
-            crate::platform::direct_io_refused(crate::platform::Os::current(), e.raw_os_error())
-        };
+        let refused =
+            |e: &std::io::Error| crate::platform::Os::current().direct_io_refused(e.raw_os_error());
         match open(path).and_then(|mut f| Self::write_stream(&mut f, size, data)) {
             Ok(()) => Ok(()),
             Err(e) if refused(&e) => {

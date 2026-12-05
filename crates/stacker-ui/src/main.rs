@@ -1,7 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use gpui_kit::{AppContext, Bounds, Point, WindowBounds, px, size};
-use stacker_core::api::{Os, ThemeChoice, start_dir_for};
+use stacker_core::api::{Os, ThemeChoice};
 use stacker_ui::app::{AppShell, apply_theme, install};
 use std::path::PathBuf;
 
@@ -28,11 +28,9 @@ fn start_dir() -> PathBuf {
             positional.push(arg);
         }
     }
-    start_dir_for(
-        Os::current(),
-        positional.into_iter().next().map(PathBuf::from),
-        &|k| std::env::var(k).ok(),
-    )
+    Os::current().start_dir(positional.into_iter().next().map(PathBuf::from), &|k| {
+        std::env::var(k).ok()
+    })
 }
 
 /// Where the CLI prints. A GUI-subsystem process has no console of its own, so

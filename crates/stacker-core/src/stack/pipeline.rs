@@ -13,10 +13,10 @@ use crate::fusion::pmax::Pyramid;
 use crate::fusion::{AlignedFrame, AlignedFrames, FusionMethod, StripSpan};
 use crate::image::{Rect, Rgb16, Size, StripF32};
 use crate::io::cache::{CachedFrames, DecodeWorkers, FrameCache};
-use crate::io::icc::srgb_primaries_bt709_curve;
-use crate::io::output_path::output_path;
+use crate::io::icc::IccProfile;
+use crate::io::output_path::OutputPath;
 use crate::io::source::FrameSource;
-use crate::io::tiff::write_tiff16;
+use crate::io::tiff::TiffWriter;
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::library::GroupId;
 use crate::outlier::classify::{FrameClass, LinkMetrics};
@@ -392,7 +392,7 @@ fn write_output(path: &Path, image: &Rgb16, cancel: &CancelToken) -> Result<()> 
     // The write cannot be interrupted; decide before it starts.
     cancel.check()?;
     let began = std::time::Instant::now();
-    let result = write_tiff16(path, image, &srgb_primaries_bt709_curve());
+    let result = TiffWriter::write(path, image, &IccProfile::srgb_primaries_bt709_curve());
     crate::fusion::timing::add(crate::fusion::timing::Stage::Write, began);
     result
 }
@@ -478,7 +478,7 @@ pub fn process_group_full(
     );
     let fusing = |p: Progress| sink.send(GroupEvent::Fusing(p));
     let image = method.fuse(&frames, frames.size(), &fusing, cancel)?;
-    let output = output_path(&job.dir, Path::new(job.frames[0].name()));
+    let output = OutputPath::next_free(&job.dir, Path::new(job.frames[0].name()));
     write_output(&output, &image, cancel)?;
     let record = GroupRecord {
         frames: job.frames.clone(),

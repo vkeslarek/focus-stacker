@@ -15,7 +15,7 @@ impl CacheLocation {
     /// `%LOCALAPPDATA%\focus-stacker\cache`.
     pub fn base() -> Result<PathBuf> {
         let get = |k: &str| std::env::var(k).ok();
-        crate::platform::cache_base_for(crate::platform::Os::current(), &get)
+        crate::platform::Os::current().cache_base(&get)
     }
 
     /// [`CacheLocation::base`] for given values of the two environment variables.

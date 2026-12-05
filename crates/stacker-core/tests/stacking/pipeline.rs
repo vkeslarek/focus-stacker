@@ -7,7 +7,7 @@ use stacker_core::align::model::Transform;
 use stacker_core::align::resample::resample_strip;
 use stacker_core::fusion::{AlignedFrames, FusionMethod, StripSpan};
 use stacker_core::image::{Rect, Rgb16, Size};
-use stacker_core::io::icc::srgb_primaries_bt709_curve;
+use stacker_core::io::icc::IccProfile;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, EventSink, Progress};
@@ -164,7 +164,7 @@ fn group_output_is_written_at_a4_path_with_crop_dimensions() {
     assert_eq!(tags.bits_per_sample, vec![16, 16, 16]);
     assert_eq!(tags.samples_per_pixel, 3);
     assert_eq!(tags.compression, 8, "deflate");
-    assert_eq!(tags.icc, Some(srgb_primaries_bt709_curve()));
+    assert_eq!(tags.icc, Some(IccProfile::srgb_primaries_bt709_curve()));
     assert!(TemporaryFolder::stacked_outputs(&directory) == vec!["synth_00_stack.tif".to_string()]);
 }
 

@@ -922,15 +922,6 @@ src/io/cache/mod.rs tests::failed_build_removes_the_run_directory
 src/io/cache/mod.rs tests::mappings_are_dropped_before_the_directory_is_removed
 src/io/cache/mod.rs tests::on_demand_blend_equals_cached_blend
 src/io/icc.rs CURVE_ENTRIES
-src/io/icc.rs curve_tag
-src/io/icc.rs desc_tag
-src/io/icc.rs s15f16
-src/io/icc.rs tests::be32
-src/io/icc.rs tests::icc_curve_is_inverse_bt709
-src/io/icc.rs tests::icc_profile_has_matrix_trc_tags
-src/io/icc.rs tests::tags
-src/io/icc.rs text_tag
-src/io/icc.rs xyz_tag
 src/io/meta.rs FileKind
 src/io/meta.rs FileKind::Raster
 src/io/meta.rs FileKind::Raw
@@ -1104,7 +1095,6 @@ src/outlier/tiles.rs tests::coherent_block_is_counted_and_scattered_vectors_are_
 src/platform.rs Os::Linux
 src/platform.rs Os::Windows
 src/platform.rs tests::direct_io_refusal_codes_per_os
-src/platform.rs tests::env_of
 src/platform.rs tests::linux_cache_base_matches_xdg_rule
 src/platform.rs tests::start_dir_is_arg_then_userprofile_or_home_then_dot
 src/platform.rs tests::windows_cache_base_is_localappdata_focus_stacker_cache
