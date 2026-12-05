@@ -12,3 +12,9 @@ unwritable_stacked_dir_fails_group_with_os_error  # renamed to unwritable_stacke
 start_aligns_toggled_on_and_blends_non_excluded  # renamed to start_aligns_toggled_on_and_blends_frames_not_excluded (whole words)
 method_step_exposes_modes_methods_and_default_params  # renamed to method_step_exposes_modes_methods_and_default_parameters (whole words)
 api_full_flow_open_to_finish  # split into api_wizard_frames_step_switches_and_quick_actions, api_wizard_method_step_choices_parameters_and_back, api_wizard_processing_minimize_finish_reveal_and_close
+raw_decode_applies_ad001_parameters  # renamed to raw_decode_applies_the_camera_parameters (whole words)
+real_cr3_meta_has_camera_lens_and_capture_time  # renamed to real_cr3_metadata_has_camera_lens_and_capture_time (whole words)
+real_groups_exclude_only_img_9769  # renamed to real_groups_exclude_only_the_known_bad_frame (whole words)
+real_groups_stack_under_5gb_peak_rss  # renamed to real_groups_stack_within_the_memory_limit (whole words)
+real_img1_fast_alignment_matches_reference  # renamed to real_first_bracket_fast_alignment_matches_reference (whole words)
+real_img1_stacks_within_90_seconds  # renamed to real_first_bracket_stacks_within_90_seconds (whole words)

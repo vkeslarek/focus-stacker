@@ -1,10 +1,9 @@
 # constants.txt
-&str concat!(env!("CARGO_MANIFEST_DIR"),"/tests/data/groups.json")
-&str concat!(env!("CARGO_MANIFEST_DIR"),"/tests/data/groups.json")
-&str concat!(env!("CARGO_MANIFEST_DIR"),"/tests/data/groups.json")
+&'staticstr concat!(env!("CARGO_MANIFEST_DIR"),"/../stacker-core/tests/data/groups.json")
 (u32,u32) (6024,4020)
 Mutex<()> Mutex::new(())
 OnceLock<(SynthStack,SynthStack)> OnceLock::new()
+OnceLock<Rgb16> OnceLock::new()
 OnceLock<Rgb16> OnceLock::new()
 OnceLock<SynthStack> OnceLock::new()
 Size Size{width:1000,height:667,}

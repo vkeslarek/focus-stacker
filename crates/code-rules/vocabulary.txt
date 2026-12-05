@@ -52,6 +52,7 @@ anchor
 and
 angle
 animation
+anonymous
 any
 apart
 app
@@ -747,6 +748,7 @@ key
 keypoints
 keys
 keywords
+kilobytes
 kind
 kit
 known
@@ -848,6 +850,7 @@ measure
 measured
 media
 median
+megabytes
 member
 members
 membership
@@ -1182,6 +1185,7 @@ requires
 rerun
 rescaled
 reset
+resident
 residual
 residuals
 resize

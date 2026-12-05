@@ -2,10 +2,8 @@
 api
 decoding
 library
-real_decode
-real_grouping
+real_data
 real_memory
-real_outliers
 real_speed
 session
 stacking

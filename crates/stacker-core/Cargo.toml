@@ -11,6 +11,18 @@ testkit = []
 # Tests that need the 133 CR3 files of image_tests/ (AD-005).
 real-data = ["testkit"]
 
+[[test]]
+name = "real_data"
+required-features = ["real-data"]
+
+[[test]]
+name = "real_memory"
+required-features = ["real-data"]
+
+[[test]]
+name = "real_speed"
+required-features = ["real-data"]
+
 [[example]]
 name = "ab_regulariser"
 required-features = ["real-data"]
