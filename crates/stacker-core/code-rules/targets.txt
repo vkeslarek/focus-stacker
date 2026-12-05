@@ -10,6 +10,4 @@ real_memory
 real_outliers
 real_speed
 session
-session_stack
 stacking
-wizard
