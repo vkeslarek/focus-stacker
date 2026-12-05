@@ -54,7 +54,12 @@ pub enum GroupEvent {
     /// Fusion has finished `done` of `total` steps.
     Fusing(Progress),
     /// A frame that could not be decoded was left out of the group.
-    FrameDropped { name: String, reason: String },
+    FrameDropped {
+        /// The file name of the frame.
+        name: String,
+        /// Why the frame was left out.
+        reason: String,
+    },
 }
 
 struct DecodedFrame {

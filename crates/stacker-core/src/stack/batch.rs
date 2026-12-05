@@ -27,9 +27,11 @@ pub enum GroupRunState {
     Checking,
     Fusing,
     Done {
+        /// The file that was written.
         output: PathBuf,
     },
     Failed {
+        /// Why the group failed.
         reason: String,
     },
     Cancelled,
@@ -67,25 +69,35 @@ pub struct GroupRun {
 #[derive(Clone, Debug, PartialEq)]
 pub enum BatchEvent {
     State {
+        /// The group the event is about.
         group: GroupId,
+        /// The new state of the group.
         state: GroupRunState,
     },
     Progress {
+        /// The group the event is about.
         group: GroupId,
+        /// The progress of the group, from 0.0 to 1.0.
         progress: f32,
     },
     Note {
+        /// The group the event is about.
         group: GroupId,
+        /// A message to show with the group.
         note: String,
     },
     /// The pairs the frame check has measured.
     Checked {
+        /// The group the event is about.
         group: GroupId,
+        /// How many neighbour pairs the frame check has measured of the total.
         progress: Progress,
     },
     /// The group's frames are classified; the excluded ones are left out.
     Classified {
+        /// The group the event is about.
         group: GroupId,
+        /// The classification of the frames of the group.
         analysis: GroupAnalysis,
     },
 }

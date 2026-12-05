@@ -126,12 +126,17 @@ pub struct CrumbView {
 #[derive(Clone, Debug, PartialEq)]
 pub enum GroupButtonView {
     Idle {
+        /// The text of the button.
         label: String,
+        /// Whether the button is the primary action, which it is while no group exists.
         emphasized: bool,
     }, // primary while nothing is grouped
     Running {
+        /// The text of the button.
         label: String,
+        /// The progress as text, such as a percentage.
         value_text: String,
+        /// The progress as a fraction from 0.0 to 1.0.
         fraction: f32,
     }, // "Grouping…", "46%"
 }
@@ -148,14 +153,21 @@ pub struct AlertView {
 #[derive(Clone, Debug, PartialEq)]
 pub enum CalloutView {
     Info {
+        /// The heading of the callout.
         title: String,
+        /// The text under the heading.
         body: String,
     },
     Progress {
+        /// The heading of the callout.
         title: String,
+        /// The text under the heading.
         body: String,
+        /// The progress as text, such as a percentage.
         value_text: String,
+        /// The progress as a fraction from 0.0 to 1.0.
         fraction: f32,
+        /// The label of the button that stops the run.
         stop_label: String,
     },
 }
@@ -210,8 +222,11 @@ pub enum TileState {
     Loading,
     Ready,
     Error {
+        /// The short label on the tile.
         badge: String,
+        /// The heading, which names the file that could not be decoded.
         title: String,
+        /// Why the file could not be decoded.
         message: String,
     },
 }
@@ -380,23 +395,39 @@ pub struct SegmentView {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ParamView {
     Slider {
+        /// The setting the slider edits, as `Command::SetParam` names it.
         key: ParamKey,
+        /// The name shown beside the slider.
         label: String,
+        /// The current value.
         value: f64,
+        /// The lowest value.
         min: f64,
+        /// The highest value.
         max: f64,
+        /// The distance between two values the slider can take.
         step: f64,
+        /// The current value with its unit, as text.
         value_text: String,
+        /// The lowest value with its unit, as text.
         min_text: String,
+        /// The highest value with its unit, as text.
         max_text: String,
+        /// The help text of the setting.
         help: String,
+        /// Whether the value differs from the default.
         modified: bool,
     },
     Segmented {
+        /// The setting the control edits, as `Command::SetParam` names it.
         key: ParamKey,
+        /// The name shown beside the control.
         label: String,
+        /// The choices, one of them selected.
         options: Vec<SegmentView>,
+        /// The help text of the setting.
         help: String,
+        /// Whether the value differs from the default.
         modified: bool,
     },
 }
@@ -453,10 +484,21 @@ pub struct CheckSummaryView {
 } // "2 excluded", "1 suspect"
 #[derive(Clone, Debug, PartialEq)]
 pub enum RunDetail {
-    Text { text: String, tone: Tone }, // "Waiting for Group 2", "Cancelled. Nothing was written."
+    Text {
+        /// The message to show.
+        text: String,
+        /// How the message is coloured.
+        tone: Tone,
+    }, // "Waiting for Group 2", "Cancelled. Nothing was written."
     Progress(ProgressView), // "Aligning frames" "14 / 32"; "Checking frames for outliers" "14 / 31"; "Fusing with the depth map" "62%"; "Re-fusing with the saved alignment" "40%"
-    Output { path_text: String }, // "stacked/<stem>_stack.tif" (AD-011)
-    Failure { reason: String },
+    Output {
+        /// The path of the written file, relative to the folder.
+        path_text: String,
+    }, // "stacked/<stem>_stack.tif" (AD-011)
+    Failure {
+        /// Why the group failed.
+        reason: String,
+    },
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct LeftOutView {

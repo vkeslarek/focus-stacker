@@ -210,6 +210,19 @@ mod engine {
         );
     }
 
+    /// `missing_docs` lists an undocumented named field of an enum variant and passes a
+    /// documented one.
+    #[test]
+    fn missing_docs_lists_the_named_fields_of_variants() {
+        let source = "/// Documented.\nenum Kind { /// Docs.\n Shape { /// Docs.\n width: u8, height: u8 }, /// Docs.\n Plain(u8) }\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &MissingDocs)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(found, vec!["Kind::Shape::height"]);
+    }
+
     /// `file_headers` lists a file that does not open with `//!` and passes one that does.
     #[test]
     fn file_headers_lists_a_file_without_a_header() {

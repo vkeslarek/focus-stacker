@@ -79,7 +79,12 @@ enum Event {
     Thumb(ItemId, Result<Rgba8, String>),
     GroupingProgress(u64, Progress),
     GroupingDone(u64, Result<Vec<Vec<ItemId>>, String>),
-    Batch { epoch: u64, event: BatchEvent },
+    Batch {
+        /// The wizard epoch the event was posted under; the event of a wizard that was closed is dropped.
+        epoch: u64,
+        /// The batch event to apply to the wizard.
+        event: BatchEvent,
+    },
 }
 
 /// Where the frames of a path come from.

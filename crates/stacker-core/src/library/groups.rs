@@ -16,10 +16,24 @@ pub struct Group {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditOp {
-    MoveToGroup { items: Vec<ItemId>, group: GroupId },
-    RemoveFromGroup { items: Vec<ItemId> },
-    CreateGroup { items: Vec<ItemId> },
-    DeleteGroup { group: GroupId },
+    MoveToGroup {
+        /// The items to move.
+        items: Vec<ItemId>,
+        /// The group they join.
+        group: GroupId,
+    },
+    RemoveFromGroup {
+        /// The items to take out of their groups.
+        items: Vec<ItemId>,
+    },
+    CreateGroup {
+        /// The items of the new group.
+        items: Vec<ItemId>,
+    },
+    DeleteGroup {
+        /// The group to delete.
+        group: GroupId,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

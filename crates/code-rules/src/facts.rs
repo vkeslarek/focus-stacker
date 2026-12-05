@@ -706,8 +706,15 @@ impl<'ast> Visit<'ast> for Collector {
             self.record_item(&variant_name, ItemKind::Variant, &variant.attrs, true);
             if let Fields::Named(named) = &variant.fields {
                 self.enter(variant_name, ScopeKind::Other, &variant.attrs);
-                for field in named.named.iter().filter_map(|field| field.ident.as_ref()) {
-                    self.declare(&field.to_string());
+                for field in &named.named {
+                    if let Some(field_name) = &field.ident {
+                        self.record_item(
+                            &field_name.to_string(),
+                            ItemKind::Field,
+                            &field.attrs,
+                            true,
+                        );
+                    }
                 }
                 self.leave();
             }

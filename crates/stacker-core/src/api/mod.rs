@@ -59,19 +59,25 @@ pub enum Command {
     Dismiss,
     // Selection and editing
     SelectItem {
+        /// The item the selection change applies to.
         item: ItemId,
+        /// How the change combines with the current selection.
         mode: SelectMode,
     },
     ClearSelection,
     SetGroupChecked {
+        /// The group whose check box changed.
         group: GroupId,
+        /// Whether the group is now checked for stacking.
         checked: bool,
     },
     NewGroupFromSelection,
     RemoveSelectionFromGroup,
     /// Moves the selection when `dragged` is selected.
     DropOnGroup {
+        /// The item the user dragged.
         dragged: ItemId,
+        /// The group the item was dropped on.
         group: GroupId,
     },
     DeleteGroup(GroupId),
@@ -85,8 +91,11 @@ pub enum Command {
     MinimizeWizard,
     RestoreWizard,
     SetFrameOn {
+        /// The group the frame belongs to.
         group: GroupId,
+        /// The frame to switch.
         item: ItemId,
+        /// Whether the frame takes part in the stack.
         on: bool,
     },
     Next,
@@ -95,22 +104,29 @@ pub enum Command {
     SetFusion(FusionChoice),
     /// Clamped to the core range, snapped to its step.
     SetParam {
+        /// The setting to change.
         key: ParamKey,
+        /// The new value of the setting.
         value: f64,
     },
     ResetParams,
     StartStacking,
     CancelBatch,
     SetGroupFrames {
+        /// The group whose frames the action applies to.
         group: GroupId,
+        /// The quick action to apply to the frames of the group.
         op: FramesOp,
     },
     /// The "Frames left out" disclosure.
     ToggleLeftOut(GroupId),
     /// Excluded frames only (AD-010); wraps `Session::reinclude`.
     SetFrameUsed {
+        /// The group the frame belongs to.
         group: GroupId,
+        /// The frame the check left out.
         item: ItemId,
+        /// Whether the frame is used again in the next fuse.
         used: bool,
     },
     Refuse(GroupId),
