@@ -5,6 +5,7 @@ mod docs;
 mod free_functions;
 mod method_length;
 mod safety;
+mod structure;
 mod suppressions;
 
 pub use catalog::RuleCatalog;
@@ -12,4 +13,5 @@ pub use docs::{DocCodeBlocks, FileHeaders, MissingDocs};
 pub use free_functions::FreeFunctions;
 pub use method_length::MethodLength;
 pub use safety::{PanicsInProduction, UnsafeSites};
+pub use structure::{ImplLocation, SingleImplementerTraits};
 pub use suppressions::{ForbiddenModuleNames, LintSuppressions, MacroDefinitions};

@@ -14,9 +14,11 @@ pub const WRITE_ALLOWANCE: &str = "CODE_RULES_WRITE_ALLOWANCE";
 pub struct Guard;
 
 impl Guard {
-    /// Every finding of `rule` in `files`, in file order.
+    /// Every finding of `rule` in `files`: file by file, then those that need all the files.
     pub fn findings(files: &[RustFile], rule: &dyn Rule) -> Vec<Finding> {
-        files.iter().flat_map(|file| rule.findings(file)).collect()
+        let mut found: Vec<Finding> = files.iter().flat_map(|file| rule.findings(file)).collect();
+        found.extend(rule.crate_findings(files));
+        found
     }
 
     /// Every finding of `rule` in the crate at `tree`: its source files, then its manifest.

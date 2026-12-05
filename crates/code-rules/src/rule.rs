@@ -52,8 +52,17 @@ pub trait Rule {
     /// The name of the rule: the stem of its allowance file and of its guard test.
     fn name(&self) -> &str;
 
-    /// Every violation of the rule in `file`.
-    fn findings(&self, file: &RustFile) -> Vec<Finding>;
+    /// Every violation of the rule in `file`. A rule that needs all the files together keeps the
+    /// default, which finds nothing, and implements `crate_findings`.
+    fn findings(&self, _file: &RustFile) -> Vec<Finding> {
+        Vec::new()
+    }
+
+    /// Every violation that only shows when all the crate's files are read together (an `impl`
+    /// away from its type, a trait with one implementer). The default finds nothing.
+    fn crate_findings(&self, _files: &[RustFile]) -> Vec<Finding> {
+        Vec::new()
+    }
 
     /// Every violation of the rule in the crate's `Cargo.toml`, given as text. Most rules read
     /// only source files and keep the default, which finds nothing.

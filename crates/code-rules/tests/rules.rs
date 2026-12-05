@@ -2,8 +2,9 @@
 //! crate holds that crate's guard tests.
 
 use ::code_rules::rules::{
-    DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, LintSuppressions,
-    MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction, RuleCatalog, UnsafeSites,
+    DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, ImplLocation,
+    LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction, RuleCatalog,
+    SingleImplementerTraits, UnsafeSites,
 };
 use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
 
@@ -459,6 +460,49 @@ mod engine {
             assert!(Guard::findings(&exempt, &UnsafeSites).is_empty(), "{named}");
         }
     }
+
+    /// `impl_location` lists an inherent `impl` outside the file of its type and outside the
+    /// directory that file opens; trait impls and impls next to the type are fine.
+    #[test]
+    fn impl_location_lists_an_impl_away_from_its_type() {
+        let mut files = Sources::parsed("src/fusion/pmax.rs", "/// P.\npub struct Params;\n");
+        files.extend(Sources::parsed(
+            "src/fusion/pmax/extra.rs",
+            "impl Params { fn near() {} }",
+        ));
+        files.extend(Sources::parsed("src/stack/settings.rs", "impl Params { fn far() {} }\nimpl Default for Params { fn default() -> Self { Params } }"));
+        files.extend(Sources::parsed(
+            "src/fusion/mod.rs",
+            "struct Level;\nimpl Level {}",
+        ));
+        files.extend(Sources::parsed("src/fusion/level/more.rs", "impl Level {}"));
+        files.extend(Sources::parsed("src/other.rs", "impl Level {}"));
+        let found: Vec<(String, String)> = Guard::findings(&files, &ImplLocation)
+            .into_iter()
+            .map(|finding| (finding.file, finding.item))
+            .collect();
+        assert_eq!(
+            found,
+            vec![
+                ("src/stack/settings.rs".to_string(), "Params".to_string()),
+                ("src/other.rs".to_string(), "Level".to_string())
+            ]
+        );
+    }
+
+    /// `single_implementer_traits` lists a trait with no or one `impl Trait for` block and passes
+    /// one with two.
+    #[test]
+    fn single_implementer_traits_list_traits_with_fewer_than_two_implementers() {
+        let source = "trait Alone {}\ntrait Once {}\ntrait Twice {}\nstruct A;\nstruct B;\n\
+                      impl Once for A {}\nimpl Twice for A {}\nimpl Twice for B {}\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &SingleImplementerTraits)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(found, vec!["Alone", "Once"]);
+    }
 }
 
 /// The guards of `stacker-core`.
@@ -524,6 +568,18 @@ mod stacker_core {
     #[test]
     fn unsafe_sites() {
         Guard::run("stacker-core", &UnsafeSites);
+    }
+
+    /// Every inherent `impl` away from its type in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn impl_location() {
+        Guard::run("stacker-core", &ImplLocation);
+    }
+
+    /// Every trait of `stacker-core` with fewer than two implementers is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn single_implementer_traits() {
+        Guard::run("stacker-core", &SingleImplementerTraits);
     }
 }
 
@@ -591,6 +647,18 @@ mod ui_kit {
     fn unsafe_sites() {
         Guard::run("ui-kit", &UnsafeSites);
     }
+
+    /// Every inherent `impl` away from its type in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn impl_location() {
+        Guard::run("ui-kit", &ImplLocation);
+    }
+
+    /// Every trait of `ui-kit` with fewer than two implementers is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn single_implementer_traits() {
+        Guard::run("ui-kit", &SingleImplementerTraits);
+    }
 }
 
 /// The guards of `stacker-ui`.
@@ -657,6 +725,18 @@ mod stacker_ui {
     fn unsafe_sites() {
         Guard::run("stacker-ui", &UnsafeSites);
     }
+
+    /// Every inherent `impl` away from its type in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn impl_location() {
+        Guard::run("stacker-ui", &ImplLocation);
+    }
+
+    /// Every trait of `stacker-ui` with fewer than two implementers is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn single_implementer_traits() {
+        Guard::run("stacker-ui", &SingleImplementerTraits);
+    }
 }
 
 /// The guards of `code-rules` itself.
@@ -721,5 +801,17 @@ mod code_rules {
     #[test]
     fn unsafe_sites() {
         Guard::run("code-rules", &UnsafeSites);
+    }
+
+    /// Every inherent `impl` away from its type in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn impl_location() {
+        Guard::run("code-rules", &ImplLocation);
+    }
+
+    /// Every trait of `code-rules` with fewer than two implementers is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn single_implementer_traits() {
+        Guard::run("code-rules", &SingleImplementerTraits);
     }
 }

@@ -129,6 +129,17 @@ pub struct SiteFact {
     pub in_test_code: bool,
 }
 
+/// An `impl` block.
+#[derive(Clone, Debug)]
+pub struct ImplFact {
+    /// The owner path of the block: the module path and the name of the type.
+    pub path: String,
+    /// The last name of the type the block is for.
+    pub type_name: String,
+    /// The last name of the trait for a trait `impl`; `None` for an inherent one.
+    pub trait_name: Option<String>,
+}
+
 /// Everything the rules read from one file.
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
@@ -144,6 +155,12 @@ pub struct Facts {
     pub macro_definitions: Vec<String>,
     /// The owner path of every module declared in the file.
     pub modules: Vec<String>,
+    /// Every `impl` block.
+    pub impls: Vec<ImplFact>,
+    /// The owner path of every struct, enum, union and type alias declared in the file.
+    pub type_declarations: Vec<String>,
+    /// The owner path of every trait declared in the file.
+    pub trait_declarations: Vec<String>,
     /// Every `.unwrap()`, `.expect(..)` and `panic!` call.
     pub panics: Vec<SiteFact>,
     /// Every `unsafe` block, function, impl or trait, and every `extern` block.
@@ -505,6 +522,17 @@ impl<'ast> Visit<'ast> for Collector {
             site.owner = self.path_of(&Self::type_name(&node.self_ty));
             self.facts.unsafe_sites.push(site);
         }
+        let type_name = Self::type_name(&node.self_ty);
+        let trait_name = node
+            .trait_
+            .as_ref()
+            .and_then(|(_, path, _)| path.segments.last())
+            .map(|segment| segment.ident.to_string());
+        self.facts.impls.push(ImplFact {
+            path: self.path_of(&type_name),
+            type_name,
+            trait_name,
+        });
         let kind = if node.trait_.is_some() {
             ScopeKind::TraitImpl
         } else {
@@ -522,6 +550,8 @@ impl<'ast> Visit<'ast> for Collector {
             site.owner = self.path_of(&name);
             self.facts.unsafe_sites.push(site);
         }
+        let declared = self.path_of(&name);
+        self.facts.trait_declarations.push(declared);
         self.record_item(
             &name,
             ItemKind::Trait,
@@ -535,6 +565,8 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
         let name = node.ident.to_string();
+        let declared = self.path_of(&name);
+        self.facts.type_declarations.push(declared);
         self.record_item(
             &name,
             ItemKind::Struct,
@@ -560,6 +592,8 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_enum(&mut self, node: &'ast syn::ItemEnum) {
         let name = node.ident.to_string();
+        let declared = self.path_of(&name);
+        self.facts.type_declarations.push(declared);
         self.record_item(
             &name,
             ItemKind::Enum,
@@ -581,6 +615,8 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_union(&mut self, node: &'ast syn::ItemUnion) {
         let name = node.ident.to_string();
+        let declared = self.path_of(&name);
+        self.facts.type_declarations.push(declared);
         self.record_item(
             &name,
             ItemKind::Union,
@@ -594,6 +630,8 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_item_type(&mut self, node: &'ast syn::ItemType) {
         let name = node.ident.to_string();
+        let declared = self.path_of(&name);
+        self.facts.type_declarations.push(declared);
         self.record_item(
             &name,
             ItemKind::Alias,

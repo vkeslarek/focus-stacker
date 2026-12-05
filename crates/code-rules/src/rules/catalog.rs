@@ -2,8 +2,9 @@
 
 use crate::rule::Rule;
 use crate::rules::{
-    DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, LintSuppressions,
-    MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction, UnsafeSites,
+    DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, ImplLocation,
+    LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, PanicsInProduction,
+    SingleImplementerTraits, UnsafeSites,
 };
 
 /// Every rule of the guard crate, in the order of the design table.
@@ -23,6 +24,8 @@ impl RuleCatalog {
             Box::new(ForbiddenModuleNames),
             Box::new(PanicsInProduction),
             Box::new(UnsafeSites),
+            Box::new(ImplLocation),
+            Box::new(SingleImplementerTraits),
         ]
     }
 }
