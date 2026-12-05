@@ -117,6 +117,32 @@ impl Core {
         });
     }
 
+    /// Groups each `(first, last)` range, checks the new groups and opens the wizard.
+    pub fn open_wizard(&self, ranges: &[(u32, u32)]) {
+        for (n, &(first, last)) in ranges.iter().enumerate() {
+            self.group(first, last);
+            self.run(Command::SetGroupChecked {
+                group: stacker_core::api::GroupId(n as u32 + 1),
+                checked: true,
+            })
+            .expect("the group checks");
+        }
+        self.run(Command::OpenWizard).expect("the wizard opens");
+    }
+
+    /// The wizard the core shows now.
+    pub fn wizard(&self) -> stacker_core::api::WizardView {
+        self.0.borrow().wizard().expect("the wizard is open")
+    }
+
+    /// The Frames step of the wizard.
+    pub fn frames(&self) -> stacker_core::api::FramesView {
+        match self.wizard().body {
+            stacker_core::api::WizardBody::Frames(frames) => frames,
+            other => panic!("the Frames step shows, not {other:?}"),
+        }
+    }
+
     /// Groups the items `first..=last` into one group.
     pub fn group(&self, first: u32, last: u32) {
         for (item, mode) in [(first, SelectMode::Single), (last, SelectMode::Range)] {

@@ -1432,9 +1432,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `frame_strip_quick_actions_dispatch`, `frame_switch_off_dims_and_updates_counts` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
-- [ ] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `frame_strip_quick_actions_dispatch`, `frame_switch_off_dims_and_updates_counts` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
+- [x] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: full
