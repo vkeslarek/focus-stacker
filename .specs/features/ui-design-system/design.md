@@ -326,6 +326,10 @@ Module `crates/stacker-core/src/api/`. Everything the UI may touch is in it; eve
 
 pub use crate::library::{GroupId, ItemId, SelectMode};   // plain Copy ids and a value enum
 pub use view::*;                                          // the view-data below
+pub use crate::platform::{Os, start_dir_for};            // packaging: the start folder per OS (PKG-05)
+
+/// Versions of the native libraries that are loaded (`--version`, packaging PKG-40).
+pub struct LibraryVersions { pub libraw: String, pub libvips: String, pub opencv: String }
 
 /// Called from worker threads when `Stacker::pump` has work.
 pub type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;
