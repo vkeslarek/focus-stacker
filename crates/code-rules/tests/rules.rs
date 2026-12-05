@@ -3,7 +3,7 @@
 
 use ::code_rules::rules::{
     DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, LintSuppressions,
-    MacroDefinitions, MethodLength, MissingDocs,
+    MacroDefinitions, MethodLength, MissingDocs, RuleCatalog,
 };
 use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
 
@@ -128,6 +128,28 @@ mod engine {
             assert!(!files.is_empty(), "{} has no source files", tree.name());
         }
     }
+
+    /// Every rule runs clean over every workspace member, so a crate added to the workspace (a
+    /// fixtures crate) fails until it has its allowance files (GUARD-04).
+    #[test]
+    fn every_member_is_guarded() {
+        let workspace = Workspace::locate();
+        let members = workspace.crates();
+        assert!(!members.is_empty());
+        for tree in &members {
+            for rule in RuleCatalog::all() {
+                let judged = Guard::judge(tree, rule.as_ref());
+                assert!(
+                    judged.is_ok(),
+                    "{} / {}: {}",
+                    tree.name(),
+                    rule.name(),
+                    judged.clone().err().unwrap_or_default()
+                );
+            }
+        }
+    }
+
     /// Only functions under a test attribute are exempt from the free-function rule: `main` and
     /// an `extern` declaration are findings, a method is not a free function.
     #[test]

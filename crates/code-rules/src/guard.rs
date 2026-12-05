@@ -1,12 +1,13 @@
 //! Runs one rule over one crate and compares it with the crate's allowance file.
 
-use crate::allowance::{Allowance, Verdict};
+use crate::allowance::{Allowance, AllowanceFailure, Verdict};
 use crate::file::RustFile;
 use crate::rule::{Finding, Rule};
-use crate::workspace::Workspace;
+use crate::workspace::{SourceTree, Workspace};
 
-/// The environment variable that makes a guard write its allowance file instead of failing.
-/// It exists to start a new rule's file; a task that fixes code deletes lines by hand.
+/// The environment variable that makes a guard write its allowance file when that file is
+/// missing. It never touches a file that exists, and the guard still fails after writing, so
+/// the new file is reviewed before the next run. A task that fixes code deletes lines by hand.
 pub const WRITE_ALLOWANCE: &str = "CODE_RULES_WRITE_ALLOWANCE";
 
 /// A rule held as a ratchet over one crate.
@@ -27,55 +28,63 @@ impl Guard {
     /// the text of the verdict, when the findings and the allowance file differ.
     pub fn run(crate_name: &str, rule: &dyn Rule) {
         let tree = Workspace::locate().crate_named(crate_name);
-        let files = tree.files();
-        assert!(files.is_ok(), "{}", Self::failure_text(&files));
-        let files = files.unwrap_or_default();
-        let found = Self::findings(&files, rule);
-        let read = Allowance::read(tree.root(), rule.name());
-        if std::env::var_os(WRITE_ALLOWANCE).is_some() {
-            let previous = read
-                .clone()
-                .unwrap_or_else(|_| Allowance::empty(&tree.allowance_path(rule.name())));
-            let text = previous.render(rule.name(), crate_name, &found, &|finding| {
-                rule.starting_reason(finding)
-            });
-            let written = std::fs::write(tree.allowance_path(rule.name()), text);
-            assert!(
-                written.is_ok(),
-                "cannot write the allowance file of {}",
-                rule.name()
-            );
-            return;
+        let missing = matches!(
+            Allowance::read(tree.root(), rule.name()),
+            Err(AllowanceFailure::Missing { .. })
+        );
+        if missing && std::env::var_os(WRITE_ALLOWANCE).is_some() {
+            let report = Self::write_new_file(&tree, crate_name, rule);
+            assert!(report.is_empty(), "{report}");
         }
+        let judged = Self::judge(&tree, rule);
+        assert!(judged.is_ok(), "{}", Self::error_text(&judged));
+    }
+
+    /// Runs `rule` over the crate at `tree` and compares it with the crate's allowance file. The
+    /// error holds the text of a parse failure, a missing or malformed file, or a verdict that
+    /// is not clean.
+    pub fn judge(tree: &SourceTree, rule: &dyn Rule) -> Result<(), String> {
+        let files = tree.files().map_err(|failure| failure.to_string())?;
+        let allowance = Allowance::read(tree.root(), rule.name())
+            .map_err(|failure| format!("{}: {failure}", rule.name()))?;
+        let verdict = allowance.compare(&Self::findings(&files, rule));
+        if verdict.is_clean() {
+            Ok(())
+        } else {
+            Err(verdict.report(rule.name(), allowance.path()))
+        }
+    }
+
+    /// Writes the allowance file of `rule` for a crate that has none. It returns the text that
+    /// fails the test, so the new file is reviewed and the guard rerun without the variable.
+    fn write_new_file(tree: &SourceTree, crate_name: &str, rule: &dyn Rule) -> String {
+        let found = tree
+            .files()
+            .map(|files| Self::findings(&files, rule))
+            .unwrap_or_default();
+        let path = tree.allowance_path(rule.name());
+        let text = Allowance::empty(&path).render(rule.name(), crate_name, &found, &|finding| {
+            rule.starting_reason(finding)
+        });
+        let folder_made = path
+            .parent()
+            .is_none_or(|folder| std::fs::create_dir_all(folder).is_ok());
+        let written = folder_made && std::fs::write(&path, text).is_ok();
         assert!(
-            read.is_ok(),
-            "{}: {}",
+            written,
+            "cannot write the allowance file of {}",
+            rule.name()
+        );
+        format!(
+            "{}: wrote {} with {} line(s); review it and rerun without {WRITE_ALLOWANCE}",
             rule.name(),
-            Self::allowance_text(&read)
-        );
-        let allowance =
-            read.unwrap_or_else(|_| Allowance::empty(&tree.allowance_path(rule.name())));
-        let verdict = allowance.compare(&found);
-        assert!(
-            verdict.is_clean(),
-            "{}",
-            verdict.report(rule.name(), allowance.path())
-        );
+            path.display(),
+            found.len()
+        )
     }
 
-    /// The text of a parse failure, or nothing when the files parsed.
-    fn failure_text(files: &Result<Vec<RustFile>, crate::file::ParseFailure>) -> String {
-        match files {
-            Ok(_) => String::new(),
-            Err(failure) => failure.to_string(),
-        }
-    }
-
-    /// The text of an allowance failure, or nothing when the file was read.
-    fn allowance_text(read: &Result<Allowance, crate::allowance::AllowanceFailure>) -> String {
-        match read {
-            Ok(_) => String::new(),
-            Err(failure) => failure.to_string(),
-        }
+    /// The text of a failed judgement, or nothing when it passed.
+    fn error_text(judged: &Result<(), String>) -> String {
+        judged.clone().err().unwrap_or_default()
     }
 }
