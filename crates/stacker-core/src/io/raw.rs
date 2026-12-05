@@ -5,23 +5,49 @@
 use crate::ffi::libraw::{self, sys};
 use crate::io::meta::{FileKind, FrameMeta, TimeSource};
 use crate::{Error, Result};
-use std::ffi::{CString, c_char};
+#[cfg(unix)]
+use std::ffi::CString;
+use std::ffi::c_char;
 use std::path::Path;
 
-/// Owns a `libraw_data_t` and closes it on drop.
-struct Handle(*mut sys::libraw_data_t);
+/// Owns a `libraw_data_t` and closes it on drop. On Windows it also owns the
+/// file mapping the handle reads from; `libraw_open_file` takes an ANSI path
+/// there, so the file is opened from a buffer instead.
+struct Handle {
+    ptr: *mut sys::libraw_data_t,
+    #[cfg(windows)]
+    _map: memmap2::Mmap,
+}
 
 impl Handle {
+    #[cfg(unix)]
     fn open(path: &Path) -> Result<Self> {
         let c_path = path_to_cstring(path)?;
-        // SAFETY: libraw_init returns a fresh handle or null.
-        let ptr = unsafe { sys::libraw_init(0) };
-        if ptr.is_null() {
-            return Err(Error::Raw("libraw_init failed".into()));
-        }
-        let handle = Handle(ptr);
+        let handle = Handle { ptr: init()? };
         // SAFETY: the handle and the path string are valid.
-        let rc = unsafe { sys::libraw_open_file(handle.0, c_path.as_ptr()) };
+        let rc = unsafe { sys::libraw_open_file(handle.ptr, c_path.as_ptr()) };
+        check(rc, path)?;
+        Ok(handle)
+    }
+
+    #[cfg(windows)]
+    fn open(path: &Path) -> Result<Self> {
+        let file = std::fs::File::open(path)
+            .map_err(|e| Error::Raw(format!("{}: {e}", path.display())))?;
+        // SAFETY: the file is a camera original that is never modified while
+        // it is decoded.
+        let map = unsafe { memmap2::Mmap::map(&file) }
+            .map_err(|e| Error::Raw(format!("{}: {e}", path.display())))?;
+        // The mapping is a field of the handle, so it outlives LibRaw's use
+        // of the buffer; `Drop` closes LibRaw before the field is dropped.
+        let handle = Handle {
+            ptr: init()?,
+            _map: map,
+        };
+        // SAFETY: the handle is valid and the buffer holds `len` bytes.
+        let rc = unsafe {
+            sys::libraw_open_buffer(handle.ptr, handle._map.as_ptr().cast(), handle._map.len())
+        };
         check(rc, path)?;
         Ok(handle)
     }
@@ -30,10 +56,10 @@ impl Handle {
     fn configure(&self, half_size: bool) {
         // SAFETY: the handle is valid; `params` is plain data.
         unsafe {
-            sys::libraw_set_output_bps(self.0, 16);
-            sys::libraw_set_no_auto_bright(self.0, 1);
-            (*self.0).params.use_camera_wb = 1;
-            (*self.0).params.half_size = half_size as i32;
+            sys::libraw_set_output_bps(self.ptr, 16);
+            sys::libraw_set_no_auto_bright(self.ptr, 1);
+            (*self.ptr).params.use_camera_wb = 1;
+            (*self.ptr).params.half_size = half_size as i32;
         }
     }
 }
@@ -41,10 +67,21 @@ impl Handle {
 impl Drop for Handle {
     fn drop(&mut self) {
         // SAFETY: closes the handle created in `open`.
-        unsafe { sys::libraw_close(self.0) };
+        unsafe { sys::libraw_close(self.ptr) };
     }
 }
 
+fn init() -> Result<*mut sys::libraw_data_t> {
+    // SAFETY: libraw_init returns a fresh handle or null.
+    let ptr = unsafe { sys::libraw_init(0) };
+    if ptr.is_null() {
+        Err(Error::Raw("libraw_init failed".into()))
+    } else {
+        Ok(ptr)
+    }
+}
+
+#[cfg(unix)]
 fn path_to_cstring(path: &Path) -> Result<CString> {
     use std::os::unix::ffi::OsStrExt;
     CString::new(path.as_os_str().as_bytes())
@@ -79,11 +116,11 @@ pub fn decode_raw(path: &Path, half_size: bool) -> Result<crate::image::Rgb16> {
     // SAFETY: every call below receives the valid handle; the processed image
     // pointer is checked for null and freed with libraw_dcraw_clear_mem.
     unsafe {
-        check(sys::libraw_unpack(handle.0), path)?;
+        check(sys::libraw_unpack(handle.ptr), path)?;
         handle.configure(half_size);
-        check(sys::libraw_dcraw_process(handle.0), path)?;
+        check(sys::libraw_dcraw_process(handle.ptr), path)?;
         let mut err = 0;
-        let img = sys::libraw_dcraw_make_mem_image(handle.0, &mut err);
+        let img = sys::libraw_dcraw_make_mem_image(handle.ptr, &mut err);
         if img.is_null() {
             return Err(Error::Raw(format!(
                 "{}: {}",
@@ -146,7 +183,7 @@ pub fn applied_params(path: &Path) -> Result<AppliedParams> {
     let handle = Handle::open(path)?;
     handle.configure(false);
     // SAFETY: the handle is valid; `params` is plain data.
-    let p = unsafe { &(*handle.0).params };
+    let p = unsafe { &(*handle.ptr).params };
     Ok(AppliedParams {
         output_bps: p.output_bps,
         no_auto_bright: p.no_auto_bright,
@@ -163,7 +200,7 @@ pub fn raw_meta(path: &Path) -> Result<FrameMeta> {
     let handle = Handle::open(path)?;
     // SAFETY: the handle is valid after open_file.
     let (idata, sizes, other, lens) = unsafe {
-        let d = &*handle.0;
+        let d = &*handle.ptr;
         (&d.idata, &d.sizes, &d.other, &d.lens)
     };
     let camera = format!("{} {}", c_chars(&idata.make), c_chars(&idata.model))
@@ -201,9 +238,9 @@ pub fn embedded_preview(path: &Path) -> Result<Vec<u8>> {
     // SAFETY: the handle is valid; the thumbnail image is checked for null and
     // freed with libraw_dcraw_clear_mem.
     unsafe {
-        check(sys::libraw_unpack_thumb(handle.0), path)?;
+        check(sys::libraw_unpack_thumb(handle.ptr), path)?;
         let mut err = 0;
-        let img = sys::libraw_dcraw_make_mem_thumb(handle.0, &mut err);
+        let img = sys::libraw_dcraw_make_mem_thumb(handle.ptr, &mut err);
         if img.is_null() {
             return Err(Error::Raw(format!(
                 "{}: {}",

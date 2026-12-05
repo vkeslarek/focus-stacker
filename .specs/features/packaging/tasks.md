@@ -432,9 +432,9 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] Existing RAW and ffi tests pass unchanged (`libraw_runtime_version_matches_headers` and the `io` tests)
-- [ ] Gate check passes: Run core
-- [ ] Test count: unchanged; no test deleted
+- [x] Existing RAW and ffi tests pass unchanged (`libraw_runtime_version_matches_headers` and the `io` tests)
+- [x] Gate check passes: Run core
+- [x] Test count: unchanged; no test deleted
 
 **Tests**: unit
 **Gate**: quick
