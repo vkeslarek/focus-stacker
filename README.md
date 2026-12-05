@@ -121,6 +121,27 @@ OpenCV 4.
 cargo run --release -p stacker-ui
 ```
 
+## Contributing
+
+**Focus Stacker is a summer project, and contributions are very welcome.** Found a bug, have a
+camera whose RAW files misbehave, or want a feature? Open an issue. Want to fix it yourself?
+Fork the repository, make your change on a branch, and open a pull request. Anyone can
+contribute, whatever their experience.
+
+- Before you open a PR, run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test -p stacker-core` and `cargo test -p stacker-ui --features fixtures`. The CI runs the
+  same checks on every pull request.
+- **AI-assisted development is welcome.** This project is built with AI coding agents, and
+  your PR can be too. Use Claude, Copilot, Cursor or whatever helps you. Read what you send,
+  make sure the checks pass, and say in the PR what you tested.
+- Keep a PR to one change. Small PRs are reviewed faster.
+- Every PR is reviewed by the maintainer, and it is merged once it is approved.
+- By contributing you agree that your code is licensed LGPL-3.0-or-later, like the rest of the
+  source.
+
+Each merge into `main` builds the Windows and Linux packages. When the version in `Cargo.toml` is
+new, the merge also publishes them as a GitHub release.
+
 ## System requirements
 
 - **Linux:** x86_64 with glibc 2.39 or newer (the floor the package script prints; the build host

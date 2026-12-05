@@ -273,6 +273,13 @@ fn api_source() -> String {
 
 #[test]
 fn api_surface_matches_design() {
+    // The specs live only in the maintainer's checkout (`.specs/` is not tracked).
+    let spec = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../.specs/features/ui-design-system/design.md");
+    if !spec.exists() {
+        eprintln!("skipped: {} is not in this checkout", spec.display());
+        return;
+    }
     let (design, _) = surface(&design_code());
     let (source, _) = surface(&api_source());
     assert!(

@@ -48,7 +48,10 @@ fn fixtures_cover_every_artboard_state() {
     for name in STATES {
         let artboard = Artboard::from_name(name).unwrap_or_else(|| panic!("no fixture {name}"));
         assert_eq!(artboard.name(), name);
-        assert!(captures.join(format!("{name}.dc.html")).exists(), "{name}");
+        // The captures live only in the maintainer's checkout (`.specs/` is not tracked).
+        if captures.exists() {
+            assert!(captures.join(format!("{name}.dc.html")).exists(), "{name}");
+        }
         let f = fixture(artboard);
         assert_eq!(f.artboard, artboard);
         assert!(!f.browser.toolbar.crumbs.is_empty(), "{name} has a toolbar");
