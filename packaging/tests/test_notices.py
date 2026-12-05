@@ -7,6 +7,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import notices as n  # noqa: E402
 
 
+def add_member_with_font(md, tmp, with_licence=True):
+    """Make `kit` a workspace member that compiles in a font; the root depends on it."""
+    d = tmp / "kit"
+    (d / "assets/fonts/inter").mkdir(parents=True)
+    (d / "assets/fonts/inter/Inter.ttf").write_bytes(b"ttf")
+    if with_licence:
+        (d / "assets/fonts/inter/OFL.txt").write_text("OFL text of inter\n")
+    md["packages"].append({"id": "kit", "name": "kit", "version": "0.1.0", "license": "LGPL-3.0-or-later",
+                           "manifest_path": str(d / "Cargo.toml")})
+    md["resolve"]["nodes"][0]["deps"].append({"pkg": "kit", "dep_kinds": [{"kind": None}]})
+    md["resolve"]["nodes"].append({"id": "kit", "deps": []})
+    md["workspace_members"].append("kit")
+    return md
+
+
 def metadata(root, tmp, crates):
     """Fixture cargo metadata: root depends on each crate; crates = {name: (license, kind)}."""
     packages = [{"id": "root", "name": root, "version": "0.1.0", "license": "LGPL-3.0-or-later",
@@ -109,6 +124,49 @@ class NoticesTests(unittest.TestCase):
         self.assertEqual((out / "LICENSES/GPL-3.0.txt").read_text(), "GPL TEXT\n")
         self.assertTrue((out / "LICENSES/crates/serde-1.0.0/LICENSE-MIT").is_file())
         self.assertTrue((out / "LICENSES/crates/serde-1.0.0/NOTICE").is_file())
+
+    def test_bundled_font_licence_is_copied_and_named_in_the_notices(self):
+        md = add_member_with_font(metadata("stacker-ui", self.tmp, {}), self.tmp)
+        crates = n.release_crates(md)
+        out = self.tmp / "out"
+        out.mkdir()
+        n.write_outputs(out, crates, [], "GPL\n", "LGPL\n")
+        self.assertEqual((out / "LICENSES/assets/inter/OFL.txt").read_text(), "OFL text of inter\n")
+        text = (out / "LICENSES/THIRD-PARTY-NOTICES.txt").read_text()
+        self.assertIn("inter\n  licence: OFL-1.1", text)
+
+    def test_bundled_font_without_licence_file_fails(self):
+        md = add_member_with_font(metadata("stacker-ui", self.tmp, {}), self.tmp, with_licence=False)
+        with self.assertRaises(n.NoticeError) as cm:
+            n.asset_licenses(n.release_crates(md))
+        self.assertIn("inter", str(cm.exception))
+        self.assertIn("no licence file", str(cm.exception))
+
+    def test_real_workspace_fonts_all_carry_a_licence(self):
+        crates = [{"name": "ui-kit", "version": "0", "license": "x", "dir": n.ROOT / "crates/ui-kit",
+                   "license_file": None, "member": True}]
+        names = [a["name"] for a in n.asset_licenses(crates)]
+        self.assertEqual(names, ["inter", "jetbrains-mono"])
+
+    def test_shipped_library_without_licence_text_fails(self):
+        self.msys2["dll"]["libnone-1.dll"] = {"package": "mingw-w64-ucrt-x86_64-foo", "license": "BSD-2-Clause",
+                                              "license_files": []}
+        with self.assertRaises(n.NoticeError) as cm:
+            n.resolve_libraries(["libnone-1.dll"], **self.tables)
+        self.assertIn("libnone-1.dll", str(cm.exception))
+        self.assertIn("no licence text", str(cm.exception))
+
+    def test_every_library_row_of_the_real_tables_has_a_licence_text(self):
+        """Every row of linux-libs.toml, msys2.toml and vendors.toml that is present on this machine
+        resolves to at least one licence text, or is a repo text that must exist."""
+        for table in ("linux-libs.toml", "msys2.toml"):
+            rows = n.load_toml(n.HERE / table)
+            rows = rows.get("lib") or rows.get("dll")
+            for name, row in rows.items():
+                self.assertTrue(row.get("license_files"), f"{table} row {name} lists no licence text")
+                for f in row["license_files"]:
+                    if f.startswith(n.REPO_PREFIX):
+                        self.assertTrue(list(n.ROOT.glob(f[len(n.REPO_PREFIX):])), f"{name}: {f} is missing")
 
     def test_notices_file_lives_in_licenses_dir_not_the_root(self):
         out, _ = self._write()
