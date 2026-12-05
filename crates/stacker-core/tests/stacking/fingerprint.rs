@@ -13,7 +13,7 @@ use stacker_core::library::GroupId;
 use stacker_core::stack::pipeline::{GroupEvent, GroupJob, process_group};
 use stacker_core::stack::settings::{MethodChoice, StackSettings};
 use stacker_core::testkit::heavy::HeavyTest;
-use stacker_core::testkit::synth::SynthStack;
+use stacker_core::testkit::synth::{Drift, SynthStack};
 use stacker_core_fixtures::TemporaryFolder;
 
 /// A 64-bit FNV-1a hash.
@@ -58,7 +58,7 @@ struct FingerprintStack;
 impl FingerprintStack {
     /// Four frames that drift from one to the next, so the crop is smaller than the frame.
     fn frames() -> SynthStack {
-        SynthStack::drifting(SynthStack::SMALL_SIZE, 4, 11)
+        SynthStack::drifting(&Drift::standard(SynthStack::SMALL_SIZE, 4, 11))
     }
 
     /// The whole per-group pipeline with `method`, and the written TIFF decoded back.

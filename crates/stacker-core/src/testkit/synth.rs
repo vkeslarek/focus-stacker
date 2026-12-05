@@ -213,6 +213,63 @@ pub fn write_stack_as_tiffs(stack: &SynthStack, dir: &Path) -> Result<Vec<PathBu
         .collect()
 }
 
+/// How the frames of a drifting stack move from the first to the last, and the stack they make.
+/// Shifts are fractions of the frame size, so the geometry means the same at every size.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Drift {
+    /// The size of every frame.
+    pub size: Size,
+    /// How many frames drift.
+    pub frames: usize,
+    /// The seed of the scene and of the blur bands.
+    pub seed: u64,
+    /// The shift along x of a frame that has drifted the full way, as a fraction of the width.
+    pub shift_x: f64,
+    /// The shift along y of a frame that has drifted the full way, as a fraction of the height.
+    pub shift_y: f64,
+    /// The zoom added to a frame that has drifted the full way (0.03 is 3%).
+    pub zoom: f64,
+    /// The rotation about the centre of a frame that has drifted the full way, in degrees.
+    pub rotation_degrees: f64,
+    /// How many frame-to-frame steps the full drift takes, so that frame `k` has drifted
+    /// `k / full_steps` of it. `None` spreads the full drift over all frames: the last frame
+    /// has drifted the whole way.
+    pub full_steps: Option<usize>,
+}
+
+impl Drift {
+    /// A drift within the ranges of STK-02 AC 7 that spreads over all `frames`: a shift of 1.5%
+    /// of the width and 1.8% of the height, 3% of zoom and 0.6 degrees of rotation.
+    pub fn standard(size: Size, frames: usize, seed: u64) -> Self {
+        Self {
+            size,
+            frames,
+            seed,
+            shift_x: 0.015,
+            shift_y: -0.018,
+            zoom: 0.03,
+            rotation_degrees: 0.6,
+            full_steps: None,
+        }
+    }
+
+    /// The widest drift of STK-02 AC 7 (scale 1.00-1.05, rotation up to 1 degree, shift up to
+    /// 2.5% of the width and 3% of the height) after five steps, so fewer frames drift less in
+    /// total: each frame moves a fixed step from the one before it.
+    pub fn widest(size: Size, frames: usize) -> Self {
+        Self {
+            size,
+            frames,
+            seed: 5,
+            shift_x: 0.025,
+            shift_y: -0.03,
+            zoom: 0.05,
+            rotation_degrees: 1.0,
+            full_steps: Some(5),
+        }
+    }
+}
+
 impl SynthStack {
     /// The size of the small stacks that the always-run tests share. The user
     /// ordered light tests that validate the algorithm only, not scale or
@@ -223,22 +280,20 @@ impl SynthStack {
         height: 320,
     };
 
-    /// `frames` frames of `size` that drift monotonically from the first to
-    /// the last, within the ranges of STK-02 AC 7: a shift of 1.5% of the
-    /// width and 1.8% of the height, 3% of zoom and 0.6 degrees of rotation
-    /// about the centre. Shifts scale with `size`, so the geometry means the
-    /// same at every size.
-    pub fn drifting(size: Size, frames: usize, seed: u64) -> Self {
-        let (w, h) = (size.width as f64, size.height as f64);
+    /// The frames of `drift`: each one has moved a step further from the first, about the
+    /// centre of the frame.
+    pub fn drifting(drift: &Drift) -> Self {
+        let (w, h) = (drift.size.width as f64, drift.size.height as f64);
         let centre = Transform::translation(w / 2.0, h / 2.0);
-        let transforms = (0..frames)
+        let full_steps = drift.full_steps.unwrap_or((drift.frames - 1).max(1)) as f64;
+        let transforms = (0..drift.frames)
             .map(|k| {
-                let f = k as f64 / (frames - 1).max(1) as f64;
-                Transform::translation(0.015 * w * f, -0.018 * h * f)
+                let f = k as f64 / full_steps;
+                Transform::translation(drift.shift_x * w * f, drift.shift_y * h * f)
                     .compose(&centre)
                     .compose(&Transform::similarity(
-                        1.0 + 0.03 * f,
-                        (0.6 * f).to_radians(),
+                        1.0 + drift.zoom * f,
+                        (drift.rotation_degrees * f).to_radians(),
                         0.0,
                         0.0,
                     ))
@@ -246,12 +301,12 @@ impl SynthStack {
             })
             .collect();
         build_stack(&StackSpec {
-            size,
-            frames,
+            size: drift.size,
+            frames: drift.frames,
             bands: BandLayout::Diagonal,
             blur_sigma_per_step: 0.8,
             transforms,
-            seed,
+            seed: drift.seed,
         })
     }
 
@@ -264,7 +319,7 @@ impl SynthStack {
     /// rule on its own, at the size it needs. A whole other scene would not
     /// align at all and would fail the group.
     pub fn drifting_with_foreign_frame() -> Self {
-        let mut stack = Self::drifting(Self::SMALL_SIZE, 6, 5);
+        let mut stack = Self::drifting(&Drift::standard(Self::SMALL_SIZE, 6, 5));
         let foreign = render(&Scene::new(404), Self::SMALL_SIZE, &Transform::identity());
         let mut image = (*stack.frames[3].image).clone();
         let width = image.width as usize;

@@ -22,84 +22,141 @@ use stacker_core_fixtures::{GroupJobBuilder, TemporaryFolder};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-// Light tests (the user ordered small data that validates the algorithm, not
-// scale or memory): 480 x 360 instead of 800 x 600; shifts and crops scale.
-const SIZE: Size = Size {
-    width: 480,
-    height: 360,
-};
+/// The sizes, stacks and jobs the pipeline tests build.
+struct PipelineStack;
 
-fn stack_with(transforms: Vec<Transform>, seed: u64) -> SynthStack {
-    build_stack(&StackSpec {
-        size: SIZE,
-        frames: 4,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 1.2,
-        transforms,
-        seed,
-    })
-}
+impl PipelineStack {
+    /// The size of the frames. Light tests (the user ordered small data that validates the
+    /// algorithm, not scale or memory): 480 x 360 instead of 800 x 600; shifts and crops scale.
+    const SIZE: Size = Size {
+        width: 480,
+        height: 360,
+    };
 
-/// Frames that drift a little from one to the next, so the crop is smaller
-/// than the frame.
-fn drifting_stack() -> SynthStack {
-    let centre = Transform::translation(240.0, 180.0);
-    let transforms = (0..4)
-        .map(|k| {
-            let f = k as f64 / 3.0;
-            Transform::translation(7.0 * f, -5.0 * f)
-                .compose(&centre)
-                .compose(&Transform::similarity(
-                    1.0 + 0.02 * f,
-                    (0.5 * f).to_radians(),
-                    0.0,
-                    0.0,
-                ))
-                .compose(&centre.inverse())
+    /// The frame `BAD` is the foreign-scene frame (OUT-01), in the middle of six frames that
+    /// drift monotonically within the ranges of STK-02 AC 7.
+    const BAD: usize = 3;
+
+    /// Brightness step per frame, as a share of full scale.
+    const STEP: f64 = 4000.0 / 65535.0;
+
+    /// A stack of four frames of `SIZE` with the given true `transforms` and `seed`.
+    fn stack_with(transforms: Vec<Transform>, seed: u64) -> SynthStack {
+        build_stack(&StackSpec {
+            size: Self::SIZE,
+            frames: 4,
+            bands: BandLayout::Diagonal,
+            blur_sigma_per_step: 1.2,
+            transforms,
+            seed,
         })
-        .collect();
-    stack_with(transforms, 11)
+    }
+
+    /// Frames that drift a little from one to the next, so the crop is smaller than the frame.
+    fn drifting_stack() -> SynthStack {
+        let centre = Transform::translation(240.0, 180.0);
+        let transforms = (0..4)
+            .map(|index| {
+                let drift = index as f64 / 3.0;
+                Transform::translation(7.0 * drift, -5.0 * drift)
+                    .compose(&centre)
+                    .compose(&Transform::similarity(
+                        1.0 + 0.02 * drift,
+                        (0.5 * drift).to_radians(),
+                        0.0,
+                        0.0,
+                    ))
+                    .compose(&centre.inverse())
+            })
+            .collect();
+        Self::stack_with(transforms, 11)
+    }
+
+    /// The frames of `stack` as in-memory frame sources.
+    fn memory_sources(stack: &SynthStack) -> Vec<Arc<dyn FrameSource>> {
+        stack
+            .frames
+            .iter()
+            .map(|frame| {
+                Arc::new(MemorySource {
+                    name: frame.name.clone(),
+                    meta: frame.meta.clone(),
+                    image: frame.image.clone(),
+                }) as Arc<dyn FrameSource>
+            })
+            .collect()
+    }
+
+    /// The group job of `stack` held in memory, with `directory` as its output folder.
+    fn memory_job(stack: &SynthStack, directory: &Path) -> GroupJob {
+        GroupJobBuilder::for_frames(directory, Self::memory_sources(stack))
+    }
+
+    /// `stack` with a brightness step per frame. Zero-mean correlation, gradients and phase
+    /// correlation ignore a gain and an offset, so this does not change the classes; the means
+    /// tell the frames apart.
+    fn with_brightness_steps(mut stack: SynthStack) -> SynthStack {
+        for (index, frame) in stack.frames.iter_mut().enumerate() {
+            let data = frame
+                .image
+                .data
+                .iter()
+                .map(|&value| (value as f64 * 0.6 + 4000.0 * index as f64) as u16)
+                .collect();
+            frame.image =
+                Arc::new(Rgb16::new(frame.image.width, frame.image.height, data).unwrap());
+        }
+        stack
+    }
 }
 
+/// Collects the events of one group run.
 #[derive(Default)]
 struct Events(Mutex<Vec<GroupEvent>>);
 
 impl EventSink<GroupEvent> for Events {
-    fn send(&self, e: GroupEvent) {
-        self.0.lock().unwrap().push(e);
+    fn send(&self, event: GroupEvent) {
+        self.0.lock().unwrap().push(event);
     }
 }
 
 impl Events {
+    /// Every event collected so far, in order.
     fn all(&self) -> Vec<GroupEvent> {
         self.0.lock().unwrap().clone()
     }
 }
 
+/// A group writes `stacked/<first frame stem>_stack.tif` (rule A4), as a 16-bit deflate TIFF with the ICC profile and the size of the crop, which is smaller than the frame for drifting frames.
 #[test]
 fn group_output_is_written_at_a4_path_with_crop_dimensions() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = TemporaryFolder::create("pipe_path");
-    let paths = TemporaryFolder::write_group_files(&drifting_stack(), &dir, "synth_", 1_000);
+    let directory = TemporaryFolder::create("pipe_path");
+    let paths = TemporaryFolder::write_group_files(
+        &PipelineStack::drifting_stack(),
+        &directory,
+        "synth_",
+        1_000,
+    );
     let events = Events::default();
     let out = process_group(
-        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
+        &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &events,
         &CancelToken::new(),
     )
     .unwrap();
-    assert_eq!(out, dir.join("stacked").join("synth_00_stack.tif"));
+    assert_eq!(out, directory.join("stacked").join("synth_00_stack.tif"));
     let crop = events
         .all()
         .into_iter()
-        .find_map(|e| match e {
-            GroupEvent::Cropped(r) => Some(r),
+        .find_map(|event| match event {
+            GroupEvent::Cropped(rectangle) => Some(rectangle),
             _ => None,
         })
         .expect("the crop is reported");
     assert!(
-        crop.width < SIZE.width && crop.height < SIZE.height,
+        crop.width < PipelineStack::SIZE.width && crop.height < PipelineStack::SIZE.height,
         "drifting frames need a crop smaller than the frame: {crop:?}"
     );
     let tags = read_tags(&out).unwrap();
@@ -108,17 +165,23 @@ fn group_output_is_written_at_a4_path_with_crop_dimensions() {
     assert_eq!(tags.samples_per_pixel, 3);
     assert_eq!(tags.compression, 8, "deflate");
     assert_eq!(tags.icc, Some(srgb_primaries_bt709_curve()));
-    assert!(TemporaryFolder::stacked_outputs(&dir) == vec!["synth_00_stack.tif".to_string()]);
+    assert!(TemporaryFolder::stacked_outputs(&directory) == vec!["synth_00_stack.tif".to_string()]);
 }
 
+/// Running a group again writes a new file with the next numeric suffix and leaves the first output unchanged.
 #[test]
 fn rerun_never_overwrites_existing_output() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = TemporaryFolder::create("pipe_rerun");
-    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
+    let directory = TemporaryFolder::create("pipe_rerun");
+    let paths = TemporaryFolder::write_group_files(
+        &PipelineStack::stack_with(vec![], 3),
+        &directory,
+        "synth_",
+        1_000,
+    );
     let run = || {
         process_group(
-            &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
+            &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
             &StackSettings::default(),
             &Events::default(),
             &CancelToken::new(),
@@ -128,7 +191,10 @@ fn rerun_never_overwrites_existing_output() {
     let first = run();
     let before = std::fs::read(&first).unwrap();
     let second = run();
-    assert_eq!(second, dir.join("stacked").join("synth_00_stack-2.tif"));
+    assert_eq!(
+        second,
+        directory.join("stacked").join("synth_00_stack-2.tif")
+    );
     assert!(second.exists());
     assert_eq!(std::fs::read(&first).unwrap(), before);
 }
@@ -155,27 +221,18 @@ impl FusionMethod for PickFrame {
                 load_y0: y0,
                 load_rows: rows,
             });
-            data.extend(strip.data.iter().map(|&v| f32_to_u16(v)));
+            data.extend(strip.data.iter().map(|&value| f32_to_u16(value)));
         }
         Rgb16::new(size.width, size.height, data)
     }
 }
 
+/// An aligned frame read through the group is one bicubic resample of the decoded frame with its transform, so fractional transforms are not resampled twice (STK-02).
 #[test]
 fn aligned_pixels_are_interpolated_exactly_once() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let stack = stack_with(vec![], 5);
-    let frames: Vec<Arc<dyn FrameSource>> = stack
-        .frames
-        .iter()
-        .map(|f| {
-            Arc::new(MemorySource {
-                name: f.name.clone(),
-                meta: f.meta.clone(),
-                image: f.image.clone(),
-            }) as Arc<dyn FrameSource>
-        })
-        .collect();
+    let stack = PipelineStack::stack_with(vec![], 5);
+    let frames = PipelineStack::memory_sources(&stack);
     // Fractional transforms: interpolating twice would blur and shift.
     let transforms = vec![
         Transform::identity(),
@@ -192,7 +249,7 @@ fn aligned_pixels_are_interpolated_exactly_once() {
     let alignment = Alignment {
         reference: 0,
         transforms: transforms.clone(),
-        sizes: vec![SIZE; 4],
+        sizes: vec![PipelineStack::SIZE; 4],
         crop,
         pairs: vec![],
     };
@@ -209,7 +266,7 @@ fn aligned_pixels_are_interpolated_exactly_once() {
         .unwrap();
     // One bicubic resample of the decoded frame with its transform, rounded.
     let want = resample_strip(&stack.frames[1].image, &transforms[1], crop, 0, 342);
-    let want: Vec<u16> = want.data.iter().map(|&v| f32_to_u16(v)).collect();
+    let want: Vec<u16> = want.data.iter().map(|&value| f32_to_u16(value)).collect();
     assert_eq!(out.data, want);
 }
 
@@ -230,16 +287,22 @@ impl FrameSource for Undecodable {
     }
 }
 
+/// A frame that fails to decode is dropped with the decoder reason, and the group still writes its output.
 #[test]
 fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = TemporaryFolder::create("pipe_decode_fail");
-    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
+    let directory = TemporaryFolder::create("pipe_decode_fail");
+    let paths = TemporaryFolder::write_group_files(
+        &PipelineStack::stack_with(vec![], 7),
+        &directory,
+        "synth_",
+        1_000,
+    );
     let mut frames = TemporaryFolder::file_sources(&paths);
     frames[2] = Arc::new(Undecodable("synth_02.tif".into()));
     let events = Events::default();
     let out = process_group(
-        &GroupJobBuilder::for_frames(&dir, frames),
+        &GroupJobBuilder::for_frames(&directory, frames),
         &StackSettings::default(),
         &events,
         &CancelToken::new(),
@@ -249,7 +312,7 @@ fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
     let dropped: Vec<_> = events
         .all()
         .into_iter()
-        .filter_map(|e| match e {
+        .filter_map(|event| match event {
             GroupEvent::FrameDropped { name, reason } => Some((name, reason)),
             _ => None,
         })
@@ -263,91 +326,106 @@ fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
     );
 }
 
+/// A group whose output folder cannot be created fails with the operating system error and writes no output.
 #[test]
-fn unwritable_stacked_dir_fails_group_with_os_error() {
+fn unwritable_stacked_directory_fails_group_with_os_error() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = TemporaryFolder::create("pipe_unwritable");
-    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
+    let directory = TemporaryFolder::create("pipe_unwritable");
+    let paths = TemporaryFolder::write_group_files(
+        &PipelineStack::stack_with(vec![], 7),
+        &directory,
+        "synth_",
+        1_000,
+    );
     // A file where the output directory must go.
-    std::fs::write(dir.join("stacked"), b"in the way").unwrap();
-    let err = process_group(
-        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
+    std::fs::write(directory.join("stacked"), b"in the way").unwrap();
+    let error = process_group(
+        &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
         &CancelToken::new(),
     )
     .unwrap_err();
-    let text = err.to_string();
+    let text = error.to_string();
     assert!(text.contains("(os error"), "{text}");
-    assert!(TemporaryFolder::stacked_outputs(&dir).is_empty());
+    assert!(TemporaryFolder::stacked_outputs(&directory).is_empty());
 }
 
+/// A frame from another scene fails the group with an error that names the frame, and writes no output.
 #[test]
 fn unalignable_frame_fails_group_naming_the_frame() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = TemporaryFolder::create("pipe_unalignable");
-    let good = stack_with(vec![], 7);
-    let foreign = stack_with(vec![], 99);
+    let directory = TemporaryFolder::create("pipe_unalignable");
+    let good = PipelineStack::stack_with(vec![], 7);
+    let foreign = PipelineStack::stack_with(vec![], 99);
     let mut stack = good;
     stack.frames[2].image = foreign.frames[2].image.clone();
-    let paths = TemporaryFolder::write_group_files(&stack, &dir, "synth_", 1_000);
-    let err = process_group(
-        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
+    let paths = TemporaryFolder::write_group_files(&stack, &directory, "synth_", 1_000);
+    let error = process_group(
+        &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
         &CancelToken::new(),
     )
     .unwrap_err();
-    let text = err.to_string();
+    let text = error.to_string();
     assert!(text.contains("synth_02.tif"), "{text}");
-    assert!(TemporaryFolder::stacked_outputs(&dir).is_empty());
+    assert!(TemporaryFolder::stacked_outputs(&directory).is_empty());
 }
 
+/// A group cancelled once fusion is under way fails with `Error::Cancelled` and leaves neither a TIFF nor a partial file (STK-04).
 #[test]
 fn cancelled_group_leaves_no_tiff_and_no_partial() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = TemporaryFolder::create("pipe_cancel");
-    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
+    let directory = TemporaryFolder::create("pipe_cancel");
+    let paths = TemporaryFolder::write_group_files(
+        &PipelineStack::stack_with(vec![], 3),
+        &directory,
+        "synth_",
+        1_000,
+    );
     let cancel = CancelToken::new();
     let trigger = cancel.clone();
     // Cancel once fusion is under way.
-    let sink = move |e: GroupEvent| {
-        if matches!(e, GroupEvent::Fusing(_)) {
+    let sink = move |event: GroupEvent| {
+        if matches!(event, GroupEvent::Fusing(_)) {
             trigger.cancel();
         }
     };
     let result = process_group(
-        &GroupJobBuilder::for_frames(&dir, TemporaryFolder::file_sources(&paths)),
+        &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &sink,
         &cancel,
     );
     assert!(matches!(result, Err(Error::Cancelled)), "{result:?}");
-    assert!(TemporaryFolder::stacked_outputs(&dir).is_empty());
-}
-
-/// The frame `BAD` is the foreign-scene frame (OUT-01), in the middle
-/// of six frames that drift monotonically within the ranges of STK-02 AC 7.
-const BAD: usize = 3;
-
-fn memory_job(stack: &SynthStack, dir: &Path) -> GroupJob {
-    let frames = stack
-        .frames
-        .iter()
-        .map(|f| {
-            Arc::new(MemorySource {
-                name: f.name.clone(),
-                meta: f.meta.clone(),
-                image: f.image.clone(),
-            }) as Arc<dyn FrameSource>
-        })
-        .collect();
-    GroupJobBuilder::for_frames(dir, frames)
+    assert!(TemporaryFolder::stacked_outputs(&directory).is_empty());
 }
 
 /// Records the mean of every frame it is given; the frames carry a brightness
 /// step of their own, so the mean tells which source each one is.
 struct Fingerprints(Mutex<Vec<f64>>);
+
+impl Fingerprints {
+    /// A recorder that has seen no frame yet.
+    fn new() -> Self {
+        Self(Mutex::new(Vec::new()))
+    }
+
+    /// The mean of every frame recorded so far, in the order they were fused.
+    fn means(&self) -> Vec<f64> {
+        self.0.lock().unwrap().clone()
+    }
+
+    /// The source index of each recorded frame, read from its brightness step relative to
+    /// the first one.
+    fn source_indices(means: &[f64]) -> Vec<usize> {
+        means
+            .iter()
+            .map(|mean| ((mean - means[0]) / PipelineStack::STEP).round() as usize)
+            .collect()
+    }
+}
 
 impl FusionMethod for Fingerprints {
     fn fuse(
@@ -357,14 +435,15 @@ impl FusionMethod for Fingerprints {
         _sink: &dyn EventSink<Progress>,
         _cancel: &CancelToken,
     ) -> stacker_core::Result<Rgb16> {
-        for k in 0..frames.len() {
-            let strip = frames.open(k)?.strip(StripSpan {
+        for frame_index in 0..frames.len() {
+            let strip = frames.open(frame_index)?.strip(StripSpan {
                 y0: 0,
                 rows: size.height,
                 load_y0: 0,
                 load_rows: size.height,
             });
-            let mean = strip.data.iter().map(|&v| v as f64).sum::<f64>() / strip.data.len() as f64;
+            let mean =
+                strip.data.iter().map(|&value| value as f64).sum::<f64>() / strip.data.len() as f64;
             self.0.lock().unwrap().push(mean);
         }
         Rgb16::new(
@@ -375,35 +454,18 @@ impl FusionMethod for Fingerprints {
     }
 }
 
-/// Brightness step per frame, as a share of full scale.
-const STEP: f64 = 4000.0 / 65535.0;
-
-/// Zero-mean correlation, gradients and phase correlation ignore a gain and an
-/// offset, so this does not change the classes; the means tell the frames apart.
-fn with_brightness_steps(mut stack: SynthStack) -> SynthStack {
-    for (k, f) in stack.frames.iter_mut().enumerate() {
-        let data = f
-            .image
-            .data
-            .iter()
-            .map(|&v| (v as f64 * 0.6 + 4000.0 * k as f64) as u16)
-            .collect();
-        f.image = Arc::new(Rgb16::new(f.image.width, f.image.height, data).unwrap());
-    }
-    stack
-}
-
+/// The fusion receives every frame that is not excluded, and the foreign-scene frame is the only one excluded (OUT-01).
 #[test]
 fn processing_leaves_excluded_frames_out_of_blend() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let stack = with_brightness_steps(SynthStack::drifting_with_foreign_frame());
-    let dir = TemporaryFolder::create("pipe_excluded_left_out");
+    let stack = PipelineStack::with_brightness_steps(SynthStack::drifting_with_foreign_frame());
+    let directory = TemporaryFolder::create("pipe_excluded_left_out");
     let events = Events::default();
-    let spy = Fingerprints(Mutex::new(Vec::new()));
+    let recorder = Fingerprints::new();
     stacker_core::stack::pipeline::process_group_with(
-        &memory_job(&stack, &dir),
+        &PipelineStack::memory_job(&stack, &directory),
         &StackSettings::default(),
-        &spy,
+        &recorder,
         &events,
         &CancelToken::new(),
     )
@@ -411,37 +473,39 @@ fn processing_leaves_excluded_frames_out_of_blend() {
     let classified: Vec<_> = events
         .all()
         .into_iter()
-        .filter_map(|e| match e {
-            GroupEvent::Classified(a) => Some(a),
+        .filter_map(|event| match event {
+            GroupEvent::Classified(analysis) => Some(analysis),
             _ => None,
         })
         .collect();
     assert_eq!(classified.len(), 1, "one Classified event per group");
-    let classes: Vec<FrameClass> = classified[0].frames.iter().map(|f| f.class).collect();
-    let excluded: Vec<usize> = (0..classes.len())
-        .filter(|&k| classes[k] == FrameClass::Excluded)
+    let classes: Vec<FrameClass> = classified[0]
+        .frames
+        .iter()
+        .map(|frame| frame.class)
         .collect();
-    assert_eq!(excluded, vec![BAD], "classes {classes:?}");
+    let excluded: Vec<usize> = (0..classes.len())
+        .filter(|&frame_index| classes[frame_index] == FrameClass::Excluded)
+        .collect();
+    assert_eq!(excluded, vec![PipelineStack::BAD], "classes {classes:?}");
     // The fusion input holds every frame that is not excluded (included and
     // suspect alike) and not the excluded one.
-    let means = spy.0.lock().unwrap().clone();
-    let fused: Vec<usize> = means
-        .iter()
-        .map(|m| ((m - means[0]) / STEP).round() as usize)
-        .collect();
+    let means = recorder.means();
+    let fused = Fingerprints::source_indices(&means);
     let want: Vec<usize> = (0..classes.len())
-        .filter(|&k| classes[k] != FrameClass::Excluded)
+        .filter(|&frame_index| classes[frame_index] != FrameClass::Excluded)
         .collect();
     assert_eq!(fused, want, "means {means:?}");
 }
 
+/// An excluded inner frame is left out of the fusion, the alignment chain is bridged across the gap, and the remaining transforms stay within half a pixel of the truth (OUT-01).
 #[test]
 fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let stack = SynthStack::drifting_with_foreign_frame();
-    let dir = TemporaryFolder::create("pipe_bridged_chain");
+    let directory = TemporaryFolder::create("pipe_bridged_chain");
     let done = process_group_full(
-        &memory_job(&stack, &dir),
+        &PipelineStack::memory_job(&stack, &directory),
         &StackSettings::default(),
         &PickFrame(0),
         &|_: GroupEvent| {},
@@ -458,21 +522,25 @@ fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     // unless the alignment had computed one.
     let truth = &stack.true_transforms;
     let first = record.fused[0];
-    for (i, &k) in record.fused.iter().enumerate() {
-        let got = record.fused_transforms[i].compose(&record.fused_transforms[0].inverse());
-        let want = truth[k].compose(&truth[first].inverse());
-        let err = corner_error(&got, &want, SynthStack::SMALL_SIZE);
-        assert!(err <= 0.5, "frame {k}: {err} px from the truth");
+    for (position, &frame_index) in record.fused.iter().enumerate() {
+        let got = record.fused_transforms[position].compose(&record.fused_transforms[0].inverse());
+        let want = truth[frame_index].compose(&truth[first].inverse());
+        let error = corner_error(&got, &want, SynthStack::SMALL_SIZE);
+        assert!(
+            error <= 0.5,
+            "frame {frame_index}: {error} px from the truth"
+        );
     }
 }
 
+/// Fusing a finished group again with another selection overwrites its output without aligning or classifying again, and fuses a frame that was re-included.
 #[test]
 fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let stack = with_brightness_steps(SynthStack::drifting_with_foreign_frame());
-    let dir = TemporaryFolder::create("pipe_refuse");
+    let stack = PipelineStack::with_brightness_steps(SynthStack::drifting_with_foreign_frame());
+    let directory = TemporaryFolder::create("pipe_refuse");
     let first = process_group_full(
-        &memory_job(&stack, &dir),
+        &PipelineStack::memory_job(&stack, &directory),
         &StackSettings::default(),
         &PickFrame(0),
         &|_: GroupEvent| {},
@@ -482,31 +550,31 @@ fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
     assert_eq!(first.record.fused, vec![0, 1, 2, 4, 5]);
     let before = std::fs::read(&first.output).unwrap();
     let events = Events::default();
-    let spy = Fingerprints(Mutex::new(Vec::new()));
+    let recorder = Fingerprints::new();
     let out = refuse_group(
         &first.record,
         &[0, 1, 2, 3, 4, 5],
         &StackSettings::default(),
-        &spy,
+        &recorder,
         &events,
         &CancelToken::new(),
     )
     .unwrap();
     assert_eq!(out, first.output, "the same file");
     assert_ne!(std::fs::read(&out).unwrap(), before, "overwritten");
-    assert_eq!(TemporaryFolder::stacked_outputs(&dir).len(), 1);
+    assert_eq!(TemporaryFolder::stacked_outputs(&directory).len(), 1);
     let all = events.all();
     assert!(
         !all.iter()
-            .any(|e| matches!(e, GroupEvent::Aligning(_) | GroupEvent::Classified(_))),
+            .any(|event| matches!(event, GroupEvent::Aligning(_) | GroupEvent::Classified(_))),
         "no alignment and no classification in a re-fuse: {all:?}"
     );
-    assert!(all.iter().any(|e| matches!(e, GroupEvent::Preparing(_))));
-    let means = spy.0.lock().unwrap().clone();
-    let fused: Vec<usize> = means
-        .iter()
-        .map(|m| ((m - means[0]) / STEP).round() as usize)
-        .collect();
+    assert!(
+        all.iter()
+            .any(|event| matches!(event, GroupEvent::Preparing(_)))
+    );
+    let means = recorder.means();
+    let fused = Fingerprints::source_indices(&means);
     assert_eq!(
         fused,
         vec![0, 1, 2, 3, 4, 5],

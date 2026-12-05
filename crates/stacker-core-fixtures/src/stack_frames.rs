@@ -37,6 +37,27 @@ impl StackFrames {
     pub fn of(stack: &SynthStack) -> Self {
         Self(stack.frames.iter().map(|f| f.image.clone()).collect())
     }
+
+    /// How many samples of `output` lie outside the range the frames span at the same position,
+    /// which a convex blend of the frames never does.
+    pub fn values_outside_input_range(&self, output: &Rgb16) -> usize {
+        let mut outside = 0usize;
+        for index in 0..output.data.len() {
+            let (minimum, maximum) =
+                self.0
+                    .iter()
+                    .fold((u16::MAX, 0u16), |(minimum, maximum), frame| {
+                        (
+                            minimum.min(frame.data[index]),
+                            maximum.max(frame.data[index]),
+                        )
+                    });
+            if output.data[index] < minimum || output.data[index] > maximum {
+                outside += 1;
+            }
+        }
+        outside
+    }
 }
 
 impl AlignedFrames for StackFrames {

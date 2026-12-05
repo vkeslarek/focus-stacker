@@ -9,32 +9,27 @@ use stacker_core::testkit::synth::{build_stack, psnr};
 use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
 use std::sync::Mutex;
 
+/// The pyramid fusion of the shared depth-band stack matches the ground truth with a PSNR of at least 35 dB (STK-03).
 #[test]
-fn pyramid_fusion_psnr_at_least_35db() {
-    let db = psnr(
+fn pyramid_fusion_psnr_at_least_35_decibels() {
+    let peak_ratio = psnr(
         FusionRun::fused_pyramid(),
         &SyntheticBracket::stack().ground_truth,
     );
-    eprintln!("pyramid PSNR {db:.2} dB");
-    assert!(db >= 35.0, "PSNR {db}");
+    eprintln!("pyramid PSNR {peak_ratio:.2} dB");
+    assert!(peak_ratio >= 35.0, "PSNR {peak_ratio}");
 }
 
+/// No sample of the pyramid fusion lies outside the range of the input frames at that position (STK-03).
 #[test]
 fn pyramid_output_is_clamped_to_input_range() {
     let frames = StackFrames::of(SyntheticBracket::stack());
     let out = FusionRun::fused_pyramid();
-    let mut outside = 0usize;
-    for i in 0..out.data.len() {
-        let (lo, hi) = frames.0.iter().fold((u16::MAX, 0u16), |(lo, hi), f| {
-            (lo.min(f.data[i]), hi.max(f.data[i]))
-        });
-        if out.data[i] < lo || out.data[i] > hi {
-            outside += 1;
-        }
-    }
+    let outside = frames.values_outside_input_range(out);
     assert_eq!(outside, 0, "{outside} values outside the input range");
 }
 
+/// The pyramid fusion is the same for strip heights of 1, 64 and 100 rows, with default and custom parameters, and differs from every input frame (STK-03).
 #[test]
 fn pyramid_is_strip_size_invariant() {
     let size = Size {
@@ -43,27 +38,28 @@ fn pyramid_is_strip_size_invariant() {
     };
     let small = build_stack(&SyntheticBracket::spec(size, 4));
     let frames = StackFrames::of(&small);
-    for params in [
+    for parameters in [
         PyramidParams::default(),
         PyramidParams {
             levels: 4,
             activity_window: 7,
         },
     ] {
-        let reference = FusionRun::fuse(&Pyramid::new(params), &frames, size);
+        let reference = FusionRun::fuse(&Pyramid::new(parameters), &frames, size);
         for rows in [1u32, 64, 100] {
-            let mut method = Pyramid::new(params);
+            let mut method = Pyramid::new(parameters);
             method.strip_rows = rows;
             assert_eq!(
                 FusionRun::fuse(&method, &frames, size),
                 reference,
-                "{params:?}, strip rows {rows}"
+                "{parameters:?}, strip rows {rows}"
             );
         }
-        assert!(frames.0.iter().all(|f| **f != reference));
+        assert!(frames.0.iter().all(|frame| **frame != reference));
     }
 }
 
+/// Pyramid fusion stops with `Error::Cancelled` when cancelled before it starts and after its first progress event (STK-03).
 #[test]
 fn pyramid_stops_on_cancel() {
     let frames = StackFrames::of(SyntheticBracket::stack());
@@ -76,8 +72,8 @@ fn pyramid_stops_on_cancel() {
     ));
     let token = CancelToken::new();
     let events = Mutex::new(Vec::new());
-    let sink = |p: Progress| {
-        events.lock().unwrap().push(p);
+    let sink = |progress: Progress| {
+        events.lock().unwrap().push(progress);
         token.cancel();
     };
     assert!(matches!(
@@ -90,6 +86,7 @@ fn pyramid_stops_on_cancel() {
     );
 }
 
+/// Within 16 px of a band boundary the pyramid fusion error stays under 0.5% of full scale (Stack AC 15).
 #[test]
 fn pyramid_has_no_seam_at_band_boundaries() {
     let (near, far) = FusionRun::seam_errors(

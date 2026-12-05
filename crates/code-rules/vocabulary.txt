@@ -120,6 +120,7 @@ bits
 black
 blank
 blend
+blended
 blending
 blends
 blob
@@ -277,6 +278,7 @@ composes
 compression
 computations
 concatenate
+condition
 confidence
 confident
 configure
@@ -343,6 +345,7 @@ day
 days
 debt
 debug
+decibels
 deciding
 declaration
 declarations
@@ -385,6 +388,7 @@ deviation
 diagonal
 dialog
 dialogs
+difference
 different
 differs
 digit
@@ -1114,6 +1118,7 @@ recording
 records
 recovers
 recovery
+rectangle
 red
 redraws
 reduce

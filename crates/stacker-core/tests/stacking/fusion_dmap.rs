@@ -11,18 +11,20 @@ use stacker_core::testkit::synth::{build_stack, psnr};
 use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
 use std::sync::Mutex;
 
+/// The depth map fusion of the shared depth-band stack matches the ground truth with a PSNR of at least 35 dB (STK-03).
 #[test]
-fn depth_map_fusion_psnr_at_least_35db() {
-    let db = psnr(
+fn depth_map_fusion_psnr_at_least_35_decibels() {
+    let peak_ratio = psnr(
         FusionRun::fused_depth_map(),
         &SyntheticBracket::stack().ground_truth,
     );
-    eprintln!("depth map PSNR {db:.2} dB");
-    assert!(db >= 35.0, "PSNR {db}");
+    eprintln!("depth map PSNR {peak_ratio:.2} dB");
+    assert!(peak_ratio >= 35.0, "PSNR {peak_ratio}");
 }
 
+/// No sample of the depth map fusion lies outside the range of the input frames, with the fast global smoother and with the guided filter (STK-03).
 #[test]
-fn depth_map_output_within_input_min_max() {
+fn depth_map_output_within_input_minimum_and_maximum() {
     let frames = StackFrames::of(SyntheticBracket::stack());
     let regularisers: [(
         &str,
@@ -31,21 +33,13 @@ fn depth_map_output_within_input_min_max() {
         ("fgs", Box::new(FgsRegulariser::default())),
         ("guided", Box::new(GuidedRegulariser::default())),
     ];
-    for (name, reg) in regularisers {
+    for (name, regulariser) in regularisers {
         let out = FusionRun::fuse(
-            &DepthMap::new(DepthMapParams::default(), reg),
+            &DepthMap::new(DepthMapParams::default(), regulariser),
             &frames,
             SyntheticBracket::SIZE,
         );
-        let mut outside = 0usize;
-        for i in 0..out.data.len() {
-            let (lo, hi) = frames.0.iter().fold((u16::MAX, 0u16), |(lo, hi), f| {
-                (lo.min(f.data[i]), hi.max(f.data[i]))
-            });
-            if out.data[i] < lo || out.data[i] > hi {
-                outside += 1;
-            }
-        }
+        let outside = frames.values_outside_input_range(&out);
         assert_eq!(
             outside, 0,
             "{name}: {outside} values outside the input range"
@@ -53,6 +47,7 @@ fn depth_map_output_within_input_min_max() {
     }
 }
 
+/// The depth map fusion equals an independent f64 tent blend of the same depth map in at least 99.9% of the samples and differs by at most one 16-bit step (STK-03).
 #[test]
 fn fusion_matches_float_reference_within_rounding() {
     let frames = StackFrames::of(SyntheticBracket::stack());
@@ -67,34 +62,34 @@ fn fusion_matches_float_reference_within_rounding() {
         )
         .unwrap();
     // An independent f64 tent blend of the same depth.
-    let (w, h) = (
+    let (width, height) = (
         SyntheticBracket::SIZE.width as usize,
         SyntheticBracket::SIZE.height as usize,
     );
     let (mut equal, mut worst) = (0usize, 0i64);
-    for y in 0..h {
-        for x in 0..w {
-            let d = depth_at(&depth, x as u32, y as u32) as f64;
+    for y in 0..height {
+        for x in 0..width {
+            let band_position = depth_at(&depth, x as u32, y as u32) as f64;
             let weights: Vec<f64> = (0..SyntheticBracket::BANDS)
-                .map(|k| (1.0 - (d - k as f64).abs()).max(0.0))
+                .map(|band| (1.0 - (band_position - band as f64).abs()).max(0.0))
                 .collect();
             let total: f64 = weights.iter().sum();
-            for c in 0..3 {
-                let i = (y * w + x) * 3 + c;
-                let v: f64 = weights
+            for channel in 0..3 {
+                let index = (y * width + x) * 3 + channel;
+                let blended: f64 = weights
                     .iter()
                     .zip(&frames.0)
-                    .map(|(wt, f)| wt * u16_to_f32(f.data[i]) as f64)
+                    .map(|(weight, frame)| weight * u16_to_f32(frame.data[index]) as f64)
                     .sum::<f64>()
                     / total;
-                let want = (v * 65535.0).round().clamp(0.0, 65535.0) as i64;
-                let diff = (out.data[i] as i64 - want).abs();
-                equal += (diff == 0) as usize;
-                worst = worst.max(diff);
+                let want = (blended * 65535.0).round().clamp(0.0, 65535.0) as i64;
+                let difference = (out.data[index] as i64 - want).abs();
+                equal += (difference == 0) as usize;
+                worst = worst.max(difference);
             }
         }
     }
-    let share = equal as f64 / (w * h * 3) as f64;
+    let share = equal as f64 / (width * height * 3) as f64;
     eprintln!(
         "float reference: {:.4}% equal, worst {worst} LSB",
         share * 100.0
@@ -103,6 +98,7 @@ fn fusion_matches_float_reference_within_rounding() {
     assert!(worst <= 1, "worst difference {worst} LSB");
 }
 
+/// The depth map fusion is the same for strip heights of 2 to 128 rows and differs from every input frame (STK-03).
 #[test]
 fn depth_map_is_strip_size_invariant() {
     let size = stacker_core::image::Size {
@@ -124,9 +120,10 @@ fn depth_map_is_strip_size_invariant() {
         );
     }
     // The fusion is not trivial: it differs from every single input frame.
-    assert!(frames.0.iter().all(|f| **f != reference));
+    assert!(frames.0.iter().all(|frame| **frame != reference));
 }
 
+/// Depth map fusion stops with `Error::Cancelled` when cancelled before it starts and after its first progress event (STK-03).
 #[test]
 fn depth_map_stops_on_cancel() {
     let frames = StackFrames::of(SyntheticBracket::stack());
@@ -141,8 +138,8 @@ fn depth_map_stops_on_cancel() {
     // Cancelled after the first frame operation: stops before finishing.
     let token = CancelToken::new();
     let events = Mutex::new(Vec::new());
-    let sink = |p: Progress| {
-        events.lock().unwrap().push(p);
+    let sink = |progress: Progress| {
+        events.lock().unwrap().push(progress);
         token.cancel();
     };
     assert!(matches!(
@@ -153,6 +150,7 @@ fn depth_map_stops_on_cancel() {
     assert_eq!(events, vec![Progress::new(1, 2 * SyntheticBracket::BANDS)]);
 }
 
+/// Within 16 px of a band boundary the depth map fusion error stays under 0.5% of full scale (Stack AC 15).
 #[test]
 fn depth_map_has_no_seam_at_band_boundaries() {
     let (near, far) = FusionRun::seam_errors(

@@ -1,11 +1,8 @@
-//! Group jobs for the batch and pipeline tests.
+//! Group jobs for the pipeline and batch tests.
 
 use stacker_core::io::source::FrameSource;
-use stacker_core::jobs::{CancelToken, EventSink};
 use stacker_core::library::GroupId;
-use stacker_core::stack::batch::{BatchEvent, run_batch};
 use stacker_core::stack::pipeline::GroupJob;
-use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::synth::SynthStack;
 use std::path::Path;
 use std::sync::Arc;
@@ -37,14 +34,5 @@ impl GroupJobBuilder {
             dir: folder.to_path_buf(),
             frames,
         }
-    }
-
-    /// Runs `jobs` as a batch with the default settings, sending its events to `sink`.
-    pub fn run_batch<S: EventSink<BatchEvent> + 'static>(
-        jobs: Vec<GroupJob>,
-        sink: &Arc<S>,
-        cancel: CancelToken,
-    ) {
-        run_batch(jobs, StackSettings::default(), sink.clone(), cancel);
     }
 }

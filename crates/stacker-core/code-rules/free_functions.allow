@@ -430,9 +430,6 @@ src/testkit/synth.rs random_similarities
 src/testkit/synth.rs tests::band_stats
 src/testkit/synth.rs write_stack_as_tiffs
 src/testkit/tiffcheck.rs read_tags
-tests/stacking/align.rs ignore
-tests/stacking/align.rs refs
-tests/stacking/align.rs relative
 tests/api/api_browser.rs stacker
 tests/api/api_surface.rs api_source
 tests/api/api_surface.rs balanced
@@ -451,16 +448,6 @@ tests/api/api_wizard.rs method
 tests/api/api_wizard.rs open
 tests/api/api_wizard.rs output_of
 tests/api/api_wizard.rs processing
-tests/stacking/batch.rs kind
-tests/stacking/outlier.rs classes
-tests/stacking/outlier.rs clean_stack
-tests/stacking/outlier.rs get
-tests/stacking/outlier.rs only_bad_excluded
-tests/stacking/outlier.rs replace_frame
-tests/stacking/pipeline.rs drifting_stack
-tests/stacking/pipeline.rs memory_job
-tests/stacking/pipeline.rs stack_with
-tests/stacking/pipeline.rs with_brightness_steps
 tests/real_decode.rs first_cr3
 tests/real_decode.rs image_tests_dir
 tests/real_grouping.rs ground_truth
