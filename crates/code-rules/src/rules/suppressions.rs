@@ -38,7 +38,8 @@ impl Rule for LintSuppressions {
     }
 }
 
-/// Rule `macro_definitions`: a finding is a `macro_rules!` definition.
+/// Rule `macro_definitions`: a finding is a `macro_rules!` definition, or a manifest that sets
+/// `proc-macro = true`.
 pub struct MacroDefinitions;
 
 impl Rule for MacroDefinitions {
@@ -52,6 +53,27 @@ impl Rule for MacroDefinitions {
             .iter()
             .map(|path| Finding::new(file, path.clone(), "write the code out, or use a trait"))
             .collect()
+    }
+
+    fn manifest_findings(&self, manifest: &str) -> Vec<Finding> {
+        let declares_proc_macro = manifest.lines().any(|line| {
+            let compact: String = line
+                .split('#')
+                .next()
+                .unwrap_or("")
+                .split_whitespace()
+                .collect();
+            compact == "proc-macro=true" || compact == "proc_macro=true"
+        });
+        if declares_proc_macro {
+            vec![Finding::at(
+                "Cargo.toml",
+                "(proc-macro)",
+                "a proc-macro crate generates code; write the code out instead",
+            )]
+        } else {
+            Vec::new()
+        }
     }
 }
 

@@ -348,18 +348,39 @@ impl Collector {
         }
     }
 
-    /// Records `attribute` when it is an `allow` or `expect`.
+    /// Records `attribute` when it is an `allow` or `expect`, also when a `cfg_attr` wraps it.
     fn record_lints(&mut self, attribute: &Attribute) {
-        let expecting = attribute.path().is_ident("expect");
-        if !(attribute.path().is_ident("allow") || expecting) {
+        let inner = matches!(attribute.style, syn::AttrStyle::Inner(_));
+        if attribute.path().is_ident("cfg_attr") {
+            let parsed = attribute.parse_args_with(
+                syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated,
+            );
+            if let Ok(list) = parsed {
+                // The first entry is the condition; the others are the attributes it applies.
+                for meta in list.iter().skip(1) {
+                    self.record_suppression(meta, inner);
+                }
+            }
             return;
         }
-        let parsed = attribute
+        self.record_suppression(&attribute.meta, inner);
+    }
+
+    /// Records `meta` when it is an `allow(..)` or `expect(..)` list.
+    fn record_suppression(&mut self, meta: &Meta, inner: bool) {
+        let Meta::List(list) = meta else {
+            return;
+        };
+        let expecting = list.path.is_ident("expect");
+        if !(list.path.is_ident("allow") || expecting) {
+            return;
+        }
+        let parsed = list
             .parse_args_with(syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated);
         let mut lints = Vec::new();
-        if let Ok(list) = parsed {
-            for meta in list {
-                if let Meta::Path(path) = meta {
+        if let Ok(entries) = parsed {
+            for entry in entries {
+                if let Meta::Path(path) = entry {
                     let names: Vec<String> =
                         path.segments.iter().map(|s| s.ident.to_string()).collect();
                     lints.push(names.join("::"));
@@ -369,7 +390,7 @@ impl Collector {
         self.facts.suppressions.push(Suppression {
             owner: self.owner(),
             lints,
-            inner: matches!(attribute.style, syn::AttrStyle::Inner(_)),
+            inner,
             expecting,
         });
     }
@@ -380,10 +401,12 @@ impl<'ast> Visit<'ast> for Collector {
         if node.path().is_ident("doc")
             && let Some(text) = Self::doc_text(node)
         {
-            self.facts.doc_lines.push(DocLine {
-                owner: self.owner(),
-                text,
-            });
+            for line in text.split('\n') {
+                self.facts.doc_lines.push(DocLine {
+                    owner: self.owner(),
+                    text: line.to_string(),
+                });
+            }
         }
         self.record_lints(node);
         visit::visit_attribute(self, node);

@@ -26,6 +26,15 @@ impl Finding {
         }
     }
 
+    /// A finding of the file at `path`, for a file that is not Rust source (the manifest).
+    pub fn at(path: &str, item: impl Into<String>, detail: impl Into<String>) -> Self {
+        Finding {
+            file: path.to_string(),
+            item: item.into(),
+            detail: detail.into(),
+        }
+    }
+
     /// The text an allowance line carries for this finding: `<file> <item>`.
     pub fn key(&self) -> String {
         format!("{} {}", self.file, self.item)
@@ -39,6 +48,12 @@ pub trait Rule {
 
     /// Every violation of the rule in `file`.
     fn findings(&self, file: &RustFile) -> Vec<Finding>;
+
+    /// Every violation of the rule in the crate's `Cargo.toml`, given as text. Most rules read
+    /// only source files and keep the default, which finds nothing.
+    fn manifest_findings(&self, _manifest: &str) -> Vec<Finding> {
+        Vec::new()
+    }
 
     /// The reason a fresh allowance line for `finding` starts with, when the rule knows one
     /// (a language requirement, or a marker that the line may never be permanent).

@@ -19,6 +19,14 @@ impl Guard {
         files.iter().flat_map(|file| rule.findings(file)).collect()
     }
 
+    /// Every finding of `rule` in the crate at `tree`: its source files, then its manifest.
+    pub fn crate_findings(tree: &SourceTree, files: &[RustFile], rule: &dyn Rule) -> Vec<Finding> {
+        let mut found = Self::findings(files, rule);
+        let manifest = std::fs::read_to_string(tree.root().join("Cargo.toml")).unwrap_or_default();
+        found.extend(rule.manifest_findings(&manifest));
+        found
+    }
+
     /// Compares the findings of `rule` in `files` with `allowance`. It touches no file.
     pub fn check(files: &[RustFile], rule: &dyn Rule, allowance: &Allowance) -> Verdict {
         allowance.compare(&Self::findings(files, rule))
@@ -47,7 +55,7 @@ impl Guard {
         let files = tree.files().map_err(|failure| failure.to_string())?;
         let allowance = Allowance::read(tree.root(), rule.name())
             .map_err(|failure| format!("{}: {failure}", rule.name()))?;
-        let verdict = allowance.compare(&Self::findings(&files, rule));
+        let verdict = allowance.compare(&Self::crate_findings(tree, &files, rule));
         if verdict.is_clean() {
             Ok(())
         } else {
@@ -60,7 +68,7 @@ impl Guard {
     fn write_new_file(tree: &SourceTree, crate_name: &str, rule: &dyn Rule) -> String {
         let found = tree
             .files()
-            .map(|files| Self::findings(&files, rule))
+            .map(|files| Self::crate_findings(tree, &files, rule))
             .unwrap_or_default();
         let path = tree.allowance_path(rule.name());
         let text = Allowance::empty(&path).render(rule.name(), crate_name, &found, &|finding| {

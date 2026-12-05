@@ -282,6 +282,132 @@ mod engine {
         assert_eq!(inline.len(), 1);
         assert_eq!(inline[0].item, "helpers");
     }
+
+    /// A fence of tildes, and a fence inside a block doc comment (one attribute with several
+    /// lines), are read like a backtick fence.
+    #[test]
+    fn doc_code_blocks_read_tilde_fences_and_block_comments() {
+        let source = "/// ~~~\n/// let a = 1;\n/// ~~~\nfn a() {}\n\
+                      /// ~~~text\n/// plain\n/// ~~~\nfn b() {}\n\
+                      /**\n```\nlet c = 3;\n```\n*/\nfn c() {}\n\
+                      /// ```text\n/// ~~~\n/// ```\nfn d() {}\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &DocCodeBlocks)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(found, vec!["a", "c"]);
+    }
+
+    /// An `allow` or `expect` inside `cfg_attr` is a suppression like any other.
+    #[test]
+    fn lint_suppressions_see_through_cfg_attr() {
+        let source = "#![cfg_attr(feature = \"x\", expect(unused, reason = \"kept\"))]\n\
+                      #[cfg_attr(test, allow(dead_code))]\nfn a() {}\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &LintSuppressions)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(found, vec!["(file)[unused]", "a[dead_code]"]);
+    }
+
+    /// A manifest with `proc-macro = true` is a finding of `macro_definitions`; any other is not.
+    #[test]
+    fn macro_definitions_list_a_proc_macro_manifest() {
+        let rule = MacroDefinitions;
+        let proc_macro = rule.manifest_findings("[lib]\nproc-macro = true # generates code\n");
+        assert_eq!(proc_macro.len(), 1);
+        assert_eq!(proc_macro[0].file, "Cargo.toml");
+        assert!(
+            rule.manifest_findings("[lib]\nproc-macro = false\n")
+                .is_empty()
+        );
+        assert!(
+            rule.manifest_findings("[package]\nname = \"a\"\n")
+                .is_empty()
+        );
+    }
+
+    /// A finding that occurs twice needs two lines; one line leaves one finding unlisted.
+    #[test]
+    fn a_finding_twice_needs_two_lines() {
+        let files = Sources::parsed(
+            "src/a.rs",
+            "mod one { fn same() {} }\nmod one { fn same() {} }",
+        );
+        let one = Allowance::parse("x.allow", "src/a.rs one::same\n").expect("parses");
+        let verdict = Guard::check(&files, &EveryFunction, &one);
+        assert_eq!(verdict.unlisted.len(), 1);
+        assert!(verdict.stale.is_empty());
+        let two = Allowance::parse("x.allow", "src/a.rs one::same\nsrc/a.rs one::same\n")
+            .expect("parses");
+        assert!(Guard::check(&files, &EveryFunction, &two).is_clean());
+    }
+
+    /// A line with no reason, or a reason that starts with `debt`, is open debt; any other
+    /// reason makes it a permanent exception.
+    #[test]
+    fn a_reason_starting_with_debt_is_open_debt() {
+        let text = "src/a.rs one\nsrc/a.rs two # debt: close it\nsrc/a.rs three # language: main\n";
+        let allowance = Allowance::parse("x.allow", text).expect("parses");
+        let open: Vec<&str> = allowance
+            .open_debt()
+            .iter()
+            .map(|line| line.item.as_str())
+            .collect();
+        assert_eq!(open, vec!["one", "two"]);
+    }
+
+    /// Comment lines and blank lines are skipped, and a reason is read after the first `#`.
+    #[test]
+    fn comments_blank_lines_and_reasons_parse() {
+        let text = "# free_functions - stacker-core\n\n  # indented comment\nsrc/a.rs main  # language: starts at main\nsrc/b.rs run\n";
+        let allowance = Allowance::parse("x.allow", text).expect("parses");
+        assert_eq!(allowance.lines().len(), 2);
+        assert_eq!(allowance.lines()[0].number, 4);
+        assert_eq!(
+            allowance.lines()[0].reason.as_deref(),
+            Some("language: starts at main")
+        );
+        assert_eq!(allowance.lines()[1].reason, None);
+    }
+
+    /// A `main.rs` or `mod.rs` takes its folder's name, so `common/main.rs` is forbidden and
+    /// `src/main.rs` is not.
+    #[test]
+    fn a_forbidden_name_is_taken_from_the_folder_of_a_main_file() {
+        let rule = ForbiddenModuleNames;
+        let forbidden = Sources::parsed("tests/common/main.rs", "");
+        let fine = Sources::parsed("src/main.rs", "");
+        assert_eq!(Guard::findings(&forbidden, &rule).len(), 1);
+        assert!(Guard::findings(&fine, &rule).is_empty());
+    }
+
+    /// A trait's methods are not free functions; its undocumented methods need docs while the
+    /// methods of a trait `impl` do not.
+    #[test]
+    fn trait_and_trait_impl_methods_are_owned() {
+        let source = "/// A trait.\ntrait Shape { fn area(&self) -> u8; fn name(&self) -> u8 { 1 } }\n\
+                      struct Square;\nimpl Shape for Square { fn area(&self) -> u8 { 4 } }\n";
+        let files = Sources::parsed("src/a.rs", source);
+        assert!(Guard::findings(&files, &FreeFunctions).is_empty());
+        let undocumented: Vec<String> = Guard::findings(&files, &MissingDocs)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(undocumented, vec!["Shape::area", "Shape::name", "Square"]);
+    }
+
+    /// A declaration without a body (a trait method, an `extern` function) has no length to
+    /// measure, so `method_length` never lists it.
+    #[test]
+    fn a_bodiless_declaration_is_never_too_long() {
+        let source = "trait Shape {\n    fn area(\n        &self,\n    ) -> u8;\n}\n\
+                      extern \"C\" {\n    fn puts(\n        text: u8,\n    );\n}\n";
+        let files = Sources::parsed("src/a.rs", source);
+        assert!(Guard::findings(&files, &MethodLength).is_empty());
+    }
 }
 
 /// The guards of `stacker-core`.
