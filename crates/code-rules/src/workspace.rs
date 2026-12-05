@@ -133,6 +133,7 @@ impl SourceTree {
         Ok(files)
     }
 
+    /// Adds the relative path of every `.rs` file under `folder` to `found`.
     fn collect(&self, folder: &Path, found: &mut Vec<String>) {
         let Ok(entries) = std::fs::read_dir(folder) else {
             return;

@@ -63,6 +63,7 @@ impl Guard {
         );
     }
 
+    /// The text of a parse failure, or nothing when the files parsed.
     fn failure_text(files: &Result<Vec<RustFile>, crate::file::ParseFailure>) -> String {
         match files {
             Ok(_) => String::new(),
@@ -70,6 +71,7 @@ impl Guard {
         }
     }
 
+    /// The text of an allowance failure, or nothing when the file was read.
     fn allowance_text(read: &Result<Allowance, crate::allowance::AllowanceFailure>) -> String {
         match read {
             Ok(_) => String::new(),

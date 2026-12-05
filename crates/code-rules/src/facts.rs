@@ -134,17 +134,26 @@ pub struct Facts {
     pub modules: Vec<String>,
 }
 
+/// The kind of an open scope.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ScopeKind {
+    /// A module, or the file.
     Module,
+    /// An inherent `impl` block.
     InherentImpl,
+    /// An `impl Trait for Type` block.
     TraitImpl,
+    /// A trait definition.
     Trait,
+    /// A function body.
     Function,
+    /// An `extern` block.
     Foreign,
+    /// Any other named item.
     Other,
 }
 
+/// One open scope of the walk.
 struct Scope {
     name: String,
     kind: ScopeKind,
@@ -170,6 +179,7 @@ impl Collector {
         collector.facts
     }
 
+    /// The owner path of the scope being walked; `(file)` outside any scope.
     fn owner(&self) -> String {
         if self.scopes.is_empty() {
             return "(file)".to_string();
@@ -178,6 +188,7 @@ impl Collector {
         names.join("::")
     }
 
+    /// The owner path of an item called `name` in the current scope.
     fn path_of(&self, name: &str) -> String {
         if self.scopes.is_empty() {
             return name.to_string();
@@ -185,20 +196,24 @@ impl Collector {
         format!("{}::{}", self.owner(), name)
     }
 
+    /// The kind of the innermost scope; a module at the top of the file.
     fn parent_kind(&self) -> ScopeKind {
         self.scopes.last().map_or(ScopeKind::Module, |s| s.kind)
     }
 
+    /// Whether the walk is inside a function body.
     fn in_function(&self) -> bool {
         self.scopes.iter().any(|s| s.kind == ScopeKind::Function)
     }
 
+    /// Whether an item with `attributes` sits in test code.
     fn in_test_code(&self, attributes: &[Attribute]) -> bool {
         self.file_is_test
             || self.scopes.iter().any(|s| s.cfg_test)
             || Self::has_cfg_test(attributes)
     }
 
+    /// Opens a scope called `name`.
     fn enter(&mut self, name: String, kind: ScopeKind, attributes: &[Attribute]) {
         self.scopes.push(Scope {
             name,
@@ -207,10 +222,12 @@ impl Collector {
         });
     }
 
+    /// Closes the innermost scope.
     fn leave(&mut self) {
         self.scopes.pop();
     }
 
+    /// Whether `attributes` hold a `#[cfg(...)]` that names `test`.
     fn has_cfg_test(attributes: &[Attribute]) -> bool {
         attributes.iter().any(|attribute| {
             if !attribute.path().is_ident("cfg") {
@@ -226,6 +243,7 @@ impl Collector {
         })
     }
 
+    /// Whether `attributes` hold a test attribute such as `#[test]` or `#[gpui_kit::test]`.
     fn has_test_attribute(attributes: &[Attribute]) -> bool {
         attributes.iter().any(|attribute| {
             attribute
@@ -236,12 +254,14 @@ impl Collector {
         })
     }
 
+    /// Whether `attributes` hold a doc comment.
     fn has_doc(attributes: &[Attribute]) -> bool {
         attributes.iter().any(|attribute| {
             attribute.path().is_ident("doc") && Self::doc_text(attribute).is_some()
         })
     }
 
+    /// The text of a `#[doc = "..."]` attribute.
     fn doc_text(attribute: &Attribute) -> Option<String> {
         let Meta::NameValue(pair) = &attribute.meta else {
             return None;
@@ -255,10 +275,12 @@ impl Collector {
         }
     }
 
+    /// Whether `visibility` is any form of `pub`.
     fn is_public(visibility: &Visibility) -> bool {
         !matches!(visibility, Visibility::Inherited)
     }
 
+    /// Records an item that may need a doc comment.
     fn record_item(&mut self, name: &str, kind: ItemKind, attributes: &[Attribute], public: bool) {
         let item = ItemFact {
             path: self.path_of(name),
@@ -271,6 +293,7 @@ impl Collector {
         self.facts.items.push(item);
     }
 
+    /// Records a function, method or foreign declaration.
     fn record_function(
         &mut self,
         signature: &Signature,
@@ -310,6 +333,7 @@ impl Collector {
         self.facts.functions.push(fact);
     }
 
+    /// The last name of the type an `impl` is for.
     fn type_name(self_type: &syn::Type) -> String {
         match self_type {
             syn::Type::Path(path) => path
@@ -324,6 +348,7 @@ impl Collector {
         }
     }
 
+    /// Records `attribute` when it is an `allow` or `expect`.
     fn record_lints(&mut self, attribute: &Attribute) {
         let expecting = attribute.path().is_ident("expect");
         if !(attribute.path().is_ident("allow") || expecting) {

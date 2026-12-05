@@ -36,6 +36,7 @@ impl Line {
         }
     }
 
+    /// The text of the line as it stands in an allowance file.
     fn render(&self) -> String {
         match &self.reason {
             Some(reason) => format!("{} {}  # {}", self.file, self.item, reason),

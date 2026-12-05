@@ -1,7 +1,7 @@
 //! The guards of the workspace. `engine` tests the ratchet on in-memory sources; one module per
 //! crate holds that crate's guard tests.
 
-use ::code_rules::rules::{FreeFunctions, MethodLength};
+use ::code_rules::rules::{DocCodeBlocks, FileHeaders, FreeFunctions, MethodLength, MissingDocs};
 use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
 
 /// A rule that reports every function, so the engine tests have findings to compare.
@@ -157,6 +157,48 @@ mod engine {
             .collect();
         assert_eq!(found, vec!["test_of_101", "plain_of_61"]);
     }
+    /// `missing_docs` lists an undocumented item, a public field and a variant, and exempts the
+    /// methods of a trait `impl`, private fields and anything inside a function body.
+    #[test]
+    fn missing_docs_lists_items_and_exempts_trait_impls_and_private_fields() {
+        let source = "/// Documented.\npub struct Fine { /// Docs.\n pub shown: u8, hidden: u8, pub bare: u8 }\n\
+                      enum Kind { First }\nstruct Bare;\nimpl Bare { fn method(&self) {} }\n\
+                      impl Default for Bare { fn default() -> Self { Bare } }\n\
+                      /// Documented.\nfn outer() { fn inner() {} }\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &MissingDocs)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(
+            found,
+            vec!["Fine::bare", "Kind", "Kind::First", "Bare", "Bare::method"]
+        );
+    }
+
+    /// `file_headers` lists a file that does not open with `//!` and passes one that does.
+    #[test]
+    fn file_headers_lists_a_file_without_a_header() {
+        let bare = Sources::parsed("src/bare.rs", "fn a() {}\n");
+        let headed = Sources::parsed("src/headed.rs", "//! Header.\nfn a() {}\n");
+        assert_eq!(Guard::findings(&bare, &FileHeaders).len(), 1);
+        assert!(Guard::findings(&headed, &FileHeaders).is_empty());
+    }
+
+    /// `doc_code_blocks` lists a fenced doc block that is not `text` (a bare fence counts as
+    /// Rust) and passes a `text` block.
+    #[test]
+    fn doc_code_blocks_lists_a_fence_that_is_not_text() {
+        let source = "/// ```\n/// let a = 1;\n/// ```\nfn a() {}\n\
+                      /// ```text\n/// folder -> file\n/// ```\nfn b() {}\n\
+                      /// ```rust\n/// let b = 2;\n/// ```\nfn c() {}\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let found: Vec<String> = Guard::findings(&files, &DocCodeBlocks)
+            .into_iter()
+            .map(|finding| finding.item)
+            .collect();
+        assert_eq!(found, vec!["a", "c"]);
+    }
 }
 
 /// The guards of `stacker-core`.
@@ -174,6 +216,24 @@ mod stacker_core {
     #[test]
     fn method_length() {
         Guard::run("stacker-core", &MethodLength);
+    }
+
+    /// Every item without a doc comment in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn missing_docs() {
+        Guard::run("stacker-core", &MissingDocs);
+    }
+
+    /// Every file without a `//!` header in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn file_headers() {
+        Guard::run("stacker-core", &FileHeaders);
+    }
+
+    /// Every doc code block that is not `text` in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn doc_code_blocks() {
+        Guard::run("stacker-core", &DocCodeBlocks);
     }
 }
 
@@ -193,6 +253,24 @@ mod ui_kit {
     fn method_length() {
         Guard::run("ui-kit", &MethodLength);
     }
+
+    /// Every item without a doc comment in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn missing_docs() {
+        Guard::run("ui-kit", &MissingDocs);
+    }
+
+    /// Every file without a `//!` header in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn file_headers() {
+        Guard::run("ui-kit", &FileHeaders);
+    }
+
+    /// Every doc code block that is not `text` in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn doc_code_blocks() {
+        Guard::run("ui-kit", &DocCodeBlocks);
+    }
 }
 
 /// The guards of `stacker-ui`.
@@ -211,6 +289,24 @@ mod stacker_ui {
     fn method_length() {
         Guard::run("stacker-ui", &MethodLength);
     }
+
+    /// Every item without a doc comment in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn missing_docs() {
+        Guard::run("stacker-ui", &MissingDocs);
+    }
+
+    /// Every file without a `//!` header in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn file_headers() {
+        Guard::run("stacker-ui", &FileHeaders);
+    }
+
+    /// Every doc code block that is not `text` in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn doc_code_blocks() {
+        Guard::run("stacker-ui", &DocCodeBlocks);
+    }
 }
 
 /// The guards of `code-rules` itself.
@@ -227,5 +323,23 @@ mod code_rules {
     #[test]
     fn method_length() {
         Guard::run("code-rules", &MethodLength);
+    }
+
+    /// Every item without a doc comment in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn missing_docs() {
+        Guard::run("code-rules", &MissingDocs);
+    }
+
+    /// Every file without a `//!` header in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn file_headers() {
+        Guard::run("code-rules", &FileHeaders);
+    }
+
+    /// Every doc code block that is not `text` in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn doc_code_blocks() {
+        Guard::run("code-rules", &DocCodeBlocks);
     }
 }
