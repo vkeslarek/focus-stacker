@@ -10,7 +10,8 @@
 //! - `WidgetProbe`: a dark-themed headless window around one built element.
 //! - `ShellHarness`: the whole shell over a real core.
 //! - `WizardHarness`: the stacking wizard seen through the shell.
-//! - `SyntheticFolder` and `OutputFiles`: the frames a test writes and the files it reads back.
+//! - `SyntheticFolder`, `TemporaryFolder` and `OutputFiles`: the frames a test writes, the scratch
+//!   folder they go to and the files it reads back.
 
 #![deny(missing_docs)]
 
@@ -19,6 +20,7 @@ mod core_handle;
 mod output_files;
 mod shell_harness;
 mod synthetic_folder;
+mod temporary_folder;
 mod widget_probe;
 mod wizard_harness;
 
@@ -26,8 +28,8 @@ pub use command_recorder::{CommandLog, CommandRecorder};
 pub use core_handle::Core;
 pub use output_files::OutputFiles;
 pub use shell_harness::ShellHarness;
-pub use stacker_core_fixtures::TemporaryFolder;
 pub use synthetic_folder::SyntheticFolder;
+pub use temporary_folder::TemporaryFolder;
 pub use ui_kit_fixtures::ProbeWindow;
 pub use widget_probe::WidgetProbe;
 pub use wizard_harness::WizardHarness;

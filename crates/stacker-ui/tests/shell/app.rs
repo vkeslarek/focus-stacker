@@ -63,9 +63,9 @@ impl BatchShell {
     fn is_running(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) -> bool {
         let handle = shell.read_with(cx, |app_shell, _| app_shell.handle().clone());
         handle.update(cx, |core_handle, _| {
-            core_handle.wizard().is_some_and(|window| {
+            core_handle.wizard().is_some_and(|wizard| {
                 matches!(
-                    &window.body,
+                    &wizard.body,
                     stacker_core::api::WizardBody::Processing(p) if p.heading.starts_with("Stacking")
                 )
             })
@@ -169,7 +169,7 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
         ShellHarness::current_folder_of(cx, &shell) == other
     });
     assert!(!BatchShell::is_running(cx, &shell));
-    let handle = shell.read_with(cx, |section, _| section.handle().clone());
+    let handle = shell.read_with(cx, |app_shell, _| app_shell.handle().clone());
     assert!(handle.update(cx, |core_handle, _| core_handle.wizard().is_none()));
     // The worker stops after the current frame operation: wait for it, then
     // the batch has not stacked every group.

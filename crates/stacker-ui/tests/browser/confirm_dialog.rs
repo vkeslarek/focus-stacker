@@ -78,9 +78,9 @@ impl ConfirmationDialogs {
 
     /// Whether the wizard shows the batch stacking.
     fn is_stacking(core: &Core) -> bool {
-        core.0.borrow().wizard().is_some_and(|window| {
+        core.0.borrow().wizard().is_some_and(|wizard| {
             matches!(
-                window.body,
+                wizard.body,
                 stacker_core::api::WizardBody::Processing(ref p) if p.heading.starts_with("Stacking")
             )
         })
