@@ -359,10 +359,10 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] Windows prefix holds `bin/libopencv_{core,imgproc,features2d,flann,calib3d,video}*.dll` and their import libraries, and no `opencv_videoio`, `opencv_highgui` or `opencv_imgcodecs`
-- [ ] A second run prints `cached opencv` and builds nothing
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 9 tests pass
+- [x] Windows prefix holds `bin/libopencv_{core,imgproc,features2d,flann,calib3d,video}*.dll` and their import libraries, and no `opencv_videoio`, `opencv_highgui` or `opencv_imgcodecs`
+- [x] A second run prints `cached opencv` and builds nothing
+- [x] Gate check passes: Run pkg
+- [x] Test count: 9 tests pass
 
 **Tests**: none
 **Gate**: quick
@@ -383,9 +383,9 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] Tests `windows_cache_base_is_localappdata_focus_stacker_cache`, `windows_cache_base_without_localappdata_names_it`, `start_dir_is_arg_then_userprofile_or_home_then_dot`, `direct_io_refusal_codes_per_os`, `linux_cache_base_matches_xdg_rule` pass
-- [ ] Gate check passes: Run core
-- [ ] Test count: 5 new tests pass; no test deleted
+- [x] Tests `windows_cache_base_is_localappdata_focus_stacker_cache`, `windows_cache_base_without_localappdata_names_it`, `start_dir_is_arg_then_userprofile_or_home_then_dot`, `direct_io_refusal_codes_per_os`, `linux_cache_base_matches_xdg_rule` pass
+- [x] Gate check passes: Run core
+- [x] Test count: 5 new tests pass; no test deleted
 
 **Tests**: unit
 **Gate**: quick

@@ -1,0 +1,153 @@
+//! Operating-system rules as pure functions of the OS and the environment, so
+//! the Windows rules are tested on Linux.
+
+use crate::error::{Error, Result};
+use crate::io::cache::cache_base_from;
+use std::path::{Path, PathBuf};
+
+/// The operating systems the application packages for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Os {
+    Linux,
+    Windows,
+}
+
+impl Os {
+    /// The OS this binary was compiled for.
+    pub fn current() -> Os {
+        if cfg!(windows) {
+            Os::Windows
+        } else {
+            Os::Linux
+        }
+    }
+}
+
+/// The frame-cache base directory. Linux: `$XDG_CACHE_HOME/focus-stacker`,
+/// else `~/.cache/focus-stacker`. Windows: `%LOCALAPPDATA%\focus-stacker\cache`.
+pub fn cache_base_for(os: Os, env: &dyn Fn(&str) -> Option<String>) -> Result<PathBuf> {
+    match os {
+        Os::Linux => cache_base_from(env("XDG_CACHE_HOME").as_deref(), env("HOME").as_deref()),
+        Os::Windows => match env("LOCALAPPDATA").filter(|v| !v.is_empty()) {
+            Some(base) => Ok(Path::new(&base).join("focus-stacker").join("cache")),
+            None => Err(Error::Invalid(
+                "no cache directory: LOCALAPPDATA is not set".into(),
+            )),
+        },
+    }
+}
+
+/// The folder the file browser opens: the argument, else the home folder
+/// (`USERPROFILE` on Windows, `HOME` on Linux), else `.`.
+pub fn start_dir_for(
+    os: Os,
+    arg: Option<PathBuf>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> PathBuf {
+    let home = match os {
+        Os::Windows => "USERPROFILE",
+        Os::Linux => "HOME",
+    };
+    arg.or_else(|| env(home).map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Whether an unbuffered open or write failed because the filesystem refuses
+/// direct I/O: `EINVAL` (22) on Linux, `ERROR_INVALID_PARAMETER` (87) on Windows.
+pub fn direct_io_refused(os: Os, raw_os_error: Option<i32>) -> bool {
+    match os {
+        Os::Linux => raw_os_error == Some(22),
+        Os::Windows => raw_os_error == Some(87),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env_of<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |k| {
+            pairs
+                .iter()
+                .find(|(n, _)| *n == k)
+                .map(|(_, v)| v.to_string())
+        }
+    }
+
+    #[test]
+    fn windows_cache_base_is_localappdata_focus_stacker_cache() {
+        let env = env_of(&[
+            ("LOCALAPPDATA", "C:\\Users\\a\\AppData\\Local"),
+            ("HOME", "/h"),
+        ]);
+        let base = cache_base_for(Os::Windows, &env).unwrap();
+        assert_eq!(
+            base,
+            Path::new("C:\\Users\\a\\AppData\\Local")
+                .join("focus-stacker")
+                .join("cache")
+        );
+    }
+
+    #[test]
+    fn windows_cache_base_without_localappdata_names_it() {
+        let env = env_of(&[("HOME", "/h"), ("XDG_CACHE_HOME", "/x")]);
+        let err = cache_base_for(Os::Windows, &env).unwrap_err();
+        assert!(matches!(err, Error::Invalid(_)));
+        assert!(err.to_string().contains("LOCALAPPDATA"));
+        let empty = env_of(&[("LOCALAPPDATA", "")]);
+        assert!(cache_base_for(Os::Windows, &empty).is_err());
+    }
+
+    #[test]
+    fn start_dir_is_arg_then_userprofile_or_home_then_dot() {
+        let env = env_of(&[("USERPROFILE", "C:\\Users\\a"), ("HOME", "/home/a")]);
+        let arg = Some(PathBuf::from("/given"));
+        assert_eq!(
+            start_dir_for(Os::Windows, arg.clone(), &env),
+            PathBuf::from("/given")
+        );
+        assert_eq!(start_dir_for(Os::Linux, arg, &env), PathBuf::from("/given"));
+        assert_eq!(
+            start_dir_for(Os::Windows, None, &env),
+            PathBuf::from("C:\\Users\\a")
+        );
+        assert_eq!(
+            start_dir_for(Os::Linux, None, &env),
+            PathBuf::from("/home/a")
+        );
+        let none = env_of(&[]);
+        assert_eq!(start_dir_for(Os::Windows, None, &none), PathBuf::from("."));
+        assert_eq!(start_dir_for(Os::Linux, None, &none), PathBuf::from("."));
+        let only_home = env_of(&[("HOME", "/home/a")]);
+        assert_eq!(
+            start_dir_for(Os::Windows, None, &only_home),
+            PathBuf::from(".")
+        );
+    }
+
+    #[test]
+    fn direct_io_refusal_codes_per_os() {
+        assert!(direct_io_refused(Os::Linux, Some(22)));
+        assert!(!direct_io_refused(Os::Linux, Some(87)));
+        assert!(direct_io_refused(Os::Windows, Some(87)));
+        assert!(!direct_io_refused(Os::Windows, Some(22)));
+        assert!(!direct_io_refused(Os::Linux, None));
+        assert!(!direct_io_refused(Os::Windows, None));
+    }
+
+    #[test]
+    fn linux_cache_base_matches_xdg_rule() {
+        let xdg = env_of(&[("XDG_CACHE_HOME", "/x"), ("HOME", "/h")]);
+        assert_eq!(
+            cache_base_for(Os::Linux, &xdg).unwrap(),
+            Path::new("/x").join("focus-stacker")
+        );
+        let home = env_of(&[("HOME", "/h")]);
+        assert_eq!(
+            cache_base_for(Os::Linux, &home).unwrap(),
+            Path::new("/h").join(".cache").join("focus-stacker")
+        );
+        assert!(cache_base_for(Os::Linux, &env_of(&[])).is_err());
+    }
+}
