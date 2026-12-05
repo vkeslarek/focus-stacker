@@ -9,7 +9,6 @@ use super::features::{Matches, estimate, match_features};
 use super::model::{Model, Point, Transform};
 use super::refine::refine_with_correlation;
 use crate::Result;
-use crate::filter::{gaussian_blur, resize_area};
 use crate::image::Plane;
 use crate::stack::settings::AlignParams;
 
@@ -61,15 +60,14 @@ fn matching_scale(p: &Plane) -> f64 {
 
 fn prepared(p: &Plane, scale: f64) -> Plane {
     let reduced = if scale < 1.0 {
-        resize_area(
-            p,
+        p.resize_area(
             (p.width as f64 * scale).round() as u32,
             (p.height as f64 * scale).round() as u32,
         )
     } else {
         p.clone()
     };
-    gaussian_blur(&reduced, PRE_BLUR_SIGMA)
+    reduced.gaussian_blur(PRE_BLUR_SIGMA)
 }
 
 /// Pre-blurs, reduces and matches.
@@ -216,7 +214,7 @@ mod tests {
         let scene = Scene::new(14);
         let a = luminance(&render(&scene, SIZE, &Transform::identity()));
         let b = luminance(&render(&scene, SIZE, truth));
-        (a, gaussian_blur(&b, blur_b))
+        (a, b.gaussian_blur(blur_b))
     }
 
     #[test]

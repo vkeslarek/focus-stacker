@@ -10,7 +10,6 @@ pub mod refine;
 pub mod resample;
 pub mod sparse;
 
-use crate::filter::resize_area;
 use crate::image::{Plane, Rect, Size};
 use crate::io::cache::FrameCache;
 use crate::io::source::FrameSource;
@@ -70,8 +69,7 @@ pub(crate) fn work_plane(source: &dyn FrameSource, res: WorkRes) -> Result<Plane
     let long = plane.width.max(plane.height);
     if res == WorkRes::Analysis && long > ANALYSIS_LONG_SIDE {
         let f = ANALYSIS_LONG_SIDE as f64 / long as f64;
-        return Ok(resize_area(
-            &plane,
+        return Ok(plane.resize_area(
             (plane.width as f64 * f).round() as u32,
             (plane.height as f64 * f).round() as u32,
         ));

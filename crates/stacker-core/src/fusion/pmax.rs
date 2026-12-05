@@ -3,8 +3,7 @@
 
 use super::pyramid::{LaplacianPyramid, build_laplacian, collapse, pyramid_halo, reduce};
 use super::strips::{AlignedFrames, FusionMethod, StripPlan, StripSpan};
-use crate::filter::box_sum;
-use crate::image::{Plane, Rgb16, Size, StripF32, f32_to_u16, luma};
+use crate::image::{Plane, Rgb16, Size, StripF32};
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::{Error, Result};
 use rayon::prelude::*;
@@ -114,14 +113,14 @@ fn activity(coef: &StripF32, window: u32) -> Plane {
     let data = coef
         .data
         .par_chunks(3)
-        .map(|p| luma([p[0], p[1], p[2]]).abs())
+        .map(|p| Rgb16::luma([p[0], p[1], p[2]]).abs())
         .collect();
     let magnitude = Plane {
         width: coef.width,
         height: coef.rows,
         data,
     };
-    box_sum(&magnitude, window / 2)
+    magnitude.box_sum(window / 2)
 }
 
 impl FusionMethod for Pyramid {
@@ -210,7 +209,7 @@ impl FusionMethod for Pyramid {
             .par_iter()
             .zip(lo.par_iter().zip(&hi))
             .map(|(&v, (&l, &h))| {
-                let code = f32_to_u16(v);
+                let code = Rgb16::code_from_unit(v);
                 code.clamp(l, h)
             })
             .collect();

@@ -4,8 +4,8 @@
 //! (the reference side) and plane `b`; an estimate maps `a` to `b`.
 
 use super::model::{Model, Point, Transform, fit};
-use crate::image::{Plane, Rgb16, luma, u16_to_f32};
-use crate::{Error, Result, cv};
+use crate::image::{Plane, Rgb16};
+use crate::{Error, Result};
 use opencv::core::{CV_8U, DMatch, KeyPoint, Mat, Point2f, Vector, no_array};
 use opencv::features2d::{BFMatcher, DescriptorMatcherTraitConst, SIFT};
 use opencv::prelude::*;
@@ -47,7 +47,13 @@ pub fn luminance(img: &Rgb16) -> Plane {
         .as_chunks::<3>()
         .0
         .iter()
-        .map(|p| luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]))
+        .map(|p| {
+            Rgb16::luma([
+                Rgb16::unit_from_code(p[0]),
+                Rgb16::unit_from_code(p[1]),
+                Rgb16::unit_from_code(p[2]),
+            ])
+        })
         .collect();
     Plane {
         width: img.width,
@@ -62,7 +68,7 @@ struct Keypoints {
 }
 
 fn detect(p: &Plane) -> Result<Keypoints> {
-    let src = cv::plane_as_mat(p)?;
+    let src = p.as_mat()?;
     let mut grey = Mat::default();
     src.convert_to(&mut grey, CV_8U, 255.0, 0.0)?;
     let mut sift = SIFT::create_def()?;

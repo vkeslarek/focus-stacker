@@ -8,7 +8,7 @@
 //! sinusoids (periods 6 to 40 px) adds fine detail for focus measures.
 
 use crate::align::model::{Point, Transform};
-use crate::image::{Rgb16, Size, f32_to_u16};
+use crate::image::{Rgb16, Size};
 use rayon::prelude::*;
 
 const CELL: f64 = 64.0;
@@ -125,7 +125,7 @@ pub fn render(scene: &Scene, size: Size, t: &Transform) -> Rgb16 {
             for (i, px) in row.as_chunks_mut::<3>().0.iter_mut().enumerate() {
                 let p = inv.apply(Point::new(i as f64 + 0.5, j as f64 + 0.5));
                 let rgb = scene.sample(p.x, p.y);
-                *px = rgb.map(f32_to_u16);
+                *px = rgb.map(Rgb16::code_from_unit);
             }
         });
     }
@@ -191,7 +191,7 @@ mod tests {
         ] {
             let want = scene
                 .sample(i as f64 + 0.5 - dx, j as f64 + 0.5 - dy)
-                .map(f32_to_u16);
+                .map(Rgb16::code_from_unit);
             let at = (j * 256 + i) * 3;
             assert_eq!(img.data[at..at + 3], want, "pixel ({i}, {j})");
         }

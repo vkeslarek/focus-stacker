@@ -6,7 +6,7 @@ use stacker_core::align::Alignment;
 use stacker_core::align::model::Transform;
 use stacker_core::align::resample::resample_strip;
 use stacker_core::fusion::{AlignedFrames, FusionMethod, StripSpan};
-use stacker_core::image::{Rect, Rgb16, Size, f32_to_u16};
+use stacker_core::image::{Rect, Rgb16, Size};
 use stacker_core::io::icc::srgb_primaries_bt709_curve;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
@@ -221,7 +221,7 @@ impl FusionMethod for PickFrame {
                 load_y0: y0,
                 load_rows: rows,
             });
-            data.extend(strip.data.iter().map(|&value| f32_to_u16(value)));
+            data.extend(strip.data.iter().map(|&value| Rgb16::code_from_unit(value)));
         }
         Rgb16::new(size.width, size.height, data)
     }
@@ -266,7 +266,11 @@ fn aligned_pixels_are_interpolated_exactly_once() {
         .unwrap();
     // One bicubic resample of the decoded frame with its transform, rounded.
     let want = resample_strip(&stack.frames[1].image, &transforms[1], crop, 0, 342);
-    let want: Vec<u16> = want.data.iter().map(|&value| f32_to_u16(value)).collect();
+    let want: Vec<u16> = want
+        .data
+        .iter()
+        .map(|&value| Rgb16::code_from_unit(value))
+        .collect();
     assert_eq!(out.data, want);
 }
 

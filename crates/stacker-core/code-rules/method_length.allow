@@ -17,7 +17,6 @@ src/api/wizard_commands.rs Stacker::run_wizard
 src/api/wizard_tests.rs api_left_out_rows_excluded_only_switchable
 src/api/wizard_tests.rs api_method_step_copy_and_options
 src/api/wizard_tests.rs api_run_row_details_per_state
-src/filter.rs box_sum
 src/fusion/dmap/mod.rs DepthMap::depth_pass
 src/fusion/dmap/render.rs blend
 src/fusion/pmax.rs Pyramid::fold_strip

@@ -4,7 +4,6 @@
 use stacker_core::Error;
 use stacker_core::align::features::luminance;
 use stacker_core::align::model::Transform;
-use stacker_core::filter::gaussian_blur;
 use stacker_core::image::{Plane, Rgb16, Size};
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
@@ -90,7 +89,7 @@ fn tile_residuals_are_ok_for_aligned_pair() {
     );
     let luma = luminance(&image);
     // Same content with a different focus: still aligned.
-    let values = tile_residuals(&luma, &gaussian_blur(&luma, 1.5)).unwrap();
+    let values = tile_residuals(&luma, &luma.gaussian_blur(1.5)).unwrap();
     assert_eq!(values.len(), 3);
     for value in &values {
         assert_eq!(value.level, Level::Ok, "{value:?}");

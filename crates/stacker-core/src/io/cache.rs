@@ -8,9 +8,8 @@
 
 use crate::align::model::Transform;
 use crate::align::resample::{resample_luma_view, resample_strip_view};
-use crate::filter::resize_area;
 use crate::fusion::strips::{AlignedFrame, AlignedFrames, StripSpan};
-use crate::image::{Plane, Rect, Rgb16, Size, StripF32, luma, u16_to_f32};
+use crate::image::{Plane, Rect, Rgb16, Size, StripF32};
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, Progress};
 use crate::{Error, Result};
@@ -461,7 +460,11 @@ impl FrameCache {
             .par_chunks(3 * 4096)
             .flat_map_iter(|chunk| {
                 chunk.as_chunks::<3>().0.iter().map(|p| {
-                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    let y = Rgb16::luma([
+                        Rgb16::unit_from_code(p[0]),
+                        Rgb16::unit_from_code(p[1]),
+                        Rgb16::unit_from_code(p[2]),
+                    ]);
                     (y * 65535.0).round().clamp(0.0, 65535.0) as u16
                 })
             })
@@ -476,7 +479,11 @@ impl FrameCache {
         Plane {
             width: s.width,
             height: s.height,
-            data: self.luma(k).into_iter().map(u16_to_f32).collect(),
+            data: self
+                .luma(k)
+                .into_iter()
+                .map(Rgb16::unit_from_code)
+                .collect(),
         }
     }
 
@@ -554,8 +561,7 @@ impl FrameCache {
             return plane;
         }
         let f = long_side as f64 / long as f64;
-        resize_area(
-            &plane,
+        plane.resize_area(
             (plane.width as f64 * f).round() as u32,
             (plane.height as f64 * f).round() as u32,
         )
@@ -596,7 +602,11 @@ fn decode_to_files(
             .0
             .iter()
             .map(|p| {
-                let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                let y = Rgb16::luma([
+                    Rgb16::unit_from_code(p[0]),
+                    Rgb16::unit_from_code(p[1]),
+                    Rgb16::unit_from_code(p[2]),
+                ]);
                 (y * 65535.0).round().clamp(0.0, 65535.0) as u16
             })
             .collect();
@@ -972,7 +982,11 @@ mod tests {
                 .data
                 .chunks(3)
                 .map(|p| {
-                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    let y = Rgb16::luma([
+                        Rgb16::unit_from_code(p[0]),
+                        Rgb16::unit_from_code(p[1]),
+                        Rgb16::unit_from_code(p[2]),
+                    ]);
                     (y * 65535.0).round() as u16
                 })
                 .collect();
@@ -998,7 +1012,11 @@ mod tests {
                 .data
                 .chunks(3)
                 .map(|p| {
-                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    let y = Rgb16::luma([
+                        Rgb16::unit_from_code(p[0]),
+                        Rgb16::unit_from_code(p[1]),
+                        Rgb16::unit_from_code(p[2]),
+                    ]);
                     (y * 65535.0).round() as u16
                 })
                 .collect();
@@ -1023,7 +1041,11 @@ mod tests {
                 .data
                 .chunks(3)
                 .map(|p| {
-                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    let y = Rgb16::luma([
+                        Rgb16::unit_from_code(p[0]),
+                        Rgb16::unit_from_code(p[1]),
+                        Rgb16::unit_from_code(p[2]),
+                    ]);
                     (y * 65535.0).round() as u16
                 })
                 .collect();
@@ -1104,7 +1126,11 @@ mod tests {
                 .data
                 .chunks(3)
                 .map(|p| {
-                    let y = luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]);
+                    let y = Rgb16::luma([
+                        Rgb16::unit_from_code(p[0]),
+                        Rgb16::unit_from_code(p[1]),
+                        Rgb16::unit_from_code(p[2]),
+                    ]);
                     (y * 65535.0).round() as u16
                 })
                 .collect();

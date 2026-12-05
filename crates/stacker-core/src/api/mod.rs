@@ -30,7 +30,7 @@ pub fn library_versions() -> LibraryVersions {
     LibraryVersions {
         libraw: crate::ffi::libraw::version(),
         libvips: crate::ffi::vips::version(),
-        opencv: crate::cv::version(),
+        opencv: crate::image::OpenCv::version(),
     }
 }
 

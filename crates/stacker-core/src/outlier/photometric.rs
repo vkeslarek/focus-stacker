@@ -8,7 +8,6 @@
 
 use super::limits::*;
 use super::{Level, Metric, MetricValue};
-use crate::filter::{gaussian_blur, resize_area};
 use crate::image::Plane;
 
 /// Reduction before the comparison.
@@ -19,12 +18,8 @@ const BLUR_SIGMA: f32 = 2.5;
 const MIN_PIXELS: usize = 16;
 
 fn lowpass(p: &Plane) -> Plane {
-    let small = resize_area(
-        p,
-        (p.width / REDUCTION).max(1),
-        (p.height / REDUCTION).max(1),
-    );
-    gaussian_blur(&small, BLUR_SIGMA)
+    let small = p.resize_area((p.width / REDUCTION).max(1), (p.height / REDUCTION).max(1));
+    small.gaussian_blur(BLUR_SIGMA)
 }
 
 /// ZNCC over the pixels finite in both planes; 0 when undefined.
@@ -139,7 +134,7 @@ mod tests {
     fn photometric_is_ok_for_same_scene_with_different_focus() {
         let a = plane(21);
         for sigma in [1.0f32, 2.5, 4.0] {
-            let v = photometric(&a, &gaussian_blur(&a, sigma));
+            let v = photometric(&a, &a.gaussian_blur(sigma));
             assert_eq!(v.len(), 2);
             for m in &v {
                 assert_eq!(m.level, Level::Ok, "sigma {sigma}: {m:?}");
@@ -165,8 +160,8 @@ mod tests {
     #[test]
     fn photometric_is_gain_invariant() {
         let a = plane(21);
-        let base = photometric(&a, &gaussian_blur(&a, 2.0));
-        let mut b = gaussian_blur(&a, 2.0);
+        let base = photometric(&a, &a.gaussian_blur(2.0));
+        let mut b = a.gaussian_blur(2.0);
         b.data.iter_mut().for_each(|v| *v = *v * 1.7 + 0.15);
         let v = photometric(&a, &b);
         for m in [Metric::Zncc, Metric::GradientOrientation] {

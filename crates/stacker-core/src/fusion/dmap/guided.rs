@@ -2,7 +2,6 @@
 //! pull-push fill of the holes.
 
 use super::regularise::{DepthRegulariser, pull_push_fill};
-use crate::filter::box_sum;
 use crate::image::Plane;
 
 #[derive(Clone, Copy, Debug)]
@@ -48,8 +47,8 @@ impl DepthRegulariser for GuidedRegulariser {
             height: g.height,
             data: vec![1.0; g.data.len()],
         };
-        let count = box_sum(&ones, r);
-        let mean = |x: &Plane| zip_map(&box_sum(x, r), &count, |s, n| s / n);
+        let count = ones.box_sum(r);
+        let mean = |x: &Plane| zip_map(&x.box_sum(r), &count, |s, n| s / n);
         let (mean_g, mean_p) = (mean(&g), mean(&p));
         let mean_gp = mean(&zip_map(&g, &p, |a, b| a * b));
         let mean_gg = mean(&zip_map(&g, &g, |a, b| a * b));

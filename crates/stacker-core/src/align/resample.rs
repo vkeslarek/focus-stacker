@@ -1,7 +1,7 @@
 //! Single-pass bicubic resampling of a frame into reference coordinates.
 
 use super::model::{Point, Transform};
-use crate::image::{Rect, Rgb16, StripF32, u16_to_f32};
+use crate::image::{Rect, Rgb16, StripF32};
 use rayon::prelude::*;
 
 /// Catmull-Rom weights for the taps at offsets -1, 0, 1, 2 around the sample.
@@ -40,7 +40,7 @@ pub fn resample_strip_view(
     let (sw, sh) = (src_width as isize, src_height as isize);
     let tap = |ix: isize, iy: isize, c: usize| -> f32 {
         let (ix, iy) = (ix.clamp(0, sw - 1) as usize, iy.clamp(0, sh - 1) as usize);
-        u16_to_f32(src[(iy * sw as usize + ix) * 3 + c])
+        Rgb16::unit_from_code(src[(iy * sw as usize + ix) * 3 + c])
     };
     if width > 0 {
         data.par_chunks_mut(width * 3)
@@ -94,7 +94,7 @@ pub fn resample_luma_view(
     let (sw, sh) = (src_width as isize, src_height as isize);
     let tap = |ix: isize, iy: isize| -> f32 {
         let (ix, iy) = (ix.clamp(0, sw - 1) as usize, iy.clamp(0, sh - 1) as usize);
-        u16_to_f32(src[iy * sw as usize + ix])
+        Rgb16::unit_from_code(src[iy * sw as usize + ix])
     };
     if width > 0 {
         data.par_chunks_mut(width).enumerate().for_each(|(r, out)| {
@@ -151,7 +151,7 @@ mod tests {
     fn identity_resample_is_exact() {
         let img = textured(37, 29);
         let strip = resample_strip(&img, &Transform::identity(), whole(37, 29), 0, 29);
-        let want: Vec<f32> = img.data.iter().map(|&v| u16_to_f32(v)).collect();
+        let want: Vec<f32> = img.data.iter().map(|&v| Rgb16::unit_from_code(v)).collect();
         assert_eq!(strip.data, want);
         // A crop in the interior reads the matching pixels.
         let crop = Rect {
@@ -165,7 +165,10 @@ mod tests {
             for x in 0..10usize {
                 for c in 0..3usize {
                     let s = ((4 + 2 + r) * 37 + 5 + x) * 3 + c;
-                    assert_eq!(part.data[(r * 10 + x) * 3 + c], u16_to_f32(img.data[s]));
+                    assert_eq!(
+                        part.data[(r * 10 + x) * 3 + c],
+                        Rgb16::unit_from_code(img.data[s])
+                    );
                 }
             }
         }
@@ -186,7 +189,10 @@ mod tests {
             for x in 0..20usize {
                 for c in 0..3usize {
                     let s = ((6 + y - 2) * 40 + 6 + x + 3) * 3 + c;
-                    assert_eq!(strip.data[(y * 20 + x) * 3 + c], u16_to_f32(img.data[s]));
+                    assert_eq!(
+                        strip.data[(y * 20 + x) * 3 + c],
+                        Rgb16::unit_from_code(img.data[s])
+                    );
                 }
             }
         }

@@ -3,8 +3,7 @@
 //! zero mean and unit variance. Defocus changes it little; a different scene
 //! changes it a lot.
 
-use crate::filter::{gaussian_blur, resize_area};
-use crate::image::{Plane, Rgba8, luma};
+use crate::image::{Plane, Rgb16, Rgba8};
 
 const SIDE: u32 = 32;
 /// Gaussian sigma as a fraction of the thumbnail's longer side.
@@ -25,7 +24,7 @@ pub fn descriptor(thumb: &Rgba8) -> Descriptor {
     let mut raw = [vec![0.0f32; n], vec![0.0f32; n], vec![0.0f32; n]];
     for (i, px) in thumb.data.as_chunks::<4>().0.iter().enumerate() {
         let rgb = [px[0], px[1], px[2]].map(|v| v as f32 / 255.0);
-        let y = luma(rgb);
+        let y = Rgb16::luma(rgb);
         raw[0][i] = y;
         raw[1][i] = rgb[2] - y;
         raw[2][i] = rgb[0] - y;
@@ -37,7 +36,7 @@ pub fn descriptor(thumb: &Rgba8) -> Descriptor {
             height: h,
             data,
         };
-        let small = resize_area(&gaussian_blur(&plane, sigma), SIDE, SIDE);
+        let small = plane.gaussian_blur(sigma).resize_area(SIDE, SIDE);
         normalise(small.data)
     });
     Descriptor { planes }
@@ -95,7 +94,7 @@ mod tests {
             })
             .collect();
         if blur > 0.0 {
-            planes = planes.iter().map(|p| gaussian_blur(p, blur)).collect();
+            planes = planes.iter().map(|p| p.gaussian_blur(blur)).collect();
         }
         let mut data = Vec::with_capacity(n * 4);
         for i in 0..n {

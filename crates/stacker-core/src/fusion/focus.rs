@@ -1,7 +1,6 @@
 //! Multi-scale focus measure: where an image is locally sharp.
 
-use crate::filter::gaussian_blur;
-use crate::image::{Plane, StripF32, luma};
+use crate::image::{Plane, Rgb16, StripF32};
 use rayon::prelude::*;
 
 /// Scales of the Laplacian of Gaussian.
@@ -22,7 +21,7 @@ pub fn luma_strip(s: &StripF32) -> StripF32 {
     let data = s
         .data
         .par_chunks(3)
-        .map(|p| luma([p[0], p[1], p[2]]))
+        .map(|p| Rgb16::luma([p[0], p[1], p[2]]))
         .collect();
     StripF32 {
         y0: s.y0,
@@ -66,12 +65,12 @@ pub fn focus_measure(luma_in: &StripF32) -> StripF32 {
     };
     let mut best: Option<Plane> = None;
     for sigma in SIGMAS {
-        let mut log = laplacian(&gaussian_blur(&plane, sigma));
+        let mut log = laplacian(&plane.gaussian_blur(sigma));
         let norm = sigma * sigma;
         log.data
             .par_iter_mut()
             .for_each(|v| *v = (*v * norm).powi(2));
-        let agg = gaussian_blur(&log, AGGREGATION_SIGMA);
+        let agg = log.gaussian_blur(AGGREGATION_SIGMA);
         best = Some(match best {
             None => agg,
             Some(mut b) => {
@@ -114,7 +113,7 @@ mod tests {
     use super::*;
     use crate::align::model::Transform;
     use crate::fusion::strips::StripPlan;
-    use crate::image::{Size, u16_to_f32};
+    use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
 
     fn scene_luma(width: u32, height: u32) -> StripF32 {
@@ -126,14 +125,20 @@ mod tests {
         let data = img
             .data
             .chunks(3)
-            .map(|p| luma([u16_to_f32(p[0]), u16_to_f32(p[1]), u16_to_f32(p[2])]))
+            .map(|p| {
+                Rgb16::luma([
+                    Rgb16::unit_from_code(p[0]),
+                    Rgb16::unit_from_code(p[1]),
+                    Rgb16::unit_from_code(p[2]),
+                ])
+            })
             .collect();
         StripF32::new(0, height, width, 1, data).unwrap()
     }
 
     fn blurred(s: &StripF32, sigma: f32) -> StripF32 {
         let p = Plane::new(s.width, s.rows, s.data.clone()).unwrap();
-        StripF32::new(s.y0, s.rows, s.width, 1, gaussian_blur(&p, sigma).data).unwrap()
+        StripF32::new(s.y0, s.rows, s.width, 1, p.gaussian_blur(sigma).data).unwrap()
     }
 
     fn mean(s: &StripF32) -> f64 {

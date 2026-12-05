@@ -8,7 +8,6 @@
 use super::limits::*;
 use super::{Level, Metric, MetricValue};
 use crate::Result;
-use crate::cv::plane_as_mat;
 use crate::image::Plane;
 use opencv::core::{CV_32F, Mat, Size as CvSize};
 use opencv::imgproc::{create_hanning_window, phase_correlate};
@@ -73,12 +72,7 @@ fn residual(a: &Plane, b: &Plane, window: &Mat) -> Result<Option<(f64, f64)>> {
         return Ok(None);
     }
     let mut response = 0.0f64;
-    let shift = phase_correlate(
-        &plane_as_mat(a)?,
-        &plane_as_mat(b)?,
-        window,
-        Some(&mut response),
-    )?;
+    let shift = phase_correlate(&a.as_mat()?, &b.as_mat()?, window, Some(&mut response))?;
     // A low response is a false peak (defocus flips the phase), not a shift.
     if response < TILE_RESPONSE_MIN {
         return Ok(None);

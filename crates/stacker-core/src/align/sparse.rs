@@ -623,7 +623,6 @@ mod tests {
     use super::*;
     use crate::align::features::luminance;
     use crate::align::refine::refine_with;
-    use crate::filter::gaussian_blur;
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
@@ -645,11 +644,8 @@ mod tests {
 
     fn pair(truth: &Transform) -> (Plane, Plane) {
         let scene = Scene::new(8);
-        let a = gaussian_blur(
-            &luminance(&render(&scene, SIZE, &Transform::identity())),
-            0.8,
-        );
-        let b = gaussian_blur(&luminance(&render(&scene, SIZE, truth)), 2.2);
+        let a = luminance(&render(&scene, SIZE, &Transform::identity())).gaussian_blur(0.8);
+        let b = luminance(&render(&scene, SIZE, truth)).gaussian_blur(2.2);
         (a, b)
     }
 

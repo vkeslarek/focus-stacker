@@ -8,10 +8,9 @@
 
 use super::model::{Model, Point, Transform, fit};
 use super::sparse::refine_sparse;
-use crate::filter::resize_area;
 use crate::image::Plane;
 use crate::stack::settings::AlignParams;
-use crate::{Error, Result, cv};
+use crate::{Error, Result};
 use opencv::core::{Mat, TermCriteria, TermCriteria_COUNT, TermCriteria_EPS};
 use opencv::prelude::*;
 use opencv::video;
@@ -75,8 +74,8 @@ pub fn refine_with_correlation(
             (a, b)
         } else {
             let f = 1u32 << level;
-            la = resize_area(a, (a.width / f).max(1), (a.height / f).max(1));
-            lb = resize_area(b, (b.width / f).max(1), (b.height / f).max(1));
+            la = a.resize_area((a.width / f).max(1), (a.height / f).max(1));
+            lb = b.resize_area((b.width / f).max(1), (b.height / f).max(1));
             (&la, &lb)
         };
         let start = current.scaled(factor, factor);
@@ -164,8 +163,8 @@ fn ecc_run(
     let mut warp = warp_mat(start, rows)?;
     let criteria = TermCriteria::new(TermCriteria_COUNT + TermCriteria_EPS, iterations, 1e-6)?;
     let cc = video::find_transform_ecc(
-        &cv::plane_as_mat(a)?,
-        &cv::plane_as_mat(b)?,
+        &a.as_mat()?,
+        &b.as_mat()?,
         &mut warp,
         motion,
         criteria,
@@ -252,7 +251,6 @@ pub(super) fn corner_shift(x: &Transform, y: &Transform, a: &Plane) -> f64 {
 mod tests {
     use super::*;
     use crate::align::features::luminance;
-    use crate::filter::gaussian_blur;
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
@@ -275,11 +273,8 @@ mod tests {
     /// Reference sharp-ish, frame blurred more: frames of different defocus.
     fn pair(truth: &Transform) -> (Plane, Plane) {
         let scene = Scene::new(8);
-        let a = gaussian_blur(
-            &luminance(&render(&scene, SIZE, &Transform::identity())),
-            0.8,
-        );
-        let b = gaussian_blur(&luminance(&render(&scene, SIZE, truth)), 2.2);
+        let a = luminance(&render(&scene, SIZE, &Transform::identity())).gaussian_blur(0.8);
+        let b = luminance(&render(&scene, SIZE, truth)).gaussian_blur(2.2);
         (a, b)
     }
 

@@ -5,7 +5,7 @@ use stacker_core::fusion::FusionMethod;
 use stacker_core::fusion::dmap::fgs::FgsRegulariser;
 use stacker_core::fusion::dmap::guided::GuidedRegulariser;
 use stacker_core::fusion::dmap::{DepthMap, DepthMapParams, depth_at};
-use stacker_core::image::u16_to_f32;
+use stacker_core::image::Rgb16;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::synth::{build_stack, psnr};
 use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
@@ -79,7 +79,7 @@ fn fusion_matches_float_reference_within_rounding() {
                 let blended: f64 = weights
                     .iter()
                     .zip(&frames.0)
-                    .map(|(weight, frame)| weight * u16_to_f32(frame.data[index]) as f64)
+                    .map(|(weight, frame)| weight * Rgb16::unit_from_code(frame.data[index]) as f64)
                     .sum::<f64>()
                     / total;
                 let want = (blended * 65535.0).round().clamp(0.0, 65535.0) as i64;

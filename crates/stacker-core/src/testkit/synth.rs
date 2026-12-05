@@ -4,7 +4,6 @@ use super::files;
 use super::scene::{Rng, Scene, render};
 use crate::Result;
 use crate::align::model::{Point, Transform};
-use crate::filter::gaussian_blur;
 use crate::image::{Plane, Rgb16, Size};
 use crate::io::meta::{FileKind, FrameMeta, TimeSource};
 use crate::io::source::MemorySource;
@@ -64,7 +63,7 @@ fn blur_rgb(img: &Rgb16, sigma: f32) -> Rgb16 {
             height: img.height,
             data: (0..n).map(|i| img.data[i * 3 + c] as f32).collect(),
         };
-        let blurred = gaussian_blur(&plane, sigma);
+        let blurred = plane.gaussian_blur(sigma);
         for (i, v) in blurred.data.iter().enumerate() {
             out[i * 3 + c] = v.round().clamp(0.0, 65535.0) as u16;
         }
