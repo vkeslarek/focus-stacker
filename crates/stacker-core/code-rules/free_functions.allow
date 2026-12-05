@@ -308,15 +308,6 @@ src/io/raster.rs decode_raster
 src/io/raster.rs loader_for
 src/io/raster.rs srgb_to_linear
 src/io/raster.rs to_working_encoding
-src/io/raw.rs applied_params
-src/io/raw.rs c_chars
-src/io/raw.rs check
-src/io/raw.rs copy_rgb16
-src/io/raw.rs decode_raw
-src/io/raw.rs embedded_preview
-src/io/raw.rs init
-src/io/raw.rs path_to_cstring
-src/io/raw.rs raw_meta
 src/io/source.rs halve
 src/io/thumb.rs load_thumbnail
 src/io/thumb.rs to_rgba8

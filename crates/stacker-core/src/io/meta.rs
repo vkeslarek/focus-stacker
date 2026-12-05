@@ -51,7 +51,7 @@ pub fn kind_of(path: &Path) -> Option<FileKind> {
 /// Metadata of a supported file; RAW files are not unpacked.
 pub fn read_meta(path: &Path) -> Result<FrameMeta> {
     match kind_of(path) {
-        Some(FileKind::Raw) => raw::raw_meta(path),
+        Some(FileKind::Raw) => raw::RawDecoder::metadata(path),
         Some(FileKind::Raster) => raster_meta(path),
         None => Err(Error::Invalid(format!(
             "unsupported file type: {}",

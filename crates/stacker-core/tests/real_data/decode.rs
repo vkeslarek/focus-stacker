@@ -6,10 +6,10 @@ use stacker_core_fixtures::RealImageSet;
 /// A real CR3 decodes to 16-bit RGB at the announced size, with many distinct values, and half size is half.
 #[test]
 fn real_cr3_decodes_to_16bit_rgb() {
-    use stacker_core::io::raw::{decode_raw, raw_meta};
+    use stacker_core::io::raw::RawDecoder;
     let path = RealImageSet::first_cr3();
-    let metadata = raw_meta(&path).expect("raw_meta");
-    let full = decode_raw(&path, false).expect("full decode");
+    let metadata = RawDecoder::metadata(&path).expect("raw_meta");
+    let full = RawDecoder::decode(&path, false).expect("full decode");
     eprintln!(
         "IMG_9712.CR3 decoded size: {} x {}",
         full.width, full.height
@@ -30,7 +30,7 @@ fn real_cr3_decodes_to_16bit_rgb() {
     let distinct = seen.iter().filter(|&&present| present).count();
     assert!(distinct > 256, "only {distinct} distinct values");
 
-    let half = decode_raw(&path, true).expect("half decode");
+    let half = RawDecoder::decode(&path, true).expect("half decode");
     assert!(
         (half.width as i64 - (full.width / 2) as i64).abs() <= 1,
         "half width {} vs full {}",
@@ -48,8 +48,8 @@ fn real_cr3_decodes_to_16bit_rgb() {
 /// The decoder runs with 16-bit output, no auto brightness, the camera white balance, the BT.709 curve and sRGB primaries.
 #[test]
 fn raw_decode_applies_the_camera_parameters() {
-    let parameters =
-        stacker_core::io::raw::applied_params(&RealImageSet::first_cr3()).expect("applied_params");
+    let parameters = stacker_core::io::raw::RawDecoder::applied_params(&RealImageSet::first_cr3())
+        .expect("applied_params");
     assert_eq!(parameters.output_bps, 16);
     assert_eq!(parameters.no_auto_bright, 1);
     assert_eq!(parameters.use_camera_wb, 1);

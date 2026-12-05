@@ -46,7 +46,7 @@ impl FrameSource for FileSource {
 
     fn decode(&self, half_size: bool) -> Result<Rgb16> {
         match kind_of(&self.path) {
-            Some(FileKind::Raw) => raw::decode_raw(&self.path, half_size),
+            Some(FileKind::Raw) => raw::RawDecoder::decode(&self.path, half_size),
             Some(FileKind::Raster) => {
                 let full = raster::decode_raster(&self.path)?;
                 Ok(if half_size { halve(&full) } else { full })

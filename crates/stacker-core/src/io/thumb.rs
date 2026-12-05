@@ -18,7 +18,7 @@ pub fn load_thumbnail(path: &Path, max_px: u32) -> Result<Rgba8> {
     let height = Arg::Int(max_px.max(1) as i32);
     let img = match kind_of(path) {
         Some(FileKind::Raw) => {
-            let preview = raw::embedded_preview(path)?;
+            let preview = raw::RawDecoder::embedded_preview(path)?;
             VipsOperation::call(
                 "thumbnail_buffer",
                 &[
