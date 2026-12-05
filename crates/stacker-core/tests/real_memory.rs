@@ -107,9 +107,12 @@ impl RealMemory {
         session
     }
 
-    /// Stacks every group with `method` and returns the wall seconds of each group, measured by
-    /// the pump loop.
-    fn run_batch(session: &mut Session, method: MethodChoice) -> Vec<u64> {
+    /// Stacks every group with `method` and returns when each group began and ended, measured by
+    /// the pump loop. A group that never began or ended has `None`.
+    fn run_batch(
+        session: &mut Session,
+        method: MethodChoice,
+    ) -> Vec<(Option<Instant>, Option<Instant>)> {
         session.open_wizard().unwrap();
         let wizard = session.wizard_mut().unwrap();
         wizard.next().unwrap();
@@ -133,11 +136,7 @@ impl RealMemory {
             }
             batch.finished()
         });
-        began
-            .iter()
-            .zip(&ended)
-            .map(|(began, ended)| ended.unwrap().duration_since(began.unwrap()).as_secs())
-            .collect()
+        began.into_iter().zip(ended).collect()
     }
 
     /// Checks the output of every group of the finished batch and returns the sizes of the
@@ -147,7 +146,7 @@ impl RealMemory {
         method: MethodChoice,
         links: &Path,
         groups: &[(String, Vec<String>)],
-        seconds: &[u64],
+        spans: &[(Option<Instant>, Option<Instant>)],
     ) -> Vec<(u32, u32)> {
         let batch = session.wizard().unwrap().batch().unwrap().clone();
         let mut sizes = Vec::new();
@@ -160,6 +159,11 @@ impl RealMemory {
                 "output outside the symlink directory: {}",
                 output.display()
             );
+            let (began, ended) = spans[index];
+            let seconds = ended
+                .zip(began)
+                .map(|(ended, began)| ended.duration_since(began).as_secs())
+                .unwrap_or_else(|| panic!("{method:?} group {index} has no start or end time"));
             let tags = read_tags(output).unwrap();
             assert_eq!(
                 tags.bits_per_sample,
@@ -172,7 +176,7 @@ impl RealMemory {
                 "REAL {method:?} group {} ({} frames): {} s, {}x{}, {}",
                 index + 1,
                 groups[index].1.len(),
-                seconds[index],
+                seconds,
                 tags.width,
                 tags.height,
                 output.display()
@@ -199,9 +203,9 @@ fn real_groups_stack_within_the_memory_limit() {
     let mut sizes: Vec<Vec<(u32, u32)>> = Vec::new();
     for method in [MethodChoice::DepthMap, MethodChoice::Pyramid] {
         let started = Instant::now();
-        let seconds = RealMemory::run_batch(&mut session, method);
+        let spans = RealMemory::run_batch(&mut session, method);
         sizes.push(RealMemory::check_outputs(
-            &session, method, &links, &groups, &seconds,
+            &session, method, &links, &groups, &spans,
         ));
         eprintln!(
             "REAL {method:?}: batch {} s, peak RSS so far {} MB",
