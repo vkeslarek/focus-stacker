@@ -30,9 +30,11 @@ async fn core_handle_pump_updates_views(cx: &mut TestAppContext) {
             .execute(Command::OpenFolder(dir.clone()), cx)
             .expect("the folder opens");
     });
-    cx.run_until_parked();
+    // Counted before the executor runs: on a fast machine the worker can post
+    // the thumbnails, and the pump announce them, inside `run_until_parked`.
     let after_open = changes.get();
     assert!(after_open >= 1, "execute announces its change");
+    cx.run_until_parked();
 
     // The test never pumps: only the handle's foreground task does.
     let start = Instant::now();
