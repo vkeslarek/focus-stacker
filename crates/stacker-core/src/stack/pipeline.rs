@@ -6,7 +6,7 @@ use crate::align::chain::{ChainSolver, Link};
 use crate::align::crop::CommonCrop;
 use crate::align::model::Transform;
 use crate::align::resample::Resampler;
-use crate::align::{Alignment, GroupAlignment, align_cached, align_link, unreached_error};
+use crate::align::{Alignment, GroupAlignment, StackAligner};
 use crate::fusion::dmap::fgs::FgsRegulariser;
 use crate::fusion::dmap::{DepthMap, DepthMapParams};
 use crate::fusion::pmax::Pyramid;
@@ -211,7 +211,7 @@ fn prepare(
     }
     let (cache, kept, dropped) = (Arc::new(built.cache), built.kept, built.dropped);
     let aligning = |p: Progress| sink.send(GroupEvent::Aligning(p));
-    let aligned = align_cached(
+    let aligned = StackAligner::align_cached(
         &cache,
         settings.transform,
         &settings.align,
@@ -224,7 +224,11 @@ fn prepare(
     if let Some(&k) = aligned.unreached.first()
         && (strict || cache.len() - aligned.unreached.len() < 2)
     {
-        return Err(unreached_error(k, job.frames[kept[k]].name(), &aligned.why));
+        return Err(StackAligner::unreached_error(
+            k,
+            job.frames[kept[k]].name(),
+            &aligned.why,
+        ));
     }
     let checking = |p: Progress| sink.send(GroupEvent::Checking(p));
     let mut verdicts = classify_aligned_reporting(&cache, &aligned, &checking, cancel)?;
@@ -341,7 +345,7 @@ fn resolve_chain(
         }
         cancel.check()?;
         let (a, b) = (cache.luma_plane(i), cache.luma_plane(j));
-        match align_link(&a, &b, settings.transform, None, &settings.align, 0) {
+        match StackAligner::link(&a, &b, settings.transform, None, &settings.align, 0) {
             Ok(r) => bridges.push(Link {
                 from: i,
                 to: j,

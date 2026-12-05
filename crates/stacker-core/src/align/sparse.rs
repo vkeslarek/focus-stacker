@@ -750,7 +750,7 @@ mod tests {
         }
 
         /// The reference plane, sharper, and the frame plane under `truth`, more defocused.
-    fn pair(truth: &Transform) -> (Plane, Plane) {
+        fn pair(truth: &Transform) -> (Plane, Plane) {
             let scene = Scene::new(8);
             let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()))
                 .gaussian_blur(0.8);

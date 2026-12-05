@@ -8,7 +8,7 @@
 use stacker_core::align::features::FeatureDetector;
 use stacker_core::align::model::{Model, Point, Transform, TransformMode};
 use stacker_core::align::pair::{PairAligner, PairMatches};
-use stacker_core::align::{WorkRes, align_stack_with};
+use stacker_core::align::{StackAligner, WorkRes};
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::GroupId;
@@ -221,7 +221,7 @@ fn real_first_bracket_fast_alignment_matches_reference() {
         .collect();
     let fast = AlignParams::default();
     assert_eq!(fast.skip_links, SkipLinks::OnFailure);
-    let alignment = align_stack_with(
+    let alignment = StackAligner::align_with(
         &sources_as_frames,
         TransformMode::Auto,
         WorkRes::Full,

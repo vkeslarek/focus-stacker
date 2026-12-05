@@ -37,12 +37,7 @@ src/align/mod.rs Alignment::sizes
 src/align/mod.rs GroupAlignment::alignment
 src/align/mod.rs PlaneSource::len
 src/align/mod.rs PlaneSource::plane
-src/align/mod.rs align_link
-src/align/mod.rs align_planes
-src/align/mod.rs model_of
 src/align/mod.rs tests::failed_neighbour_link_is_bridged_by_a_skip_link_on_failure
-src/align/mod.rs unreached_error
-src/align/mod.rs work_plane
 src/align/model.rs Model::Perspective
 src/align/model.rs Point
 src/align/model.rs Point::new

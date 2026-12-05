@@ -1051,7 +1051,7 @@ mod tests {
 
     #[test]
     fn alignment_reads_each_frame_luma_once() {
-        use crate::align::align_cached;
+        use crate::align::StackAligner;
         use crate::align::model::TransformMode;
         use crate::stack::settings::AlignParams;
         let base = CacheFixture::base("luma_once");
@@ -1060,7 +1060,7 @@ mod tests {
         assert_eq!(cache.luma_computations(), 0);
         // The links may fail on this noise; what counts is how often the
         // planes were computed while they were tried.
-        let _ = align_cached(
+        let _ = StackAligner::align_cached(
             &cache,
             TransformMode::Auto,
             &AlignParams::default(),

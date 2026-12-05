@@ -2,7 +2,7 @@
 
 use stacker_core::Error;
 use stacker_core::align::model::{Point, Transform, TransformMode};
-use stacker_core::align::{WorkRes, align_stack, align_stack_with};
+use stacker_core::align::{StackAligner, WorkRes};
 use stacker_core::image::Size;
 use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
 use stacker_core::io::source::{FrameSource, MemorySource};
@@ -54,7 +54,7 @@ fn similarity_recovery_within_half_pixel() {
         transforms: random_similarities(frame_count, 2024, 1.0..=1.05, 1.0, 12.0, size),
         seed: 77,
     });
-    let alignment = align_stack(
+    let alignment = StackAligner::align(
         &AlignedStack::frame_sources(&stack.frames),
         TransformMode::Similarity,
         WorkRes::Full,
@@ -103,7 +103,7 @@ fn each_frame_gets_transform_of_chosen_mode() {
         TransformMode::Similarity,
         TransformMode::Perspective,
     ] {
-        let alignment = align_stack(
+        let alignment = StackAligner::align(
             &AlignedStack::frame_sources(&stack.frames),
             mode,
             WorkRes::Full,
@@ -203,7 +203,7 @@ fn frames_of_different_pixel_dimensions_align() {
         truth.push(transform);
         sizes.push(size);
     }
-    let alignment = align_stack(
+    let alignment = StackAligner::align(
         &AlignedStack::frame_sources(&sources),
         TransformMode::Similarity,
         WorkRes::Full,
@@ -242,7 +242,7 @@ fn align_stack_stops_on_cancel() {
     // Cancelled before the first frame.
     let token = CancelToken::new();
     token.cancel();
-    let result = align_stack(
+    let result = StackAligner::align(
         &AlignedStack::frame_sources(&stack.frames),
         TransformMode::Similarity,
         WorkRes::Full,
@@ -260,7 +260,7 @@ fn align_stack_stops_on_cancel() {
             stopper.cancel();
         }
     };
-    let result = align_stack(
+    let result = StackAligner::align(
         &AlignedStack::frame_sources(&stack.frames),
         TransformMode::Similarity,
         WorkRes::Full,
@@ -291,7 +291,7 @@ fn parallel_links_match_serial_links() {
         seed: 5,
     });
     let run = |parameters: &AlignParams| {
-        align_stack_with(
+        StackAligner::align_with(
             &AlignedStack::frame_sources(&stack.frames),
             TransformMode::Similarity,
             WorkRes::Full,

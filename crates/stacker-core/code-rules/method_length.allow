@@ -1,5 +1,4 @@
 # method_length - stacker-core
-src/align/mod.rs align_planes
 src/api/mod.rs Stacker::run
 src/api/present/batch.rs batch_bar
 src/api/present/processing.rs left_out

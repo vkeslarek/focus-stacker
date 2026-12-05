@@ -1,6 +1,4 @@
 # panics_in_production - stacker-core
-src/align/mod.rs align_planes[expect]
-src/align/mod.rs align_planes[expect]
 src/align/model.rs Transform::inverse[expect]  # invariant: only the normalising and scaling matrices built by this crate are inverted, and they are never singular
 src/ffi/memory.rs AlignedBuffer::new[expect]  # invariant: BLOCK is a power of two and the length is at most CHUNK, so the layout is valid
 src/fusion/dmap/regularise.rs pull_push_fill[expect]

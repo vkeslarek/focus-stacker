@@ -3,7 +3,7 @@
 
 use crate::align::model::{Model, Point, Transform, TransformMode};
 use crate::align::pair::PairResult;
-use crate::align::{ANALYSIS_LONG_SIDE, GroupAlignment, align_link};
+use crate::align::{ANALYSIS_LONG_SIDE, GroupAlignment, StackAligner};
 use crate::image::Plane;
 use crate::io::cache::FrameCache;
 use crate::jobs::{CancelToken, Progress};
@@ -330,7 +330,7 @@ impl AlignedAnalysis<'_> {
             self.planes[i].as_ref().expect("loaded"),
             self.planes[j].as_ref().expect("loaded"),
         );
-        let metrics = match align_link(
+        let metrics = match StackAligner::link(
             a,
             b,
             TransformMode::Similarity,
