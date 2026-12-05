@@ -128,6 +128,8 @@ camera whose RAW files misbehave, or want a feature? Open an issue. Want to fix 
 Fork the repository, make your change on a branch, and open a pull request. Anyone can
 contribute, whatever their experience.
 
+- Read [AGENTS.md](AGENTS.md) for the layout of the code and [docs/rust-practices.md](docs/rust-practices.md)
+  for the code rules.
 - Before you open a PR, run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test -p stacker-core` and `cargo test -p stacker-ui --features fixtures`. The CI runs the
   same checks on every pull request.
