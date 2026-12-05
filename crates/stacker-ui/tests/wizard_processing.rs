@@ -238,8 +238,12 @@ async fn processing_step_reinclude_refuses_group(cx: &mut TestAppContext) {
         assert_eq!(w.find(at(row(3), "switch")).checked(), Some(true));
     });
     with_window(cx, window, |w, cx| body_click(w, ("refuse", g.0), cx));
+    // The footer offers Close while a re-fuse runs, so `batch_finished` holds
+    // at once; the re-fuse is over when the file changed and the chip is Done.
     settle(cx, "re-fuse", |cx| {
-        batch_finished(cx, &shell) && std::fs::read(&output).is_ok_and(|now| now != before)
+        batch_finished(cx, &shell)
+            && std::fs::read(&output).is_ok_and(|now| now != before)
+            && rows(cx, &shell)[0].chip.label == "Done"
     });
     let after: Vec<_> = tiffs(&dir)
         .into_iter()
