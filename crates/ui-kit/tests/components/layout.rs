@@ -14,53 +14,66 @@ use ui_kit::theme::Mode;
 use ui_kit::{ImageTile, Strip, TileGrid, TileGridState};
 use ui_kit_fixtures::ProbeWindow;
 
-fn tile(i: usize) -> ElementId {
-    ("tile", i).into()
+/// The ids of the tiles of the grid.
+struct GridTiles;
+
+impl GridTiles {
+    /// The id of the tile at `index`.
+    fn id(index: usize) -> ElementId {
+        ("tile", index).into()
+    }
 }
 
+/// The grid has as many columns as fit the width at the minimum tile width and gap, and never
+/// fewer than one.
 #[test]
 fn columns_follow_the_width() {
-    let (min, gap) = (px(140.0), px(14.0));
-    assert_eq!(columns_for(px(1000.0), min, gap), 6);
-    assert_eq!(columns_for(px(600.0), min, gap), 3);
-    assert_eq!(columns_for(px(1500.0), min, gap), 9);
-    assert_eq!(columns_for(px(100.0), min, gap), 1, "never fewer than one");
+    let (minimum, gap) = (px(140.0), px(14.0));
+    assert_eq!(columns_for(px(1000.0), minimum, gap), 6);
+    assert_eq!(columns_for(px(600.0), minimum, gap), 3);
+    assert_eq!(columns_for(px(1500.0), minimum, gap), 9);
+    assert_eq!(
+        columns_for(px(100.0), minimum, gap),
+        1,
+        "never fewer than one"
+    );
 }
 
+/// Resizing reflows the grid without losing the selection or the first visible row.
 #[gpui_kit::test]
 fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let state = TileGridState::new();
     let selected: HashSet<usize> = [31, 40].into_iter().collect();
-    let (st, sel) = (state.clone(), selected.clone());
+    let (grid_state, selection) = (state.clone(), selected.clone());
     let (window, _) = ProbeWindow::open_probe(cx, size(px(1000.0), px(400.0)), move |window, _| {
-        let sel = sel.clone();
+        let selection = selection.clone();
         let width = window.viewport_size().width;
         div()
             .size_full()
             .child(TileGrid::new(
                 "grid",
-                &st,
+                &grid_state,
                 60,
                 width,
                 px(140.0),
                 px(120.0),
-                move |i, _, _| {
-                    ImageTile::new(("tile", i), format!("IMG{i:04}"))
-                        .selected(sel.contains(&i))
+                move |index, _, _| {
+                    ImageTile::new(("tile", index), format!("IMG{index:04}"))
+                        .selected(selection.contains(&index))
                         .into_any_element()
                 },
             ))
             .into_any_element()
     });
-    let row_of = |window: &mut gpui_kit::Window, first: usize, n: usize| {
+    let row_of = |window: &mut gpui_kit::Window, first: usize, count: usize| {
         // How many of tiles first..first+n sit on the same line as `first`.
-        let top = window.find(tile(first)).bounds().top();
-        (first..first + n)
-            .filter(|i| {
+        let top = window.find(GridTiles::id(first)).bounds().top();
+        (first..first + count)
+            .filter(|index| {
                 window
-                    .try_find(tile(*i))
-                    .is_some_and(|t| t.bounds().top() == top)
+                    .try_find(GridTiles::id(*index))
+                    .is_some_and(|tile_element| tile_element.bounds().top() == top)
             })
             .count()
     };
@@ -69,9 +82,9 @@ fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
         assert_eq!(state.columns(), 6);
         assert_eq!(row_of(window, 0, 12), 6, "six tiles on the first line");
         // Equal tiles with 14 px between them.
-        let a = window.find(tile(0)).bounds();
-        let b = window.find(tile(1)).bounds();
-        assert_eq!(b.left() - a.right(), px(14.0));
+        let first_tile = window.find(GridTiles::id(0)).bounds();
+        let second_tile = window.find(GridTiles::id(1)).bounds();
+        assert_eq!(second_tile.left() - first_tile.right(), px(14.0));
     })
     .unwrap();
 
@@ -81,8 +94,8 @@ fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
         window.render_frame(cx);
         window.render_frame(cx);
         assert_eq!(state.first_visible_item(), 30);
-        assert_eq!(window.find(tile(31)).selected(), Some(true));
-        assert_ne!(window.find(tile(30)).selected(), Some(true));
+        assert_eq!(window.find(GridTiles::id(31)).selected(), Some(true));
+        assert_ne!(window.find(GridTiles::id(30)).selected(), Some(true));
     })
     .unwrap();
 
@@ -94,7 +107,7 @@ fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
         assert_eq!(state.columns(), 3);
         assert_eq!(state.first_visible_item(), 30, "row 10 starts with item 30");
         assert_eq!(row_of(window, 30, 3), 3);
-        assert_eq!(window.find(tile(31)).selected(), Some(true));
+        assert_eq!(window.find(GridTiles::id(31)).selected(), Some(true));
     })
     .unwrap();
 
@@ -109,20 +122,21 @@ fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
             first <= 30 && 30 < first + 9,
             "the first visible row {first}.. holds item 30"
         );
-        assert_eq!(window.find(tile(31)).selected(), Some(true));
-        assert_eq!(window.find(tile(40)).selected(), Some(true));
+        assert_eq!(window.find(GridTiles::id(31)).selected(), Some(true));
+        assert_eq!(window.find(GridTiles::id(40)).selected(), Some(true));
     })
     .unwrap();
 }
 
+/// The strip draws only the cards in view.
 #[gpui_kit::test]
 fn strip_draws_only_the_visible_cards(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(600.0), px(200.0)), move |_, cx| {
         let strip = cx.new(|_| {
-            Strip::new("strip", 200, px(124.0), px(150.0), |i, _, _| {
+            Strip::new("strip", 200, px(124.0), px(150.0), |index, _, _| {
                 div()
-                    .id(("card", i))
+                    .id(("card", index))
                     .test_support()
                     .size_full()
                     .into_any_element()

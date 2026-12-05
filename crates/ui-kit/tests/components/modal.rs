@@ -11,20 +11,30 @@ use ui_kit::theme::Mode;
 use ui_kit::{Dialog, Modal};
 use ui_kit_fixtures::ProbeWindow;
 
-fn wizard_modal() -> gpui_kit::AnyElement {
-    Modal::new("wiz")
-        .label("Focus stacking")
-        .header("Header")
-        .body("Body")
-        .footer("Footer")
-        .into_any_element()
+/// The modal of the wizard, with a header, a body and a footer.
+struct WizardModal;
+
+impl WizardModal {
+    /// The modal as a window content element.
+    fn element() -> gpui_kit::AnyElement {
+        Modal::new("wiz")
+            .label("Focus stacking")
+            .header("Header")
+            .body("Body")
+            .footer("Footer")
+            .into_any_element()
+    }
 }
 
+/// The modal is 1040 x 720 in a roomy window and shrinks to the window minus 24 px each side in a
+/// small one.
 #[gpui_kit::test]
 fn modal_shrinks_to_small_window(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     // A roomy window: the design's 1040 x 720.
-    let (big, _) = ProbeWindow::open_probe(cx, size(px(1400.0), px(900.0)), |_, _| wizard_modal());
+    let (big, _) = ProbeWindow::open_probe(cx, size(px(1400.0), px(900.0)), |_, _| {
+        WizardModal::element()
+    });
     cx.update_window(big, |_, window, cx| {
         window.render_frame(cx);
         let panel = window.find(ProbeWindow::at("wiz", "panel")).bounds().size;
@@ -51,8 +61,9 @@ fn modal_shrinks_to_small_window(cx: &mut TestAppContext) {
     })
     .unwrap();
     // 1024 x 700: the window minus 24 px each side, 976 x 652.
-    let (small, _) =
-        ProbeWindow::open_probe(cx, size(px(1024.0), px(700.0)), |_, _| wizard_modal());
+    let (small, _) = ProbeWindow::open_probe(cx, size(px(1024.0), px(700.0)), |_, _| {
+        WizardModal::element()
+    });
     cx.update_window(small, |_, window, cx| {
         window.render_frame(cx);
         let panel = window.find(ProbeWindow::at("wiz", "panel")).bounds();
@@ -81,16 +92,18 @@ fn modal_shrinks_to_small_window(cx: &mut TestAppContext) {
     .unwrap();
 }
 
+/// A destructive dialog gives the keyboard to Cancel, Escape acts as Cancel and never confirms,
+/// and the buttons work by click.
 #[gpui_kit::test]
 fn dialog_escape_acts_as_cancel(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let cancelled = Rc::new(Cell::new(0));
     let confirmed = Rc::new(Cell::new(0));
-    let (a, b) = (cancelled.clone(), confirmed.clone());
+    let (cancelled_clone, confirmed_clone) = (cancelled.clone(), confirmed.clone());
     let cancel_handle = cx.update(|cx| cx.focus_handle());
     let handle = cancel_handle.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(600.0)), move |_, _| {
-        let (a, b) = (a.clone(), b.clone());
+        let (cancelled_clone, confirmed_clone) = (cancelled_clone.clone(), confirmed_clone.clone());
         Dialog::new(
             "regroup",
             "Regroup this folder?",
@@ -99,8 +112,8 @@ fn dialog_escape_acts_as_cancel(cx: &mut TestAppContext) {
         .labels("Keep groups", "Regroup")
         .destructive(true)
         .cancel_handle(&handle)
-        .on_cancel(move |_, _| a.set(a.get() + 1))
-        .on_confirm(move |_, _| b.set(b.get() + 1))
+        .on_cancel(move |_, _| cancelled_clone.set(cancelled_clone.get() + 1))
+        .on_confirm(move |_, _| confirmed_clone.set(confirmed_clone.get() + 1))
         .into_any_element()
     });
     cx.update_window(window, |_, window, cx| {

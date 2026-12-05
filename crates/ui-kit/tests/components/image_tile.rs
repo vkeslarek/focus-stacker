@@ -17,23 +17,18 @@ use ui_kit::theme::Mode;
 use ui_kit::{ActionTile, IconName, ImageTile, TileState};
 use ui_kit_fixtures::ProbeWindow;
 
-#[gpui_kit::test]
-fn image_tile_states(cx: &mut TestAppContext) {
-    // Dimming: the source of a drag at 38%, a locked tile at 50%.
-    assert_eq!((DRAGGING_OPACITY, LOCKED_OPACITY), (0.38, 0.5));
-    assert_eq!(tile_opacity(false, false), 1.0);
-    assert_eq!(tile_opacity(true, false), 0.38);
-    assert_eq!(tile_opacity(false, true), 0.5);
+/// The row of image tiles in each state, drawn side by side.
+struct TileRow;
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let clicks: Rc<RefCell<Vec<&'static str>>> = Rc::default();
-    let log = clicks.clone();
-    let (window, _) = ProbeWindow::open_probe(cx, size(px(1200.0), px(240.0)), move |_, _| {
+impl TileRow {
+    /// One 140 px cell per state: loading, ready, hover, selected, error, dragging and locked.
+    /// Every tile pushes its id on `log` when clicked.
+    fn element(log: &Rc<RefCell<Vec<&'static str>>>) -> gpui_kit::AnyElement {
         let tile = |id: &'static str| {
             let log = log.clone();
             ImageTile::new(id, "DSC04815.ARW").on_click(move |_, _, _| log.borrow_mut().push(id))
         };
-        let cell = |t: ImageTile| div().w(px(140.0)).child(t);
+        let cell = |image_tile: ImageTile| div().w(px(140.0)).child(image_tile);
         div()
             .flex()
             .gap_3()
@@ -49,6 +44,24 @@ fn image_tile_states(cx: &mut TestAppContext) {
             .child(cell(tile("dragging").dragging(true)))
             .child(cell(tile("locked").disabled(true)))
             .into_any_element()
+    }
+}
+
+/// A tile dims when dragged or locked, draws its image area at 3:2, and shows its state: skeleton,
+/// caption, check, error badge and tooltip. Only unlocked tiles report clicks.
+#[gpui_kit::test]
+fn image_tile_states(cx: &mut TestAppContext) {
+    // Dimming: the source of a drag at 38%, a locked tile at 50%.
+    assert_eq!((DRAGGING_OPACITY, LOCKED_OPACITY), (0.38, 0.5));
+    assert_eq!(tile_opacity(false, false), 1.0);
+    assert_eq!(tile_opacity(true, false), 0.38);
+    assert_eq!(tile_opacity(false, true), 0.5);
+
+    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    let clicks: Rc<RefCell<Vec<&'static str>>> = Rc::default();
+    let log = clicks.clone();
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(1200.0), px(240.0)), move |_, _| {
+        TileRow::element(&log)
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
@@ -136,6 +149,8 @@ fn image_tile_states(cx: &mut TestAppContext) {
     .unwrap();
 }
 
+/// An action tile is 52 px high with a 32 px icon, its title and its meta line, and reports its
+/// click.
 #[gpui_kit::test]
 fn action_tile_opens(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));

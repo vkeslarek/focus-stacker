@@ -2,7 +2,7 @@
 //! "Controls", `IconButton` is 32 x 32, and a disabled button reports it and
 //! ignores clicks.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gpui_kit::component::slider::SliderState;
@@ -23,33 +23,49 @@ use ui_kit_fixtures::{ColourHex, ProbeWindow};
 /// draws them in the dark theme.
 #[test]
 fn button_variant_colours_match_the_controls_sheet() {
-    let p = Palette::dark();
-    let c = |v: ButtonVariant| v.colors(&p, false);
+    let palette = Palette::dark();
+    let colours_of = |variant: ButtonVariant| variant.colors(&palette, false);
     // "Focus stacking": #3A62DE, white text.
-    assert_eq!(ColourHex::hex(c(ButtonVariant::Primary).bg), "#3A62DE");
-    assert_eq!(ColourHex::hex(c(ButtonVariant::Primary).fg), "#FFFFFF");
+    assert_eq!(
+        ColourHex::hex(colours_of(ButtonVariant::Primary).bg),
+        "#3A62DE"
+    );
+    assert_eq!(
+        ColourHex::hex(colours_of(ButtonVariant::Primary).fg),
+        "#FFFFFF"
+    );
     // "Open folder…": #1B1D21 with a #272A30 border, #E9EBEE text.
-    let secondary = c(ButtonVariant::Secondary);
+    let secondary = colours_of(ButtonVariant::Secondary);
     assert_eq!(ColourHex::hex(secondary.bg), "#1B1D21");
     assert_eq!(ColourHex::hex(secondary.border), "#272A30");
     assert_eq!(ColourHex::hex(secondary.fg), "#E9EBEE");
     // "Delete group": transparent, #A7ADB6 text.
-    let ghost = c(ButtonVariant::Ghost);
+    let ghost = colours_of(ButtonVariant::Ghost);
     assert_eq!(ghost.bg.a, 0.0);
     assert_eq!(ColourHex::hex(ghost.fg), "#A7ADB6");
     // "Regroup": #C43D36, white text.
-    assert_eq!(ColourHex::hex(c(ButtonVariant::Danger).bg), "#C43D36");
-    assert_eq!(ColourHex::hex(c(ButtonVariant::Danger).fg), "#FFFFFF");
+    assert_eq!(
+        ColourHex::hex(colours_of(ButtonVariant::Danger).bg),
+        "#C43D36"
+    );
+    assert_eq!(
+        ColourHex::hex(colours_of(ButtonVariant::Danger).fg),
+        "#FFFFFF"
+    );
     // Danger text: transparent with the danger colour.
-    assert_eq!(c(ButtonVariant::DangerText).bg.a, 0.0);
-    assert_eq!(ColourHex::hex(c(ButtonVariant::DangerText).fg), "#F47A73");
+    assert_eq!(colours_of(ButtonVariant::DangerText).bg.a, 0.0);
+    assert_eq!(
+        ColourHex::hex(colours_of(ButtonVariant::DangerText).fg),
+        "#F47A73"
+    );
     // "Next" disabled: #23262B, #272A30 border, #7F8690 text.
-    let off = ButtonVariant::Primary.colors(&p, true);
+    let off = ButtonVariant::Primary.colors(&palette, true);
     assert_eq!(ColourHex::hex(off.bg), "#23262B");
     assert_eq!(ColourHex::hex(off.border), "#272A30");
     assert_eq!(ColourHex::hex(off.fg), "#7F8690");
 }
 
+/// Every button variant is drawn, labelled and as tall as its size says; a disabled one reports it.
 #[gpui_kit::test]
 fn button_draws_each_variant(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
@@ -86,7 +102,7 @@ fn button_draws_each_variant(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         let height = |id: &'static str| f32::from(window.find(id).bounds().size.height);
-        for (id, label, h) in [
+        for (id, label, expected_height) in [
             ("primary", "Focus stacking", 32.0),
             ("secondary", "Open folder…", 32.0),
             ("ghost", "Delete group", 28.0),
@@ -96,10 +112,10 @@ fn button_draws_each_variant(cx: &mut TestAppContext) {
             ("next", "Next", 32.0),
             ("grouping", "Grouping…", 32.0),
         ] {
-            let el = window.find(id);
-            assert!(el.visible(), "{id} is drawn");
-            assert_eq!(el.label(), Some(label), "{id} label");
-            assert_eq!(height(id), h, "{id} height");
+            let element = window.find(id);
+            assert!(element.visible(), "{id} is drawn");
+            assert_eq!(element.label(), Some(label), "{id} label");
+            assert_eq!(height(id), expected_height, "{id} height");
         }
         assert_eq!(window.find("next").disabled(), Some(true));
         assert_ne!(window.find("primary").disabled(), Some(true));
@@ -107,6 +123,7 @@ fn button_draws_each_variant(cx: &mut TestAppContext) {
     .unwrap();
 }
 
+/// An icon button is 32 px square and carries its accessible label.
 #[gpui_kit::test]
 fn icon_button_is_32_square(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
@@ -125,28 +142,33 @@ fn icon_button_is_32_square(cx: &mut TestAppContext) {
     .unwrap();
 }
 
+/// A disabled button and a disabled icon button report it and never call their handler; an
+/// enabled button calls it once.
 #[gpui_kit::test]
 fn disabled_components_report_disabled_and_ignore_clicks(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let on = Rc::new(Cell::new(0));
     let off = Rc::new(Cell::new(0));
     let icon_off = Rc::new(Cell::new(0));
-    let (a, b, c) = (on.clone(), off.clone(), icon_off.clone());
+    let (on_clone, off_clone, icon_off_clone) = (on.clone(), off.clone(), icon_off.clone());
     let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(80.0)), move |_, _| {
-        let (a, b, c) = (a.clone(), b.clone(), c.clone());
+        let (on_clone, off_clone, icon_off_clone) =
+            (on_clone.clone(), off_clone.clone(), icon_off_clone.clone());
         gpui_kit::div()
             .flex()
             .gap_2()
-            .child(Button::new("on", "On").on_click(move |_, _, _| a.set(a.get() + 1)))
+            .child(
+                Button::new("on", "On").on_click(move |_, _, _| on_clone.set(on_clone.get() + 1)),
+            )
             .child(
                 Button::new("off", "Off")
                     .disabled(true)
-                    .on_click(move |_, _, _| b.set(b.get() + 1)),
+                    .on_click(move |_, _, _| off_clone.set(off_clone.get() + 1)),
             )
             .child(
                 IconButton::new("icon-off", IconName::Close, "Close")
                     .disabled(true)
-                    .on_click(move |_, _, _| c.set(c.get() + 1)),
+                    .on_click(move |_, _, _| icon_off_clone.set(icon_off_clone.get() + 1)),
             )
             .into_any_element()
     });
@@ -165,89 +187,116 @@ fn disabled_components_report_disabled_and_ignore_clicks(cx: &mut TestAppContext
     assert_eq!(icon_off.get(), 0, "a disabled icon button never calls it");
 }
 
+/// The interactive components with a `disabled` prop, each drawn disabled once, plus an enabled
+/// switch, all logging their handler calls.
+struct DisabledColumn;
+
+impl DisabledColumn {
+    /// The handler of the component `name`: it pushes `name` on `log` when called.
+    fn handler(log: &Rc<RefCell<Vec<&'static str>>>, name: &'static str) -> impl Fn() + 'static {
+        let log = log.clone();
+        move || log.borrow_mut().push(name)
+    }
+
+    /// A disabled checkbox and a disabled switch.
+    fn toggles(log: &Rc<RefCell<Vec<&'static str>>>) -> (impl IntoElement, impl IntoElement) {
+        let (checkbox, switch) = (Self::handler(log, "cb"), Self::handler(log, "sw"));
+        (
+            Checkbox::new("cb-off")
+                .accessibility_label("Off")
+                .disabled(true)
+                .on_change(move |_, _, _, _| checkbox()),
+            Switch::new("sw-off")
+                .accessibility_label("Off")
+                .disabled(true)
+                .on_change(move |_, _, _, _| switch()),
+        )
+    }
+
+    /// A disabled image tile and a disabled review row.
+    fn tile_and_row(log: &Rc<RefCell<Vec<&'static str>>>) -> (impl IntoElement, impl IntoElement) {
+        let (tile, row) = (Self::handler(log, "tile"), Self::handler(log, "row"));
+        (
+            ImageTile::new("tile-off", "A.ARW")
+                .disabled(true)
+                .on_click(move |_, _, _| tile()),
+            ReviewRow::new("row-off", "B.ARW", "Excluded", Tone::Danger)
+                .toggle_label("Use", false)
+                .on(false)
+                .disabled(true)
+                .on_toggle(move |_, _, _, _| row()),
+        )
+    }
+
+    /// A disabled segmented control and a disabled radio card group.
+    fn choices(log: &Rc<RefCell<Vec<&'static str>>>) -> (impl IntoElement, impl IntoElement) {
+        let (segmented, radio) = (Self::handler(log, "seg"), Self::handler(log, "radio"));
+        (
+            SegmentedControl::new("seg-off")
+                .options([Segment::new("a", "A"), Segment::new("b", "B")])
+                .selected("a")
+                .disabled(true)
+                .on_change(move |_, _, _| segmented()),
+            RadioCardGroup::new("radio-off")
+                .options([
+                    ChoiceOption::new("x", "X", "x"),
+                    ChoiceOption::new("y", "Y", "y"),
+                ])
+                .selected("x")
+                .disabled(true)
+                .on_change(move |_, _, _| radio()),
+        )
+    }
+
+    /// The whole column: every disabled component, a disabled slider bound to `slider`, and an
+    /// enabled switch.
+    fn element(
+        log: &Rc<RefCell<Vec<&'static str>>>,
+        slider: &gpui_kit::Entity<SliderState>,
+    ) -> gpui_kit::AnyElement {
+        let (checkbox, switch) = Self::toggles(log);
+        let (tile, row) = Self::tile_and_row(log);
+        let (segmented, radio) = Self::choices(log);
+        let enabled = Self::handler(log, "sw-on");
+        gpui_kit::div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(checkbox)
+            .child(switch)
+            .child(tile)
+            .child(segmented)
+            .child(row)
+            .child(radio)
+            .child(Slider::new(slider, "Radius").disabled(true))
+            .child(
+                Switch::new("sw-on")
+                    .accessibility_label("On")
+                    .on_change(move |_, _, _, _| enabled()),
+            )
+            .into_any_element()
+    }
+}
+
 /// CMP AC 11 for every other interactive component with a `disabled` prop: it reports disabled and
 /// its handler never runs, while an enabled twin in the same window does run.
 #[gpui_kit::test]
 fn disabled_toggles_choices_tiles_and_rows_ignore_clicks(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let log: Rc<std::cell::RefCell<Vec<&'static str>>> = Rc::default();
+    let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let slider =
         cx.update(|cx| cx.new(|_| SliderState::new().min(0.0).max(10.0).default_value(5.0)));
-    let (l, sl) = (log.clone(), slider.clone());
+    let (log_clone, slider_clone) = (log.clone(), slider.clone());
     let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(1600.0)), move |_, _| {
-        let push = |name: &'static str| {
-            let l = l.clone();
-            move || l.borrow_mut().push(name)
-        };
-        let (cb, sw, tile, seg, row, radio, on) = (
-            push("cb"),
-            push("sw"),
-            push("tile"),
-            push("seg"),
-            push("row"),
-            push("radio"),
-            push("sw-on"),
-        );
-        gpui_kit::div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(
-                Checkbox::new("cb-off")
-                    .accessibility_label("Off")
-                    .disabled(true)
-                    .on_change(move |_, _, _, _| cb()),
-            )
-            .child(
-                Switch::new("sw-off")
-                    .accessibility_label("Off")
-                    .disabled(true)
-                    .on_change(move |_, _, _, _| sw()),
-            )
-            .child(
-                ImageTile::new("tile-off", "A.ARW")
-                    .disabled(true)
-                    .on_click(move |_, _, _| tile()),
-            )
-            .child(
-                SegmentedControl::new("seg-off")
-                    .options([Segment::new("a", "A"), Segment::new("b", "B")])
-                    .selected("a")
-                    .disabled(true)
-                    .on_change(move |_, _, _| seg()),
-            )
-            .child(
-                ReviewRow::new("row-off", "B.ARW", "Excluded", Tone::Danger)
-                    .toggle_label("Use", false)
-                    .on(false)
-                    .disabled(true)
-                    .on_toggle(move |_, _, _, _| row()),
-            )
-            .child(
-                RadioCardGroup::new("radio-off")
-                    .options([
-                        ChoiceOption::new("x", "X", "x"),
-                        ChoiceOption::new("y", "Y", "y"),
-                    ])
-                    .selected("x")
-                    .disabled(true)
-                    .on_change(move |_, _, _| radio()),
-            )
-            .child(Slider::new(&sl, "Radius").disabled(true))
-            .child(
-                Switch::new("sw-on")
-                    .accessibility_label("On")
-                    .on_change(move |_, _, _, _| on()),
-            )
-            .into_any_element()
+        DisabledColumn::element(&log_clone, &slider_clone)
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         for id in ["cb-off", "sw-off", "tile-off"] {
             assert_eq!(window.find(id).disabled(), Some(true), "{id}");
         }
-        let seg_b: ElementId = (ElementId::from("seg-off"), "b").into();
-        assert_eq!(window.find(seg_b.clone()).disabled(), Some(true));
+        let second_segment: ElementId = (ElementId::from("seg-off"), "b").into();
+        assert_eq!(window.find(second_segment.clone()).disabled(), Some(true));
         let row: ElementId = (ElementId::from("row-off"), "switch").into();
         assert_eq!(window.find(row.clone()).disabled(), Some(true));
         let radio: ElementId = (ElementId::from("radio-off"), "y").into();
@@ -264,7 +313,7 @@ fn disabled_toggles_choices_tiles_and_rows_ignore_clicks(cx: &mut TestAppContext
         for id in ["cb-off", "sw-off", "tile-off"] {
             window.click(id, cx);
         }
-        window.click(seg_b, cx);
+        window.click(second_segment, cx);
         window.click(row, cx);
         window.click(radio, cx);
         window.click("sw-on", cx);

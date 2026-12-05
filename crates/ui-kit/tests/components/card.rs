@@ -14,23 +14,15 @@ use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Alert, Button, ButtonVariant, Callout, Card, EmptyState, IconName};
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
 
-#[gpui_kit::test]
-fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
-    // Card borders: the soft line, and the danger line for a failed panel.
-    let p = Palette::dark();
-    assert_eq!(ColourHex::hex(card_border(None, &p)), "#1E2125");
-    assert_eq!(
-        ColourHex::hex(card_border(Some(Tone::Danger), &p)),
-        "#F47A73"
-    );
-    assert_ne!(card_border(Some(Tone::Danger), &p), card_border(None, &p));
+/// The panels and notices of the card sheet, drawn in one column.
+struct CardColumn;
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let stopped = Rc::new(Cell::new(0));
-    let opened = Rc::new(Cell::new(0));
-    let (s, o) = (stopped.clone(), opened.clone());
-    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(900.0)), move |_, _| {
-        let (s, o) = (s.clone(), o.clone());
+impl CardColumn {
+    /// The column: two cards, a callout with progress and a Stop action, a plain callout, an
+    /// alert, and an empty state with an Open action. The actions count their clicks in
+    /// `stopped` and `opened`.
+    fn element(stopped: &Rc<Cell<i32>>, opened: &Rc<Cell<i32>>) -> gpui_kit::AnyElement {
+        let (stopped, opened) = (stopped.clone(), opened.clone());
         div()
             .flex()
             .flex_col()
@@ -42,7 +34,8 @@ fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
                     .body("Comparing capture times and framing.")
                     .progress(0.46, "46%")
                     .action(
-                        Button::new("stop", "Stop").on_click(move |_, _, _| s.set(s.get() + 1)),
+                        Button::new("stop", "Stop")
+                            .on_click(move |_, _, _| stopped.set(stopped.get() + 1)),
                     ),
             )
             .child(Callout::new("info", IconName::Folder, "Loading previews").body("Please wait."))
@@ -61,10 +54,35 @@ fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
                 .action(
                     Button::new("open", "Open folder…")
                         .variant(ButtonVariant::Primary)
-                        .on_click(move |_, _, _| o.set(o.get() + 1)),
+                        .on_click(move |_, _, _| opened.set(opened.get() + 1)),
                 ),
             )
             .into_any_element()
+    }
+}
+
+/// Card borders, the callout with progress, the alert and the empty state draw the sizes and
+/// texts of the sheet, and their actions work by click.
+#[gpui_kit::test]
+fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
+    // Card borders: the soft line, and the danger line for a failed panel.
+    let palette = Palette::dark();
+    assert_eq!(ColourHex::hex(card_border(None, &palette)), "#1E2125");
+    assert_eq!(
+        ColourHex::hex(card_border(Some(Tone::Danger), &palette)),
+        "#F47A73"
+    );
+    assert_ne!(
+        card_border(Some(Tone::Danger), &palette),
+        card_border(None, &palette)
+    );
+
+    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    let stopped = Rc::new(Cell::new(0));
+    let opened = Rc::new(Cell::new(0));
+    let (stopped_clone, opened_clone) = (stopped.clone(), opened.clone());
+    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(900.0)), move |_, _| {
+        CardColumn::element(&stopped_clone, &opened_clone)
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);

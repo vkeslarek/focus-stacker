@@ -1,2 +1,3 @@
 # retired.txt - ui-kit
 # One line per baseline test that was retired: <name>  # <reason>.
+list_row_states  # split into list_row_states_name_each_group_and_follow_the_phase_track, list_row_progress_summary_and_done_details, list_row_notes_and_media (the test was 264 lines; each part builds the same eight rows)

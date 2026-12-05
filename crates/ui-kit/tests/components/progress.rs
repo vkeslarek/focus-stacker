@@ -18,29 +18,37 @@ use ui_kit::{
 };
 use ui_kit_fixtures::ProbeWindow;
 
-fn width(window: &gpui_kit::Window, id: &'static str, name: &'static str) -> f32 {
-    f32::from(window.find(ProbeWindow::at(id, name)).bounds().size.width)
+/// Measurements of the parts of a progress bar.
+struct BarMeasure;
+
+impl BarMeasure {
+    /// The drawn width of the part `name` of the element `id`.
+    fn width(window: &gpui_kit::Window, id: &'static str, name: &'static str) -> f32 {
+        f32::from(window.find(ProbeWindow::at(id, name)).bounds().size.width)
+    }
 }
 
+/// A progress bar draws without easing, keeps its track heights by size, and follows its fraction
+/// when it changes.
 #[gpui_kit::test]
 fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
     assert!(!Motion::standard().progress_eased, "the design: no easing");
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     let fraction = Rc::new(Cell::new(0.62_f32));
-    let f = fraction.clone();
+    let fraction_clone = fraction.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(120.0)), move |_, _| {
         gpui_kit::div()
             .w(px(400.0))
-            .child(ProgressBar::new("bar", f.get()).label_row("Progress", "62%"))
+            .child(ProgressBar::new("bar", fraction_clone.get()).label_row("Progress", "62%"))
             .child(ProgressBar::new("thin", 1.0).size(ProgressSize::Sm))
             .child(ProgressBar::new("thick", 0.0).size(ProgressSize::Lg))
             .into_any_element()
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        let track = width(window, "bar", "track");
+        let track = BarMeasure::width(window, "bar", "track");
         assert_eq!(track, 400.0);
-        assert!((width(window, "bar", "fill") - 0.62 * track).abs() < 0.5);
+        assert!((BarMeasure::width(window, "bar", "fill") - 0.62 * track).abs() < 0.5);
         assert_eq!(
             window
                 .find(ProbeWindow::at("bar", "track"))
@@ -65,8 +73,16 @@ fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
                 .height,
             px(6.0)
         );
-        assert_eq!(width(window, "thin", "fill"), 400.0, "100% fills the track");
-        assert_eq!(width(window, "thick", "fill"), 0.0, "0% is empty");
+        assert_eq!(
+            BarMeasure::width(window, "thin", "fill"),
+            400.0,
+            "100% fills the track"
+        );
+        assert_eq!(
+            BarMeasure::width(window, "thick", "fill"),
+            0.0,
+            "0% is empty"
+        );
         assert_eq!(
             window.find(ProbeWindow::at("bar", "label")).label(),
             Some("Progress")
@@ -82,11 +98,11 @@ fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
     fraction.set(0.8);
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        let track = width(window, "bar", "track");
+        let track = BarMeasure::width(window, "bar", "track");
         assert!(
-            (width(window, "bar", "fill") - 0.8 * track).abs() < 0.5,
+            (BarMeasure::width(window, "bar", "fill") - 0.8 * track).abs() < 0.5,
             "the fill jumped to 80% in one frame, got {}",
-            width(window, "bar", "fill")
+            BarMeasure::width(window, "bar", "fill")
         );
     })
     .unwrap();
@@ -153,9 +169,9 @@ fn controls_states(cx: &mut TestAppContext) {
             ("b-next", "Next"),
             ("b-up", "Up one folder"),
         ] {
-            let b = window.find(id);
-            assert!(b.visible(), "{id}");
-            assert_eq!(b.label(), Some(label));
+            let button_element = window.find(id);
+            assert!(button_element.visible(), "{id}");
+            assert_eq!(button_element.label(), Some(label));
         }
         assert_eq!(window.find("b-next").disabled(), Some(true));
         assert_eq!(window.find("b-up").bounds().size.width, px(32.0));

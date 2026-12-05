@@ -16,6 +16,8 @@ use ui_kit::theme::Tone;
 use ui_kit::{ImageTile, ListRow, MediaCard};
 use ui_kit_fixtures::ProbeWindow;
 
+/// A media card dims its thumbnail unless it is on or still loading, shows its index, name and
+/// switch, flags a broken image, and reports the next value when its switch is clicked.
 #[gpui_kit::test]
 fn media_card_states(cx: &mut TestAppContext) {
     assert_eq!(OFF_THUMBNAIL_OPACITY, 0.38);
@@ -104,6 +106,7 @@ fn media_card_states(cx: &mut TestAppContext) {
     assert_eq!(*toggles.borrow(), vec![("on", false), ("off", true)]);
 }
 
+/// A card, a tile and a processing row whose image is missing draw a skeleton labelled Loading.
 #[gpui_kit::test]
 fn missing_image_shows_skeleton(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
@@ -120,9 +123,9 @@ fn missing_image_shows_skeleton(cx: &mut TestAppContext) {
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        let sk = window.find(ProbeWindow::at("pending", "skeleton"));
-        assert_eq!(sk.label(), Some("Loading"));
-        assert_eq!(sk.bounds().size.height, px(80.0));
+        let skeleton = window.find(ProbeWindow::at("pending", "skeleton"));
+        assert_eq!(skeleton.label(), Some("Loading"));
+        assert_eq!(skeleton.bounds().size.height, px(80.0));
         // The card is still complete: name, index and a usable switch.
         assert_eq!(
             window.find(ProbeWindow::at("pending", "name")).label(),
