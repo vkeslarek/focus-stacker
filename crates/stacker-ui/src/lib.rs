@@ -6,6 +6,7 @@ pub mod core_handle;
 pub mod dispatch;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
+pub mod screens;
 pub mod thumbnails;
 pub mod views;
 pub mod widgets;

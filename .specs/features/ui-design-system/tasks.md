@@ -1385,9 +1385,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `regroup_confirmation_dialog_gates_replace`, `nav_confirm_keep_and_leave` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
-- [ ] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `regroup_confirmation_dialog_gates_replace`, `nav_confirm_keep_and_leave` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
+- [x] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: full
