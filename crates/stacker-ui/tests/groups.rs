@@ -3,17 +3,12 @@
 //! through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, Modifiers, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, SelectMode};
 use stacker_core::testkit::files;
 use stacker_ui::app::AppShell;
-use widget_support::{
-    browser_view, command, group_ids, group_items, members, open_shell, settle, thumbs_ready,
-    ungrouped, with_window,
-};
+use stacker_ui_fixtures::{ShellHarness, SyntheticFolder, TemporaryFolder};
 
 fn ids(list: &[u32]) -> Vec<ItemId> {
     list.iter().map(|&n| ItemId(n)).collect()
@@ -24,12 +19,14 @@ fn app_with_group(
     cx: &mut TestAppContext,
     name: &str,
 ) -> (AnyWindowHandle, Entity<AppShell>, GroupId) {
-    let dir = widget_support::temp_dir(name);
-    widget_support::bracket(&dir, "f", 4, 1_000);
-    let (window, shell) = open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
-    group_items(cx, &shell, 0, 1);
-    command(
+    let dir = TemporaryFolder::create(name);
+    SyntheticFolder::write_bracket(&dir, "f", 4, 1_000);
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
+    ShellHarness::group_items(cx, &shell, 0, 1);
+    ShellHarness::command(
         cx,
         &shell,
         Command::SelectItem {
@@ -38,30 +35,30 @@ fn app_with_group(
         },
     )
     .unwrap();
-    let group = group_ids(&browser_view(cx, &shell))[0];
+    let group = ShellHarness::group_ids(&ShellHarness::browser_view(cx, &shell))[0];
     (window, shell, group)
 }
 
 #[gpui_kit::test]
 async fn drag_onto_group_moves_selected_tiles(cx: &mut TestAppContext) {
     let (window, shell, group) = app_with_group(cx, "groups_drag");
-    with_window(cx, window, |w, cx| {
+    ShellHarness::with_window(cx, window, |w, cx| {
         w.click(("item", 3u32), cx);
         w.click_with_modifiers(("item", 2u32), Modifiers::secondary_key(cx), cx);
     });
-    let selected: Vec<_> = browser_view(cx, &shell)
+    let selected: Vec<_> = ShellHarness::browser_view(cx, &shell)
         .sections
         .iter()
         .flat_map(|s| s.tiles.iter().filter(|t| t.selected).map(|t| t.item))
         .collect();
     assert_eq!(selected, ids(&[2, 3]));
 
-    with_window(cx, window, |w, cx| {
+    ShellHarness::with_window(cx, window, |w, cx| {
         w.drag_to(("item", 3u32), ("group", group.0), cx);
     });
     // Capture-time order, not drop order.
     assert_eq!(
-        members(&browser_view(cx, &shell), group),
+        ShellHarness::members(&ShellHarness::browser_view(cx, &shell), group),
         ids(&[0, 1, 2, 3])
     );
 }
@@ -69,44 +66,44 @@ async fn drag_onto_group_moves_selected_tiles(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn remove_button_ungroups_selection(cx: &mut TestAppContext) {
     let (window, shell, group) = app_with_group(cx, "groups_remove");
-    with_window(cx, window, |w, cx| {
+    ShellHarness::with_window(cx, window, |w, cx| {
         w.click(("item", 1u32), cx);
         w.click("remove-from-group", cx);
     });
-    let view = browser_view(cx, &shell);
-    assert_eq!(members(&view, group), ids(&[0]));
-    assert_eq!(ungrouped(&view), ids(&[1, 2, 3]));
+    let view = ShellHarness::browser_view(cx, &shell);
+    assert_eq!(ShellHarness::members(&view, group), ids(&[0]));
+    assert_eq!(ShellHarness::ungrouped(&view), ids(&[1, 2, 3]));
 }
 
 #[gpui_kit::test]
 async fn new_group_button_creates_group_from_selection(cx: &mut TestAppContext) {
     let (window, shell, group) = app_with_group(cx, "groups_new");
-    with_window(cx, window, |w, cx| {
+    ShellHarness::with_window(cx, window, |w, cx| {
         w.click(("item", 2u32), cx);
         w.click_with_modifiers(("item", 3u32), Modifiers::secondary_key(cx), cx);
         w.click("new-group-from-selection", cx);
     });
-    let view = browser_view(cx, &shell);
-    let all = group_ids(&view);
+    let view = ShellHarness::browser_view(cx, &shell);
+    let all = ShellHarness::group_ids(&view);
     assert_eq!(all.len(), 2);
     let created = *all.iter().find(|&&g| g != group).unwrap();
-    assert_eq!(members(&view, created), ids(&[2, 3]));
-    assert_eq!(members(&view, group), ids(&[0, 1]));
+    assert_eq!(ShellHarness::members(&view, created), ids(&[2, 3]));
+    assert_eq!(ShellHarness::members(&view, group), ids(&[0, 1]));
 }
 
 #[gpui_kit::test]
 async fn delete_group_button_ungroups_members(cx: &mut TestAppContext) {
     let (window, shell, group) = app_with_group(cx, "groups_delete");
-    with_window(cx, window, |w, cx| w.click(("delete-group", group.0), cx));
-    let view = browser_view(cx, &shell);
-    assert!(group_ids(&view).is_empty());
-    assert_eq!(ungrouped(&view), ids(&[0, 1, 2, 3]));
+    ShellHarness::with_window(cx, window, |w, cx| w.click(("delete-group", group.0), cx));
+    let view = ShellHarness::browser_view(cx, &shell);
+    assert!(ShellHarness::group_ids(&view).is_empty());
+    assert_eq!(ShellHarness::ungrouped(&view), ids(&[0, 1, 2, 3]));
 }
 
 /// A group of four 480 x 320 frames, item 0 selected, whose batch runs while
 /// the wizard is minimized: the group is locked. Another folder to leave for.
 fn locked_app(cx: &mut TestAppContext, name: &str) -> (AnyWindowHandle, Entity<AppShell>, GroupId) {
-    let dir = widget_support::temp_dir(name);
+    let dir = TemporaryFolder::create(name);
     for g in 0..6u32 {
         for i in 0..4u32 {
             let path = dir.join(format!("g{g}_{i}.png"));
@@ -114,12 +111,14 @@ fn locked_app(cx: &mut TestAppContext, name: &str) -> (AnyWindowHandle, Entity<A
             files::set_mtime(&path, 1_000 * (i64::from(g) + 1) + i64::from(i)).unwrap();
         }
     }
-    let (window, shell) = open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
     for g in 0..6u32 {
-        group_items(cx, &shell, g * 4, g * 4 + 3);
+        ShellHarness::group_items(cx, &shell, g * 4, g * 4 + 3);
     }
-    command(
+    ShellHarness::command(
         cx,
         &shell,
         Command::SelectItem {
@@ -128,9 +127,9 @@ fn locked_app(cx: &mut TestAppContext, name: &str) -> (AnyWindowHandle, Entity<A
         },
     )
     .unwrap();
-    let group = group_ids(&browser_view(cx, &shell))[0];
-    for g in group_ids(&browser_view(cx, &shell)) {
-        command(
+    let group = ShellHarness::group_ids(&ShellHarness::browser_view(cx, &shell))[0];
+    for g in ShellHarness::group_ids(&ShellHarness::browser_view(cx, &shell)) {
+        ShellHarness::command(
             cx,
             &shell,
             Command::SetGroupChecked {
@@ -141,9 +140,9 @@ fn locked_app(cx: &mut TestAppContext, name: &str) -> (AnyWindowHandle, Entity<A
         .unwrap();
     }
     for c in [Command::OpenWizard, Command::Next, Command::StartStacking] {
-        command(cx, &shell, c).unwrap();
+        ShellHarness::command(cx, &shell, c).unwrap();
     }
-    command(cx, &shell, Command::MinimizeWizard).unwrap();
+    ShellHarness::command(cx, &shell, Command::MinimizeWizard).unwrap();
     (window, shell, group)
 }
 
@@ -151,14 +150,14 @@ fn locked_app(cx: &mut TestAppContext, name: &str) -> (AnyWindowHandle, Entity<A
 async fn locked_group_controls_are_disabled(cx: &mut TestAppContext) {
     // An unlocked group's controls report no disabled state.
     let (window, _shell, group) = app_with_group(cx, "groups_unlocked");
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_ne!(w.find(("delete-group", group.0)).disabled(), Some(true));
         assert_ne!(w.find("remove-from-group").disabled(), Some(true));
     });
 
     // Item 0 (a member) is selected; its group is in the running batch.
     let (window, shell, group) = locked_app(cx, "groups_locked");
-    with_window(cx, window, |w, cx| {
+    ShellHarness::with_window(cx, window, |w, cx| {
         assert_eq!(w.find(("delete-group", group.0)).disabled(), Some(true));
         assert_eq!(w.find("remove-from-group").disabled(), Some(true));
         assert_eq!(w.find("new-group-from-selection").disabled(), Some(true));
@@ -169,8 +168,8 @@ async fn locked_group_controls_are_disabled(cx: &mut TestAppContext) {
         w.click("remove-from-group", cx);
     });
     assert_eq!(
-        members(&browser_view(cx, &shell), group),
+        ShellHarness::members(&ShellHarness::browser_view(cx, &shell), group),
         ids(&[0, 1, 2, 3])
     );
-    command(cx, &shell, Command::CancelBatch).unwrap();
+    ShellHarness::command(cx, &shell, Command::CancelBatch).unwrap();
 }

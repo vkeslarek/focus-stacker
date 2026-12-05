@@ -1,14 +1,12 @@
 //! T55: the confirmation dialogs (SCRB-03, Browser AC 9, 10, 14, 15).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext};
 use stacker_core::api::{Command, ConfirmKind, GroupId, ItemId, Outcome, SectionKey};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::screens::ConfirmDialog;
-use widget_support::{Core, open_probe, recorder};
+use stacker_ui_fixtures::{CommandRecorder, Core, SyntheticFolder, TemporaryFolder, WidgetProbe};
 
 fn at(name: &'static str) -> ElementId {
     (ElementId::from("confirm-dialog"), name).into()
@@ -38,7 +36,7 @@ fn group_count(core: &Core) -> usize {
 /// Draws the core's pending confirmation, the way the shell does.
 fn open_dialog(cx: &mut TestAppContext, core: &Core) -> gpui_kit::AnyWindowHandle {
     let (dispatch, shown) = (core.dispatch(), core.clone());
-    open_probe(cx, 1280.0, 800.0, move |_, _| {
+    WidgetProbe::open(cx, 1280.0, 800.0, move |_, _| {
         match shown.0.borrow().confirmation() {
             Some(view) => ConfirmDialog::new(&view, dispatch.clone()).into_any_element(),
             None => gpui_kit::div().into_any_element(),
@@ -51,9 +49,9 @@ fn open_dialog(cx: &mut TestAppContext, core: &Core) -> gpui_kit::AnyWindowHandl
 fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContext) {
     for artboard in [Artboard::Regroup, Artboard::NavConfirm] {
         let view = fixture(artboard).confirmation.expect("a confirmation");
-        let (dispatch, log) = recorder();
+        let (dispatch, log) = CommandRecorder::recording();
         let shown = view.clone();
-        let (window, _) = open_probe(cx, 1280.0, 800.0, move |_, _| {
+        let (window, _) = WidgetProbe::open(cx, 1280.0, 800.0, move |_, _| {
             ConfirmDialog::new(&shown, dispatch.clone()).into_any_element()
         });
         cx.update_window(window, |_, w, cx| {
@@ -76,8 +74,8 @@ fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContex
 
 #[gpui_kit::test]
 fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("confirm_regroup");
-    widget_support::bracket(&dir, "a", 3, 1_000);
+    let dir = TemporaryFolder::create("confirm_regroup");
+    SyntheticFolder::write_bracket(&dir, "a", 3, 1_000);
     let core = Core::open(&dir);
     core.settle_thumbnails();
     // A manual edit: only items 0 and 1 are grouped.
@@ -147,7 +145,7 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
 /// `other` to leave for.
 fn batch_core(name: &str, groups: u32) -> (Core, std::path::PathBuf) {
     use stacker_core::testkit::files;
-    let dir = widget_support::temp_dir(name);
+    let dir = TemporaryFolder::create(name);
     for g in 0..groups {
         for i in 0..4 {
             let path = dir.join(format!("g{g}_{i}.png"));

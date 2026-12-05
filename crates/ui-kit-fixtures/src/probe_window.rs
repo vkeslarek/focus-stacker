@@ -64,6 +64,11 @@ impl ProbeWindow {
         (ElementId::from(root), name).into()
     }
 
+    /// The id of the part `name` of any element `root`, such as a nested `("group", 1)` id.
+    pub fn at_element(root: impl Into<ElementId>, name: &'static str) -> ElementId {
+        (root.into(), name).into()
+    }
+
     /// The id of the part `name` of the element `root`, where `name` is built at run time.
     pub fn at_text(root: &'static str, name: &str) -> ElementId {
         (ElementId::from(root), name.to_string()).into()

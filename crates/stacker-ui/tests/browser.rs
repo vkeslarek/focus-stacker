@@ -2,17 +2,15 @@
 //! browser view's tests: same names and outcomes, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, SectionKey, TileState};
 use stacker_core::testkit::files;
+use stacker_ui_fixtures::{
+    CommandRecorder, ShellHarness, SyntheticFolder, TemporaryFolder, WidgetProbe,
+};
 use std::time::Duration;
 use ui_kit::components::tooltip::{TOOLTIP_BODY_ID, TOOLTIP_TITLE_ID};
-use widget_support::{
-    browser_view, command, group_ids, group_items, open_shell, settle, thumbs_ready, with_window,
-};
 
 fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
     (root.into(), name).into()
@@ -27,14 +25,16 @@ fn names(view: &stacker_core::api::BrowserView) -> Vec<String> {
 
 #[gpui_kit::test]
 async fn browser_tile_shows_thumbnail_and_file_name(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_tiles");
-    widget_support::bracket(&dir, "shot", 3, 1_000);
-    let (window, shell) = open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
+    let dir = TemporaryFolder::create("browser_tiles");
+    SyntheticFolder::write_bracket(&dir, "shot", 3, 1_000);
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
 
-    let shown = names(&browser_view(cx, &shell));
+    let shown = names(&ShellHarness::browser_view(cx, &shell));
     assert_eq!(shown, ["shot0.png", "shot1.png", "shot2.png"]);
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         for (n, name) in shown.iter().enumerate() {
             let tile = w.find(("item", n as u32));
             assert_eq!(tile.label(), Some(name.as_str()));
@@ -47,12 +47,12 @@ async fn browser_tile_shows_thumbnail_and_file_name(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn pending_tiles_show_placeholder_and_window_handles_clicks(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_pending");
-    widget_support::bracket(&dir, "shot", 3, 1_000);
+    let dir = TemporaryFolder::create("browser_pending");
+    SyntheticFolder::write_bracket(&dir, "shot", 3, 1_000);
     // Thumbnails reach the view only when the executor runs the core's pump
     // task, which this test holds back until the end.
-    let (window, shell) = open_shell(cx, &dir);
-    with_window(cx, window, |w, cx| {
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::with_window(cx, window, |w, cx| {
         for n in 0..3u32 {
             assert!(
                 w.try_find(at(("item", n), "skeleton")).is_some(),
@@ -61,7 +61,7 @@ async fn pending_tiles_show_placeholder_and_window_handles_clicks(cx: &mut TestA
         }
         w.click(("item", 1u32), cx);
     });
-    let selected: Vec<_> = browser_view(cx, &shell)
+    let selected: Vec<_> = ShellHarness::browser_view(cx, &shell)
         .sections
         .iter()
         .flat_map(|s| s.tiles.iter().filter(|t| t.selected).map(|t| t.item))
@@ -71,13 +71,15 @@ async fn pending_tiles_show_placeholder_and_window_handles_clicks(cx: &mut TestA
 
 #[gpui_kit::test]
 async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_error");
-    widget_support::bracket(&dir, "ok", 2, 1_000);
+    let dir = TemporaryFolder::create("browser_error");
+    SyntheticFolder::write_bracket(&dir, "ok", 2, 1_000);
     files::corrupt_file(&dir.join("zz_bad.png")).unwrap();
-    let (window, shell) = open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
 
-    let (id, message) = browser_view(cx, &shell)
+    let (id, message) = ShellHarness::browser_view(cx, &shell)
         .sections
         .iter()
         .flat_map(|s| &s.tiles)
@@ -87,7 +89,7 @@ async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
         })
         .expect("the corrupt file is in the error state");
     assert!(!message.is_empty());
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(w.find(("item", id.0)).label(), Some("zz_bad.png"));
         assert!(w.try_find(at(("item", id.0), "badge")).is_some());
     });
@@ -95,12 +97,14 @@ async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn decode_error_tile_shows_tooltip(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_tooltip");
-    widget_support::bracket(&dir, "ok", 2, 1_000);
+    let dir = TemporaryFolder::create("browser_tooltip");
+    SyntheticFolder::write_bracket(&dir, "ok", 2, 1_000);
     files::corrupt_file(&dir.join("zz_bad.png")).unwrap();
-    let (window, shell) = open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
-    let (id, message) = browser_view(cx, &shell)
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
+    let (id, message) = ShellHarness::browser_view(cx, &shell)
         .sections
         .iter()
         .flat_map(|s| &s.tiles)
@@ -110,9 +114,9 @@ async fn decode_error_tile_shows_tooltip(cx: &mut TestAppContext) {
         })
         .expect("the corrupt file is in the error state");
 
-    with_window(cx, window, |w, cx| w.hover(("item", id.0), cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.hover(("item", id.0), cx));
     cx.executor().advance_clock(Duration::from_millis(800));
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
             w.find(TOOLTIP_TITLE_ID).label(),
             Some("Couldn't decode zz_bad.png")
@@ -123,10 +127,10 @@ async fn decode_error_tile_shows_tooltip(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn empty_folder_shows_no_images_message(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_empty");
+    let dir = TemporaryFolder::create("browser_empty");
     std::fs::write(dir.join("notes.txt"), "not an image").unwrap();
-    let (window, _shell) = open_shell(cx, &dir);
-    with_window(cx, window, |w, _| {
+    let (window, _shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
             w.find(at("empty", "title")).label(),
             Some("No images in this folder")
@@ -136,16 +140,16 @@ async fn empty_folder_shows_no_images_message(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn clicking_subfolder_tile_navigates(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_subdir");
-    widget_support::bracket(&dir, "top", 3, 1_000);
+    let dir = TemporaryFolder::create("browser_subdir");
+    SyntheticFolder::write_bracket(&dir, "top", 3, 1_000);
     let sub = dir.join("inner");
     std::fs::create_dir_all(&sub).unwrap();
-    widget_support::bracket(&sub, "deep", 2, 2_000);
-    let (window, shell) = open_shell(cx, &dir);
-    assert_eq!(names(&browser_view(cx, &shell)).len(), 3);
+    SyntheticFolder::write_bracket(&sub, "deep", 2, 2_000);
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    assert_eq!(names(&ShellHarness::browser_view(cx, &shell)).len(), 3);
 
-    with_window(cx, window, |w, cx| w.click(("folder", 0usize), cx));
-    let view = browser_view(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| w.click(("folder", 0usize), cx));
+    let view = ShellHarness::browser_view(cx, &shell);
     assert_eq!(names(&view), ["deep0.png", "deep1.png"]);
     let current = view
         .toolbar
@@ -158,18 +162,20 @@ async fn clicking_subfolder_tile_navigates(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn browser_screen_shows_toolbar_tiles_sections_and_bars(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_screen");
-    widget_support::bracket(&dir, "f", 6, 1_000);
+    let dir = TemporaryFolder::create("browser_screen");
+    SyntheticFolder::write_bracket(&dir, "f", 6, 1_000);
     std::fs::create_dir_all(dir.join("inner")).unwrap();
-    let (window, shell) = open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
-    group_items(cx, &shell, 0, 2);
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
+    ShellHarness::group_items(cx, &shell, 0, 2);
     // Select two ungrouped frames: the selection bar floats over the content.
     for (item, mode) in [
         (4, stacker_core::api::SelectMode::Single),
         (5, stacker_core::api::SelectMode::Toggle),
     ] {
-        command(
+        ShellHarness::command(
             cx,
             &shell,
             Command::SelectItem {
@@ -179,10 +185,10 @@ async fn browser_screen_shows_toolbar_tiles_sections_and_bars(cx: &mut TestAppCo
         )
         .unwrap();
     }
-    let view = browser_view(cx, &shell);
-    let group = group_ids(&view)[0];
+    let view = ShellHarness::browser_view(cx, &shell);
+    let group = ShellHarness::group_ids(&view)[0];
 
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         // The toolbar, the subfolder tile, a section per group and Ungrouped.
         assert!(w.try_find("toolbar").is_some());
         assert!(w.try_find("group-automatically").is_some());
@@ -214,21 +220,23 @@ async fn browser_screen_shows_toolbar_tiles_sections_and_bars(cx: &mut TestAppCo
 
 #[gpui_kit::test]
 async fn folder_error_alert_shown(cx: &mut TestAppContext) {
-    let dir = widget_support::temp_dir("browser_alert");
-    widget_support::bracket(&dir, "f", 3, 1_000);
-    let (window, shell) = open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
-    with_window(cx, window, |w, _| {
+    let dir = TemporaryFolder::create("browser_alert");
+    SyntheticFolder::write_bracket(&dir, "f", 3, 1_000);
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(w.try_find("folder-alert").is_none());
     });
 
     // A folder that cannot be opened: an alert names it, the listing stays.
-    assert!(command(cx, &shell, Command::OpenFolder(dir.join("nope"))).is_err());
-    with_window(cx, window, |w, _| {
+    assert!(ShellHarness::command(cx, &shell, Command::OpenFolder(dir.join("nope"))).is_err());
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(w.find("folder-alert").label(), Some("Couldn't open nope"));
         assert!(w.try_find(("item", 0u32)).is_some());
     });
-    assert_eq!(names(&browser_view(cx, &shell)).len(), 3);
+    assert_eq!(names(&ShellHarness::browser_view(cx, &shell)).len(), 3);
 }
 
 #[gpui_kit::test]
@@ -244,8 +252,8 @@ fn browser_screen_draws_drag_ghost_and_drop_hint(cx: &mut TestAppContext) {
     let f = fixture(Artboard::Drag);
     let preview = f.drag.clone().expect("a drag preview");
     let state: Rc<RefCell<Option<BrowserState>>> = Rc::default();
-    let (dispatch, _log) = widget_support::recorder();
-    let (window, _) = widget_support::open_probe(cx, 1440.0, 900.0, move |window, cx| {
+    let (dispatch, _log) = CommandRecorder::recording();
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 900.0, move |window, cx| {
         let mut slot = state.borrow_mut();
         let shared = slot.get_or_insert_with(|| {
             BrowserState::new(&f.browser.status, dispatch.clone(), window, cx)

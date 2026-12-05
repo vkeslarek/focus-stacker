@@ -1,15 +1,13 @@
 //! T62: the Processing step (SCRW-03, Wizard AC 11, 14, 15).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement as _, TestAppContext};
 use stacker_core::api::{ProcessingView, WizardBody};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::screens::ProcessingStep;
+use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
 use std::rc::Rc;
-use widget_support::{open_probe, recorder};
 
 fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
     (root.into(), name).into()
@@ -23,8 +21,8 @@ fn view_of(artboard: Artboard) -> ProcessingView {
 }
 
 fn draw(cx: &mut TestAppContext, view: ProcessingView) -> gpui_kit::AnyWindowHandle {
-    let (dispatch, _log) = recorder();
-    open_probe(cx, 1280.0, 1000.0, move |_, _| {
+    let (dispatch, _log) = CommandRecorder::recording();
+    WidgetProbe::open(cx, 1280.0, 1000.0, move |_, _| {
         ProcessingStep::new(&view, Rc::new(|_, _| None), dispatch.clone()).into_any_element()
     })
     .0

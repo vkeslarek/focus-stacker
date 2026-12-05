@@ -1,24 +1,22 @@
 //! T49: the folder grid (SCRB-01, Browser AC 1 and 24).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext, px};
 use stacker_core::api::Command;
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::FolderGrid;
+use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
 use ui_kit::TileGridState;
-use widget_support::{open_probe, recorder};
 
 #[gpui_kit::test]
 fn folder_tile_opens_subfolder(cx: &mut TestAppContext) {
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     // Empty draws its one subfolder tile (RAW, 48 photos); Main draws "stacked".
     let folders = fixture(Artboard::Empty).browser.folders;
     assert_eq!(folders.len(), 1);
     let state = TileGridState::new();
-    let (window, _) = open_probe(cx, 1280.0, 300.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1280.0, 300.0, move |_, _| {
         FolderGrid::new(&folders, &state, px(1224.0), dispatch.clone()).into_any_element()
     });
     cx.update_window(window, |_, w, cx| {

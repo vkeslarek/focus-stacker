@@ -2,15 +2,13 @@
 //! same names, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AnyWindowHandle, Entity, Role, ScrollDelta, TestAppContext, point, px};
 use stacker_core::api::{
     FusionChoice, MethodView, ParamKey, ParamView, TransformChoice, WizardBody, WizardView,
 };
 use stacker_ui::app::AppShell;
-use widget_support::*;
+use stacker_ui_fixtures::{ProbeWindow, ShellHarness, WizardHarness};
 
 const MODES: [(&str, TransformChoice); 5] = [
     ("Auto", TransformChoice::Auto),
@@ -24,7 +22,7 @@ fn method(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> MethodView {
     let Some(WizardView {
         body: WizardBody::Method(m),
         ..
-    }) = wizard_view(cx, shell)
+    }) = WizardHarness::view(cx, shell)
     else {
         panic!("the Method step");
     };
@@ -69,16 +67,16 @@ fn to_method_step(
     Entity<AppShell>,
     stacker_core::api::GroupId,
 ) {
-    let (window, shell, _dir, ids) = shell_with_groups(cx, name, 1, 3);
-    open_wizard_shell(cx, window, &shell, &ids);
-    all_frames_on(cx, &shell);
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, name, 1, 3);
+    WizardHarness::open(cx, window, &shell, &ids);
+    WizardHarness::switch_all_frames_on(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
     (window, shell, ids[0])
 }
 
 /// Drags the first slider to its right end.
 fn slide_to_max(cx: &mut TestAppContext, window: AnyWindowHandle) {
-    with_window(cx, window, |w, cx| {
+    ShellHarness::with_window(cx, window, |w, cx| {
         fn slider(w: &mut gpui_kit::Window) -> gpui_kit::Bounds<gpui_kit::Pixels> {
             w.find_all_by_role(Role::Slider)
                 .into_iter()
@@ -110,6 +108,7 @@ fn slide_to_max(cx: &mut TestAppContext, window: AnyWindowHandle) {
 
 #[gpui_kit::test]
 async fn method_step_shows_modes_methods_and_params(cx: &mut TestAppContext) {
+    let at = ProbeWindow::at_element;
     let (window, shell, _) = to_method_step(cx, "wiz_method_shows");
     let view = method(cx, &shell);
     assert_eq!(
@@ -121,7 +120,7 @@ async fn method_step_shows_modes_methods_and_params(cx: &mut TestAppContext) {
         FusionChoice::DepthMap
     );
 
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         // The five modes, Auto selected.
         for (name, mode) in MODES {
             let e = w.find(at("alignment", name));
@@ -152,15 +151,15 @@ async fn method_step_shows_modes_methods_and_params(cx: &mut TestAppContext) {
     });
 
     // Switching to Pyramid swaps the parameters.
-    with_window(cx, window, |w, cx| {
-        body_click(w, at("fusion", "Pyramid"), cx)
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, at("fusion", "Pyramid"), cx)
     });
     let view = method(cx, &shell);
     assert_eq!(
         view.fusion.options[selected(&view.fusion)].key,
         FusionChoice::Pyramid
     );
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(w.find(at("fusion", "Pyramid")).checked(), Some(true));
         assert_eq!(w.find(at("fusion", "DepthMap")).checked(), Some(false));
         assert_eq!(
@@ -191,48 +190,61 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
 
     // Move the radius with the slider and pick another mode.
     slide_to_max(cx, window);
-    with_window(cx, window, |w, cx| {
-        body_click(w, at("alignment", "Similarity"), cx)
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, ProbeWindow::at_element("alignment", "Similarity"), cx)
     });
     let changed = method(cx, &shell);
     let (text, radius) = slider_value(&changed, ParamKey::SmoothingRadius).unwrap();
     assert!(radius > radius0, "the slider moved the radius to {radius}");
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
-            w.find(at("param-smoothing-radius", "value")).label(),
+            w.find(ProbeWindow::at_element("param-smoothing-radius", "value"))
+                .label(),
             Some(text.as_str())
         );
     });
-    with_window(cx, window, |w, cx| {
-        body_click(w, at("fusion", "Pyramid"), cx)
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, ProbeWindow::at_element("fusion", "Pyramid"), cx)
     });
     slide_to_max(cx, window);
-    with_window(cx, window, |w, cx| {
-        body_click(w, at("param-activity-window", "7"), cx)
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, ProbeWindow::at_element("param-activity-window", "7"), cx)
     });
     let changed = method(cx, &shell);
     assert_eq!(segment(&changed), 7.0);
     assert!(changed.reset.enabled);
 
-    with_window(cx, window, |w, cx| body_click(w, "reset-defaults", cx));
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, "reset-defaults", cx)
+    });
     // Reset restores the whole screen (the core's rule now: the mode and the
     // method choice go back too), so the Depth map parameters show at their defaults.
     let after = method(cx, &shell);
     assert_eq!(after, defaults);
-    with_window(cx, window, |w, _| {
-        assert_eq!(w.find(at("alignment", "Auto")).checked(), Some(true));
-        assert_eq!(w.find(at("fusion", "DepthMap")).checked(), Some(true));
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
-            w.find(at("param-smoothing-radius", "value")).label(),
+            w.find(ProbeWindow::at_element("alignment", "Auto"))
+                .checked(),
+            Some(true)
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element("fusion", "DepthMap"))
+                .checked(),
+            Some(true)
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element("param-smoothing-radius", "value"))
+                .label(),
             Some("16 px")
         );
         assert_eq!(
-            w.find(at("param-transition-width", "value")).label(),
+            w.find(ProbeWindow::at_element("param-transition-width", "value"))
+                .label(),
             Some("1.0 frame")
         );
     });
-    with_window(cx, window, |w, cx| {
-        body_click(w, at("fusion", "Pyramid"), cx)
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, ProbeWindow::at_element("fusion", "Pyramid"), cx)
     });
     let pyramid = method(cx, &shell);
     assert_eq!(segment(&pyramid), 3.0);
@@ -240,13 +252,15 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
         slider_value(&pyramid, ParamKey::PyramidLevels).unwrap().0,
         "6 levels"
     );
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
-            w.find(at("param-pyramid-levels", "value")).label(),
+            w.find(ProbeWindow::at_element("param-pyramid-levels", "value"))
+                .label(),
             Some("6 levels")
         );
         assert_eq!(
-            w.find(at("param-activity-window", "3")).checked(),
+            w.find(ProbeWindow::at_element("param-activity-window", "3"))
+                .checked(),
             Some(true)
         );
     });
@@ -257,10 +271,10 @@ async fn back_from_method_keeps_frame_toggles_and_choices(cx: &mut TestAppContex
     let (window, shell, _) = to_method_step(cx, "wiz_method_back");
     let defaults = method(cx, &shell);
 
-    with_window(cx, window, |w, cx| {
-        body_click(w, at("alignment", "Perspective"), cx);
-        body_click(w, at("fusion", "Pyramid"), cx);
-        body_click(w, at("param-activity-window", "5"), cx);
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, ProbeWindow::at_element("alignment", "Perspective"), cx);
+        WizardHarness::body_click(w, ProbeWindow::at_element("fusion", "Pyramid"), cx);
+        WizardHarness::body_click(w, ProbeWindow::at_element("param-activity-window", "5"), cx);
     });
     let chosen = method(cx, &shell);
     assert_eq!(
@@ -276,27 +290,48 @@ async fn back_from_method_keeps_frame_toggles_and_choices(cx: &mut TestAppContex
 
     // Back to Frames: the toggles are as they were, the choices are kept.
     // (Switch frame 3 off first, from the Frames step.)
-    with_window(cx, window, |w, cx| w.click("wizard-back", cx));
-    let (_, cards) = first_group_frames(cx, &shell);
-    with_window(cx, window, |w, cx| w.click(frame_switch(cards[2].item), cx));
-    with_window(cx, window, |w, _| {
-        assert_eq!(w.find(frame_switch(cards[2].item)).checked(), Some(false));
-        assert_eq!(w.find(frame_switch(cards[0].item)).checked(), Some(true));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-back", cx));
+    let (_, cards) = WizardHarness::first_group_frames(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| {
+        w.click(WizardHarness::frame_switch(cards[2].item), cx)
     });
-
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    assert_eq!(method(cx, &shell), chosen);
-    with_window(cx, window, |w, _| {
-        assert_eq!(w.find(at("alignment", "Perspective")).checked(), Some(true));
-        assert_eq!(w.find(at("alignment", "Auto")).checked(), Some(false));
-        assert_eq!(w.find(at("fusion", "Pyramid")).checked(), Some(true));
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
-            w.find(at("param-activity-window", "5")).checked(),
+            w.find(WizardHarness::frame_switch(cards[2].item)).checked(),
+            Some(false)
+        );
+        assert_eq!(
+            w.find(WizardHarness::frame_switch(cards[0].item)).checked(),
             Some(true)
         );
     });
-    with_window(cx, window, |w, cx| w.click("wizard-back", cx));
-    let (_, cards) = first_group_frames(cx, &shell);
+
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    assert_eq!(method(cx, &shell), chosen);
+    ShellHarness::with_window(cx, window, |w, _| {
+        assert_eq!(
+            w.find(ProbeWindow::at_element("alignment", "Perspective"))
+                .checked(),
+            Some(true)
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element("alignment", "Auto"))
+                .checked(),
+            Some(false)
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element("fusion", "Pyramid"))
+                .checked(),
+            Some(true)
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element("param-activity-window", "5"))
+                .checked(),
+            Some(true)
+        );
+    });
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-back", cx));
+    let (_, cards) = WizardHarness::first_group_frames(cx, &shell);
     assert_eq!(
         cards.iter().map(|c| c.on).collect::<Vec<_>>(),
         [true, true, false]
@@ -307,18 +342,24 @@ async fn back_from_method_keeps_frame_toggles_and_choices(cx: &mut TestAppContex
 async fn back_keeps_switches_and_choices(cx: &mut TestAppContext) {
     // Frames to Method to Frames to Method: nothing the user set is lost.
     let (window, shell, _) = to_method_step(cx, "wiz_back_keeps");
-    with_window(cx, window, |w, cx| {
-        body_click(w, at("alignment", "Reposition"), cx)
+    ShellHarness::with_window(cx, window, |w, cx| {
+        WizardHarness::body_click(w, ProbeWindow::at_element("alignment", "Reposition"), cx)
     });
-    with_window(cx, window, |w, cx| w.click("wizard-back", cx));
-    let (_, cards) = first_group_frames(cx, &shell);
-    with_window(cx, window, |w, cx| w.click(frame_switch(cards[0].item), cx));
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    with_window(cx, window, |w, _| {
-        assert_eq!(w.find(at("alignment", "Reposition")).checked(), Some(true));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-back", cx));
+    let (_, cards) = WizardHarness::first_group_frames(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| {
+        w.click(WizardHarness::frame_switch(cards[0].item), cx)
     });
-    with_window(cx, window, |w, cx| w.click("wizard-back", cx));
-    let (_, cards) = first_group_frames(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    ShellHarness::with_window(cx, window, |w, _| {
+        assert_eq!(
+            w.find(ProbeWindow::at_element("alignment", "Reposition"))
+                .checked(),
+            Some(true)
+        );
+    });
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-back", cx));
+    let (_, cards) = WizardHarness::first_group_frames(cx, &shell);
     assert_eq!(
         cards.iter().map(|c| c.on).collect::<Vec<_>>(),
         [false, true, true]

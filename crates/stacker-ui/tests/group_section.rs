@@ -1,8 +1,6 @@
 //! T51: group sections (SCRB-01 to SCRB-03, Browser AC 7, 8, 12, 18, 23).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
@@ -14,12 +12,12 @@ use stacker_core::api::{
 use stacker_ui::dispatch::Images;
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::{DragGhost, GroupSection, drag_sources, tile_height};
+use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 use ui_kit::TileGridState;
 use ui_kit::components::tooltip::TOOLTIP_BODY_ID;
-use widget_support::{open_probe, recorder};
 
 const WIDTH: f32 = 1384.0;
 
@@ -56,12 +54,12 @@ fn drag_shows_ghost_and_drop_hint(cx: &mut TestAppContext) {
     );
     assert!(drag_sources(&ungrouped, None).is_empty());
 
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     let hovered: Rc<RefCell<Vec<(ItemId, GroupId)>>> = Rc::default();
     let hover_log = hovered.clone();
     let grid = TileGridState::new();
     let shown = preview.clone();
-    let (window, _) = open_probe(cx, 1440.0, 1100.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 1100.0, move |_, _| {
         let hover_log = hover_log.clone();
         let section = |view: &SectionView, over: Option<&_>| {
             let hover_log = hover_log.clone();
@@ -140,9 +138,9 @@ fn locked_group_refuses_selection_and_shows_tooltip(cx: &mut TestAppContext) {
     assert!(locked.lock_note.is_some() && !locked.tiles[0].interactive);
     locked.accepts_drop = false;
 
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     let grid = TileGridState::new();
-    let (window, _) = open_probe(cx, 1440.0, 700.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 700.0, move |_, _| {
         div()
             .flex()
             .flex_col()
@@ -224,9 +222,9 @@ fn show_output_reveals_file(cx: &mut TestAppContext) {
     let plain = section(Artboard::Main, SectionKey::Group(GroupId(2)));
     assert!(plain.reveal.is_none());
 
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     let grid = TileGridState::new();
-    let (window, _) = open_probe(cx, 1440.0, 700.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 700.0, move |_, _| {
         div()
             .flex()
             .flex_col()

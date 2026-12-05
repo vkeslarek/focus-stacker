@@ -3,6 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+/// The prefix of the paths of the fixtures crate, which is test code and so may use `testkit`.
+const FIXTURES_CRATE: &str = "stacker-ui-fixtures/";
+
 const NEEDLE: &str = concat!("stacker", "_core::");
 
 /// The modules of `stacker_core` a source file names, one entry per path
@@ -61,7 +64,7 @@ fn core_modules(source: &str) -> Vec<String> {
 
 /// The modules in `source` that `rel` may not name.
 fn violations(rel: &str, source: &str) -> Vec<String> {
-    let in_tests = rel.starts_with("tests/");
+    let in_tests = rel.starts_with("tests/") || rel.starts_with(FIXTURES_CRATE);
     core_modules(source)
         .into_iter()
         .filter(|m| m != "api" && !(in_tests && m == "testkit"))
@@ -82,17 +85,23 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 #[test]
 fn ui_uses_only_stacker_core_api() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixtures = root.join("../stacker-ui-fixtures");
     let mut files = Vec::new();
     rust_files(&root.join("src"), &mut files);
     rust_files(&root.join("tests"), &mut files);
+    rust_files(&fixtures.join("src"), &mut files);
 
     let mut offenders = Vec::new();
     for path in &files {
-        let rel = path
-            .strip_prefix(root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
+        let rel = match path.strip_prefix(&fixtures) {
+            Ok(inside) => format!("{FIXTURES_CRATE}{}", inside.to_string_lossy()),
+            Err(_) => path
+                .strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned(),
+        }
+        .replace('\\', "/");
         if rel == "tests/boundary.rs" {
             continue;
         }
@@ -155,4 +164,9 @@ fn boundary_scan_catches_other_modules() {
     let testkit = format!("use {NEEDLE}testkit::files;");
     assert!(violations("src/x.rs", &testkit) == ["testkit"]);
     assert!(violations("tests/x.rs", &testkit).is_empty());
+    assert!(violations("stacker-ui-fixtures/src/x.rs", &testkit).is_empty());
+    assert_eq!(
+        violations("stacker-ui-fixtures/src/x.rs", &bad),
+        ["library", "image"]
+    );
 }

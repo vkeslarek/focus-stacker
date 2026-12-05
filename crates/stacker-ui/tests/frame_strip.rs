@@ -1,16 +1,14 @@
 //! T57: the frame strip of a group panel (SCRW-01, Wizard AC 2, 3, 6).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, IntoElement as _, TestAppContext};
 use stacker_core::api::{Command, FramesOp, GroupId, ItemId};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::FrameStrip;
+use stacker_ui_fixtures::{CommandRecorder, Core, SyntheticFolder, TemporaryFolder, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
-use widget_support::{Core, open_probe, recorder};
 
 fn frame_group(artboard: Artboard) -> stacker_core::api::FrameGroupView {
     let wizard = fixture(artboard).wizard.expect("a wizard");
@@ -24,9 +22,9 @@ fn frame_group(artboard: Artboard) -> stacker_core::api::FrameGroupView {
 fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
     let view = frame_group(Artboard::WizFrames);
     let group = view.group;
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     let slot: Rc<RefCell<Option<Entity<FrameStrip>>>> = Rc::default();
-    let (window, _) = open_probe(cx, 1280.0, 300.0, move |_, cx| {
+    let (window, _) = WidgetProbe::open(cx, 1280.0, 300.0, move |_, cx| {
         let strip = slot
             .borrow_mut()
             .get_or_insert_with(|| {
@@ -60,8 +58,8 @@ fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn frame_switch_off_dims_and_updates_counts(cx: &mut TestAppContext) {
     // A real core over four frames in one group; the strip reads its view.
-    let dir = widget_support::temp_dir("frame_strip_switch");
-    widget_support::bracket(&dir, "f", 4, 1_000);
+    let dir = TemporaryFolder::create("frame_strip_switch");
+    SyntheticFolder::write_bracket(&dir, "f", 4, 1_000);
     let core = Core::open(&dir);
     core.settle_thumbnails();
     core.open_wizard(&[(0, 3)]);
@@ -71,7 +69,7 @@ fn frame_switch_off_dims_and_updates_counts(cx: &mut TestAppContext) {
     let dispatch = core.dispatch();
     let slot: Rc<RefCell<Option<Entity<FrameStrip>>>> = Rc::default();
     let shown = core.clone();
-    let (window, _) = open_probe(cx, 1280.0, 300.0, move |_, cx| {
+    let (window, _) = WidgetProbe::open(cx, 1280.0, 300.0, move |_, cx| {
         let view = shown.frames().groups[0].clone();
         let strip = slot
             .borrow_mut()

@@ -1,8 +1,6 @@
 //! T53: the status bar and its Thumbnails slider (SCRB-01, Browser AC 19 and 20).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{
     AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _, Point, Render, Role,

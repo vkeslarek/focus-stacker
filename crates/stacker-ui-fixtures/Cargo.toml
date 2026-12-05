@@ -1,0 +1,15 @@
+[package]
+name = "stacker-ui-fixtures"
+description = "Test support for stacker-ui: headless shell and wizard harnesses, a command recorder and synthetic folders."
+edition.workspace = true
+version.workspace = true
+publish = false
+license.workspace = true
+
+[dependencies]
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+stacker-core = { path = "../stacker-core", features = ["testkit"] }
+stacker-core-fixtures = { path = "../stacker-core-fixtures" }
+stacker-ui = { path = "../stacker-ui" }
+ui-kit = { path = "../ui-kit" }
+ui-kit-fixtures = { path = "../ui-kit-fixtures" }

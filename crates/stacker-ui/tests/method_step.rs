@@ -1,8 +1,6 @@
 //! T59: the Method step (SCRW-02, Wizard AC 7-10).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{
     AppContext as _, ElementId, Entity, IntoElement as _, Role, TestAppContext, point, px,
@@ -10,9 +8,9 @@ use gpui_kit::{
 use stacker_core::api::{Command, FusionChoice, MethodView, ParamKey, TransformChoice, WizardBody};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::screens::MethodStep;
+use stacker_ui_fixtures::{CommandLog, CommandRecorder, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
-use widget_support::{open_probe, recorder};
 
 fn method_of(artboard: Artboard) -> MethodView {
     let WizardBody::Method(method) = fixture(artboard).wizard.expect("a wizard").body else {
@@ -21,13 +19,10 @@ fn method_of(artboard: Artboard) -> MethodView {
     method
 }
 
-fn open(
-    cx: &mut TestAppContext,
-    view: MethodView,
-) -> (gpui_kit::AnyWindowHandle, widget_support::Log) {
-    let (dispatch, log) = recorder();
+fn open(cx: &mut TestAppContext, view: MethodView) -> (gpui_kit::AnyWindowHandle, CommandLog) {
+    let (dispatch, log) = CommandRecorder::recording();
     let slot: Rc<RefCell<Option<Entity<MethodStep>>>> = Rc::default();
-    let (window, _) = open_probe(cx, 1280.0, 1400.0, move |window, cx| {
+    let (window, _) = WidgetProbe::open(cx, 1280.0, 1400.0, move |window, cx| {
         let step = slot
             .borrow_mut()
             .get_or_insert_with(|| cx.new(|_| MethodStep::new(dispatch.clone())))

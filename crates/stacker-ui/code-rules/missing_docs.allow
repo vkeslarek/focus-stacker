@@ -203,7 +203,6 @@ tests/ui.rs app_window_opens_headless
 tests/ui.rs light_theme_applies_light_palette
 tests/ui.rs window_minimum_size_is_1024_by_700
 tests/ui.rs window_minimum_size_keeps_toolbar_buttons
-tests/widget_support/mod.rs Build
 tests/wizard_frames.rs frames_of
 tests/wizard_frames.rs frames_step_is_ready_at_once
 tests/wizard_frames.rs frames_step_lists_frames_with_toggles

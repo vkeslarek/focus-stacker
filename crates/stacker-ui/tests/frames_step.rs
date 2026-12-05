@@ -1,16 +1,14 @@
 //! T58: the Frames step (SCRW-01, Wizard AC 2, 4, 5).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, IntoElement as _, TestAppContext};
 use stacker_core::api::{FramesView, WizardBody};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::screens::FramesStep;
+use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
-use widget_support::{open_probe, recorder};
 
 fn frames_of(artboard: Artboard) -> FramesView {
     let WizardBody::Frames(frames) = fixture(artboard).wizard.expect("a wizard").body else {
@@ -20,9 +18,9 @@ fn frames_of(artboard: Artboard) -> FramesView {
 }
 
 fn open(cx: &mut TestAppContext, view: FramesView) -> gpui_kit::AnyWindowHandle {
-    let (dispatch, _log) = recorder();
+    let (dispatch, _log) = CommandRecorder::recording();
     let slot: Rc<RefCell<Option<Entity<FramesStep>>>> = Rc::default();
-    open_probe(cx, 1280.0, 800.0, move |_, cx| {
+    WidgetProbe::open(cx, 1280.0, 800.0, move |_, cx| {
         let step = slot
             .borrow_mut()
             .get_or_insert_with(|| {

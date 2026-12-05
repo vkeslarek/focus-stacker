@@ -19,13 +19,16 @@ pub struct DependencyArrows;
 impl DependencyArrows {
     /// For each crate: its internal `[dependencies]`, then its internal `[dev-dependencies]`.
     /// `code-rules` is a leaf. `ui-kit` has its fixtures crate as its only dev-dependency.
+    /// `stacker-ui` has its fixtures crate and `stacker-core` (which turns the `testkit` feature
+    /// on for its tests) as dev-dependencies; the fixtures crate depends back on `stacker-ui`,
+    /// which cargo allows between a crate and its dev-dependency.
     /// `stacker-core` has its fixtures crate and itself as dev-dependencies: the self-arrow only
     /// turns its `testkit` feature on for its tests.
     pub const TABLE: [(
         &'static str,
         &'static [&'static str],
         &'static [&'static str],
-    ); 6] = [
+    ); 7] = [
         ("code-rules", &[], &[]),
         (
             "stacker-core",
@@ -33,7 +36,22 @@ impl DependencyArrows {
             &["stacker-core", "stacker-core-fixtures"],
         ),
         ("stacker-core-fixtures", &["stacker-core"], &[]),
-        ("stacker-ui", &["stacker-core", "ui-kit"], &["stacker-core"]),
+        (
+            "stacker-ui",
+            &["stacker-core", "ui-kit"],
+            &["stacker-core", "stacker-ui-fixtures"],
+        ),
+        (
+            "stacker-ui-fixtures",
+            &[
+                "stacker-core",
+                "stacker-core-fixtures",
+                "stacker-ui",
+                "ui-kit",
+                "ui-kit-fixtures",
+            ],
+            &[],
+        ),
         ("ui-kit", &[], &["ui-kit-fixtures"]),
         ("ui-kit-fixtures", &[], &[]),
     ];

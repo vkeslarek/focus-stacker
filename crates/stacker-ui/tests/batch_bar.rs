@@ -1,14 +1,12 @@
 //! T54: the docked batch bar (SCRB-03, Browser AC 11 and 13).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext};
 use stacker_core::api::Command;
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::BatchBar;
-use widget_support::{open_probe, recorder};
+use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
 
 fn at(name: &'static str) -> ElementId {
     (ElementId::from("batch-bar"), name).into()
@@ -17,10 +15,10 @@ fn at(name: &'static str) -> ElementId {
 #[gpui_kit::test]
 fn batch_bar_show_and_cancel(cx: &mut TestAppContext) {
     let mut view = fixture(Artboard::Locked).batch_bar.expect("a batch bar");
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     let shown = std::rc::Rc::new(std::cell::RefCell::new(view.clone()));
     let source = shown.clone();
-    let (window, _) = open_probe(cx, 1440.0, 120.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 120.0, move |_, _| {
         BatchBar::new(&source.borrow(), dispatch.clone()).into_any_element()
     });
     cx.update_window(window, |_, w, cx| {

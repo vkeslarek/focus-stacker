@@ -2,22 +2,20 @@
 //! Ported from the old shell tests: same names, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 use stacker_core::api::{Command, FooterAction, HeaderAction, WizardStep};
-use widget_support::*;
+use stacker_ui_fixtures::{OutputFiles, ShellHarness, WizardHarness};
 
 #[gpui_kit::test]
 async fn focus_stacking_opens_wizard_for_selected_groups(cx: &mut TestAppContext) {
-    let (window, shell, _dir, ids) = shell_with_groups(cx, "wiz_shell_open", 3, 2);
+    let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, "wiz_shell_open", 3, 2);
     // Groups 0 and 2 selected, group 1 not.
-    open_wizard_shell(cx, window, &shell, &[ids[0], ids[2]]);
-    with_window(cx, window, |w, _| {
+    WizardHarness::open(cx, window, &shell, &[ids[0], ids[2]]);
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(w.try_find("wizard-dialog").is_some(), "the dialog is open");
     });
-    let browser = browser_view(cx, &shell);
+    let browser = ShellHarness::browser_view(cx, &shell);
     let title_of = |g| {
         browser
             .sections
@@ -27,7 +25,7 @@ async fn focus_stacking_opens_wizard_for_selected_groups(cx: &mut TestAppContext
             .title
             .clone()
     };
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         for id in [ids[0], ids[2]] {
             assert_eq!(
                 w.find(("frames-title", id.0)).label(),
@@ -36,7 +34,7 @@ async fn focus_stacking_opens_wizard_for_selected_groups(cx: &mut TestAppContext
         }
         assert!(w.try_find(("frames-card", ids[1].0)).is_none());
     });
-    let listed: Vec<_> = match wizard_view(cx, &shell)
+    let listed: Vec<_> = match WizardHarness::view(cx, &shell)
         .expect("the core opened the wizard")
         .body
     {
@@ -48,16 +46,16 @@ async fn focus_stacking_opens_wizard_for_selected_groups(cx: &mut TestAppContext
 
 #[gpui_kit::test]
 async fn wizard_stepper_highlights_current_step(cx: &mut TestAppContext) {
-    let (window, shell, _dir, ids) = shell_with_groups(cx, "wiz_shell_stepper", 1, 3);
-    open_wizard_shell(cx, window, &shell, &ids);
-    all_frames_on(cx, &shell);
+    let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, "wiz_shell_stepper", 1, 3);
+    WizardHarness::open(cx, window, &shell, &ids);
+    WizardHarness::switch_all_frames_on(cx, &shell);
 
     // Order and labels, and the selected one follows the core's step.
     let check = |cx: &mut TestAppContext| {
-        let view = wizard_view(cx, &shell).unwrap();
-        with_window(cx, window, |w, _| {
+        let view = WizardHarness::view(cx, &shell).unwrap();
+        ShellHarness::with_window(cx, window, |w, _| {
             for (n, s) in view.steps.iter().enumerate() {
-                let item = w.find(step_id(n));
+                let item = w.find(WizardHarness::step_id(n));
                 assert_eq!(item.label(), Some(s.label.as_str()));
                 assert_eq!(
                     item.selected(),
@@ -67,7 +65,7 @@ async fn wizard_stepper_highlights_current_step(cx: &mut TestAppContext) {
                 );
             }
             let labels: Vec<_> = (0..3)
-                .map(|n| w.find(step_id(n)).label().map(str::to_owned))
+                .map(|n| w.find(WizardHarness::step_id(n)).label().map(str::to_owned))
                 .collect();
             assert_eq!(
                 labels,
@@ -82,33 +80,44 @@ async fn wizard_stepper_highlights_current_step(cx: &mut TestAppContext) {
     };
     assert_eq!(check(cx), WizardStep::Frames);
 
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
     assert_eq!(check(cx), WizardStep::Method);
 
-    with_window(cx, window, |w, cx| w.click("wizard-back", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-back", cx));
     assert_eq!(check(cx), WizardStep::Frames);
 }
 
 #[gpui_kit::test]
 async fn closing_wizard_before_processing_leaves_no_output(cx: &mut TestAppContext) {
-    let (window, shell, dir, ids) = shell_with_groups(cx, "wiz_shell_close", 2, 2);
-    let files_before = file_names(&dir);
+    let (window, shell, dir, ids) = ShellHarness::with_groups(cx, "wiz_shell_close", 2, 2);
+    let files_before = OutputFiles::names(&dir);
     let members_before: Vec<_> = {
-        let view = browser_view(cx, &shell);
-        ids.iter().map(|&g| members(&view, g)).collect()
+        let view = ShellHarness::browser_view(cx, &shell);
+        ids.iter()
+            .map(|&g| ShellHarness::members(&view, g))
+            .collect()
     };
-    open_wizard_shell(cx, window, &shell, &ids);
-    all_frames_on(cx, &shell);
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    WizardHarness::open(cx, window, &shell, &ids);
+    WizardHarness::switch_all_frames_on(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
 
     // Close from the Method step.
-    with_window(cx, window, |w, cx| w.click("wizard-header-close", cx));
-    settle(cx, "dialog closed", |cx| !wizard_open(cx, window));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-header-close", cx));
+    ShellHarness::settle(cx, "dialog closed", |cx| {
+        !WizardHarness::is_open(cx, window)
+    });
 
-    assert!(wizard_view(cx, &shell).is_none());
-    assert_eq!(file_names(&dir), files_before, "nothing was written");
-    let view = browser_view(cx, &shell);
-    let after: Vec<_> = ids.iter().map(|&g| members(&view, g)).collect();
+    assert!(WizardHarness::view(cx, &shell).is_none());
+    assert_eq!(
+        OutputFiles::names(&dir),
+        files_before,
+        "nothing was written"
+    );
+    let view = ShellHarness::browser_view(cx, &shell);
+    let after: Vec<_> = ids
+        .iter()
+        .map(|&g| ShellHarness::members(&view, g))
+        .collect();
     assert_eq!(after, members_before);
     assert!(
         view.sections.iter().all(|s| s.lock_note.is_none()),
@@ -118,18 +127,18 @@ async fn closing_wizard_before_processing_leaves_no_output(cx: &mut TestAppConte
 
 #[gpui_kit::test]
 async fn wizard_modal_shell_header_stepper_footer(cx: &mut TestAppContext) {
-    let (window, shell, _dir, ids) = shell_with_groups(cx, "wiz_shell_parts", 1, 3);
-    open_wizard_shell(cx, window, &shell, &ids);
-    all_frames_on(cx, &shell);
-    let view = wizard_view(cx, &shell).unwrap();
-    with_window(cx, window, |w, _| {
+    let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, "wiz_shell_parts", 1, 3);
+    WizardHarness::open(cx, window, &shell, &ids);
+    WizardHarness::switch_all_frames_on(cx, &shell);
+    let view = WizardHarness::view(cx, &shell).unwrap();
+    ShellHarness::with_window(cx, window, |w, _| {
         // Header: title, subtitle, stepper and Close.
         assert_eq!(w.find("wizard-title").label(), Some(view.title.as_str()));
         assert_eq!(
             w.find("wizard-subtitle").label(),
             Some(view.subtitle.as_str())
         );
-        assert!(w.try_find(step_id(0)).is_some());
+        assert!(w.try_find(WizardHarness::step_id(0)).is_some());
         assert!(matches!(view.header_action, HeaderAction::Close(_)));
         assert!(w.try_find("wizard-header-close").is_some());
         // Footer: the buttons the core lists, in its labels.
@@ -147,8 +156,8 @@ async fn wizard_modal_shell_header_stepper_footer(cx: &mut TestAppContext) {
         assert!(b.size.height <= w.viewport_size().height);
     });
     // The Method step offers Back and Start stacking.
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(w.find("wizard-start").label(), Some("Start stacking"));
         assert_eq!(w.find("wizard-back").label(), Some("Back"));
         assert!(w.try_find("wizard-next").is_none());
@@ -157,12 +166,13 @@ async fn wizard_modal_shell_header_stepper_footer(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn minimize_hides_wizard_and_shows_batch_bar(cx: &mut TestAppContext) {
-    let (window, shell, _dir, ids) = shell_with_big_groups(cx, "wiz_shell_minimize", 6, None);
-    open_wizard_shell(cx, window, &shell, &ids);
-    all_frames_on(cx, &shell);
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    with_window(cx, window, |w, cx| w.click("wizard-start", cx));
-    with_window(cx, window, |w, _| {
+    let (window, shell, _dir, ids) =
+        ShellHarness::with_big_groups(cx, "wiz_shell_minimize", 6, None);
+    WizardHarness::open(cx, window, &shell, &ids);
+    WizardHarness::switch_all_frames_on(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-start", cx));
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(
             w.try_find("batch-bar").is_none(),
             "no bar while the wizard shows"
@@ -171,56 +181,56 @@ async fn minimize_hides_wizard_and_shows_batch_bar(cx: &mut TestAppContext) {
     });
 
     // Minimize hides the dialog and the strip appears; its Show brings it back.
-    with_window(cx, window, |w, cx| w.click("wizard-minimize", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-minimize", cx));
     cx.run_until_parked();
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(
             w.try_find("wizard-dialog").is_none(),
             "the dialog is hidden"
         );
         assert!(w.try_find("batch-bar").is_some(), "the batch bar shows");
     });
-    with_window(cx, window, |w, cx| w.click("batch-show", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("batch-show", cx));
     cx.run_until_parked();
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(w.try_find("wizard-dialog").is_some());
         assert!(w.try_find("batch-bar").is_none());
     });
 
     // The header button minimizes too.
-    with_window(cx, window, |w, cx| w.click("wizard-header-minimize", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-header-minimize", cx));
     cx.run_until_parked();
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(w.try_find("wizard-dialog").is_none());
     });
-    let _ = command(cx, &shell, Command::CancelBatch);
-    settle(cx, "batch", |cx| {
-        wizard_view(cx, &shell).is_none() || batch_finished(cx, &shell)
+    let _ = ShellHarness::command(cx, &shell, Command::CancelBatch);
+    ShellHarness::settle(cx, "batch", |cx| {
+        WizardHarness::view(cx, &shell).is_none() || WizardHarness::batch_finished(cx, &shell)
     });
 }
 
 #[gpui_kit::test]
 async fn wizard_close_before_processing_and_after_end(cx: &mut TestAppContext) {
-    let (window, shell, _dir, ids) = shell_with_groups(cx, "wiz_shell_close_ends", 1, 3);
+    let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, "wiz_shell_close_ends", 1, 3);
     // Before processing: the header Close ends the wizard and is on every step.
-    open_wizard_shell(cx, window, &shell, &ids);
-    with_window(cx, window, |w, cx| w.click("wizard-header-close", cx));
-    settle(cx, "closed", |cx| !wizard_open(cx, window));
-    assert!(wizard_view(cx, &shell).is_none());
+    WizardHarness::open(cx, window, &shell, &ids);
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-header-close", cx));
+    ShellHarness::settle(cx, "closed", |cx| !WizardHarness::is_open(cx, window));
+    assert!(WizardHarness::view(cx, &shell).is_none());
 
     // After the end: Close in the footer ends it, while the batch runs it is absent.
-    open_wizard_shell(cx, window, &shell, &ids);
-    all_frames_on(cx, &shell);
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    with_window(cx, window, |w, cx| w.click("wizard-start", cx));
-    if !batch_finished(cx, &shell) {
-        with_window(cx, window, |w, _| {
+    WizardHarness::open(cx, window, &shell, &ids);
+    WizardHarness::switch_all_frames_on(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-start", cx));
+    if !WizardHarness::batch_finished(cx, &shell) {
+        ShellHarness::with_window(cx, window, |w, _| {
             assert!(w.try_find("wizard-close").is_none(), "batch still running");
             assert!(w.try_find("wizard-cancel").is_some());
         });
     }
-    settle(cx, "batch", |cx| batch_finished(cx, &shell));
-    with_window(cx, window, |w, _| {
+    ShellHarness::settle(cx, "batch", |cx| WizardHarness::batch_finished(cx, &shell));
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(w.try_find("wizard-close").is_some());
         assert!(w.try_find("wizard-cancel").is_none());
         assert_eq!(
@@ -228,7 +238,7 @@ async fn wizard_close_before_processing_and_after_end(cx: &mut TestAppContext) {
             Some("Open output folder")
         );
     });
-    with_window(cx, window, |w, cx| w.click("wizard-close", cx));
-    settle(cx, "closed", |cx| !wizard_open(cx, window));
-    assert!(wizard_view(cx, &shell).is_none());
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-close", cx));
+    ShellHarness::settle(cx, "closed", |cx| !WizardHarness::is_open(cx, window));
+    assert!(WizardHarness::view(cx, &shell).is_none());
 }

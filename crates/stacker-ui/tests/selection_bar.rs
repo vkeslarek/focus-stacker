@@ -1,17 +1,15 @@
 //! T52: the floating selection bar (SCRB-01, Browser AC 21 and 22).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext, Window};
 use stacker_core::api::{Command, ItemId, SelectMode, Stacker};
 use stacker_ui::dispatch::Dispatch;
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::SelectionBar;
+use stacker_ui_fixtures::{CommandRecorder, SyntheticFolder, TemporaryFolder, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
-use widget_support::{open_probe, recorder};
 
 fn at(root: &'static str, name: &'static str) -> ElementId {
     (ElementId::from(root), name).into()
@@ -25,10 +23,10 @@ fn selection_bar_actions(cx: &mut TestAppContext) {
         .selection
         .expect("a selection");
     assert!(view.new_group.enabled && !view.remove.enabled);
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     let shown = Rc::new(RefCell::new(view.clone()));
     let source = shown.clone();
-    let (window, _) = open_probe(cx, 1440.0, 400.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 400.0, move |_, _| {
         SelectionBar::new(&source.borrow(), dispatch.clone()).into_any_element()
     });
     cx.update_window(window, |_, w, cx| {
@@ -76,8 +74,8 @@ fn selection_bar_actions(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn clear_selection_hides_bar(cx: &mut TestAppContext) {
     // A real core over three frames: the bar is drawn from its selection view.
-    let dir = widget_support::temp_dir("selection_bar_clear");
-    widget_support::bracket(&dir, "f", 3, 1_000);
+    let dir = TemporaryFolder::create("selection_bar_clear");
+    SyntheticFolder::write_bracket(&dir, "f", 3, 1_000);
     let mut stacker = Stacker::new(std::sync::Arc::new(|| {}));
     stacker.execute(Command::OpenFolder(dir)).unwrap();
     for (item, mode) in [(0, SelectMode::Single), (1, SelectMode::Toggle)] {
@@ -97,7 +95,7 @@ fn clear_selection_hides_bar(cx: &mut TestAppContext) {
         core.borrow_mut().execute(command).unwrap();
     });
     let core = stacker.clone();
-    let (window, _) = open_probe(cx, 1440.0, 400.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 400.0, move |_, _| {
         match core.borrow().browser().selection {
             Some(view) => SelectionBar::new(&view, dispatch.clone()).into_any_element(),
             None => gpui_kit::div().into_any_element(),

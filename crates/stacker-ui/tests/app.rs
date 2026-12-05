@@ -2,16 +2,13 @@
 //! through `AppShell` (T56), and so does the full flow (T63).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
 use stacker_core::testkit::files;
-use std::path::{Path, PathBuf};
-use widget_support::{
-    all_frames_on, batch_finished, browser_view, group_ids, settle, temp_dir, thumbs_ready,
-    with_window, wizard_open, wizard_view,
+use stacker_ui_fixtures::{
+    ProbeWindow, ShellHarness, SyntheticFolder, TemporaryFolder, WizardHarness,
 };
+use std::path::{Path, PathBuf};
 
 fn tiffs(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir.join("stacked")) else {
@@ -25,15 +22,15 @@ fn tiffs(dir: &Path) -> Vec<PathBuf> {
 
 #[gpui_kit::test]
 async fn app_opens_start_directory_and_lists_images(cx: &mut TestAppContext) {
-    let dir = temp_dir("app_start");
-    widget_support::bracket(&dir, "shot", 3, 1_000);
+    let dir = TemporaryFolder::create("app_start");
+    SyntheticFolder::write_bracket(&dir, "shot", 3, 1_000);
     // The window is built the way `main` builds it: from the start directory.
-    let (window, shell) = widget_support::open_shell(cx, &dir);
-    widget_support::settle(cx, "thumbnails", |cx| {
-        widget_support::thumbs_ready(cx, &shell)
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
     });
 
-    let view = widget_support::browser_view(cx, &shell);
+    let view = ShellHarness::browser_view(cx, &shell);
     let current = view
         .toolbar
         .crumbs
@@ -41,7 +38,7 @@ async fn app_opens_start_directory_and_lists_images(cx: &mut TestAppContext) {
         .find(|c| c.current)
         .map(|c| c.path.clone());
     assert_eq!(current, Some(dir));
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         for (n, name) in ["shot0.png", "shot1.png", "shot2.png"].iter().enumerate() {
             let tile = w.find(("item", n as u32));
             assert_eq!(tile.label(), Some(*name));
@@ -61,7 +58,7 @@ fn batch_shell(
     name: &str,
     groups: u32,
 ) -> (AnyWindowHandle, Entity<stacker_ui::app::AppShell>, PathBuf) {
-    let dir = temp_dir(name);
+    let dir = TemporaryFolder::create(name);
     for g in 0..groups {
         for i in 0..4 {
             let path = dir.join(format!("g{g}_{i}.png"));
@@ -70,12 +67,12 @@ fn batch_shell(
         }
     }
     std::fs::create_dir_all(dir.join("other")).unwrap();
-    let (window, shell) = widget_support::open_shell(cx, &dir);
-    widget_support::settle(cx, "thumbnails", |cx| {
-        widget_support::thumbs_ready(cx, &shell)
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
     });
     for g in 0..groups {
-        widget_support::group_items(cx, &shell, g * 4, g * 4 + 3);
+        ShellHarness::group_items(cx, &shell, g * 4, g * 4 + 3);
     }
     (window, shell, dir)
 }
@@ -83,8 +80,8 @@ fn batch_shell(
 /// Checks every group, opens the wizard and starts the batch.
 fn start_batch_shell(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) {
     use stacker_core::api::Command;
-    for group in widget_support::group_ids(&widget_support::browser_view(cx, shell)) {
-        widget_support::command(
+    for group in ShellHarness::group_ids(&ShellHarness::browser_view(cx, shell)) {
+        ShellHarness::command(
             cx,
             shell,
             Command::SetGroupChecked {
@@ -95,7 +92,7 @@ fn start_batch_shell(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::Ap
         .unwrap();
     }
     for c in [Command::OpenWizard, Command::Next, Command::StartStacking] {
-        widget_support::command(cx, shell, c).unwrap();
+        ShellHarness::command(cx, shell, c).unwrap();
     }
 }
 
@@ -112,7 +109,7 @@ fn batch_running(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShe
 }
 
 fn current_dir(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) -> PathBuf {
-    widget_support::browser_view(cx, shell)
+    ShellHarness::browser_view(cx, shell)
         .toolbar
         .crumbs
         .iter()
@@ -134,11 +131,11 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
     // would: through the command. "Keep stacking" leaves the listing and the
     // batch alone.
     assert!(matches!(
-        widget_support::command(cx, &shell, Command::OpenFolder(other.clone())),
+        ShellHarness::command(cx, &shell, Command::OpenFolder(other.clone())),
         Ok(stacker_core::api::Outcome::NeedsConfirmation(_))
     ));
     cx.run_until_parked();
-    with_window(cx, window, |w, _| {
+    ShellHarness::with_window(cx, window, |w, _| {
         assert!(
             w.try_find(dialog("confirm")).is_some(),
             "the dialog is open"
@@ -156,12 +153,12 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
                 .contains("Keep stacking")
         );
     });
-    with_window(cx, window, |w, cx| w.click(dialog("cancel"), cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click(dialog("cancel"), cx));
     cx.run_until_parked();
     assert_eq!(current_dir(cx, &shell), dir);
     assert!(batch_running(cx, &shell));
     assert!(
-        !widget_support::browser_view(cx, &shell)
+        !ShellHarness::browser_view(cx, &shell)
             .sections
             .iter()
             .all(|s| s.tiles.is_empty())
@@ -169,12 +166,12 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
 
     // "Cancel batch and leave" navigates and the batch ends cancelled.
     assert!(matches!(
-        widget_support::command(cx, &shell, Command::OpenFolder(other.clone())),
+        ShellHarness::command(cx, &shell, Command::OpenFolder(other.clone())),
         Ok(stacker_core::api::Outcome::NeedsConfirmation(_))
     ));
     cx.run_until_parked();
-    with_window(cx, window, |w, cx| w.click(dialog("confirm"), cx));
-    widget_support::settle(cx, "navigation", |cx| current_dir(cx, &shell) == other);
+    ShellHarness::with_window(cx, window, |w, cx| w.click(dialog("confirm"), cx));
+    ShellHarness::settle(cx, "navigation", |cx| current_dir(cx, &shell) == other);
     assert!(!batch_running(cx, &shell));
     let handle = shell.read_with(cx, |s, _| s.handle().clone());
     assert!(handle.update(cx, |h, _| h.wizard().is_none()));
@@ -190,7 +187,7 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
 
 #[gpui_kit::test]
 async fn full_flow_from_folder_to_tiffs(cx: &mut TestAppContext) {
-    let dir = temp_dir("app_full_flow");
+    let dir = TemporaryFolder::create("app_full_flow");
     // Two brackets far apart in time: two groups.
     // Frames large enough for the outlier metrics (they compare planes reduced
     // to 1/8), so processing does not leave them out as unmeasurable.
@@ -201,36 +198,43 @@ async fn full_flow_from_folder_to_tiffs(cx: &mut TestAppContext) {
             files::set_mtime(&path, base + i).unwrap();
         }
     }
-    let (window, shell) = widget_support::open_shell(cx, &dir);
-    settle(cx, "thumbnails", |cx| thumbs_ready(cx, &shell));
+    let (window, shell) = ShellHarness::open(cx, &dir);
+    ShellHarness::settle(cx, "thumbnails", |cx| {
+        ShellHarness::thumbnails_ready(cx, &shell)
+    });
 
-    with_window(cx, window, |w, cx| w.click("group-automatically", cx));
-    settle(cx, "grouping", |cx| {
+    ShellHarness::with_window(cx, window, |w, cx| w.click("group-automatically", cx));
+    ShellHarness::settle(cx, "grouping", |cx| {
         !matches!(
-            browser_view(cx, &shell).toolbar.group_button,
+            ShellHarness::browser_view(cx, &shell).toolbar.group_button,
             stacker_core::api::GroupButtonView::Running { .. }
         )
     });
-    let groups = group_ids(&browser_view(cx, &shell));
+    let groups = ShellHarness::group_ids(&ShellHarness::browser_view(cx, &shell));
     assert_eq!(groups.len(), 2, "two brackets, two groups");
 
     for g in &groups {
-        with_window(cx, window, |w, cx| {
+        ShellHarness::with_window(cx, window, |w, cx| {
             w.click(
-                widget_support::at(widget_support::at(("group", g.0), "header"), "checkbox"),
+                ProbeWindow::at_element(
+                    ProbeWindow::at_element(("group", g.0), "header"),
+                    "checkbox",
+                ),
                 cx,
             );
         });
     }
-    with_window(cx, window, |w, cx| w.click("focus-stacking", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("focus-stacking", cx));
     cx.run_until_parked();
-    all_frames_on(cx, &shell);
-    with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    with_window(cx, window, |w, cx| w.click("wizard-start", cx));
-    settle(cx, "batch", |cx| batch_finished(cx, &shell));
-    with_window(cx, window, |w, cx| w.click("wizard-close", cx));
-    settle(cx, "dialog closed", |cx| !wizard_open(cx, window));
+    WizardHarness::switch_all_frames_on(cx, &shell);
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-start", cx));
+    ShellHarness::settle(cx, "batch", |cx| WizardHarness::batch_finished(cx, &shell));
+    ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-close", cx));
+    ShellHarness::settle(cx, "dialog closed", |cx| {
+        !WizardHarness::is_open(cx, window)
+    });
 
-    assert!(wizard_view(cx, &shell).is_none());
+    assert!(WizardHarness::view(cx, &shell).is_none());
     assert_eq!(tiffs(&dir).len(), 2, "one TIFF per group");
 }

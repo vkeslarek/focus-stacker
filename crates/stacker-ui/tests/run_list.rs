@@ -1,18 +1,16 @@
 //! T60: the processing run list (SCRW-03, Wizard AC 11, 12, 18).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement as _, TestAppContext, Window};
 use stacker_core::api::{self, Command, Outcome, PhaseState, RunDetail, RunRowView, WizardBody};
 use stacker_ui::dispatch::{Dispatch, route_effect};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::RunList;
+use stacker_ui_fixtures::{CommandRecorder, Core, TemporaryFolder, WidgetProbe};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use widget_support::{Core, open_probe, recorder};
 
 fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
     (root.into(), name).into()
@@ -39,9 +37,9 @@ fn state_name(state: PhaseState) -> &'static str {
 fn run_list_rows_and_phase_track(cx: &mut TestAppContext) {
     // WizProcessing: a done row, one checking frames, one queued.
     let rows = rows_of(Artboard::WizProcessing);
-    let (dispatch, _log) = recorder();
+    let (dispatch, _log) = CommandRecorder::recording();
     let shown = rows.clone();
-    let (window, _) = open_probe(cx, 1280.0, 700.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1280.0, 700.0, move |_, _| {
         RunList::new(&shown, Rc::new(|_, _| None), dispatch.clone()).into_any_element()
     });
     cx.update_window(window, |_, w, cx| {
@@ -107,7 +105,7 @@ fn run_list_rows_and_phase_track(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn show_in_folder_runs_effect(cx: &mut TestAppContext) {
     // A real core stacks one group of four frames.
-    let dir = widget_support::temp_dir("run_list_reveal");
+    let dir = TemporaryFolder::create("run_list_reveal");
     for i in 0..4 {
         let path = dir.join(format!("f{i}.png"));
         stacker_core::testkit::files::write_scene(&path, 7, 480, 320).unwrap();
@@ -141,7 +139,7 @@ fn show_in_folder_runs_effect(cx: &mut TestAppContext) {
         }
     });
     let shown = core.clone();
-    let (window, _) = open_probe(cx, 1280.0, 400.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1280.0, 400.0, move |_, _| {
         RunList::new(
             &rows(&shown.0.borrow()),
             Rc::new(|_, _| None),

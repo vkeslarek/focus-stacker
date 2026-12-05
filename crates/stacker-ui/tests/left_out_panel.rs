@@ -1,16 +1,14 @@
 //! T61: the frames-left-out panel (SCRW-03, Wizard AC 16, 17).
 #![cfg(feature = "fixtures")]
 
-mod widget_support;
-
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement as _, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, LeftOutView, WizardBody};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::LeftOutPanel;
+use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
-use widget_support::{open_probe, recorder};
 
 fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
     (root.into(), name).into()
@@ -32,10 +30,10 @@ fn left_out_panel_toggle_and_refuse(cx: &mut TestAppContext) {
     let mut view = panel_of(Artboard::WizDone);
     assert!(view.expanded);
     assert!(!view.refuse.enabled);
-    let (dispatch, log) = recorder();
+    let (dispatch, log) = CommandRecorder::recording();
     let shown = Rc::new(RefCell::new(view.clone()));
     let source = shown.clone();
-    let (window, _) = open_probe(cx, 1280.0, 700.0, move |_, _| {
+    let (window, _) = WidgetProbe::open(cx, 1280.0, 700.0, move |_, _| {
         LeftOutPanel::new(
             GroupId(1),
             &source.borrow(),

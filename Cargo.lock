@@ -6912,7 +6912,20 @@ dependencies = [
  "gpui-kit",
  "image",
  "stacker-core",
+ "stacker-ui-fixtures",
  "ui-kit",
+]
+
+[[package]]
+name = "stacker-ui-fixtures"
+version = "0.9.0"
+dependencies = [
+ "gpui-kit",
+ "stacker-core",
+ "stacker-core-fixtures",
+ "stacker-ui",
+ "ui-kit",
+ "ui-kit-fixtures",
 ]
 
 [[package]]

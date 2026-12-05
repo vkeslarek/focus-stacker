@@ -1,10 +1,9 @@
 //! T42: the handle pumps core events into view updates (API AC 3, Migration AC 3).
 
-mod widget_support;
-
 use gpui_kit::{AppContext, TestAppContext};
 use stacker_core::api::{Command, TileState};
 use stacker_ui::core_handle::{CoreChanged, CoreHandle};
+use stacker_ui_fixtures::{SyntheticFolder, TemporaryFolder};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -13,8 +12,8 @@ use std::time::{Duration, Instant};
 async fn core_handle_pump_updates_views(cx: &mut TestAppContext) {
     // Worker threads are real; the test scheduler must wait for them.
     cx.executor().allow_parking();
-    let dir = widget_support::temp_dir("core_handle_pump");
-    widget_support::bracket(&dir, "a", 3, 1_000);
+    let dir = TemporaryFolder::create("core_handle_pump");
+    SyntheticFolder::write_bracket(&dir, "a", 3, 1_000);
 
     let handle = cx.new(CoreHandle::new);
     let changes = Rc::new(Cell::new(0usize));
