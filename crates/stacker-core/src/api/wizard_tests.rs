@@ -519,24 +519,58 @@ fn api_reset_restores_defaults() {
     to_method(&mut stacker);
     let (_, fresh) = method_view(&stacker);
 
-    let mut settings = StackSettings {
-        transform: crate::align::model::TransformMode::Perspective,
-        method: MethodChoice::Pyramid,
-        ..StackSettings::default()
-    };
-    settings.pyramid.levels = 4;
-    settings.depth_map.transition_width = 2.5;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
+    // Change the transform, the method and every parameter through the commands.
+    let defaults = StackSettings::default();
+    for command in [
+        Command::SetTransform(TransformChoice::Perspective),
+        Command::SetFusion(FusionChoice::Pyramid),
+        Command::SetParam {
+            key: ParamKey::SmoothingRadius,
+            value: 30.0,
+        },
+        Command::SetParam {
+            key: ParamKey::TransitionWidth,
+            value: 2.5,
+        },
+        Command::SetParam {
+            key: ParamKey::PyramidLevels,
+            value: 4.0,
+        },
+        Command::SetParam {
+            key: ParamKey::ActivityWindow,
+            value: 7.0,
+        },
+    ] {
+        stacker.execute(command).unwrap();
+    }
+    let changed_settings = *stacker.session.wizard().unwrap().settings();
+    assert_ne!(changed_settings.transform, defaults.transform);
+    assert_ne!(changed_settings.method, defaults.method);
+    assert_ne!(
+        changed_settings.depth_map.smoothing_radius,
+        defaults.depth_map.smoothing_radius
+    );
+    assert_ne!(
+        changed_settings.depth_map.transition_width,
+        defaults.depth_map.transition_width
+    );
+    assert_ne!(changed_settings.pyramid.levels, defaults.pyramid.levels);
+    assert_ne!(
+        changed_settings.pyramid.activity_window,
+        defaults.pyramid.activity_window
+    );
     let (_, changed) = method_view(&stacker);
     assert_ne!(changed, fresh);
+    assert!(changed.reset.enabled);
 
-    // What Reset applies (Wizard AC 10): the defaults of transform, method
+    // Reset (Wizard AC 10) is the command: the defaults of transform, method
     // and every parameter, so the Method step reads as it opened.
-    stacker
-        .session
-        .wizard_mut()
-        .unwrap()
-        .set_settings(StackSettings::default());
+    assert_eq!(stacker.execute(Command::ResetParams), Ok(Outcome::Done));
+    let reset_settings = *stacker.session.wizard().unwrap().settings();
+    assert_eq!(reset_settings.transform, defaults.transform);
+    assert_eq!(reset_settings.method, defaults.method);
+    assert_eq!(reset_settings.depth_map, defaults.depth_map);
+    assert_eq!(reset_settings.pyramid, defaults.pyramid);
     let (_, reset) = method_view(&stacker);
     assert_eq!(reset, fresh);
     assert!(!reset.reset.enabled);
