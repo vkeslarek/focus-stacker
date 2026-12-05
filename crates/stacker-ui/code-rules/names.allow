@@ -156,9 +156,6 @@ tests/app.rs batch_shell::dir
 tests/app.rs batch_shell::g
 tests/app.rs batch_shell::g
 tests/app.rs batch_shell::i
-tests/app.rs current_dir
-tests/app.rs current_dir::c
-tests/app.rs current_dir::c
 tests/app.rs full_flow_from_folder_to_tiffs::dir
 tests/app.rs full_flow_from_folder_to_tiffs::g
 tests/app.rs full_flow_from_folder_to_tiffs::i
@@ -176,12 +173,7 @@ tests/app.rs navigating_during_batch_asks_before_cancelling::w
 tests/app.rs navigating_during_batch_asks_before_cancelling::w
 tests/app.rs navigating_during_batch_asks_before_cancelling::w
 tests/app.rs start_batch_shell::c
-tests/app.rs tiffs::dir
-tests/app.rs tiffs::e
-tests/app.rs tiffs::e
-tests/app.rs tiffs::p
 tests/app_shell.rs app_starts_in_dark_theme::s
-tests/app_shell.rs draw::w
 tests/app_shell.rs set_theme_redraws_open_windows::h
 tests/app_shell.rs set_theme_redraws_open_windows::h
 tests/app_shell.rs set_theme_redraws_open_windows::s
@@ -255,9 +247,6 @@ tests/confirm_dialog.rs current_crumb::c
 tests/confirm_dialog.rs current_crumb::c
 tests/confirm_dialog.rs dialogs_show_the_core_copy_and_send_dismiss_or_confirm::w
 tests/confirm_dialog.rs group_count::s
-tests/confirm_dialog.rs members::s
-tests/confirm_dialog.rs members::s
-tests/confirm_dialog.rs members::t
 tests/confirm_dialog.rs nav_confirm_keep_and_leave
 tests/confirm_dialog.rs nav_confirm_keep_and_leave::dir
 tests/confirm_dialog.rs nav_confirm_keep_and_leave::w
@@ -387,9 +376,6 @@ tests/thumbnails.rs source::p
 tests/thumbnails.rs thumbnails_convert_to_bgra::img
 tests/thumbnails.rs thumbnails_convert_to_bgra::p
 tests/thumbnails.rs thumbnails_convert_to_bgra::src
-tests/toolbar.rs current_dir
-tests/toolbar.rs current_dir::c
-tests/toolbar.rs current_dir::c
 tests/toolbar.rs focus_stacking_button_follows_group_selection::dir
 tests/toolbar.rs focus_stacking_button_follows_group_selection::w
 tests/toolbar.rs focus_stacking_button_follows_group_selection::w
@@ -416,7 +402,6 @@ tests/ui.rs light_theme_applies_light_palette::s
 tests/ui.rs light_theme_applies_light_palette::w
 tests/ui.rs window_minimum_size_keeps_toolbar_buttons::dir
 tests/ui.rs window_minimum_size_keeps_toolbar_buttons::w
-tests/wizard_frames.rs frames_of::f
 tests/wizard_frames.rs frames_step_is_ready_at_once::b
 tests/wizard_frames.rs frames_step_is_ready_at_once::f
 tests/wizard_frames.rs frames_step_is_ready_at_once::g
@@ -444,7 +429,6 @@ tests/wizard_method.rs back_keeps_switches_and_choices::w
 tests/wizard_method.rs back_keeps_switches_and_choices::w
 tests/wizard_method.rs back_keeps_switches_and_choices::w
 tests/wizard_method.rs back_keeps_switches_and_choices::w
-tests/wizard_method.rs method::m
 tests/wizard_method.rs method_step_shows_modes_methods_and_params
 tests/wizard_method.rs method_step_shows_modes_methods_and_params::e
 tests/wizard_method.rs method_step_shows_modes_methods_and_params::w

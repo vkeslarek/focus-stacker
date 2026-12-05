@@ -2,8 +2,8 @@
 
 use gpui_kit::{App, Window};
 use stacker_core::api::{
-    ApiError, Command, FramesView, GroupId, ItemId, Outcome, SelectMode, Stacker, TileState,
-    WizardBody, WizardView,
+    ApiError, Command, FramesView, GroupId, ItemId, Outcome, SectionKey, SelectMode, Stacker,
+    TileState, WizardBody, WizardView,
 };
 use stacker_ui::dispatch::Dispatch;
 use std::cell::RefCell;
@@ -88,6 +88,18 @@ impl Core {
             WizardBody::Frames(frames) => frames,
             other => panic!("the Frames step shows, not {other:?}"),
         }
+    }
+
+    /// The items of the group numbered `group`, in order.
+    pub fn group_members(&self, group: u32) -> Vec<ItemId> {
+        self.0
+            .borrow()
+            .browser()
+            .sections
+            .iter()
+            .find(|section| section.key == SectionKey::Group(GroupId(group)))
+            .map(|section| section.tiles.iter().map(|tile| tile.item).collect())
+            .unwrap_or_default()
     }
 
     /// Groups the items `first..=last` into one group.

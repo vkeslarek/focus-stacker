@@ -2,19 +2,15 @@
 //! browser view's tests: same names and outcomes, now through `AppShell`.
 #![cfg(feature = "fixtures")]
 
+use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, SectionKey, TileState};
 use stacker_core::testkit::files;
 use stacker_ui_fixtures::{
-    CommandRecorder, ShellHarness, SyntheticFolder, TemporaryFolder, WidgetProbe,
+    CommandRecorder, ProbeWindow, ShellHarness, SyntheticFolder, TemporaryFolder, WidgetProbe,
 };
 use std::time::Duration;
 use ui_kit::components::tooltip::{TOOLTIP_BODY_ID, TOOLTIP_TITLE_ID};
-
-fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
-    (root.into(), name).into()
-}
 
 fn names(view: &stacker_core::api::BrowserView) -> Vec<String> {
     view.sections
@@ -39,8 +35,14 @@ async fn browser_tile_shows_thumbnail_and_file_name(cx: &mut TestAppContext) {
             let tile = w.find(("item", n as u32));
             assert_eq!(tile.label(), Some(name.as_str()));
             // A loaded tile has its image area and no skeleton.
-            assert!(w.try_find(at(("item", n as u32), "image")).is_some());
-            assert!(w.try_find(at(("item", n as u32), "skeleton")).is_none());
+            assert!(
+                w.try_find(ProbeWindow::at_element(("item", n as u32), "image"))
+                    .is_some()
+            );
+            assert!(
+                w.try_find(ProbeWindow::at_element(("item", n as u32), "skeleton"))
+                    .is_none()
+            );
         }
     });
 }
@@ -55,7 +57,8 @@ async fn pending_tiles_show_placeholder_and_window_handles_clicks(cx: &mut TestA
     ShellHarness::with_window(cx, window, |w, cx| {
         for n in 0..3u32 {
             assert!(
-                w.try_find(at(("item", n), "skeleton")).is_some(),
+                w.try_find(ProbeWindow::at_element(("item", n), "skeleton"))
+                    .is_some(),
                 "placeholder {n}"
             );
         }
@@ -91,7 +94,10 @@ async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
     assert!(!message.is_empty());
     ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(w.find(("item", id.0)).label(), Some("zz_bad.png"));
-        assert!(w.try_find(at(("item", id.0), "badge")).is_some());
+        assert!(
+            w.try_find(ProbeWindow::at_element(("item", id.0), "badge"))
+                .is_some()
+        );
     });
 }
 
@@ -132,7 +138,7 @@ async fn empty_folder_shows_no_images_message(cx: &mut TestAppContext) {
     let (window, _shell) = ShellHarness::open(cx, &dir);
     ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
-            w.find(at("empty", "title")).label(),
+            w.find(ProbeWindow::at_element("empty", "title")).label(),
             Some("No images in this folder")
         );
     });
@@ -201,7 +207,8 @@ async fn browser_screen_shows_toolbar_tiles_sections_and_bars(cx: &mut TestAppCo
         }
         // The floating selection bar and the status bar with its slider label.
         assert_eq!(
-            w.find(at("selection-bar", "label")).label(),
+            w.find(ProbeWindow::at_element("selection-bar", "label"))
+                .label(),
             Some("2 frames selected")
         );
         assert!(w.try_find("status").is_some());
@@ -270,17 +277,28 @@ fn browser_screen_draws_drag_ghost_and_drop_hint(cx: &mut TestAppContext) {
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
         assert_eq!(
-            w.find(at(at(("group", 2u32), "header"), "drop-hint"))
-                .label(),
+            w.find(ProbeWindow::at_element(
+                ProbeWindow::at_element(("group", 2u32), "header"),
+                "drop-hint"
+            ))
+            .label(),
             Some("Drop to add 2 frames to Group 2")
         );
         assert!(
-            w.try_find(at(at(("group", 1u32), "header"), "drop-hint"))
-                .is_none()
+            w.try_find(ProbeWindow::at_element(
+                ProbeWindow::at_element(("group", 1u32), "header"),
+                "drop-hint"
+            ))
+            .is_none()
         );
-        assert_eq!(w.find(at("drag-ghost", "count")).label(), Some("2"));
         assert_eq!(
-            w.find(at("drag-ghost", "caption")).label(),
+            w.find(ProbeWindow::at_element("drag-ghost", "count"))
+                .label(),
+            Some("2")
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element("drag-ghost", "caption"))
+                .label(),
             Some("Move 2 frames to Group 2")
         );
     })

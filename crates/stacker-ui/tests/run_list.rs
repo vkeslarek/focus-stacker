@@ -2,19 +2,15 @@
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ElementId, IntoElement as _, TestAppContext, Window};
+use gpui_kit::{AppContext as _, IntoElement as _, TestAppContext, Window};
 use stacker_core::api::{self, Command, Outcome, PhaseState, RunDetail, RunRowView, WizardBody};
 use stacker_ui::dispatch::{Dispatch, route_effect};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::RunList;
-use stacker_ui_fixtures::{CommandRecorder, Core, TemporaryFolder, WidgetProbe};
+use stacker_ui_fixtures::{CommandRecorder, Core, ProbeWindow, TemporaryFolder, WidgetProbe};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-
-fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
-    (root.into(), name).into()
-}
 
 fn rows_of(artboard: Artboard) -> Vec<RunRowView> {
     let WizardBody::Processing(p) = fixture(artboard).wizard.expect("a wizard").body else {
@@ -47,21 +43,23 @@ fn run_list_rows_and_phase_track(cx: &mut TestAppContext) {
         for row in &rows {
             let g = row.group.0;
             assert_eq!(
-                w.find(at(("run", g), "title")).label(),
+                w.find(ProbeWindow::at_element(("run", g), "title")).label(),
                 Some(row.title.as_str())
             );
             assert_eq!(
-                w.find(at(("run", g), "subtitle")).label(),
+                w.find(ProbeWindow::at_element(("run", g), "subtitle"))
+                    .label(),
                 Some(row.frames_text.as_str())
             );
             assert_eq!(
-                w.find(at(("run", g), "status")).label(),
+                w.find(ProbeWindow::at_element(("run", g), "status"))
+                    .label(),
                 Some(row.chip.label.as_str())
             );
             // The track: each phase with its label and its state.
             for (i, phase) in row.phases.iter().enumerate() {
                 let part: &'static str = Box::leak(format!("phase-{i}").into_boxed_str());
-                let found = w.find(at(("phases", g), part));
+                let found = w.find(ProbeWindow::at_element(("phases", g), part));
                 assert_eq!(found.label(), Some(phase.label.as_str()));
                 assert_eq!(found.value(), Some(state_name(phase.state)));
             }
@@ -69,11 +67,13 @@ fn run_list_rows_and_phase_track(cx: &mut TestAppContext) {
             match &row.detail {
                 RunDetail::Progress(p) => {
                     assert_eq!(
-                        w.find(at(("run-progress", g), "label")).label(),
+                        w.find(ProbeWindow::at_element(("run-progress", g), "label"))
+                            .label(),
                         Some(p.label.as_str())
                     );
                     assert_eq!(
-                        w.find(at(("run-progress", g), "value")).label(),
+                        w.find(ProbeWindow::at_element(("run-progress", g), "value"))
+                            .label(),
                         Some(p.value_text.as_str())
                     );
                 }

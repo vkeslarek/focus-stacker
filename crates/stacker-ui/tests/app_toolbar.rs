@@ -2,19 +2,13 @@
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
-    AppContext as _, ElementId, IntoElement, ParentElement as _, TestAppContext, div, px,
-};
+use gpui_kit::{AppContext as _, IntoElement, ParentElement as _, TestAppContext, div, px};
 use stacker_core::api::{Command, ToolbarView};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::{AppToolbar, FolderGrid};
-use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
+use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::path::PathBuf;
 use ui_kit::TileGridState;
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
 
 fn toolbar_of(artboard: Artboard) -> ToolbarView {
     fixture(artboard).browser.toolbar
@@ -43,13 +37,16 @@ fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
         assert_eq!(w.find("up").label(), Some("Up one folder"));
         assert_ne!(w.find("up").disabled(), Some(true));
         w.click("up", cx);
-        w.click(at("path", "crumb-1"), cx);
+        w.click(ProbeWindow::at("path", "crumb-1"), cx);
         w.click("group-automatically", cx);
         // A folder tile opens its subfolder.
         w.click(("folder", 0usize), cx);
         // The current crumb is not a button.
-        assert!(w.try_find(at("path", "crumb-2")).is_none());
-        assert_eq!(w.find(at("path", "current")).label(), Some("Macro"));
+        assert!(w.try_find(ProbeWindow::at("path", "crumb-2")).is_none());
+        assert_eq!(
+            w.find(ProbeWindow::at("path", "current")).label(),
+            Some("Macro")
+        );
     })
     .unwrap();
     assert_eq!(

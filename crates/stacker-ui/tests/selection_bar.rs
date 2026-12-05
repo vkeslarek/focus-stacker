@@ -2,18 +2,16 @@
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext, Window};
+use gpui_kit::{AppContext as _, IntoElement, TestAppContext, Window};
 use stacker_core::api::{Command, ItemId, SelectMode, Stacker};
 use stacker_ui::dispatch::Dispatch;
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::SelectionBar;
-use stacker_ui_fixtures::{CommandRecorder, SyntheticFolder, TemporaryFolder, WidgetProbe};
+use stacker_ui_fixtures::{
+    CommandRecorder, ProbeWindow, SyntheticFolder, TemporaryFolder, WidgetProbe,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
 
 #[gpui_kit::test]
 fn selection_bar_actions(cx: &mut TestAppContext) {
@@ -32,7 +30,7 @@ fn selection_bar_actions(cx: &mut TestAppContext) {
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
         assert_eq!(
-            w.find(at("selection-bar", "label")).label(),
+            w.find(ProbeWindow::at("selection-bar", "label")).label(),
             Some("2 frames selected")
         );
         assert_eq!(

@@ -2,13 +2,11 @@
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
-use gpui_kit::{
-    AppContext as _, ElementId, Entity, IntoElement as _, Role, TestAppContext, point, px,
-};
+use gpui_kit::{AppContext as _, Entity, IntoElement as _, Role, TestAppContext, point, px};
 use stacker_core::api::{Command, FusionChoice, MethodView, ParamKey, TransformChoice, WizardBody};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::screens::MethodStep;
-use stacker_ui_fixtures::{CommandLog, CommandRecorder, WidgetProbe};
+use stacker_ui_fixtures::{CommandLog, CommandRecorder, ProbeWindow, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -33,10 +31,6 @@ fn open(cx: &mut TestAppContext, view: MethodView) -> (gpui_kit::AnyWindowHandle
     (window, log)
 }
 
-fn at(root: &'static str, value: &'static str) -> ElementId {
-    (ElementId::from(root), value).into()
-}
-
 #[gpui_kit::test]
 fn method_step_dispatches_choices_and_params(cx: &mut TestAppContext) {
     // WizMethod at defaults: Reset is disabled, Auto and Depth map are chosen.
@@ -49,17 +43,27 @@ fn method_step_dispatches_choices_and_params(cx: &mut TestAppContext) {
         assert_eq!(w.find("reset-defaults").disabled(), Some(true));
         // A click on the disabled Reset sends nothing.
         w.click("reset-defaults", cx);
-        assert_eq!(w.find(at("alignment", "Auto")).checked(), Some(true));
-        assert_eq!(w.find(at("fusion", "DepthMap")).checked(), Some(true));
+        assert_eq!(
+            w.find(ProbeWindow::at("alignment", "Auto")).checked(),
+            Some(true)
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at("fusion", "DepthMap")).checked(),
+            Some(true)
+        );
         // The depth-map parameters show, not the pyramid ones.
         assert_eq!(
-            w.find(at("param-smoothing-radius", "label")).label(),
+            w.find(ProbeWindow::at("param-smoothing-radius", "label"))
+                .label(),
             Some("Smoothing radius")
         );
-        assert!(w.try_find(at("param-pyramid-levels", "label")).is_none());
+        assert!(
+            w.try_find(ProbeWindow::at("param-pyramid-levels", "label"))
+                .is_none()
+        );
 
-        w.click(at("alignment", "Similarity"), cx);
-        w.click(at("fusion", "Pyramid"), cx);
+        w.click(ProbeWindow::at("alignment", "Similarity"), cx);
+        w.click(ProbeWindow::at("fusion", "Pyramid"), cx);
         // A drag along the radius slider raises it above its 16 px.
         let slider = w
             .find_all_by_role(Role::Slider)
@@ -103,14 +107,16 @@ fn method_step_dispatches_choices_and_params(cx: &mut TestAppContext) {
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
         assert_eq!(
-            w.find(at("param-pyramid-levels", "label")).label(),
+            w.find(ProbeWindow::at("param-pyramid-levels", "label"))
+                .label(),
             Some("Levels")
         );
         assert_eq!(
-            w.find(at("param-activity-window", "5")).checked(),
+            w.find(ProbeWindow::at("param-activity-window", "5"))
+                .checked(),
             Some(true)
         );
-        w.click(at("param-activity-window", "7"), cx);
+        w.click(ProbeWindow::at("param-activity-window", "7"), cx);
     })
     .unwrap();
     assert_eq!(

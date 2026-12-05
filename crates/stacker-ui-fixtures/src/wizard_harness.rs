@@ -5,7 +5,8 @@ use gpui_kit::{
     AnyWindowHandle, App, ElementId, Entity, ScrollDelta, TestAppContext, Window, point, px,
 };
 use stacker_core::api::{
-    Command, FooterAction, FrameCardView, GroupId, ItemId, ProcessingView, WizardBody, WizardView,
+    Command, FooterAction, FrameCardView, FramesView, GroupId, ItemId, MethodView, ProcessingView,
+    WizardBody, WizardView,
 };
 use stacker_ui::app::AppShell;
 
@@ -71,6 +72,30 @@ impl WizardHarness {
                 }
             }
         }
+    }
+
+    /// The Method step of the wizard.
+    pub fn method_view(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> MethodView {
+        let Some(WizardView {
+            body: WizardBody::Method(method),
+            ..
+        }) = Self::view(cx, shell)
+        else {
+            panic!("the Method step");
+        };
+        method
+    }
+
+    /// The Frames step of the wizard.
+    pub fn frames_view(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> FramesView {
+        let Some(WizardView {
+            body: WizardBody::Frames(frames),
+            ..
+        }) = Self::view(cx, shell)
+        else {
+            panic!("the Frames step");
+        };
+        frames
     }
 
     /// The switch of frame `item`.

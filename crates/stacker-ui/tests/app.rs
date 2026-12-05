@@ -6,19 +6,9 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
 use stacker_core::testkit::files;
 use stacker_ui_fixtures::{
-    ProbeWindow, ShellHarness, SyntheticFolder, TemporaryFolder, WizardHarness,
+    OutputFiles, ProbeWindow, ShellHarness, SyntheticFolder, TemporaryFolder, WizardHarness,
 };
-use std::path::{Path, PathBuf};
-
-fn tiffs(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(dir.join("stacked")) else {
-        return Vec::new();
-    };
-    entries
-        .map(|e| e.unwrap().path())
-        .filter(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("tif" | "tiff")))
-        .collect()
-}
+use std::path::PathBuf;
 
 #[gpui_kit::test]
 async fn app_opens_start_directory_and_lists_images(cx: &mut TestAppContext) {
@@ -108,16 +98,6 @@ fn batch_running(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShe
     })
 }
 
-fn current_dir(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) -> PathBuf {
-    ShellHarness::browser_view(cx, shell)
-        .toolbar
-        .crumbs
-        .iter()
-        .find(|c| c.current)
-        .map(|c| c.path.clone())
-        .expect("a current crumb")
-}
-
 #[gpui_kit::test]
 async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext) {
     use stacker_core::api::Command;
@@ -155,7 +135,7 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
     });
     ShellHarness::with_window(cx, window, |w, cx| w.click(dialog("cancel"), cx));
     cx.run_until_parked();
-    assert_eq!(current_dir(cx, &shell), dir);
+    assert_eq!(ShellHarness::current_folder_of(cx, &shell), dir);
     assert!(batch_running(cx, &shell));
     assert!(
         !ShellHarness::browser_view(cx, &shell)
@@ -171,7 +151,9 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
     ));
     cx.run_until_parked();
     ShellHarness::with_window(cx, window, |w, cx| w.click(dialog("confirm"), cx));
-    ShellHarness::settle(cx, "navigation", |cx| current_dir(cx, &shell) == other);
+    ShellHarness::settle(cx, "navigation", |cx| {
+        ShellHarness::current_folder_of(cx, &shell) == other
+    });
     assert!(!batch_running(cx, &shell));
     let handle = shell.read_with(cx, |s, _| s.handle().clone());
     assert!(handle.update(cx, |h, _| h.wizard().is_none()));
@@ -179,9 +161,9 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
     // the batch has not stacked every group.
     std::thread::sleep(std::time::Duration::from_secs(3));
     assert!(
-        tiffs(&dir).len() < 6,
+        OutputFiles::stacked_tiffs(&dir).len() < 6,
         "the batch was cancelled: {} of 6 groups were stacked",
-        tiffs(&dir).len()
+        OutputFiles::stacked_tiffs(&dir).len()
     );
 }
 
@@ -236,5 +218,9 @@ async fn full_flow_from_folder_to_tiffs(cx: &mut TestAppContext) {
     });
 
     assert!(WizardHarness::view(cx, &shell).is_none());
-    assert_eq!(tiffs(&dir).len(), 2, "one TIFF per group");
+    assert_eq!(
+        OutputFiles::stacked_tiffs(&dir).len(),
+        2,
+        "one TIFF per group"
+    );
 }

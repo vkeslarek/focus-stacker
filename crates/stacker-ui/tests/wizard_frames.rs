@@ -4,22 +4,7 @@
 
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
-use stacker_core::api::{WizardBody, WizardView};
 use stacker_ui_fixtures::{ProbeWindow, ShellHarness, WizardHarness};
-
-fn frames_of(
-    cx: &mut TestAppContext,
-    shell: &gpui_kit::Entity<stacker_ui::app::AppShell>,
-) -> stacker_core::api::FramesView {
-    let Some(WizardView {
-        body: WizardBody::Frames(f),
-        ..
-    }) = WizardHarness::view(cx, shell)
-    else {
-        panic!("the Frames step");
-    };
-    f
-}
 
 #[gpui_kit::test]
 async fn frames_step_is_ready_at_once(cx: &mut TestAppContext) {
@@ -29,7 +14,7 @@ async fn frames_step_is_ready_at_once(cx: &mut TestAppContext) {
     // is no analysis bar and the rows say nothing about classes.
     let view = WizardHarness::view(cx, &shell).unwrap();
     assert!(view.footer.buttons.iter().all(|b| b.enabled));
-    let frames = frames_of(cx, &shell);
+    let frames = WizardHarness::frames_view(cx, &shell);
     ShellHarness::with_window(cx, window, |w, _| {
         assert_ne!(w.find("wizard-next").disabled(), Some(true));
         for g in &frames.groups {

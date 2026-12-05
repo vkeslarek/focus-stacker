@@ -2,15 +2,11 @@
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext};
+use gpui_kit::{AppContext as _, IntoElement, TestAppContext};
 use stacker_core::api::{CalloutView, Command};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::GroupingCallout;
-use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
-
-fn at(root: &'static str, name: &'static str) -> ElementId {
-    (ElementId::from(root), name).into()
-}
+use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 
 #[gpui_kit::test]
 fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
@@ -24,7 +20,7 @@ fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
         assert_eq!(
-            w.find(at("callout", "title")).label(),
+            w.find(ProbeWindow::at("callout", "title")).label(),
             Some("21 photos, nothing grouped yet")
         );
         assert!(w.try_find("stop-grouping").is_none());
@@ -40,10 +36,13 @@ fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
         assert_eq!(
-            w.find(at("callout", "title")).label(),
+            w.find(ProbeWindow::at("callout", "title")).label(),
             Some("Grouping 21 photos…")
         );
-        assert_eq!(w.find(at("callout", "value")).label(), Some("46%"));
+        assert_eq!(
+            w.find(ProbeWindow::at("callout", "value")).label(),
+            Some("46%")
+        );
         assert_eq!(w.find("stop-grouping").label(), Some("Stop"));
         w.click("stop-grouping", cx);
     })

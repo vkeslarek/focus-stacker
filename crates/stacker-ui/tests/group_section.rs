@@ -3,8 +3,7 @@
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
-    px,
+    AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px,
 };
 use stacker_core::api::{
     ActionView, ChipView, Command, GroupId, ItemId, SectionKey, SectionView, Tone,
@@ -12,7 +11,7 @@ use stacker_core::api::{
 use stacker_ui::dispatch::Images;
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::{DragGhost, GroupSection, drag_sources, tile_height};
-use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
+use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -32,10 +31,6 @@ fn section(artboard: Artboard, key: SectionKey) -> SectionView {
         .into_iter()
         .find(|s| s.key == key)
         .expect("a section")
-}
-
-fn at(root: ElementId, name: &'static str) -> ElementId {
-    (root, name).into()
 }
 
 #[gpui_kit::test]
@@ -83,23 +78,37 @@ fn drag_shows_ghost_and_drop_hint(cx: &mut TestAppContext) {
         w.render_frame(cx);
         // The target header is dashed with the hint; the others show none.
         assert_eq!(
-            w.find(at(at(("group", 2u32).into(), "header"), "drop-hint"))
-                .label(),
+            w.find(ProbeWindow::at_element(
+                ProbeWindow::at_element(("group", 2u32), "header"),
+                "drop-hint"
+            ))
+            .label(),
             Some("Drop to add 2 frames to Group 2")
         );
         assert!(
-            w.try_find(at(at(("group", 1u32).into(), "header"), "drop-hint"))
-                .is_none()
+            w.try_find(ProbeWindow::at_element(
+                ProbeWindow::at_element(("group", 1u32), "header"),
+                "drop-hint"
+            ))
+            .is_none()
         );
         // The ungrouped section takes no drop, so it shows no hint.
         assert!(
-            w.try_find(at(at("ungrouped".into(), "header"), "drop-hint"))
-                .is_none()
+            w.try_find(ProbeWindow::at_element(
+                ProbeWindow::at_element("ungrouped", "header"),
+                "drop-hint"
+            ))
+            .is_none()
         );
         // The ghost: a count badge and the caption.
-        assert_eq!(w.find(at("drag-ghost".into(), "count")).label(), Some("2"));
         assert_eq!(
-            w.find(at("drag-ghost".into(), "caption")).label(),
+            w.find(ProbeWindow::at_element("drag-ghost", "count"))
+                .label(),
+            Some("2")
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element("drag-ghost", "caption"))
+                .label(),
             Some("Move 2 frames to Group 2")
         );
         // A tile is as tall as `tile_height` says.
@@ -165,20 +174,22 @@ fn locked_group_refuses_selection_and_shows_tooltip(cx: &mut TestAppContext) {
     });
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
-        let header = at(("group", 1u32).into(), "header");
+        let header = ProbeWindow::at_element(("group", 1u32), "header");
         assert_eq!(
-            w.find(at(header.clone(), "note")).label(),
+            w.find(ProbeWindow::at_element(header.clone(), "note"))
+                .label(),
             Some("Locked while stacking")
         );
         // Selecting, the header checkbox and Delete group are refused.
         assert_eq!(w.find(("item", 1u32)).disabled(), Some(true));
         assert_eq!(
-            w.find(at(header.clone(), "checkbox")).disabled(),
+            w.find(ProbeWindow::at_element(header.clone(), "checkbox"))
+                .disabled(),
             Some(true)
         );
         assert_eq!(w.find(("delete-group", 1u32)).disabled(), Some(true));
         w.click(("item", 1u32), cx);
-        w.click(at(header, "checkbox"), cx);
+        w.click(ProbeWindow::at_element(header, "checkbox"), cx);
         w.click(("delete-group", 1u32), cx);
         // Dragging a locked tile onto a group that takes drops moves nothing.
         w.drag_to(("item", 1u32), ("group", 3u32), cx);
@@ -249,18 +260,28 @@ fn show_output_reveals_file(cx: &mut TestAppContext) {
     });
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
-        let header = at(("group", 1u32).into(), "header");
+        let header = ProbeWindow::at_element(("group", 1u32), "header");
         // The header reads checkbox, name, count, first – last, chip.
-        assert_eq!(w.find(at(header.clone(), "title")).label(), Some("Group 1"));
         assert_eq!(
-            w.find(at(header.clone(), "count")).label(),
+            w.find(ProbeWindow::at_element(header.clone(), "title"))
+                .label(),
+            Some("Group 1")
+        );
+        assert_eq!(
+            w.find(ProbeWindow::at_element(header.clone(), "count"))
+                .label(),
             Some("5 frames")
         );
         assert_eq!(
-            w.find(at(header.clone(), "meta")).label(),
+            w.find(ProbeWindow::at_element(header.clone(), "meta"))
+                .label(),
             Some("IMG_0001.CR3 – IMG_0005.CR3")
         );
-        assert_eq!(w.find(at(header.clone(), "chip")).label(), Some("Stacked"));
+        assert_eq!(
+            w.find(ProbeWindow::at_element(header.clone(), "chip"))
+                .label(),
+            Some("Stacked")
+        );
         assert_eq!(
             w.find(("reveal-output", 1u32)).label(),
             Some("Show IMG_9712_stack.tif")
@@ -269,7 +290,13 @@ fn show_output_reveals_file(cx: &mut TestAppContext) {
         w.click(("reveal-output", 1u32), cx);
         w.click(("delete-group", 2u32), cx);
         // Group 2 is checked in Main; its box unchecks.
-        w.click(at(at(("group", 2u32).into(), "header"), "checkbox"), cx);
+        w.click(
+            ProbeWindow::at_element(
+                ProbeWindow::at_element(("group", 2u32), "header"),
+                "checkbox",
+            ),
+            cx,
+        );
     })
     .unwrap();
     assert_eq!(

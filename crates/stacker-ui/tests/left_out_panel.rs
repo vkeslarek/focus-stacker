@@ -6,13 +6,9 @@ use gpui_kit::{AppContext as _, ElementId, IntoElement as _, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, LeftOutView, WizardBody};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::LeftOutPanel;
-use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
+use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
-
-fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
-    (root.into(), name).into()
-}
 
 fn panel_of(artboard: Artboard) -> LeftOutView {
     let WizardBody::Processing(p) = fixture(artboard).wizard.expect("a wizard").body else {
@@ -26,6 +22,7 @@ fn panel_of(artboard: Artboard) -> LeftOutView {
 
 #[gpui_kit::test]
 fn left_out_panel_toggle_and_refuse(cx: &mut TestAppContext) {
+    let at = ProbeWindow::at_element;
     // WizDone: Group 1 has an excluded frame (switchable) and a suspect one (on, locked).
     let mut view = panel_of(Artboard::WizDone);
     assert!(view.expanded);

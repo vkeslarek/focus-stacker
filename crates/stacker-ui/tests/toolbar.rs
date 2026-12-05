@@ -6,23 +6,13 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, TestAppContext};
 use stacker_core::api::{GroupButtonView, ItemId};
-use stacker_ui_fixtures::{ShellHarness, SyntheticFolder, TemporaryFolder};
-
-fn at(root: impl Into<ElementId>, name: &'static str) -> ElementId {
-    (root.into(), name).into()
-}
+use stacker_ui_fixtures::{ProbeWindow, ShellHarness, SyntheticFolder, TemporaryFolder};
 
 fn checkbox(group: u32) -> ElementId {
-    at(at(("group", group), "header"), "checkbox")
-}
-
-fn current_dir(view: &stacker_core::api::BrowserView) -> std::path::PathBuf {
-    view.toolbar
-        .crumbs
-        .iter()
-        .find(|c| c.current)
-        .map(|c| c.path.clone())
-        .expect("a current crumb")
+    ProbeWindow::at_element(
+        ProbeWindow::at_element(("group", group), "header"),
+        "checkbox",
+    )
 }
 
 fn grouping_running(view: &stacker_core::api::BrowserView) -> bool {
@@ -64,7 +54,7 @@ async fn toolbar_regroup_confirm_gates_replace(cx: &mut TestAppContext) {
     // A manual edit: only item 0 and 1 grouped.
     ShellHarness::group_items(cx, &shell, 0, 1);
     let manual = ShellHarness::group_ids(&ShellHarness::browser_view(cx, &shell))[0];
-    let dialog = |part: &'static str| at("confirm-dialog", part);
+    let dialog = |part: &'static str| ProbeWindow::at_element("confirm-dialog", part);
 
     // Cancel keeps the groups.
     ShellHarness::with_window(cx, window, |w, cx| w.click("group-automatically", cx));
@@ -123,7 +113,10 @@ async fn grouping_progress_is_shown(cx: &mut TestAppContext) {
         // Another control still responds.
         w.click(("folder", 0usize), cx);
     });
-    assert_eq!(current_dir(&ShellHarness::browser_view(cx, &shell)), sub);
+    assert_eq!(
+        ShellHarness::current_folder(&ShellHarness::browser_view(cx, &shell)),
+        sub
+    );
 }
 
 #[gpui_kit::test]
@@ -145,5 +138,8 @@ async fn up_button_navigates_to_parent(cx: &mut TestAppContext) {
 
     ShellHarness::with_window(cx, window, |w, cx| w.click("up", cx));
     assert_eq!(count(cx), 3);
-    assert_eq!(current_dir(&ShellHarness::browser_view(cx, &shell)), dir);
+    assert_eq!(
+        ShellHarness::current_folder(&ShellHarness::browser_view(cx, &shell)),
+        dir
+    );
 }

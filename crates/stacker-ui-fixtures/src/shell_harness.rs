@@ -47,6 +47,49 @@ impl ShellHarness {
         })
     }
 
+    /// Opens the shell on the working folder in a headless 1024 x 700 window. Unlike `open`, it
+    /// does not install the app first and does not wait for the worker threads.
+    pub fn open_on_working_folder(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<AppShell>) {
+        cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(1024.), px(700.)),
+                })),
+                ..stacker_ui::window_options()
+            };
+            let mut shell = None;
+            let (window, _) = gpui_kit::open_window(options, cx, |_, cx| {
+                let entity = cx.new(|cx| AppShell::new(Path::new("."), cx));
+                shell = Some(entity.clone());
+                entity
+            })
+            .expect("open headless window");
+            (window, shell.unwrap())
+        })
+    }
+
+    /// Renders one frame of `window`.
+    pub fn draw(cx: &mut TestAppContext, window: AnyWindowHandle) {
+        cx.update_window(window, |_, window, cx| window.render_frame(cx))
+            .unwrap();
+    }
+
+    /// The folder the toolbar of `view` shows as the current crumb.
+    pub fn current_folder(view: &BrowserView) -> PathBuf {
+        view.toolbar
+            .crumbs
+            .iter()
+            .find(|crumb| crumb.current)
+            .map(|crumb| crumb.path.clone())
+            .expect("a current crumb")
+    }
+
+    /// The folder the shell shows as the current crumb.
+    pub fn current_folder_of(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> PathBuf {
+        Self::current_folder(&Self::browser_view(cx, shell))
+    }
+
     /// Runs `action` on the window after a fresh frame.
     pub fn with_window<Output>(
         cx: &mut TestAppContext,

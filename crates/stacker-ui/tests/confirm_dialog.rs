@@ -6,22 +6,9 @@ use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext};
 use stacker_core::api::{Command, ConfirmKind, GroupId, ItemId, Outcome, SectionKey};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::screens::ConfirmDialog;
-use stacker_ui_fixtures::{CommandRecorder, Core, SyntheticFolder, TemporaryFolder, WidgetProbe};
-
-fn at(name: &'static str) -> ElementId {
-    (ElementId::from("confirm-dialog"), name).into()
-}
-
-fn members(core: &Core, group: u32) -> Vec<ItemId> {
-    core.0
-        .borrow()
-        .browser()
-        .sections
-        .iter()
-        .find(|s| s.key == SectionKey::Group(GroupId(group)))
-        .map(|s| s.tiles.iter().map(|t| t.item).collect())
-        .unwrap_or_default()
-}
+use stacker_ui_fixtures::{
+    CommandRecorder, Core, ProbeWindow, SyntheticFolder, TemporaryFolder, WidgetProbe,
+};
 
 fn group_count(core: &Core) -> usize {
     core.0
@@ -45,6 +32,16 @@ fn open_dialog(cx: &mut TestAppContext, core: &Core) -> gpui_kit::AnyWindowHandl
     .0
 }
 
+/// The element ids of the confirm dialog.
+struct ConfirmDialogIds;
+
+impl ConfirmDialogIds {
+    /// The id of the part `name` of the confirm dialog.
+    fn at(name: &'static str) -> ElementId {
+        ProbeWindow::at("confirm-dialog", name)
+    }
+}
+
 #[gpui_kit::test]
 fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContext) {
     for artboard in [Artboard::Regroup, Artboard::NavConfirm] {
@@ -57,15 +54,15 @@ fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContex
         cx.update_window(window, |_, w, cx| {
             w.render_frame(cx);
             assert_eq!(
-                w.find(at("cancel")).label(),
+                w.find(ConfirmDialogIds::at("cancel")).label(),
                 Some(view.cancel_label.as_str())
             );
             assert_eq!(
-                w.find(at("confirm")).label(),
+                w.find(ConfirmDialogIds::at("confirm")).label(),
                 Some(view.confirm_label.as_str())
             );
-            w.click(at("cancel"), cx);
-            w.click(at("confirm"), cx);
+            w.click(ConfirmDialogIds::at("cancel"), cx);
+            w.click(ConfirmDialogIds::at("confirm"), cx);
         })
         .unwrap();
         assert_eq!(*log.borrow(), vec![Command::Dismiss, Command::Confirm]);
@@ -101,12 +98,15 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
     let window = open_dialog(cx, &core);
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
-        assert!(w.try_find(at("confirm")).is_some(), "the dialog is open");
-        w.click(at("cancel"), cx);
+        assert!(
+            w.try_find(ConfirmDialogIds::at("confirm")).is_some(),
+            "the dialog is open"
+        );
+        w.click(ConfirmDialogIds::at("cancel"), cx);
     })
     .unwrap();
     assert!(core.0.borrow().confirmation().is_none());
-    assert_eq!(members(&core, manual.0), vec![ItemId(0), ItemId(1)]);
+    assert_eq!(core.group_members(manual.0), vec![ItemId(0), ItemId(1)]);
     assert!(!matches!(
         core.0.borrow().browser().toolbar.group_button,
         stacker_core::api::GroupButtonView::Running { .. }
@@ -119,7 +119,7 @@ fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
     ));
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
-        w.click(at("confirm"), cx);
+        w.click(ConfirmDialogIds::at("confirm"), cx);
     })
     .unwrap();
     core.settle("grouping", |s| {
@@ -205,14 +205,14 @@ fn nav_confirm_keep_and_leave(cx: &mut TestAppContext) {
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
         assert_eq!(
-            w.find(at("cancel")).label(),
+            w.find(ConfirmDialogIds::at("cancel")).label(),
             Some(asked.cancel_label.as_str())
         );
         assert_eq!(
-            w.find(at("confirm")).label(),
+            w.find(ConfirmDialogIds::at("confirm")).label(),
             Some(asked.confirm_label.as_str())
         );
-        w.click(at("cancel"), cx);
+        w.click(ConfirmDialogIds::at("cancel"), cx);
     })
     .unwrap();
     assert_eq!(current_crumb(&core), before);
@@ -226,7 +226,7 @@ fn nav_confirm_keep_and_leave(cx: &mut TestAppContext) {
     ));
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
-        w.click(at("confirm"), cx);
+        w.click(ConfirmDialogIds::at("confirm"), cx);
     })
     .unwrap();
     assert_eq!(current_crumb(&core), "other");

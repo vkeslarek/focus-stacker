@@ -4,9 +4,7 @@
 
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AnyWindowHandle, Entity, Role, ScrollDelta, TestAppContext, point, px};
-use stacker_core::api::{
-    FusionChoice, MethodView, ParamKey, ParamView, TransformChoice, WizardBody, WizardView,
-};
+use stacker_core::api::{FusionChoice, MethodView, ParamKey, ParamView, TransformChoice};
 use stacker_ui::app::AppShell;
 use stacker_ui_fixtures::{ProbeWindow, ShellHarness, WizardHarness};
 
@@ -17,17 +15,6 @@ const MODES: [(&str, TransformChoice); 5] = [
     ("Similarity", TransformChoice::Similarity),
     ("Perspective", TransformChoice::Perspective),
 ];
-
-fn method(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> MethodView {
-    let Some(WizardView {
-        body: WizardBody::Method(m),
-        ..
-    }) = WizardHarness::view(cx, shell)
-    else {
-        panic!("the Method step");
-    };
-    m
-}
 
 fn selected<K: Copy>(group: &stacker_core::api::ChoiceGroupView<K>) -> usize {
     group.options.iter().position(|o| o.selected).unwrap()
@@ -110,7 +97,7 @@ fn slide_to_max(cx: &mut TestAppContext, window: AnyWindowHandle) {
 async fn method_step_shows_modes_methods_and_params(cx: &mut TestAppContext) {
     let at = ProbeWindow::at_element;
     let (window, shell, _) = to_method_step(cx, "wiz_method_shows");
-    let view = method(cx, &shell);
+    let view = WizardHarness::method_view(cx, &shell);
     assert_eq!(
         view.alignment.options[selected(&view.alignment)].key,
         TransformChoice::Auto
@@ -154,7 +141,7 @@ async fn method_step_shows_modes_methods_and_params(cx: &mut TestAppContext) {
     ShellHarness::with_window(cx, window, |w, cx| {
         WizardHarness::body_click(w, at("fusion", "Pyramid"), cx)
     });
-    let view = method(cx, &shell);
+    let view = WizardHarness::method_view(cx, &shell);
     assert_eq!(
         view.fusion.options[selected(&view.fusion)].key,
         FusionChoice::Pyramid
@@ -182,7 +169,7 @@ async fn method_step_shows_modes_methods_and_params(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
     let (window, shell, _) = to_method_step(cx, "wiz_method_reset");
-    let defaults = method(cx, &shell);
+    let defaults = WizardHarness::method_view(cx, &shell);
     assert!(!defaults.reset.enabled);
     let radius0 = slider_value(&defaults, ParamKey::SmoothingRadius)
         .unwrap()
@@ -193,7 +180,7 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
     ShellHarness::with_window(cx, window, |w, cx| {
         WizardHarness::body_click(w, ProbeWindow::at_element("alignment", "Similarity"), cx)
     });
-    let changed = method(cx, &shell);
+    let changed = WizardHarness::method_view(cx, &shell);
     let (text, radius) = slider_value(&changed, ParamKey::SmoothingRadius).unwrap();
     assert!(radius > radius0, "the slider moved the radius to {radius}");
     ShellHarness::with_window(cx, window, |w, _| {
@@ -210,7 +197,7 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
     ShellHarness::with_window(cx, window, |w, cx| {
         WizardHarness::body_click(w, ProbeWindow::at_element("param-activity-window", "7"), cx)
     });
-    let changed = method(cx, &shell);
+    let changed = WizardHarness::method_view(cx, &shell);
     assert_eq!(segment(&changed), 7.0);
     assert!(changed.reset.enabled);
 
@@ -219,7 +206,7 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
     });
     // Reset restores the whole screen (the core's rule now: the mode and the
     // method choice go back too), so the Depth map parameters show at their defaults.
-    let after = method(cx, &shell);
+    let after = WizardHarness::method_view(cx, &shell);
     assert_eq!(after, defaults);
     ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
@@ -246,7 +233,7 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
     ShellHarness::with_window(cx, window, |w, cx| {
         WizardHarness::body_click(w, ProbeWindow::at_element("fusion", "Pyramid"), cx)
     });
-    let pyramid = method(cx, &shell);
+    let pyramid = WizardHarness::method_view(cx, &shell);
     assert_eq!(segment(&pyramid), 3.0);
     assert_eq!(
         slider_value(&pyramid, ParamKey::PyramidLevels).unwrap().0,
@@ -269,14 +256,14 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn back_from_method_keeps_frame_toggles_and_choices(cx: &mut TestAppContext) {
     let (window, shell, _) = to_method_step(cx, "wiz_method_back");
-    let defaults = method(cx, &shell);
+    let defaults = WizardHarness::method_view(cx, &shell);
 
     ShellHarness::with_window(cx, window, |w, cx| {
         WizardHarness::body_click(w, ProbeWindow::at_element("alignment", "Perspective"), cx);
         WizardHarness::body_click(w, ProbeWindow::at_element("fusion", "Pyramid"), cx);
         WizardHarness::body_click(w, ProbeWindow::at_element("param-activity-window", "5"), cx);
     });
-    let chosen = method(cx, &shell);
+    let chosen = WizardHarness::method_view(cx, &shell);
     assert_eq!(
         chosen.alignment.options[selected(&chosen.alignment)].key,
         TransformChoice::Perspective
@@ -307,7 +294,7 @@ async fn back_from_method_keeps_frame_toggles_and_choices(cx: &mut TestAppContex
     });
 
     ShellHarness::with_window(cx, window, |w, cx| w.click("wizard-next", cx));
-    assert_eq!(method(cx, &shell), chosen);
+    assert_eq!(WizardHarness::method_view(cx, &shell), chosen);
     ShellHarness::with_window(cx, window, |w, _| {
         assert_eq!(
             w.find(ProbeWindow::at_element("alignment", "Perspective"))

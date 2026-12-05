@@ -16,6 +16,22 @@ impl OutputFiles {
         names
     }
 
+    /// The `.tif` and `.tiff` files directly in `folder/stacked`, or none when it does not exist.
+    pub fn stacked_tiffs(folder: &Path) -> Vec<PathBuf> {
+        let Ok(entries) = std::fs::read_dir(folder.join("stacked")) else {
+            return Vec::new();
+        };
+        entries
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                matches!(
+                    path.extension().and_then(|extension| extension.to_str()),
+                    Some("tif" | "tiff")
+                )
+            })
+            .collect()
+    }
+
     /// Every `.tif` below `folder`.
     pub fn tiffs(folder: &Path) -> Vec<PathBuf> {
         let mut found = Vec::new();
