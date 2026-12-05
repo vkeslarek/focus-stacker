@@ -4,12 +4,11 @@ api_browser
 api_surface
 api_wizard
 batch
-ffi
+decoding
 fingerprint
 fusion_dmap
 fusion_pmax
 grouping
-io
 library
 outlier
 pipeline

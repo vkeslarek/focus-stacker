@@ -11,12 +11,17 @@ pub struct TemporaryFolder;
 
 impl TemporaryFolder {
     /// The folder under the build's target directory that cargo reserves for test files
-    /// (`target/tmp`), found from the path of the running test binary
-    /// (`target/<profile>/deps/<binary>`); the system temp folder when the path has no such shape.
+    /// (`target/tmp`), found from the path of the running test binary: the folder that holds
+    /// cargo's `.fingerprint` folder is the profile folder, and its parent is the target
+    /// directory. The system temp folder when the binary is not in a cargo target directory.
     fn root() -> PathBuf {
-        let target = std::env::current_exe()
-            .ok()
-            .and_then(|binary| binary.ancestors().nth(3).map(PathBuf::from));
+        let target = std::env::current_exe().ok().and_then(|binary| {
+            binary
+                .ancestors()
+                .find(|folder| folder.join(".fingerprint").is_dir())
+                .and_then(Path::parent)
+                .map(PathBuf::from)
+        });
         target.map_or_else(std::env::temp_dir, |target| target.join("tmp"))
     }
 

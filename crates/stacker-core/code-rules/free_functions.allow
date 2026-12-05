@@ -458,10 +458,10 @@ tests/grouping.rs item
 tests/grouping.rs items_of
 tests/grouping.rs verdict
 tests/grouping.rs write_frame
-tests/io.rs bt709
-tests/io.rs ramp
-tests/io.rs reopen
-tests/io.rs srgb_to_linear
+tests/decoding/io.rs bt709
+tests/decoding/io.rs ramp
+tests/decoding/io.rs reopen
+tests/decoding/io.rs srgb_to_linear
 tests/library.rs fixture
 tests/library.rs grouped
 tests/library.rs ids
