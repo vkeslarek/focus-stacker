@@ -35,11 +35,21 @@ pub struct RustFile {
 impl RustFile {
     /// Parses `source`, which lives at `path` relative to its crate (forward slashes).
     pub fn from_source(path: &str, source: &str) -> Result<RustFile, ParseFailure> {
+        Self::from_source_marked(path, source, Self::is_test_path(path))
+    }
+
+    /// Parses `source` like `from_source`; `whole_file_is_test` marks a file that is test code
+    /// as a whole (a file of a fixtures crate).
+    pub fn from_source_marked(
+        path: &str,
+        source: &str,
+        whole_file_is_test: bool,
+    ) -> Result<RustFile, ParseFailure> {
         let tree = syn::parse_file(source).map_err(|error| ParseFailure {
             file: path.to_string(),
             message: error.to_string(),
         })?;
-        let facts = Collector::collect(&tree, Self::is_test_path(path));
+        let facts = Collector::collect(&tree, whole_file_is_test);
         Ok(RustFile {
             path: path.to_string(),
             opens_with_header: source.trim_start().starts_with("//!"),

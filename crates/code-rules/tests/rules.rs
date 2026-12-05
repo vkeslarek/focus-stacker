@@ -4,7 +4,7 @@
 use ::code_rules::rules::{
     DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, ImplLocation,
     LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names, PanicsInProduction,
-    RuleCatalog, SingleImplementerTraits, UnsafeSites,
+    RuleCatalog, SingleImplementerTraits, TestPins, UnsafeSites,
 };
 use ::code_rules::{
     Allowance, AllowanceFailure, Finding, Glossary, Guard, Rule, RustFile, Workspace,
@@ -45,6 +45,12 @@ mod engine {
         fn function_of(attribute: &str, name: &str, lines: usize) -> String {
             let body = "    let _ = 0;\n".repeat(lines - 2);
             format!("{attribute}\nfn {name}() {{\n{body}}}\n")
+        }
+
+        /// The assertion signatures of `source`, which is wrapped in a test function.
+        fn assertions_of(source: &str) -> Vec<String> {
+            let wrapped = format!("#[test]\nfn pinned() {{ {source} }}\n");
+            TestPins::from_files(Sources::parsed("tests/a.rs", &wrapped)).assertions()
         }
     }
 
@@ -560,6 +566,44 @@ mod engine {
             }
         }
     }
+
+    /// Deleting an assertion leaves a pinned signature without a match.
+    #[test]
+    fn a_deleted_assertion_fails() {
+        let baseline = Sources::assertions_of("assert!(x < 0.5); assert_eq!(y, 2);");
+        let current = Sources::assertions_of("assert!(x < 0.5);");
+        assert_eq!(TestPins::missing(&baseline, &current), vec!["assert_eq||2"]);
+    }
+
+    /// Changing a tolerance or a comparison changes the signature, so the pin fails.
+    #[test]
+    fn a_changed_literal_fails() {
+        let baseline = Sources::assertions_of("assert!(error < 0.5); assert!(count == -3);");
+        let looser = Sources::assertions_of("assert!(error < 0.6); assert!(count == -3);");
+        assert_eq!(TestPins::missing(&baseline, &looser), vec!["assert|<|0.5"]);
+        let flipped = Sources::assertions_of("assert!(error > 0.5); assert!(count == -3);");
+        assert_eq!(TestPins::missing(&baseline, &flipped), vec!["assert|<|0.5"]);
+    }
+
+    /// Renaming a function or variable inside an assertion keeps its signature; so does moving
+    /// the assertion to another function.
+    #[test]
+    fn a_renamed_call_inside_an_assertion_passes() {
+        let baseline =
+            Sources::assertions_of("assert_eq!(shift(a, 1), 2.5); assert!(m.len() >= 4);");
+        let renamed =
+            Sources::assertions_of("assert_eq!(offset(first, 1), 2.5); assert!(n.count() >= 4);");
+        assert!(TestPins::missing(&baseline, &renamed).is_empty());
+    }
+
+    /// A name pinned twice must occur twice.
+    #[test]
+    fn a_name_pinned_twice_must_occur_twice() {
+        let twice = vec!["same".to_string(), "same".to_string()];
+        let once = vec!["same".to_string()];
+        assert_eq!(TestPins::missing(&twice, &once), vec!["same"]);
+        assert!(TestPins::missing(&once, &twice).is_empty());
+    }
 }
 
 /// The glossary file and the vocabulary that the `names` guard reads.
@@ -620,6 +664,62 @@ mod names {
                 !word.is_empty() && word.chars().all(|character| character.is_ascii_lowercase()),
                 "`{word}` is not a lowercase word"
             );
+        }
+    }
+}
+
+/// The pins of the tests: inventory, assertions, constants and disabled tests.
+mod tests {
+    use super::*;
+
+    /// The crates whose tests are pinned.
+    const PINNED: [&str; 3] = ["stacker-core", "ui-kit", "stacker-ui"];
+
+    /// The pin files of the pinned crates.
+    struct PinFiles;
+
+    impl PinFiles {
+        /// Checks `current` of every pinned crate against its pin file and fails with every loss.
+        fn check(file_name: &str, current: fn(&TestPins) -> Vec<String>) {
+            let workspace = Workspace::locate();
+            let mut failures = Vec::new();
+            for name in PINNED {
+                let pins = TestPins::of(&workspace, name);
+                if let Err(text) = pins.check(file_name, &current(&pins)) {
+                    failures.push(format!("{name}: {text}"));
+                }
+            }
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+        }
+    }
+
+    /// Every baseline test name is still a test function, unless `retired.txt` retires it.
+    #[test]
+    fn no_baseline_test_is_lost() {
+        PinFiles::check(TestPins::NAMES_FILE, TestPins::test_names);
+    }
+
+    /// Every baseline assertion signature is still in the test code: no assertion is deleted and
+    /// no tolerance or comparison changes.
+    #[test]
+    fn no_assertion_is_weakened() {
+        PinFiles::check(TestPins::ASSERTIONS_FILE, TestPins::assertions);
+    }
+
+    /// Every numeric constant of the baseline test code is still declared with the same value.
+    #[test]
+    fn no_test_constant_changes() {
+        PinFiles::check(TestPins::CONSTANTS_FILE, TestPins::constants);
+    }
+
+    /// No test is switched off: no `#[ignore]`, no `#[cfg(any())]`, no `todo!` or
+    /// `unimplemented!` in test code.
+    #[test]
+    fn no_disabled_test() {
+        let workspace = Workspace::locate();
+        for name in PINNED {
+            let disabled = TestPins::of(&workspace, name).disabled();
+            assert!(disabled.is_empty(), "{name}:\n  {}", disabled.join("\n  "));
         }
     }
 }

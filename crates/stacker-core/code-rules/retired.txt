@@ -1,0 +1,4 @@
+# retired.txt - stacker-core
+# One line per baseline test that was retired: <name>  # <reason>.
+# The baseline was written after the test shrink, so tests.txt already holds the new name of
+# similarity_recovery_within_half_pixel_at_2000px (now similarity_recovery_within_half_pixel).

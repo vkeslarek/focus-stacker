@@ -70,6 +70,8 @@ ask
 asked
 asks
 assert
+assertion
+assertions
 at
 attach
 attribute
@@ -93,6 +95,7 @@ bar
 bare
 bars
 base
+baseline
 batch
 be
 become
@@ -275,6 +278,7 @@ consecutive
 consistent
 console
 constant
+constants
 constructors
 consumed
 contains
@@ -539,6 +543,7 @@ flag
 flagged
 flags
 flat
+flipped
 float
 floating
 floor
@@ -761,6 +766,7 @@ listed
 listing
 lists
 literal
+literals
 live
 load
 loader
@@ -774,6 +780,8 @@ log
 logo
 long
 look
+looser
+lost
 low
 lower
 lowercase
@@ -797,6 +805,7 @@ mappings
 maps
 margin
 mark
+marked
 marker
 mask
 match
@@ -826,6 +835,7 @@ mid
 minimize
 minimized
 minimum
+minus
 missing
 mix
 mixed
@@ -844,6 +854,7 @@ mounts
 move
 moved
 moves
+must
 muted
 naive
 name
@@ -889,6 +900,7 @@ now
 number
 numbered
 numeric
+occur
 odd
 of
 off
@@ -909,6 +921,7 @@ opened
 opener
 opens
 operation
+operators
 option
 options
 or
@@ -954,6 +967,7 @@ partial
 partner
 parts
 pass
+passes
 patches
 path
 paths
@@ -972,6 +986,9 @@ picks
 piece
 pile
 pill
+pin
+pinned
+pins
 pipeline
 pivot
 pixel
@@ -1028,6 +1045,7 @@ property
 public
 pull
 pump
+punctuation
 pure
 purity
 push
@@ -1111,6 +1129,7 @@ remember
 remove
 removed
 removes
+renamed
 render
 rendered
 renders
@@ -1140,6 +1159,7 @@ restore
 restores
 result
 results
+retired
 return
 returned
 returns
@@ -1244,8 +1264,10 @@ shrinks
 side
 sigma
 sigmas
+sign
 signal
 signature
+signatures
 similar
 similarities
 similarity
@@ -1531,6 +1553,7 @@ warning
 warp
 warped
 weak
+weakened
 weight
 weighted
 weights
@@ -1562,6 +1585,7 @@ working
 workspace
 worst
 wrap
+wrapped
 write
 writes
 written

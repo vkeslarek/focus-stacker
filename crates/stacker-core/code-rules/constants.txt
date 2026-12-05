@@ -1,0 +1,17 @@
+# constants.txt
+f64 4000.0/65535.0
+i32 0
+i32 10
+i32 2
+u32 9816
+u32 9844
+u64 5*1024*1024
+u64 5*1024*1024
+usize 3
+usize 3
+usize 48
+usize 48
+usize 6
+usize 6
+usize 64
+usize 64

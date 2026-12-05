@@ -8,6 +8,7 @@ mod names;
 mod safety;
 mod structure;
 mod suppressions;
+mod test_pins;
 
 pub use catalog::RuleCatalog;
 pub use docs::{DocCodeBlocks, FileHeaders, MissingDocs};
@@ -17,3 +18,4 @@ pub use names::Names;
 pub use safety::{PanicsInProduction, UnsafeSites};
 pub use structure::{ImplLocation, SingleImplementerTraits};
 pub use suppressions::{ForbiddenModuleNames, LintSuppressions, MacroDefinitions};
+pub use test_pins::TestPins;

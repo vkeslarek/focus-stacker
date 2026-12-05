@@ -1,0 +1,2 @@
+# retired.txt - stacker-ui
+# One line per baseline test that was retired: <name>  # <reason>.

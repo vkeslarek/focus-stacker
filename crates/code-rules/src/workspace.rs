@@ -101,6 +101,11 @@ impl SourceTree {
             .unwrap_or_default()
     }
 
+    /// Whether this is a fixtures crate (`<crate>-fixtures`), whose code is all test support.
+    pub fn is_fixtures(&self) -> bool {
+        self.name().ends_with("-fixtures")
+    }
+
     /// The path of the allowance file of `rule` for this crate.
     pub fn allowance_path(&self, rule: &str) -> PathBuf {
         Allowance::path_of(&self.root, rule)
@@ -128,7 +133,12 @@ impl SourceTree {
                     file: path.clone(),
                     message: error.to_string(),
                 })?;
-            files.push(RustFile::from_source(&path, &source)?);
+            let whole_file_is_test = RustFile::is_test_path(&path) || self.is_fixtures();
+            files.push(RustFile::from_source_marked(
+                &path,
+                &source,
+                whole_file_is_test,
+            )?);
         }
         Ok(files)
     }

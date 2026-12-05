@@ -1,0 +1,2 @@
+# retired.txt - ui-kit
+# One line per baseline test that was retired: <name>  # <reason>.

@@ -12,6 +12,7 @@
 //! - `allowance`: the allowance files and the comparison with the findings.
 //! - `glossary`: the parsed tables of `docs/glossary.md`.
 //! - `guard`: runs one rule over one crate.
+//! - `signature`: the signature of an assertion, for the test pins.
 //! - `rules`: the rules themselves.
 //!
 //! # Data path
@@ -25,6 +26,7 @@ pub mod glossary;
 pub mod guard;
 pub mod rule;
 pub mod rules;
+pub mod signature;
 pub mod workspace;
 
 pub use allowance::{Allowance, AllowanceFailure, Line, Verdict};
@@ -36,4 +38,5 @@ pub use file::{ParseFailure, RustFile};
 pub use glossary::{Glossary, GlossaryEntry};
 pub use guard::Guard;
 pub use rule::{Finding, Rule};
+pub use signature::AssertionSignature;
 pub use workspace::{SourceTree, Workspace};

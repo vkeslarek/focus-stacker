@@ -1,5 +1,7 @@
 //! The walk over a syntax tree that collects the facts the rules read.
 
+use crate::signature::AssertionSignature;
+use quote::ToTokens;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Fields, Lit, Meta, Signature, Visibility};
 
@@ -164,6 +166,12 @@ pub struct Facts {
     pub macro_definitions: Vec<String>,
     /// The owner path of every module declared in the file.
     pub modules: Vec<String>,
+    /// The signature of every assertion macro in test code.
+    pub assertions: Vec<String>,
+    /// `<type> <value>` of every numeric constant declared in test code.
+    pub test_constants: Vec<String>,
+    /// Every `#[ignore]`, empty `#[cfg(any())]`, and `todo!` or `unimplemented!` in test code.
+    pub disabled: Vec<SiteFact>,
     /// Every declared name, except the names a trait `impl` takes from its trait.
     pub identifiers: Vec<IdentifierFact>,
     /// Every `impl` block.
@@ -445,6 +453,62 @@ impl Collector {
         self.record_suppression(&attribute.meta, inner);
     }
 
+    /// Records `attribute` when it switches a test off: `#[ignore]` or `#[cfg(any())]`.
+    fn record_disabled_attribute(&mut self, attribute: &Attribute) {
+        let what = if attribute.path().is_ident("ignore") {
+            "ignore"
+        } else if attribute.path().is_ident("cfg")
+            && attribute
+                .meta
+                .require_list()
+                .is_ok_and(|list| list.tokens.to_string().replace(' ', "") == "any()")
+        {
+            "cfg_any"
+        } else {
+            return;
+        };
+        let site = self.site(what);
+        self.facts.disabled.push(site);
+    }
+
+    /// Records an assertion, `todo!` or `unimplemented!` that sits in test code.
+    fn record_test_macro(&mut self, node: &syn::Macro) {
+        if !self.in_test_code(&[]) {
+            return;
+        }
+        let Some(segment) = node.path.segments.last() else {
+            return;
+        };
+        let name = segment.ident.to_string();
+        if name.starts_with("assert") || name.starts_with("debug_assert") {
+            let signature = AssertionSignature::of(&name, node.tokens.clone());
+            self.facts.assertions.push(signature);
+        } else if name == "todo" || name == "unimplemented" {
+            let site = self.site(&name);
+            self.facts.disabled.push(site);
+        }
+    }
+
+    /// Records a numeric constant declared in test code, as `<type> <value>`.
+    fn record_test_constant(
+        &mut self,
+        attributes: &[Attribute],
+        kind: &syn::Type,
+        value: &syn::Expr,
+    ) {
+        let numeric = [
+            "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
+            "f32", "f64",
+        ];
+        let type_text = kind.to_token_stream().to_string().replace(' ', "");
+        if self.in_test_code(attributes) && numeric.contains(&type_text.as_str()) {
+            let value_text = value.to_token_stream().to_string().replace(' ', "");
+            self.facts
+                .test_constants
+                .push(format!("{type_text} {value_text}"));
+        }
+    }
+
     /// Records `candidate` when it is an `allow(..)` or `expect(..)` list.
     fn record_suppression(&mut self, candidate: &Meta, inner: bool) {
         let Meta::List(list) = candidate else {
@@ -491,6 +555,7 @@ impl<'ast> Visit<'ast> for Collector {
             }
         }
         self.record_lints(node);
+        self.record_disabled_attribute(node);
         visit::visit_attribute(self, node);
     }
 
@@ -682,6 +747,7 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_item_const(&mut self, node: &'ast syn::ItemConst) {
+        self.record_test_constant(&node.attrs, &node.ty, &node.expr);
         let name = node.ident.to_string();
         self.record_item(
             &name,
@@ -695,6 +761,7 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_item_static(&mut self, node: &'ast syn::ItemStatic) {
+        self.record_test_constant(&node.attrs, &node.ty, &node.expr);
         let name = node.ident.to_string();
         self.record_item(
             &name,
@@ -708,6 +775,7 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_impl_item_const(&mut self, node: &'ast syn::ImplItemConst) {
+        self.record_test_constant(&node.attrs, &node.ty, &node.expr);
         let name = node.ident.to_string();
         self.record_item(
             &name,
@@ -780,6 +848,7 @@ impl<'ast> Visit<'ast> for Collector {
             let site = self.site("panic");
             self.facts.panics.push(site);
         }
+        self.record_test_macro(node);
         // The arguments of `format!`-like macros are expressions the walk would otherwise skip.
         let parsed = node.parse_body_with(
             syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,

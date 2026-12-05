@@ -1,0 +1,507 @@
+# assertions.txt
+assert_eq|> <|0.0 0.2
+assert_eq|>|
+assert_eq|>|
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||0
+assert_eq||0
+assert_eq||0
+assert_eq||0
+assert_eq||0
+assert_eq||0 0 18.0 48.0
+assert_eq||0 12 6
+assert_eq||0.0
+assert_eq||0.0
+assert_eq||0.0
+assert_eq||0.0
+assert_eq||0.0
+assert_eq||0.0 0.0 6.0 4.0 12.0 9.0
+assert_eq||0.0 12.0 32.0
+assert_eq||0.35 0.40
+assert_eq||0.38
+assert_eq||0.38
+assert_eq||0.38
+assert_eq||0.38 0.5
+assert_eq||0.45
+assert_eq||0.45
+assert_eq||0.5
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1 0
+assert_eq||1 1
+assert_eq||1 1
+assert_eq||1 1 2.0 6.0
+assert_eq||1 4
+assert_eq||1.0
+assert_eq||1.0
+assert_eq||1.0
+assert_eq||1.0
+assert_eq||1.0
+assert_eq||1.0 0.9 0.75
+assert_eq||10.0
+assert_eq||100.0
+assert_eq||100.0 1
+assert_eq||1000.0 44.0
+assert_eq||1000.0 6
+assert_eq||1024.0
+assert_eq||1040.0 720.0
+assert_eq||11.0 400.0
+assert_eq||11.5 400.0
+assert_eq||12.0 500.0
+assert_eq||124.0
+assert_eq||124.0
+assert_eq||13
+assert_eq||13
+assert_eq||13
+assert_eq||13
+assert_eq||13.0 400.0
+assert_eq||130.0
+assert_eq||132.0 88.0
+assert_eq||14.0
+assert_eq||14.0 14.0
+assert_eq||14.0 600.0
+assert_eq||140
+assert_eq||1400.0 900.0
+assert_eq||1500.0 9
+assert_eq||16.0
+assert_eq||17.0 600.0
+assert_eq||18.0
+assert_eq||18.0
+assert_eq||18.0
+assert_eq||18.0 18.0
+assert_eq||1usize 10.0
+assert_eq||2
+assert_eq||2 1
+assert_eq||2.0
+assert_eq||2.0 8.0
+assert_eq||20.0
+assert_eq||20.0 20.0
+assert_eq||22.0
+assert_eq||24.0
+assert_eq||24.0
+assert_eq||24.0 24.0
+assert_eq||24.0 24.0
+assert_eq||24.0 24.0
+assert_eq||24.0 64.0
+assert_eq||28.0
+assert_eq||28.0
+assert_eq||3
+assert_eq||30
+assert_eq||30
+assert_eq||30 3 3
+assert_eq||31
+assert_eq||31
+assert_eq||31
+assert_eq||32.0
+assert_eq||32.0
+assert_eq||32.0
+assert_eq||32.0 18.0
+assert_eq||32.0 32.0
+assert_eq||36.0 36.0
+assert_eq||4
+assert_eq||4.0
+assert_eq||4.0
+assert_eq||4.0
+assert_eq||4.0 8.0 12.0 16.0 20.0 28.0 40.0
+assert_eq||40
+assert_eq||400.0
+assert_eq||400.0
+assert_eq||42.0
+assert_eq||452.0
+assert_eq||5.0 6.0 8.0 10.0 12.0 14.0 16.0
+assert_eq||52.0
+assert_eq||52.0
+assert_eq||6
+assert_eq||6.0
+assert_eq||6.0
+assert_eq||6.0
+assert_eq||600.0 3
+assert_eq||64.0
+assert_eq||64.0 42.0
+assert_eq||64.0 64.0
+assert_eq||68.0
+assert_eq||68.0
+assert_eq||72.0
+assert_eq||72.0
+assert_eq||80.0
+assert_eq||80.0
+assert_eq||80.0
+assert_eq||9
+assert_eq||9.0
+assert_eq||976.0 652.0
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||
+assert_ne||30
+assert|< ==|0.5 1e-4 0.0
+assert|<= <|30 30 9
+assert|<=|
+assert|<=|
+assert|<=|
+assert|<=|120.0
+assert|<=|2400.0 14.0 0.5
+assert|<=|380.0
+assert|<|
+assert|<|0.0 1e-3
+assert|<|0.005
+assert|<|0.13 0.001
+assert|<|0.25 0.75
+assert|<|0.35 1e-4
+assert|<|0.45 0.5
+assert|<|0.46 0.01
+assert|<|0.55 1e-4
+assert|<|0.6 0.001
+assert|<|0.62 0.5
+assert|<|0.66 0.005
+assert|<|0.8 0.5
+assert|<|1.0 1.0 1e-3
+assert|<|1.0 1e-4
+assert|<|1.5 0.01
+assert|<|440.0 1.0
+assert|<|500.0 1.0
+assert|> >|0.0 0.0
+assert|>= <=|0.0
+assert|>=|120.0
+assert|>=|18.0
+assert|>=|44.0
+assert|>|
+assert|>|
+assert|>|
+assert|>|
+assert|>|0.0
+assert|>|0.0
+assert|>|0.5 0.6
+assert|>|100.0
+assert|>|16.0
+assert|>|60.0
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||
+assert||0
+assert||0 1 0 0
+assert||1
+assert||100usize
+assert||2
+assert||3
+assert||3usize
