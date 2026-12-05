@@ -1,8 +1,24 @@
 use std::env;
 use std::path::PathBuf;
 
+/// Extra clang arguments of the Windows package build: bindgen runs on the
+/// Linux host, so it must parse the MSYS2 headers for the Windows target.
+/// Empty in dev mode and for Linux (PKG-15).
+fn windows_clang_args() -> Vec<String> {
+    println!("cargo:rerun-if-env-changed=FOCUS_STACKER_PACKAGE");
+    let target = env::var("TARGET").unwrap_or_default();
+    if env::var_os("FOCUS_STACKER_PACKAGE").is_none() || !target.contains("windows") {
+        return Vec::new();
+    }
+    vec![
+        "--target=x86_64-w64-windows-gnu".into(),
+        "--sysroot=/usr/x86_64-w64-mingw32ucrt".into(),
+    ]
+}
+
 fn main() {
     let out_path = PathBuf::from(env::var("OUT_DIR").unwrap());
+    let platform_args = windows_clang_args();
 
     let libraw = pkg_config::Config::new()
         .atleast_version("0.21")
@@ -10,6 +26,7 @@ fn main() {
         .expect("libraw_r >= 0.21 not found via pkg-config; install libraw-dev");
     bindgen::Builder::default()
         .header("../../cpp/wrapper_libraw.h")
+        .clang_args(&platform_args)
         .clang_args(
             libraw
                 .include_paths
@@ -31,6 +48,7 @@ fn main() {
         .expect("libvips >= 8.6 not found via pkg-config; install libvips-dev");
     bindgen::Builder::default()
         .header("../../cpp/wrapper_vips.h")
+        .clang_args(&platform_args)
         .clang_args(
             vips.include_paths
                 .iter()

@@ -479,10 +479,10 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] Dev mode: Run core passes, and `readelf -d target/debug/stacker-ui` shows no `RPATH` or `RUNPATH`
-- [ ] Package mode: the C1 proof command exits 0 (PKG-01), with the bindings generated from the MSYS2 libvips 8.19 and LibRaw 0.22.3 headers
-- [ ] Gate check passes: the `**Build**` line, then Run core
-- [ ] Test count: unchanged; no test deleted
+- [x] Dev mode: Run core passes, and `readelf -d target/debug/stacker-ui` shows no `RPATH` or `RUNPATH`
+- [x] Package mode: the C1 proof command exits 0 (PKG-01), with the bindings generated from the MSYS2 libvips 8.19 and LibRaw 0.22.3 headers
+- [x] Gate check passes: the `**Build**` line, then Run core
+- [x] Test count: unchanged; no test deleted
 
 **Tests**: none
 **Gate**: build
@@ -934,6 +934,7 @@ Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); 
 The feature's live state, written as it happens - a compaction gives no warning.
 
 **Settled mid-build:** 2026-12-04, the toolchain is installed by the user ("comandos executados"): mingw-w64 GCC 14, meson 1.7.0, ninja 1.12.1, NASM 2.16.03, and the rustup target x86_64-pc-windows-gnu. The default `x86_64-w64-mingw32-gcc` uses the win32 thread model and the msvcrt CRT. 2026-12-05: the user installed the UCRT compilers ("ming w64 ucrt64 instalado"); the Windows target uses `x86_64-w64-mingw32ucrt-gcc`/`-g++` (POSIX threads). Answers to Q1-Q3: "1. Pode usar 0.22.3, não acho que vá dar ruim. 2. Oxe, somos GPL-3! 3. Usar do debian". Q5: "Segue o packing fio. Sem source empacotado, só preciso da version de windows para poder usar de verdade... Eu sei que preciso mas ainda não vou fazer release!"
+**Settled mid-build (batch 2):** SPEC_DEVIATION T10: `package-env.sh` does not export the build-lock variable (it would deadlock with light.sh and the package scripts, which take their own flock); the pkg-config variables are the target-suffixed `PKG_CONFIG_LIBDIR_x86_64_pc_windows_gnu`, so host build scripts are unaffected. C1 proof (cargo build --release --target x86_64-pc-windows-gnu --workspace --tests with package-env) exits 0 in 10m23s at 1 job; bindgen needs only `--target=x86_64-w64-windows-gnu --sysroot=/usr/x86_64-w64-mingw32ucrt`, and the opencv crate needed nothing beyond the OPENCV_* variables.
 **Dispatched:** batch 1 (T1-T5), Sonnet, from 050e7ac; it returned with T1-T5 done (3863dfe), spike S1 PASS (UCRT, no msvcrt.dll). Dispatched: batch 2 (T6-T12), Sonnet, from the next commit; the gate `validate_tasks.py packaging --execute` passed on 2026-12-05. Plan (whole phases, about 7 tasks each): batch 1 = Phases 1-2 (T1-T5); batch 2 = Phases 3-4 (T6-T12); batch 3 = Phases 5-6 (T13-T17, ends with the Windows zip and the user's Windows walk); batch 4 = Phase 7 (T18-T22, Linux). Each dispatch is written here, with its `HEAD`, before it is sent.
 **Walked:** none
 
