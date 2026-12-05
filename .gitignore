@@ -3,3 +3,4 @@
 *.tif
 /.claude/
 __pycache__/
+/dist/

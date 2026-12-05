@@ -23,7 +23,7 @@ ROOT_CRATE = "stacker-ui"
 
 CRATE_ACCEPTED = {
     "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC",
-    "Zlib", "Unicode-3.0", "Unicode-DFS-2016", "CC0-1.0", "BSL-1.0", "MPL-2.0", "OFL-1.1",
+    "0BSD", "Zlib", "Unicode-3.0", "Unicode-DFS-2016", "CC0-1.0", "BSL-1.0", "MPL-2.0", "OFL-1.1",
     "LGPL-3.0-or-later",
 }
 # Shipped libraries may also be copyleft, as long as they can join a GPL-3.0 work.
@@ -55,15 +55,7 @@ def _norm_id(tok):
 
 def eval_license(expr, accepted):
     """True if the SPDX expression is accepted: OR needs one side, AND needs every side."""
-    toks = []
-    for t in _tokens(expr):
-        if "/" in t and t not in ("(", ")"):
-            for i, part in enumerate(t.split("/")):
-                if i:
-                    toks.append("OR")
-                toks.append(part)
-        else:
-            toks.append(t)
+    toks = _tokens(re.sub(r"\s*/\s*", " OR ", expr))  # old Cargo style: "MIT/Apache-2.0", "MIT / Apache-2.0"
     pos = 0
 
     def peek():
@@ -229,6 +221,9 @@ def render(crates, libs):
     for lib in libs:
         out.append(f"\n{lib['file']}\n  version: {lib['version']}\n  licence: {lib['license']}\n"
                    f"  ships as: {lib['file']}\n  source: {lib['source']}\n")
+        if not lib["files"]:
+            out.append("  The upstream package ships no separate licence text; the licence is named above"
+                       " and the GPL texts are in LICENSES/.\n")
         if "LGPL" in lib["license"]:
             out.append(f"  This library is licensed under the LGPL: you may replace {lib['file']} with a "
                        "compatible build of the same library.\n")
@@ -256,12 +251,12 @@ def write_outputs(out_dir, crates, libs, gpl_text, lgpl_text=None):
         for f in files:
             dest = lic / "crates" / f"{c['name']}-{c['version']}"
             dest.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(f, dest / f.name)
+            shutil.copy(f, dest / f.name)
     for lib in libs:
         for f in lib["files"]:
             dest = lic / "libs" / lib["file"]
             dest.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(f, dest / f.name)
+            shutil.copy(f, dest / f.name)
     (out_dir / "THIRD-PARTY-NOTICES.txt").write_text(render(crates, libs))
 
 

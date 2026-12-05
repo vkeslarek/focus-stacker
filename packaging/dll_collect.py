@@ -151,7 +151,7 @@ def collect(exe, out, allow, search, dump=objdump_text, list_file=None):
     closure = walk([exe], allow, search, dump)
     out.mkdir(parents=True, exist_ok=True)
     for path in closure.values():
-        shutil.copy2(path, out / path.name)
+        shutil.copy(path, out / path.name)
     names = sorted(p.name for p in closure.values())
     if list_file:
         Path(list_file).write_text("".join(n + "\n" for n in names))

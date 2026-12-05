@@ -49,6 +49,7 @@ class NoticesTests(unittest.TestCase):
         self.assertTrue(n.eval_license("MIT OR Apache-2.0", acc))
         self.assertTrue(n.eval_license("GPL-2.0-only OR MIT", acc))
         self.assertTrue(n.eval_license("MIT/Apache-2.0", acc))
+        self.assertTrue(n.eval_license("Apache-2.0 / MIT", acc))
         self.assertFalse(n.eval_license("GPL-2.0-only OR AGPL-3.0-only", acc))
 
     def test_and_expression_needs_both(self):

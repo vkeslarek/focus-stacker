@@ -41,3 +41,12 @@ windowscodecs # Windows imaging component
 USP10         # complex text layout
 MSIMG32       # image blending
 icuuc         # ICU 'u_strlen' (Windows 10 1903+ system ICU); Wine lacks it, so Wine checks use a stub
+combase       # WinRT and COM runtime, imported by gpui's windows crate
+rpcrt4        # RPC runtime (UUIDs, COM marshalling)
+ktmw32        # Kernel Transaction Manager, imported by the Rust standard library
+api-ms-win-shcore-*  # DPI scaling API set
+gdiplus       # GDI+, imported by gpui (system DLL since Windows XP)
+uiautomationcore  # UI Automation, imported by gpui for accessibility
+CFGMGR32      # device configuration manager, imported by libGLESv2.dll (ANGLE)
+d3d9          # Direct3D 9, imported by libGLESv2.dll (ANGLE)
+XmlLite       # XML reader, imported by libarchive

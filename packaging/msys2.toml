@@ -422,3 +422,418 @@ sha256 = "62dc5e8f0d17bc9e9b15d0a28f8eb041e770d63cc640760c5f0bee6edac65b32"
 file = "mingw-w64-ucrt-x86_64-zstd-1.6.0-1-any.pkg.tar.zst"
 version = "1.6.0-1"
 sha256 = "d3595d9ea9f2f8dc40c497c7386a4a666479833d9b46cc3a4ea8b70cf524e0e5"
+
+[dll."libEGL.dll"]
+package = "mingw-w64-ucrt-x86_64-angleproject"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/angleproject/LICENSE"]
+
+[dll."libGLESv2.dll"]
+package = "mingw-w64-ucrt-x86_64-angleproject"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/angleproject/LICENSE"]
+
+[dll."libIex-3_5.dll"]
+package = "mingw-w64-ucrt-x86_64-openexr"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/openexr/LICENSE.md"]
+
+[dll."libIlmThread-3_5.dll"]
+package = "mingw-w64-ucrt-x86_64-openexr"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/openexr/LICENSE.md"]
+
+[dll."libImath-3_2.dll"]
+package = "mingw-w64-ucrt-x86_64-imath"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/imath/LICENSE.md"]
+
+[dll."libLerc.dll"]
+package = "mingw-w64-ucrt-x86_64-lerc"
+license = "Apache-2.0"
+license_files = ["share/licenses/lerc/LICENSE"]
+
+[dll."libOpenEXR-3_5.dll"]
+package = "mingw-w64-ucrt-x86_64-openexr"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/openexr/LICENSE.md"]
+
+[dll."libOpenEXRCore-3_5.dll"]
+package = "mingw-w64-ucrt-x86_64-openexr"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/openexr/LICENSE.md"]
+
+[dll."libarchive-13.dll"]
+package = "mingw-w64-ucrt-x86_64-libarchive"
+license = "BSD-2-Clause"
+license_files = ["share/licenses/libarchive/LICENSE"]
+
+[dll."libb2-1.dll"]
+package = "mingw-w64-ucrt-x86_64-libb2"
+license = "CC0-1.0"
+license_files = ["share/licenses/libb2/LICENSE"]
+
+[dll."libbrotlicommon.dll"]
+package = "mingw-w64-ucrt-x86_64-brotli"
+license = "MIT"
+license_files = ["share/licenses/brotli/LICENSE"]
+
+[dll."libbrotlidec.dll"]
+package = "mingw-w64-ucrt-x86_64-brotli"
+license = "MIT"
+license_files = ["share/licenses/brotli/LICENSE"]
+
+[dll."libbz2-1.dll"]
+package = "mingw-w64-ucrt-x86_64-bzip2"
+license = "bzip2-1.0.6"
+license_files = ["share/licenses/bzip2/LICENSE"]
+
+[dll."libcairo-2.dll"]
+package = "mingw-w64-ucrt-x86_64-cairo"
+license = "LGPL-2.1-or-later OR MPL-1.1"
+license_files = ["share/licenses/cairo/COPYING", "share/licenses/cairo/COPYING-LGPL-2.1", "share/licenses/cairo/COPYING-MPL-1.1"]
+
+[dll."libcairo-gobject-2.dll"]
+package = "mingw-w64-ucrt-x86_64-cairo"
+license = "LGPL-2.1-or-later OR MPL-1.1"
+license_files = ["share/licenses/cairo/COPYING", "share/licenses/cairo/COPYING-LGPL-2.1", "share/licenses/cairo/COPYING-MPL-1.1"]
+
+[dll."libcfitsio-10.dll"]
+package = "mingw-w64-ucrt-x86_64-cfitsio"
+license = "CFITSIO"
+license_files = ["share/licenses/cfitsio/LICENSE"]
+
+[dll."libcrypto-4-x64.dll"]
+package = "mingw-w64-ucrt-x86_64-openssl"
+license = "Apache-2.0"
+license_files = ["share/licenses/openssl/LICENSE"]
+
+[dll."libcurl-4.dll"]
+package = "mingw-w64-ucrt-x86_64-curl"
+license = "MIT"
+license_files = ["share/licenses/curl/COPYING"]
+
+[dll."libdatrie-1.dll"]
+package = "mingw-w64-ucrt-x86_64-libdatrie"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/libdatrie/COPYING"]
+
+[dll."libdeflate.dll"]
+package = "mingw-w64-ucrt-x86_64-libdeflate"
+license = "MIT"
+license_files = ["share/licenses/libdeflate/COPYING"]
+
+[dll."libexif-12.dll"]
+package = "mingw-w64-ucrt-x86_64-libexif"
+license = "LGPL-2.1-only"
+license_files = ["share/licenses/libexif/COPYING"]
+
+[dll."libexpat-1.dll"]
+package = "mingw-w64-ucrt-x86_64-expat"
+license = "MIT"
+license_files = ["share/licenses/expat/COPYING"]
+
+[dll."libffi-8.dll"]
+package = "mingw-w64-ucrt-x86_64-libffi"
+license = "MIT"
+license_files = ["share/licenses/libffi/LICENSE"]
+
+[dll."libfftw3-3.dll"]
+package = "mingw-w64-ucrt-x86_64-fftw"
+license = "GPL-2.0-or-later"
+license_files = ["share/licenses/jbigkit/COPYING"]
+
+[dll."libfontconfig-1.dll"]
+package = "mingw-w64-ucrt-x86_64-fontconfig"
+license = "HPND"
+license_files = ["share/licenses/fontconfig/COPYING"]
+
+[dll."libfreetype-6.dll"]
+package = "mingw-w64-ucrt-x86_64-freetype"
+license = "GPL-2.0-or-later OR FTL"
+license_files = ["share/licenses/freetype/FTL.TXT", "share/licenses/freetype/GPLv2.TXT"]
+
+[dll."libfribidi-0.dll"]
+package = "mingw-w64-ucrt-x86_64-fribidi"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/fribidi/COPYING"]
+
+[dll."libgcc_s_seh-1.dll"]
+package = "mingw-w64-ucrt-x86_64-libgcc"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later"
+license_files = ["share/licenses/libgcc/COPYING.RUNTIME", "share/licenses/libgcc/COPYING3"]
+
+[dll."libgdk_pixbuf-2.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-gdk-pixbuf2"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/gdk-pixbuf2/COPYING"]
+
+[dll."libgio-2.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-glib2"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/glib2/COPYING"]
+
+[dll."libglib-2.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-glib2"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/glib2/COPYING"]
+
+[dll."libgmodule-2.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-glib2"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/glib2/COPYING"]
+
+[dll."libgobject-2.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-glib2"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/glib2/COPYING"]
+
+[dll."libgomp-1.dll"]
+package = "mingw-w64-ucrt-x86_64-libgomp"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later"
+license_files = ["share/licenses/libgomp/COPYING.RUNTIME", "share/licenses/libgomp/COPYING3"]
+
+[dll."libgraphite2.dll"]
+package = "mingw-w64-ucrt-x86_64-graphite2"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/graphite2/COPYING", "share/licenses/graphite2/LICENSE"]
+
+[dll."libharfbuzz-0.dll"]
+package = "mingw-w64-ucrt-x86_64-harfbuzz"
+license = "MIT"
+license_files = ["share/licenses/harfbuzz/COPYING"]
+
+[dll."libhdf5-320.dll"]
+package = "mingw-w64-ucrt-x86_64-hdf5"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/hdf5/LICENSE"]
+
+[dll."libhwy.dll"]
+package = "mingw-w64-ucrt-x86_64-highway"
+license = "Apache-2.0"
+license_files = ["share/licenses/highway/LICENSE"]
+
+[dll."libiconv-2.dll"]
+package = "mingw-w64-ucrt-x86_64-libiconv"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/libiconv/COPYING", "share/licenses/libiconv/COPYING.LIB", "share/licenses/libiconv/README", "share/licenses/libiconv/libcharset/COPYING.LIB"]
+
+[dll."libidn2-0.dll"]
+package = "mingw-w64-ucrt-x86_64-libidn2"
+license = "GPL-2.0-or-later OR LGPL-3.0-or-later"
+license_files = []
+
+[dll."libimagequant.dll"]
+package = "mingw-w64-ucrt-x86_64-libimagequant"
+license = "GPL-3.0-or-later"
+license_files = ["share/licenses/libimagequant/COPYRIGHT"]
+
+[dll."libintl-8.dll"]
+package = "mingw-w64-ucrt-x86_64-gettext-runtime"
+license = "GPL-3.0-or-later AND LGPL-2.1-or-later"
+license_files = ["share/licenses/gettext-runtime/COPYING", "share/licenses/gettext-runtime/intl/COPYING.LIB", "share/licenses/gettext-runtime/libasprintf/COPYING", "share/licenses/gettext-runtime/libasprintf/COPYING.LIB"]
+
+[dll."libjbig-0.dll"]
+package = "mingw-w64-ucrt-x86_64-jbigkit"
+license = "GPL-2.0-or-later"
+license_files = ["share/licenses/jbigkit/COPYING"]
+
+[dll."libjpeg-8.dll"]
+package = "mingw-w64-ucrt-x86_64-libjpeg-turbo"
+license = "BSD-3-Clause AND IJG AND Zlib"
+license_files = ["share/licenses/libjpeg-turbo/LICENSE.md", "share/licenses/libjpeg-turbo/README.ijg", "share/licenses/libjpeg-turbo/README.md", "share/licenses/libjpeg-turbo/simd/jsimdext.inc"]
+
+[dll."liblcms2-2.dll"]
+package = "mingw-w64-ucrt-x86_64-lcms2"
+license = "MIT AND GPL-3.0-or-later"
+license_files = ["share/licenses/lcms2/LICENSE", "share/licenses/lcms2/LICENSE-fast_float"]
+
+[dll."liblz4.dll"]
+package = "mingw-w64-ucrt-x86_64-lz4"
+license = "BSD-2-Clause AND GPL-2.0-or-later"
+license_files = []
+
+[dll."liblzma-5.dll"]
+package = "mingw-w64-ucrt-x86_64-xz"
+license = "0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later"
+license_files = ["share/licenses/xz/COPYING", "share/licenses/xz/COPYING.0BSD", "share/licenses/xz/COPYING.GPLv2", "share/licenses/xz/COPYING.GPLv3", "share/licenses/xz/COPYING.LGPLv2.1"]
+
+[dll."libmatio-14.dll"]
+package = "mingw-w64-ucrt-x86_64-matio"
+license = "BSD-2-Clause"
+license_files = ["share/licenses/matio/COPYING"]
+
+[dll."libnghttp2-14.dll"]
+package = "mingw-w64-ucrt-x86_64-nghttp2"
+license = "MIT"
+license_files = ["share/licenses/nghttp2/COPYING"]
+
+[dll."libnghttp3-9.dll"]
+package = "mingw-w64-ucrt-x86_64-nghttp3"
+license = "MIT"
+license_files = ["share/licenses/nghttp3/COPYING"]
+
+[dll."libngtcp2-16.dll"]
+package = "mingw-w64-ucrt-x86_64-ngtcp2"
+license = "MIT"
+license_files = ["share/licenses/ngtcp2/COPYING"]
+
+[dll."libngtcp2_crypto_ossl-0.dll"]
+package = "mingw-w64-ucrt-x86_64-ngtcp2"
+license = "MIT"
+license_files = ["share/licenses/ngtcp2/COPYING"]
+
+[dll."libopenjp2-7.dll"]
+package = "mingw-w64-ucrt-x86_64-openjpeg2"
+license = "BSD-2-Clause"
+license_files = ["share/licenses/openjpeg/LICENSE"]
+
+[dll."libopenjph-0.33.dll"]
+package = "mingw-w64-ucrt-x86_64-openjph"
+license = "BSD-2-Clause"
+license_files = ["share/licenses/openjph/LICENSE"]
+
+[dll."libpango-1.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-pango"
+license = "LGPL-2.1-only"
+license_files = ["share/licenses/pango/COPYING"]
+
+[dll."libpangocairo-1.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-pango"
+license = "LGPL-2.1-only"
+license_files = ["share/licenses/pango/COPYING"]
+
+[dll."libpangoft2-1.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-pango"
+license = "LGPL-2.1-only"
+license_files = ["share/licenses/pango/COPYING"]
+
+[dll."libpangowin32-1.0-0.dll"]
+package = "mingw-w64-ucrt-x86_64-pango"
+license = "LGPL-2.1-only"
+license_files = ["share/licenses/pango/COPYING"]
+
+[dll."libpcre2-8-0.dll"]
+package = "mingw-w64-ucrt-x86_64-pcre2"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/pcre2/COPYING", "share/licenses/pcre2/LICENCE.md"]
+
+[dll."libpixman-1-0.dll"]
+package = "mingw-w64-ucrt-x86_64-pixman"
+license = "MIT"
+license_files = ["share/licenses/pixman/COPYING"]
+
+[dll."libpng16-16.dll"]
+package = "mingw-w64-ucrt-x86_64-libpng"
+license = "libpng-2.0"
+license_files = ["share/licenses/libpng/LICENSE"]
+
+[dll."libpsl-5.dll"]
+package = "mingw-w64-ucrt-x86_64-libpsl"
+license = "MIT"
+license_files = ["share/licenses/libpsl/COPYING"]
+
+[dll."libraw_r-25.dll"]
+package = "mingw-w64-ucrt-x86_64-libraw"
+license = "LGPL-2.1-only OR CDDL-1.0"
+license_files = ["share/licenses/libraw/LICENSE.CDDL", "share/licenses/libraw/LICENSE.LGPL"]
+
+[dll."librsvg-2-2.dll"]
+package = "mingw-w64-ucrt-x86_64-librsvg"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/librsvg/COPYING.LIB"]
+
+[dll."libsharpyuv-0.dll"]
+package = "mingw-w64-ucrt-x86_64-libwebp"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/libwebp/COPYING"]
+
+[dll."libssh2-1.dll"]
+package = "mingw-w64-ucrt-x86_64-libssh2"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/libssh2/COPYING"]
+
+[dll."libssl-4-x64.dll"]
+package = "mingw-w64-ucrt-x86_64-openssl"
+license = "Apache-2.0"
+license_files = ["share/licenses/openssl/LICENSE"]
+
+[dll."libstdc++-6.dll"]
+package = "mingw-w64-ucrt-x86_64-libstdc++"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later"
+license_files = ["share/licenses/libstdc++/COPYING.RUNTIME", "share/licenses/libstdc++/COPYING3"]
+
+[dll."libsz-2.dll"]
+package = "mingw-w64-ucrt-x86_64-libaec"
+license = "BSD-2-Clause"
+license_files = ["share/licenses/libaec/LICENSE"]
+
+[dll."libthai-0.dll"]
+package = "mingw-w64-ucrt-x86_64-libthai"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/libthai/COPYING"]
+
+[dll."libtiff-6.dll"]
+package = "mingw-w64-ucrt-x86_64-libtiff"
+license = "libtiff"
+license_files = ["share/licenses/libtiff/LICENSE.md"]
+
+[dll."libuhdr-1.dll"]
+package = "mingw-w64-ucrt-x86_64-libultrahdr"
+license = "Apache-2.0 AND MIT"
+license_files = ["share/licenses/libultrahdr/LICENSE"]
+
+[dll."libunistring-5.dll"]
+package = "mingw-w64-ucrt-x86_64-libunistring"
+license = "LGPL-3.0-or-later OR GPL-3.0-or-later"
+license_files = ["share/licenses/libunistring/LICENSE", "share/licenses/libunistring/LICENSE.LIB"]
+
+[dll."libvips-42.dll"]
+package = "mingw-w64-ucrt-x86_64-libvips"
+license = "LGPL-2.1-or-later"
+license_files = ["share/licenses/glib2/COPYING"]
+
+[dll."libwebp-7.dll"]
+package = "mingw-w64-ucrt-x86_64-libwebp"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/libwebp/COPYING"]
+
+[dll."libwebpdemux-2.dll"]
+package = "mingw-w64-ucrt-x86_64-libwebp"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/libwebp/COPYING"]
+
+[dll."libwebpmux-3.dll"]
+package = "mingw-w64-ucrt-x86_64-libwebp"
+license = "BSD-3-Clause"
+license_files = ["share/licenses/libwebp/COPYING"]
+
+[dll."libwinpthread-1.dll"]
+package = "mingw-w64-ucrt-x86_64-libwinpthread"
+license = "MIT AND BSD-3-Clause"
+license_files = ["share/licenses/libwinpthread/COPYING"]
+
+[dll."libxml2-16.dll"]
+package = "mingw-w64-ucrt-x86_64-libxml2"
+license = "MIT"
+license_files = ["share/licenses/libxml2/COPYING"]
+
+[dll."libz-1.dll"]
+package = "mingw-w64-ucrt-x86_64-zlib"
+license = "Zlib"
+license_files = ["share/licenses/zlib/LICENSE"]
+
+[dll."libz-ng2.dll"]
+package = "mingw-w64-ucrt-x86_64-zlib-ng"
+license = "Zlib"
+license_files = ["share/licenses/zlib-ng/LICENSE.md"]
+
+[dll."libzstd.dll"]
+package = "mingw-w64-ucrt-x86_64-zstd"
+license = "BSD-3-Clause OR GPL-2.0-or-later"
+license_files = ["share/licenses/zstd/LICENSE"]
+
+[dll."zlib1.dll"]
+package = "mingw-w64-ucrt-x86_64-zlib"
+license = "Zlib"
+license_files = ["share/licenses/zlib/LICENSE"]
