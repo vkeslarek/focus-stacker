@@ -1,19 +1,12 @@
 # targets.txt
-batch_bar
 boundary
 browser
-confirm_dialog
-folder_grid
 frame_strip
 frames_step
-group_section
-grouping_callout
-groups
 left_out_panel
 method_step
 processing_step
 run_list
-selection_bar
 shell
 wizard_frames
 wizard_method
