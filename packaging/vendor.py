@@ -64,6 +64,8 @@ def build_one(name, pin, target, pins_dir=None):
         "TOOLCHAIN_CMAKE": str(HERE / "toolchains" / "mingw-ucrt.cmake"),
         "TOOLCHAIN_MESON": str(HERE / "toolchains" / "mingw-ucrt.ini"),
         "FOCUS_STACKER_BUILD_LOCK": str(common.lock_path()),
+        "PKG_CONFIG_LIBDIR": ":".join(str(common.msys2_dir() / "ucrt64" / d) for d in ("lib/pkgconfig", "share/pkgconfig")),
+        "PKG_CONFIG_PATH": "",
     })
     prefix.mkdir(parents=True, exist_ok=True)
     run_recipe(HERE / "recipes" / f"{pin['recipe']}.sh", env)

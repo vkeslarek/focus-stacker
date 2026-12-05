@@ -201,9 +201,9 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] A two-line probe project in the scratch directory configures with `cmake -DCMAKE_TOOLCHAIN_FILE=packaging/toolchains/mingw-ucrt.cmake` and with `meson setup --cross-file packaging/toolchains/mingw-ucrt.ini`, and both find zlib from the MSYS2 tree
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 9 tests pass
+- [x] A two-line probe project in the scratch directory configures with `cmake -DCMAKE_TOOLCHAIN_FILE=packaging/toolchains/mingw-ucrt.cmake` and with `meson setup --cross-file packaging/toolchains/mingw-ucrt.ini`, and both find zlib from the MSYS2 tree
+- [x] Gate check passes: Run pkg
+- [x] Test count: 9 tests pass
 
 **Tests**: none
 **Gate**: quick
