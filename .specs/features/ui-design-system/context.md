@@ -15,3 +15,11 @@
 11. Minor differences ("3 TIFF" text, wizard greys, drag tilt), PNG exports and screenshots: "12 e 13. Aceito, vou instalar o grim." Accept the minor differences. The user installs `grim` for window captures; PNG exports of the artboards are expected from the user.
 
 General rule from the user: the design binds the look; content and behaviour come from the product spec ("o design é focado apenas em design, nós que determinamos o conteúdo").
+
+## Captures for the screens judge (2026-12-05)
+
+`captures/claude-design/` held only the `.dc.html` artboards and no PNG exports. The orchestrator offered two options: the user exports PNGs, or the orchestrator renders the HTML headless. The user's answer: "Eu mando print". The user supplies screenshots of the artboards, saved as `captures/claude-design/<Artboard>.png`. The screens judge compares each running picture against them.
+
+Update the same day. The user then said "Ah, usa o chromium fio", so the orchestrator rendered every artboard itself. The tool was headless Chrome, using the Claude Design runtime fetched from the user's design artifact as `support.js`. Each artboard rendered at its `$preview` size, which matches the design.md picture list, into `captures/claude-design/<Artboard>.png`.
+
+The bar for the screens judge, in the user's words: "Lembrando que nada precisa ficar 100% igual, só tem que ficar no mesmo estilo". A running picture passes when it matches the capture's style: layout structure, tokens, type, components and states. Pixel-exact equality and identical sample data are not required.
