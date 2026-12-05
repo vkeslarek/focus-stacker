@@ -1,5 +1,6 @@
 //! Generic components.
 
+pub mod bars;
 pub mod button;
 pub mod card;
 pub mod choice_cards;
@@ -18,6 +19,7 @@ pub mod text;
 pub mod toggle;
 pub mod tooltip;
 
+pub use bars::{Breadcrumb, Divider, StatusBar, Toolbar};
 pub use button::{Button, ButtonColors, ButtonSize, ButtonVariant, IconButton};
 pub use card::{Alert, Callout, Card, EmptyState, card_border};
 pub use choice_cards::{ChoiceCardGroup, ChoiceOption, RadioCardGroup};
