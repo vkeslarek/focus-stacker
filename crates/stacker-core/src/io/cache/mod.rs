@@ -6,6 +6,10 @@
 //! so they never fill the page cache, and consumed ranges are released with
 //! `madvise(DONTNEED)`, so the resident size stays near the working set.
 
+mod decode;
+mod frame_file;
+mod location;
+
 use crate::align::model::Transform;
 use crate::align::resample::{resample_luma_view, resample_strip_view};
 use crate::fusion::strips::{AlignedFrame, AlignedFrames, StripSpan};
@@ -13,42 +17,19 @@ use crate::image::{Plane, Rect, Rgb16, Size, StripF32};
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, Progress};
 use crate::{Error, Result};
+use decode::{Outcome, decode_again, decode_to_files};
+use frame_file::{HEADER, view};
+use location::STALE_AFTER;
 use memmap2::Mmap;
 use rayon::prelude::*;
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Once, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
-/// Width and height as two `u32`, the data length in bytes as a `u64`, then
-/// padding to a whole block: direct I/O and the mapping both want the data
-/// to start on a 4096-byte boundary. The data is padded to a whole block too.
-const HEADER: usize = 4096;
-/// Alignment of direct writes.
-const BLOCK: usize = 4096;
-/// Bytes written per request.
-const CHUNK: usize = 8 << 20;
-/// Directories older than this are leftovers of a run that was killed.
-const STALE_AFTER: Duration = Duration::from_secs(24 * 3600);
-/// Frames decoded at the same time unless the caller says otherwise
-/// (LibRaw is single-threaded per image).
-pub const DECODE_THREADS: usize = 4;
-
-/// Frames decoded at the same time when the cache keeps colour: each worker
-/// then also holds a full RGB frame, so one fewer keeps the 5 GB bound.
-pub const COLOUR_DECODE_THREADS: usize = 3;
-
-/// The decode workers for a cache that keeps colour or luminance only.
-pub fn decode_threads(colour: bool) -> usize {
-    if colour {
-        COLOUR_DECODE_THREADS
-    } else {
-        DECODE_THREADS
-    }
-}
+pub use decode::{COLOUR_DECODE_THREADS, DECODE_THREADS, decode_threads, take_build_times};
+pub use location::{cache_base, cache_base_from, clean_stale};
 
 struct Cached {
     size: Size,
@@ -77,186 +58,6 @@ pub struct Built {
     pub kept: Vec<usize>,
     /// Source index and the decoder's message of each frame left out.
     pub dropped: Vec<(usize, String)>,
-}
-
-/// `$XDG_CACHE_HOME/focus-stacker`, else `~/.cache/focus-stacker`; on Windows
-/// `%LOCALAPPDATA%\focus-stacker\cache`.
-pub fn cache_base() -> Result<PathBuf> {
-    let get = |k: &str| std::env::var(k).ok();
-    crate::platform::cache_base_for(crate::platform::Os::current(), &get)
-}
-
-/// [`cache_base`] for given values of the two environment variables.
-pub fn cache_base_from(xdg_cache_home: Option<&str>, home: Option<&str>) -> Result<PathBuf> {
-    match (xdg_cache_home.filter(|v| !v.is_empty()), home) {
-        (Some(xdg), _) => Ok(Path::new(xdg).join("focus-stacker")),
-        (None, Some(home)) if !home.is_empty() => {
-            Ok(Path::new(home).join(".cache").join("focus-stacker"))
-        }
-        _ => Err(Error::Invalid(
-            "no cache directory: neither XDG_CACHE_HOME nor HOME is set".into(),
-        )),
-    }
-}
-
-/// Removes the run directories of `base` last modified more than `max_age` ago.
-pub fn clean_stale(base: &Path, max_age: Duration) {
-    let Ok(entries) = std::fs::read_dir(base) else {
-        return;
-    };
-    let now = SystemTime::now();
-    for e in entries.flatten() {
-        let old = e
-            .metadata()
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > max_age));
-        if old {
-            let _ = std::fs::remove_dir_all(e.path());
-        }
-    }
-}
-
-fn as_bytes(v: &[u16]) -> &[u8] {
-    // SAFETY: u16 has no padding and any byte pattern is a valid u8.
-    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), std::mem::size_of_val(v)) }
-}
-
-/// An aligned buffer for direct writes.
-struct AlignedBuf {
-    ptr: *mut u8,
-    layout: std::alloc::Layout,
-}
-
-impl AlignedBuf {
-    fn new(len: usize) -> Self {
-        let layout = std::alloc::Layout::from_size_align(len, BLOCK).expect("valid layout");
-        // SAFETY: the layout has a non-zero size.
-        let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
-        assert!(!ptr.is_null(), "out of memory");
-        Self { ptr, layout }
-    }
-
-    fn as_mut(&mut self) -> &mut [u8] {
-        // SAFETY: `ptr` owns `layout.size()` initialised (zeroed) bytes.
-        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
-    }
-}
-
-impl Drop for AlignedBuf {
-    fn drop(&mut self) {
-        // SAFETY: allocated with this layout in `new`.
-        unsafe { std::alloc::dealloc(self.ptr, self.layout) }
-    }
-}
-
-/// Opens `path` for writing with `O_DIRECT` (`FILE_FLAG_NO_BUFFERING` on
-/// Windows): the pages never enter the page
-/// cache, so writing 4 GB of frames does not make the kernel reclaim (and
-/// swap) memory the fusion needs.
-fn open_direct(path: &Path) -> std::io::Result<File> {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
-    #[cfg(windows)]
-    use std::os::windows::fs::OpenOptionsExt;
-    #[cfg(unix)]
-    let flags = libc::O_DIRECT;
-    #[cfg(windows)]
-    let flags = 0x2000_0000; // FILE_FLAG_NO_BUFFERING
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .custom_flags(flags)
-        .open(path)
-}
-
-fn open_buffered(path: &Path) -> std::io::Result<File> {
-    File::create(path)
-}
-
-/// The file's bytes in order: the header block, the data, zeros up to a whole
-/// block. Written in aligned chunks of `CHUNK`.
-fn write_stream(file: &mut File, size: Size, data: &[u16]) -> std::io::Result<()> {
-    let bytes = as_bytes(data);
-    let total = HEADER + bytes.len().next_multiple_of(BLOCK);
-    let mut header = [0u8; HEADER];
-    header[..4].copy_from_slice(&size.width.to_ne_bytes());
-    header[4..8].copy_from_slice(&size.height.to_ne_bytes());
-    header[8..16].copy_from_slice(&(bytes.len() as u64).to_ne_bytes());
-    let mut buf = AlignedBuf::new(CHUNK.min(total));
-    let mut offset = 0;
-    while offset < total {
-        let n = buf.layout.size().min(total - offset);
-        let chunk = &mut buf.as_mut()[..n];
-        chunk.fill(0);
-        for (i, b) in chunk
-            .iter_mut()
-            .enumerate()
-            .take(HEADER.saturating_sub(offset))
-        {
-            *b = header[offset + i];
-        }
-        let data_start = offset.max(HEADER);
-        let data_end = (offset + n).min(HEADER + bytes.len());
-        if data_end > data_start {
-            chunk[data_start - offset..data_end - offset]
-                .copy_from_slice(&bytes[data_start - HEADER..data_end - HEADER]);
-        }
-        file.write_all(chunk)?;
-        offset += n;
-    }
-    Ok(())
-}
-
-fn write_raw(path: &Path, size: Size, data: &[u16]) -> Result<()> {
-    write_raw_with(path, size, data, &open_direct)
-}
-
-/// [`write_raw`] with the way the file is opened for direct I/O given; a
-/// platform that refuses direct I/O (`EINVAL`, as tmpfs does, at the open or at
-/// the first write) gets the buffered write instead.
-fn write_raw_with(
-    path: &Path,
-    size: Size,
-    data: &[u16],
-    open: &dyn Fn(&Path) -> std::io::Result<File>,
-) -> Result<()> {
-    let refused = |e: &std::io::Error| {
-        crate::platform::direct_io_refused(crate::platform::Os::current(), e.raw_os_error())
-    };
-    match open(path).and_then(|mut f| write_stream(&mut f, size, data)) {
-        Ok(()) => Ok(()),
-        Err(e) if refused(&e) => {
-            let mut f = open_buffered(path)?;
-            write_stream(&mut f, size, data)?;
-            Ok(())
-        }
-        Err(e) => Err(e.into()),
-    }
-}
-
-fn map(path: &Path) -> Result<Mmap> {
-    let f = File::open(path)?;
-    // SAFETY: the file is private to this run and never modified after it is written.
-    Ok(unsafe { Mmap::map(&f)? })
-}
-
-fn view(m: &Mmap) -> &[u16] {
-    let len = u64::from_ne_bytes(m[8..16].try_into().expect("8 bytes")) as usize;
-    // SAFETY: the mapping is page-aligned and the header a whole page.
-    let (head, body, tail) = unsafe { m[HEADER..HEADER + len].align_to::<u16>() };
-    debug_assert!(head.is_empty() && tail.is_empty());
-    body
-}
-
-static DECODE_NS: AtomicU64 = AtomicU64::new(0);
-static WRITE_NS: AtomicU64 = AtomicU64::new(0);
-
-/// Seconds spent decoding and writing the cache files since the last call,
-/// summed over the decode threads (so it can exceed the wall time).
-pub fn take_build_times() -> (f64, f64) {
-    let secs = |a: &AtomicU64| Duration::from_nanos(a.swap(0, Ordering::Relaxed)).as_secs_f64();
-    (secs(&DECODE_NS), secs(&WRITE_NS))
 }
 
 static RUN: AtomicU64 = AtomicU64::new(0);
@@ -568,59 +369,6 @@ impl FrameCache {
     }
 }
 
-/// A decoder failure only drops the frame; cancelling and failures to write
-/// the cache end the build.
-enum Outcome {
-    Frame(Cached),
-    Failed(String),
-}
-
-fn decode_to_files(
-    dir: &Path,
-    k: usize,
-    source: &dyn FrameSource,
-    colour: bool,
-) -> Result<Outcome> {
-    let began = std::time::Instant::now();
-    let image = match source.decode(false) {
-        Ok(image) => image,
-        Err(Error::Cancelled) => return Err(Error::Cancelled),
-        Err(e) => return Ok(Outcome::Failed(e.to_string())),
-    };
-    DECODE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
-    let began = std::time::Instant::now();
-    let size = image.size();
-    let path = if colour {
-        let path = dir.join(format!("{k}.rgb"));
-        write_raw(&path, size, &image.data)?;
-        path
-    } else {
-        let path = dir.join(format!("{k}.luma"));
-        let lum: Vec<u16> = image
-            .data
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|p| {
-                let y = Rgb16::luma([
-                    Rgb16::unit_from_code(p[0]),
-                    Rgb16::unit_from_code(p[1]),
-                    Rgb16::unit_from_code(p[2]),
-                ]);
-                (y * 65535.0).round().clamp(0.0, 65535.0) as u16
-            })
-            .collect();
-        write_raw(&path, size, &lum)?;
-        path
-    };
-    drop(image);
-    WRITE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
-    Ok(Outcome::Frame(Cached {
-        size,
-        data: map(&path)?,
-    }))
-}
-
 impl FrameCache {
     /// Drop every mapping, then hand the directory to `remove` together with the number of mappings
     /// still alive (always 0: Windows cannot delete a file that is still mapped).
@@ -802,13 +550,6 @@ impl CachedFrame {
     }
 }
 
-fn decode_again(source: &dyn FrameSource) -> Result<Rgb16> {
-    source.decode(false).map_err(|e| match e {
-        Error::Cancelled => Error::Cancelled,
-        e => Error::Invalid(format!("{} cannot be decoded: {e}", source.name())),
-    })
-}
-
 impl CachedFrames {
     fn frame(&self, i: usize, colour: Colour) -> Box<CachedFrame> {
         Box::new(CachedFrame {
@@ -902,14 +643,14 @@ mod tests {
         }
     }
 
-    fn textured(seed: u32, w: u32, h: u32) -> Rgb16 {
+    pub(in crate::io::cache) fn textured(seed: u32, w: u32, h: u32) -> Rgb16 {
         let data = (0..w * h * 3)
             .map(|i| ((i ^ seed).wrapping_mul(2_654_435_761) >> 15) as u16)
             .collect();
         Rgb16::new(w, h, data).unwrap()
     }
 
-    fn base(name: &str) -> PathBuf {
+    pub(in crate::io::cache) fn base(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("stacker-cache-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1302,25 +1043,6 @@ mod tests {
     }
 
     #[test]
-    fn direct_write_falls_back_when_refused() {
-        let base = base("fallback");
-        let data = textured(3, 37, 29);
-        let size = data.size();
-        let path = base.join("f.rgb");
-        // The platform refuses direct I/O at the open.
-        write_raw_with(&path, size, &data.data, &|_| {
-            Err(std::io::Error::from_raw_os_error(libc::EINVAL))
-        })
-        .unwrap();
-        assert_eq!(view(&map(&path).unwrap()), &data.data[..]);
-        // The real direct path gives the same bytes.
-        let path3 = base.join("h.rgb");
-        write_raw(&path3, size, &data.data).unwrap();
-        assert_eq!(view(&map(&path3).unwrap()), &data.data[..]);
-        let _ = std::fs::remove_dir_all(&base);
-    }
-
-    #[test]
     fn alignment_reads_each_frame_luma_once() {
         use crate::align::align_cached;
         use crate::align::model::TransformMode;
@@ -1514,22 +1236,5 @@ mod tests {
 
     fn base_named(name: &str) -> PathBuf {
         base(name)
-    }
-
-    #[test]
-    fn cache_base_follows_xdg_then_home() {
-        assert_eq!(
-            cache_base_from(Some("/x/cache"), Some("/home/u")).unwrap(),
-            PathBuf::from("/x/cache/focus-stacker")
-        );
-        assert_eq!(
-            cache_base_from(None, Some("/home/u")).unwrap(),
-            PathBuf::from("/home/u/.cache/focus-stacker")
-        );
-        assert_eq!(
-            cache_base_from(Some(""), Some("/home/u")).unwrap(),
-            PathBuf::from("/home/u/.cache/focus-stacker")
-        );
-        assert!(cache_base_from(None, None).is_err());
     }
 }
