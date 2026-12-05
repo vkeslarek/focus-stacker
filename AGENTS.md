@@ -29,7 +29,7 @@ Other folders:
 - `.specs/`: specs, designs and task plans. Local to the maintainer and git-ignored.
 
 Boundary rules, enforced by tests (`stacker-ui/tests/boundary.rs`, `ui-kit/tests/purity.rs`,
-`stacker-core/tests/api_surface.rs`):
+`stacker-core/tests/api/api_surface.rs`):
 - `stacker-ui` uses only `stacker_core::api`, never a worker module.
 - `ui-kit` never depends on `stacker-core`.
 - The api hands out owned view-data. No worker type escapes it.

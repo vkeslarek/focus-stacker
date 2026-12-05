@@ -5,6 +5,8 @@
 //! `stacker_core::testkit` instead, because this crate links the non-test build of the core and
 //! its types would be a second copy of the unit test's own.
 
+#![deny(missing_docs)]
+
 mod classification_run;
 mod fusion_run;
 mod group_job_builder;

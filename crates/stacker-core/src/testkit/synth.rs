@@ -260,7 +260,7 @@ impl SynthStack {
     /// 45%. It still aligns, on the left part, but its photometric metrics
     /// fail, so processing leaves it out (OUT-01). A displaced region would be
     /// the more literal outlier, but the tile metric only sees one on frames
-    /// of about 1000 px, which is not light; `tests/outlier.rs` proves that
+    /// of about 1000 px, which is not light; `tests/stacking/outlier.rs` proves that
     /// rule on its own, at the size it needs. A whole other scene would not
     /// align at all and would fail the group.
     pub fn drifting_with_foreign_frame() -> Self {

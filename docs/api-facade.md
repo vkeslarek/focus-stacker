@@ -1,6 +1,6 @@
 # The core API facade
 
-The public surface of `stacker_core::api`, kept in the repository so `crates/stacker-core/tests/api_surface.rs`
+The public surface of `stacker_core::api`, kept in the repository so `crates/stacker-core/tests/api/api_surface.rs`
 checks it in every checkout (the design's specs are local). Change an `api` item and this file in the same commit.
 
 ## Core API Facade (API-01..03)
@@ -260,6 +260,6 @@ pub struct LeftOutRowView {
 
 1. `stacker-ui/src` and `stacker-ui/tests` reference `stacker_core` only as `stacker_core::api::…` (tests may add `stacker_core::testkit::…`). `tests/boundary.rs` reads every `.rs` file under both and fails on any other `stacker_core::` path or `use stacker_core::{` group that names another module.
 2. View-data is owned and cloneable; nothing borrowed from the session escapes `api`.
-3. No core worker type (`Session`, `Wizard`, `BatchState`, `CancelToken`, `Inbox`, `FrameSource`, `AnalysisEvent`, …) appears in an `api` signature; `tests/api_surface.rs` in the core lists the public items of `api` and compares them with the list above.
+3. No core worker type (`Session`, `Wizard`, `BatchState`, `CancelToken`, `Inbox`, `FrameSource`, `AnalysisEvent`, …) appears in an `api` signature; `tests/api/api_surface.rs` in the core lists the public items of `api` and compares them with the list above.
 4. All copy lives in `api::present::text` as functions (`fn frames_will_be_stacked(k) -> String`), one per sentence, each asserted by a core test with the spec's exact text.
 5. The UI never formats a number into a sentence and never counts a list for display.

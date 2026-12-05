@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 pub struct SessionDriver;
 
 impl SessionDriver {
-    /// Pumps `s` until `done` holds; fails after 60 s.
+    /// Pumps `session` until `done` holds; fails after 60 s.
     pub fn pump_session_until(
         session: &mut Session,
         what: &str,
@@ -23,38 +23,38 @@ impl SessionDriver {
         }
     }
 
-    /// Pumps `s` until `done` holds; fails after 60 s.
+    /// Pumps `stacker` until `done` holds; fails after 60 s.
     pub fn pump_stacker_until(
-        session: &mut Stacker,
+        stacker: &mut Stacker,
         what: &str,
         mut done: impl FnMut(&Stacker) -> bool,
     ) {
         let start = Instant::now();
-        while !done(session) {
+        while !done(stacker) {
             assert!(start.elapsed() < Duration::from_secs(60), "timeout: {what}");
-            session.pump();
+            stacker.pump();
             std::thread::sleep(Duration::from_millis(2));
         }
     }
 
-    /// Pumps `s` through a batch until `done` holds; fails after 180 s.
+    /// Pumps `stacker` through a batch until `done` holds; fails after 180 s.
     pub fn pump_stacker_through_batch(
-        session: &mut Stacker,
+        stacker: &mut Stacker,
         what: &str,
         mut done: impl FnMut(&Stacker) -> bool,
     ) {
         let start = Instant::now();
-        while !done(session) {
+        while !done(stacker) {
             assert!(
                 start.elapsed() < Duration::from_secs(180),
                 "timeout: {what}"
             );
-            session.pump();
+            stacker.pump();
             std::thread::sleep(Duration::from_millis(5));
         }
     }
 
-    /// Pumps `s` through a batch until `done` holds; fails after 120 s.
+    /// Pumps `session` through a batch until `done` holds; fails after 120 s.
     pub fn pump_session_through_batch(
         session: &mut Session,
         what: &str,

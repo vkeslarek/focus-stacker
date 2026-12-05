@@ -1,4 +1,4 @@
-//! Helpers that compare a fused or aligned result with its ground truth.
+//! Runs the fusion methods on the shared stack and compares results with the ground truth.
 
 use crate::{StackFrames, SyntheticBracket};
 use stacker_core::fusion::FusionMethod;
@@ -10,7 +10,7 @@ use stacker_core::testkit::files;
 use std::path::Path;
 use std::sync::OnceLock;
 
-/// Helpers that compare a result with the ground truth of a synthetic stack.
+/// Runs the fusion methods on the shared stack and compares results with the ground truth.
 pub struct FusionRun;
 
 impl FusionRun {

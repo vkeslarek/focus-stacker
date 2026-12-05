@@ -219,7 +219,7 @@ fn prepare(
         cancel,
     )?;
     // SPEC_DEVIATION: a frame no link reaches fails the group (Q4) instead of being left out as excluded.
-    // Reason: tests/pipeline.rs `unalignable_frame_fails_group_naming_the_frame` (unchanged criterion)
+    // Reason: tests/stacking/pipeline.rs `unalignable_frame_fails_group_naming_the_frame` (unchanged criterion)
     // requires it; classification of such a frame (OUT-01 AC 4) still works through `classify_group`.
     if let Some(&k) = aligned.unreached.first()
         && (strict || cache.len() - aligned.unreached.len() < 2)

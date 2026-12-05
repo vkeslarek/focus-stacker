@@ -1,4 +1,4 @@
-//! The synthetic depth-band stack that the fusion tests share.
+//! Synthetic stacks and focus brackets that the integration tests share, and the image files they write.
 
 use stacker_core::align::model::Transform;
 use stacker_core::image::{Rgb16, Size};

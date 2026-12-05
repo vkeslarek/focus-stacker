@@ -130,7 +130,7 @@ pub enum GroupButtonView {
         label: String,
         /// Whether the button is the primary action, which it is while no group exists.
         emphasized: bool,
-    }, // primary while nothing is grouped
+    },
     Running {
         /// The text of the button.
         label: String,
