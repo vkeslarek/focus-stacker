@@ -1,0 +1,175 @@
+//! CMP AC 2, 11 and 12, and KIT AC 1: the gallery instantiates every
+//! component of the catalogue in both themes, and every interactive component
+//! in it has an element ID and an accessibility label.
+
+mod common;
+
+#[path = "../examples/gallery/catalogue.rs"]
+mod catalogue;
+
+use common::{hex, open_window};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{AppContext as _, ElementId, TestAppContext, px, size};
+use ui_kit::IconName;
+use ui_kit::theme::{Mode, Palette, Tokens};
+
+/// design.md "Component catalogue": every component the kit provides.
+const CATALOGUE: [&str; 42] = [
+    "Icon",
+    "Text",
+    "Button",
+    "IconButton",
+    "Checkbox",
+    "Switch",
+    "Slider",
+    "SliderField",
+    "SegmentedControl",
+    "RadioCardGroup",
+    "ChoiceCardGroup",
+    "Badge",
+    "Tag",
+    "Indicator",
+    "Tooltip",
+    "ProgressBar",
+    "Spinner",
+    "Skeleton",
+    "Stepper",
+    "Modal",
+    "Dialog",
+    "Card",
+    "Callout",
+    "Alert",
+    "EmptyState",
+    "ActionTile",
+    "ImageTile",
+    "MediaCard",
+    "ReviewRow",
+    "Disclosure",
+    "PhaseTrack",
+    "SectionHeader",
+    "ListRow",
+    "Breadcrumb",
+    "Toolbar",
+    "StatusBar",
+    "ActionBar",
+    "ActivityBar",
+    "DragPreview",
+    "Divider",
+    "TileGrid",
+    "Strip",
+];
+
+fn section(name: &'static str) -> ElementId {
+    (ElementId::from("section"), name).into()
+}
+
+fn open(cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
+    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    let (window, _) = open_window(cx, size(px(1440.0), px(12000.0)), |_, cx| {
+        cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
+    });
+    window
+}
+
+#[gpui_kit::test]
+fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
+    // The gallery's own list is the catalogue, no more and no less.
+    assert_eq!(catalogue::COMPONENTS, CATALOGUE.as_slice());
+
+    let window = open(cx);
+    let check = |cx: &mut TestAppContext, mode: &str| {
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            for name in CATALOGUE {
+                let s = window.try_find(section(name));
+                assert!(s.is_some(), "{mode}: no section for {name}");
+                assert!(
+                    s.unwrap().bounds().size.height > px(0.0),
+                    "{mode}: {name} draws nothing"
+                );
+            }
+            // Every icon of the set is drawn.
+            for name in IconName::ALL {
+                let id: ElementId = (ElementId::from("icon"), name.file_stem()).into();
+                assert!(
+                    window.try_find(id).is_some(),
+                    "{mode}: icon {}",
+                    name.file_stem()
+                );
+            }
+            // The states of the sheet: six headers, eight rows, three review panels,
+            // the tile and card states.
+            for id in [
+                "header-default",
+                "header-selected",
+                "header-drop",
+                "header-waiting",
+                "header-running",
+                "header-done",
+                "row-queued",
+                "row-matching",
+                "row-checking",
+                "row-finishing",
+                "row-done",
+                "row-failed",
+                "row-cancelled",
+                "row-again",
+                "review-closed",
+                "review-open",
+                "review-busy",
+                "tile-loading",
+                "tile-ready",
+                "tile-selected",
+                "tile-error",
+                "tile-dragging",
+                "tile-locked",
+                "card-on",
+                "card-off",
+                "card-broken",
+                "button-primary",
+                "button-secondary",
+                "button-ghost",
+                "button-danger",
+                "button-disabled",
+            ] {
+                assert!(window.try_find(id).is_some(), "{mode}: state {id}");
+            }
+        })
+        .unwrap();
+    };
+    check(cx, "dark");
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(
+            hex(cx.global::<Tokens>().palette.bg),
+            hex(Palette::dark().bg)
+        );
+        // The header switch turns the light theme on.
+        window.click("theme-switch", cx);
+    })
+    .unwrap();
+    check(cx, "light");
+    cx.update_window(window, |_, _, cx| {
+        assert_eq!(
+            hex(cx.global::<Tokens>().palette.bg),
+            hex(Palette::light().bg)
+        );
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn interactive_components_take_id_and_label(cx: &mut TestAppContext) {
+    let window = open(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        for id in catalogue::INTERACTIVE {
+            let label = window.find(*id).label().map(str::to_string);
+            assert!(
+                label.as_deref().is_some_and(|l| !l.is_empty()),
+                "{id} has no accessibility label: {label:?}"
+            );
+        }
+    })
+    .unwrap();
+}

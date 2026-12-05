@@ -229,9 +229,9 @@ pub const GHOST_OPACITY: [f32; 3] = [1.0, 0.9, 0.75];
 /// The ghost that follows the pointer while items are dragged.
 ///
 /// Props: element ID, the number of items, a caption and up to three images
-/// (front first). The ghost stacks `min(count, 3)` layers of 132 x 88 px,
+/// (front first). The ghost layers `min(count, 3)` layers of 132 x 88 px,
 /// offset and not tilted, with a count badge on the top right and the caption
-/// under the stack. IDs: `(id, "layer-i")`, `(id, "count")`, `(id, "caption")`.
+/// under the pile. IDs: `(id, "layer-i")`, `(id, "count")`, `(id, "caption")`.
 #[derive(IntoElement)]
 pub struct DragPreview {
     id: ElementId,
@@ -251,7 +251,7 @@ impl DragPreview {
         }
     }
 
-    /// Adds an image to the stack, after the ones already added.
+    /// Adds an image to the pile, after the ones already added.
     pub fn image(mut self, image: impl Into<ImageSource>) -> Self {
         self.images.push(image.into());
         self
@@ -265,7 +265,7 @@ impl RenderOnce for DragPreview {
         let layers = self.count.clamp(1, 3);
         let mut images = self.images.into_iter();
         let mut sources: Vec<Option<ImageSource>> = (0..layers).map(|_| images.next()).collect();
-        let mut stack = div().relative().w(px(132.0)).h(px(88.0));
+        let mut pile = div().relative().w(px(132.0)).h(px(88.0));
         // The back layer first, so the front one is painted last.
         for i in (0..layers).rev() {
             let (dx, dy) = GHOST_OFFSETS[i];
@@ -291,10 +291,10 @@ impl RenderOnce for DragPreview {
                     .take()
                     .map(|source| img(source).size_full().object_fit(ObjectFit::Cover)),
             );
-            stack = stack.child(layer);
+            pile = pile.child(layer);
         }
         let count = self.count.to_string();
-        stack = stack.child(
+        pile = pile.child(
             div()
                 .id((self.id.clone(), "count"))
                 .test_support()
@@ -321,7 +321,7 @@ impl RenderOnce for DragPreview {
             .flex()
             .flex_col()
             .items_start()
-            .child(stack)
+            .child(pile)
             .child(
                 div()
                     .id((self.id, "caption"))
