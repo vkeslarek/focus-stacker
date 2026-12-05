@@ -1500,13 +1500,11 @@ tests/outlier.rs textureless_tiles_are_not_counted
 tests/outlier.rs tile_residuals_are_ok_for_aligned_pair
 tests/outlier.rs tile_residuals_flag_displaced_region
 tests/outlier.rs undecodable_frame_is_excluded_with_decoder_message
-tests/pipeline.rs BIG
 tests/pipeline.rs Events
 tests/pipeline.rs Events::all
 tests/pipeline.rs SIZE
 tests/pipeline.rs aligned_pixels_are_interpolated_exactly_once
 tests/pipeline.rs cancelled_group_leaves_no_tiff_and_no_partial
-tests/pipeline.rs drifting_group_with_bad_frame
 tests/pipeline.rs excluded_inner_frame_is_bridged_and_chain_resolved
 tests/pipeline.rs frame_decode_failure_in_batch_is_excluded_and_group_continues
 tests/pipeline.rs group_output_is_written_at_a4_path_with_crop_dimensions

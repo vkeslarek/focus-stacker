@@ -447,7 +447,6 @@ tests/api_surface.rs strip
 tests/api_surface.rs surface
 tests/api_surface.rs top_level
 tests/api_wizard.rs all_ready
-tests/api_wizard.rs bad_frame_stack
 tests/api_wizard.rs batch_over
 tests/api_wizard.rs frames
 tests/api_wizard.rs make_group
@@ -507,7 +506,6 @@ tests/outlier.rs only_bad_excluded
 tests/outlier.rs replace_frame
 tests/outlier.rs run
 tests/outlier.rs shared
-tests/pipeline.rs drifting_group_with_bad_frame
 tests/pipeline.rs drifting_stack
 tests/pipeline.rs job
 tests/pipeline.rs memory_job
@@ -541,7 +539,6 @@ tests/session.rs pump_until
 tests/session.rs scene_frame
 tests/session.rs session
 tests/session.rs temp_dir
-tests/session_stack.rs bad_frame_stack
 tests/session_stack.rs fingerprint
 tests/session_stack.rs group_snapshot
 tests/session_stack.rs items_named

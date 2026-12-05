@@ -20,15 +20,16 @@ use stacker_core::stack::pipeline::{
     AlignedGroup, GroupEvent, GroupJob, process_group, process_group_full, refuse_group,
 };
 use stacker_core::stack::settings::StackSettings;
-use stacker_core::testkit::fabricate::displace_region;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack, corner_error};
 use stacker_core::testkit::tiffcheck::read_tags;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+// Light tests (the user ordered small data that validates the algorithm, not
+// scale or memory): 480 x 360 instead of 800 x 600; shifts and crops scale.
 const SIZE: Size = Size {
-    width: 800,
-    height: 600,
+    width: 480,
+    height: 360,
 };
 
 fn stack_with(transforms: Vec<Transform>, seed: u64) -> SynthStack {
@@ -45,11 +46,11 @@ fn stack_with(transforms: Vec<Transform>, seed: u64) -> SynthStack {
 /// Frames that drift a little from one to the next, so the crop is smaller
 /// than the frame.
 fn drifting_stack() -> SynthStack {
-    let centre = Transform::translation(400.0, 300.0);
+    let centre = Transform::translation(240.0, 180.0);
     let transforms = (0..4)
         .map(|k| {
             let f = k as f64 / 3.0;
-            Transform::translation(12.0 * f, -8.0 * f)
+            Transform::translation(7.0 * f, -5.0 * f)
                 .compose(&centre)
                 .compose(&Transform::similarity(
                     1.0 + 0.02 * f,
@@ -89,6 +90,7 @@ impl Events {
 
 #[test]
 fn group_output_is_written_at_a4_path_with_crop_dimensions() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("pipe_path");
     let paths = write_group_files(&drifting_stack(), &dir, "synth_", 1_000);
     let events = Events::default();
@@ -123,6 +125,7 @@ fn group_output_is_written_at_a4_path_with_crop_dimensions() {
 
 #[test]
 fn rerun_never_overwrites_existing_output() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("pipe_rerun");
     let paths = write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
     let run = || {
@@ -172,6 +175,7 @@ impl FusionMethod for PickFrame {
 
 #[test]
 fn aligned_pixels_are_interpolated_exactly_once() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let stack = stack_with(vec![], 5);
     let frames: Vec<Arc<dyn FrameSource>> = stack
         .frames
@@ -192,10 +196,10 @@ fn aligned_pixels_are_interpolated_exactly_once() {
         Transform::identity(),
     ];
     let crop = Rect {
-        x: 10,
-        y: 12,
-        width: 760,
-        height: 570,
+        x: 6,
+        y: 7,
+        width: 456,
+        height: 342,
     };
     let alignment = Alignment {
         reference: 0,
@@ -208,15 +212,15 @@ fn aligned_pixels_are_interpolated_exactly_once() {
     assert_eq!(
         group.size(),
         Size {
-            width: 760,
-            height: 570
+            width: 456,
+            height: 342
         }
     );
     let out = PickFrame(1)
         .fuse(&group, group.size(), &|_: Progress| {}, &CancelToken::new())
         .unwrap();
     // One bicubic resample of the decoded frame with its transform, rounded.
-    let want = resample_strip(&stack.frames[1].image, &transforms[1], crop, 0, 570);
+    let want = resample_strip(&stack.frames[1].image, &transforms[1], crop, 0, 342);
     let want: Vec<u16> = want.data.iter().map(|&v| f32_to_u16(v)).collect();
     assert_eq!(out.data, want);
 }
@@ -240,6 +244,7 @@ impl FrameSource for Undecodable {
 
 #[test]
 fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("pipe_decode_fail");
     let paths = write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
     let mut frames = file_sources(&paths);
@@ -272,6 +277,7 @@ fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
 
 #[test]
 fn unwritable_stacked_dir_fails_group_with_os_error() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("pipe_unwritable");
     let paths = write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
     // A file where the output directory must go.
@@ -290,6 +296,7 @@ fn unwritable_stacked_dir_fails_group_with_os_error() {
 
 #[test]
 fn unalignable_frame_fails_group_naming_the_frame() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("pipe_unalignable");
     let good = stack_with(vec![], 7);
     let foreign = stack_with(vec![], 99);
@@ -310,6 +317,7 @@ fn unalignable_frame_fails_group_naming_the_frame() {
 
 #[test]
 fn cancelled_group_leaves_no_tiff_and_no_partial() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("pipe_cancel");
     let paths = write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
     let cancel = CancelToken::new();
@@ -330,44 +338,9 @@ fn cancelled_group_leaves_no_tiff_and_no_partial() {
     assert!(stacked_outputs(&dir).is_empty());
 }
 
-const BIG: Size = Size {
-    width: 2000,
-    height: 1333,
-};
-
-/// Six frames drifting monotonically within the ranges of STK-02 AC 7, with
-/// the displaced-region frame `BAD` (OUT-01 AC 3) in the middle.
+/// The frame `BAD` is the foreign-scene frame (OUT-01), in the middle
+/// of six frames that drift monotonically within the ranges of STK-02 AC 7.
 const BAD: usize = 3;
-
-fn drifting_group_with_bad_frame() -> SynthStack {
-    let n = 6;
-    let centre = Transform::translation(1000.0, 666.5);
-    let transforms = (0..n)
-        .map(|k| {
-            let f = k as f64 / (n - 1) as f64;
-            Transform::translation(30.0 * f, -24.0 * f)
-                .compose(&centre)
-                .compose(&Transform::similarity(
-                    1.0 + 0.03 * f,
-                    (0.6 * f).to_radians(),
-                    0.0,
-                    0.0,
-                ))
-                .compose(&centre.inverse())
-        })
-        .collect();
-    let mut stack = build_stack(&StackSpec {
-        size: BIG,
-        frames: n,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 0.8,
-        transforms,
-        seed: 5,
-    });
-    let moved = displace_region(&stack.frames[BAD].image, 0.10, 40, 0);
-    stack.frames[BAD].image = Arc::new(moved);
-    stack
-}
 
 fn memory_job(stack: &SynthStack, dir: &Path) -> GroupJob {
     let frames = stack
@@ -427,14 +400,22 @@ fn with_brightness_steps(mut stack: SynthStack) -> SynthStack {
             .iter()
             .map(|&v| (v as f64 * 0.6 + 4000.0 * k as f64) as u16)
             .collect();
-        f.image = Arc::new(Rgb16::new(BIG.width, BIG.height, data).unwrap());
+        f.image = Arc::new(
+            Rgb16::new(
+                SynthStack::SMALL_SIZE.width,
+                SynthStack::SMALL_SIZE.height,
+                data,
+            )
+            .unwrap(),
+        );
     }
     stack
 }
 
 #[test]
 fn processing_leaves_excluded_frames_out_of_blend() {
-    let stack = with_brightness_steps(drifting_group_with_bad_frame());
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
+    let stack = with_brightness_steps(SynthStack::drifting_with_foreign_frame());
     let dir = temp_dir("pipe_excluded_left_out");
     let events = Events::default();
     let spy = Fingerprints(Mutex::new(Vec::new()));
@@ -475,7 +456,8 @@ fn processing_leaves_excluded_frames_out_of_blend() {
 
 #[test]
 fn excluded_inner_frame_is_bridged_and_chain_resolved() {
-    let stack = drifting_group_with_bad_frame();
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
+    let stack = SynthStack::drifting_with_foreign_frame();
     let dir = temp_dir("pipe_bridged_chain");
     let done = process_group_full(
         &memory_job(&stack, &dir),
@@ -498,14 +480,15 @@ fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     for (i, &k) in record.fused.iter().enumerate() {
         let got = record.fused_transforms[i].compose(&record.fused_transforms[0].inverse());
         let want = truth[k].compose(&truth[first].inverse());
-        let err = corner_error(&got, &want, BIG);
+        let err = corner_error(&got, &want, SynthStack::SMALL_SIZE);
         assert!(err <= 0.5, "frame {k}: {err} px from the truth");
     }
 }
 
 #[test]
 fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
-    let stack = with_brightness_steps(drifting_group_with_bad_frame());
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
+    let stack = with_brightness_steps(SynthStack::drifting_with_foreign_frame());
     let dir = temp_dir("pipe_refuse");
     let first = process_group_full(
         &memory_job(&stack, &dir),

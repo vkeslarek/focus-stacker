@@ -17,14 +17,29 @@ use stacker_core::stack::pipeline::{GroupJob, classify_group};
 use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::fabricate::displace_region;
 use stacker_core::testkit::scene::{Scene, render};
-use stacker_core::testkit::synth::{BandLayout, StackSpec, build_stack};
+use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const SIZE: Size = Size {
-    width: 2000,
-    height: 1333,
+// The user ordered light tests that validate the algorithm on small data, not
+// scale or memory (those stay in the `real_*` targets): 480 x 320 instead of
+// 2000 x 1333. Frames below the 2000 px analysis scale are analysed at native
+// size, so a pixel threshold means the same pixels as in the frame.
+const SIZE: Size = SynthStack::SMALL_SIZE;
+
+// The tile metric measures residuals per tile of one sixteenth of the width,
+// and a tile narrower than about 60 px cannot see a displaced region: probed
+// at 640 x 427 the largest coherent cluster stays under 1% of the tiles (the
+// rule needs 4%); at 960 x 540 it is 5% to 7% for shifts of 8 to 12 px. So the
+// tests of the displaced-region rule, and only they, use this size, with a
+// shift of 10 px (above the 6 px tile limit).
+/// The frame size of the displaced-region tests.
+const DISPLACED_SIZE: Size = Size {
+    width: 960,
+    height: 540,
 };
+/// How far the displaced region moves, in pixels.
+const DISPLACEMENT_PX: i32 = 10;
 
 fn get(v: &[MetricValue], m: Metric) -> MetricValue {
     *v.iter().find(|x| x.metric == m).unwrap()
@@ -32,7 +47,7 @@ fn get(v: &[MetricValue], m: Metric) -> MetricValue {
 
 #[test]
 fn tile_residuals_are_ok_for_aligned_pair() {
-    let img = render(&Scene::new(8), SIZE, &Transform::identity());
+    let img = render(&Scene::new(8), DISPLACED_SIZE, &Transform::identity());
     let a = luminance(&img);
     // Same content with a different focus: still aligned.
     let v = tile_residuals(&a, &gaussian_blur(&a, 1.5)).unwrap();
@@ -45,9 +60,9 @@ fn tile_residuals_are_ok_for_aligned_pair() {
 
 #[test]
 fn tile_residuals_flag_displaced_region() {
-    let img = render(&Scene::new(8), SIZE, &Transform::identity());
+    let img = render(&Scene::new(8), DISPLACED_SIZE, &Transform::identity());
     let a = luminance(&img);
-    let b = luminance(&displace_region(&img, 0.10, 40, 0));
+    let b = luminance(&displace_region(&img, 0.10, DISPLACEMENT_PX, 0));
     let v = tile_residuals(&a, &b).unwrap();
     let fraction = get(&v, Metric::TileCoherentCluster);
     eprintln!("synthetic cluster {}", fraction.value);
@@ -56,7 +71,7 @@ fn tile_residuals_flag_displaced_region() {
 
 #[test]
 fn textureless_tiles_are_not_counted() {
-    let img = render(&Scene::new(8), SIZE, &Transform::identity());
+    let img = render(&Scene::new(8), DISPLACED_SIZE, &Transform::identity());
     let mut a = luminance(&img);
     let w = a.width as usize;
     // The left half is flat; each side carries its own faint noise that
@@ -78,9 +93,9 @@ fn textureless_tiles_are_not_counted() {
     assert_eq!(get(&v, Metric::TileOutlierFraction).level, Level::Ok);
     // Nothing to measure at all: no value.
     let flat = Plane::new(
-        SIZE.width,
-        SIZE.height,
-        vec![0.5; (SIZE.width * SIZE.height) as usize],
+        DISPLACED_SIZE.width,
+        DISPLACED_SIZE.height,
+        vec![0.5; (DISPLACED_SIZE.width * DISPLACED_SIZE.height) as usize],
     )
     .unwrap();
     assert!(tile_residuals(&flat, &flat).unwrap().is_empty());
@@ -91,33 +106,53 @@ const BAD: usize = 3;
 
 /// A clean stack: focus bands, and similarities that drift from frame to
 /// frame within the ranges of STK-02 AC 7 (scale 1.00-1.05, rotation up to
-/// 1 degree, shift up to 50 px at 2000 px width).
+/// 1 degree, shift up to 2.5% of the width, as 50 px at 2000 px width).
 fn clean_stack() -> Vec<MemorySource> {
-    let n = FRAMES;
-    let centre = Transform::translation(1000.0, 666.5);
-    let transforms = (0..n)
-        .map(|k| {
-            let f = k as f64 / (n - 1) as f64;
-            Transform::translation(50.0 * f, -40.0 * f)
-                .compose(&centre)
-                .compose(&Transform::similarity(
-                    1.0 + 0.05 * f,
-                    (1.0 * f).to_radians(),
-                    0.0,
-                    0.0,
-                ))
-                .compose(&centre.inverse())
-        })
-        .collect();
-    build_stack(&StackSpec {
+    DriftingFrames {
         size: SIZE,
-        frames: n,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 0.8,
-        transforms,
-        seed: 5,
-    })
-    .frames
+        count: FRAMES,
+    }
+    .build()
+}
+
+/// The frames of a drifting stack, as described for [`clean_stack`].
+struct DriftingFrames {
+    /// The size of every frame.
+    size: Size,
+    /// How many frames drift.
+    count: usize,
+}
+
+impl DriftingFrames {
+    /// The frames: each one drifts a fixed step from the one before it (the
+    /// step of the six-frame stack), so fewer frames drift less in total.
+    fn build(&self) -> Vec<MemorySource> {
+        let (w, h) = (self.size.width as f64, self.size.height as f64);
+        let centre = Transform::translation(w / 2.0, h / 2.0);
+        let transforms = (0..self.count)
+            .map(|k| {
+                let f = k as f64 / 5.0;
+                Transform::translation(0.025 * w * f, -0.03 * h * f)
+                    .compose(&centre)
+                    .compose(&Transform::similarity(
+                        1.0 + 0.05 * f,
+                        (1.0 * f).to_radians(),
+                        0.0,
+                        0.0,
+                    ))
+                    .compose(&centre.inverse())
+            })
+            .collect();
+        build_stack(&StackSpec {
+            size: self.size,
+            frames: self.count,
+            bands: BandLayout::Diagonal,
+            blur_sigma_per_step: 0.8,
+            transforms,
+            seed: 5,
+        })
+        .frames
+    }
 }
 
 fn replace_frame(frames: &mut [MemorySource], k: usize, image: Rgb16) {
@@ -158,16 +193,17 @@ fn classes(a: &GroupAnalysis) -> Vec<FrameClass> {
     a.frames.iter().map(|f| f.class).collect()
 }
 
-fn only_bad_excluded(a: &GroupAnalysis) {
-    let excluded: Vec<usize> = (0..FRAMES)
+fn only_bad_excluded(a: &GroupAnalysis, bad: usize) {
+    let excluded: Vec<usize> = (0..a.frames.len())
         .filter(|&k| a.frames[k].class == FrameClass::Excluded)
         .collect();
-    assert_eq!(excluded, vec![BAD], "classes {:?}", classes(a));
-    assert!(!a.frames[BAD].deciding.is_empty());
+    assert_eq!(excluded, vec![bad], "classes {:?}", classes(a));
+    assert!(!a.frames[bad].deciding.is_empty());
 }
 
 #[test]
 fn every_frame_classified_with_three_metric_families() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let a = run(&clean_stack());
     assert_eq!(a.frames.len(), FRAMES);
     let geometric = |m: Metric| {
@@ -198,22 +234,31 @@ fn every_frame_classified_with_three_metric_families() {
 
 #[test]
 fn displaced_region_frame_is_excluded() {
-    let mut frames = clean_stack();
-    let moved = displace_region(&frames[BAD].image, 0.10, 40, 0);
-    replace_frame(&mut frames, BAD, moved);
-    only_bad_excluded(&run(&frames));
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
+    // Four frames instead of six (light tests); the displaced one has a good
+    // neighbour on each side, and the skip link between those attributes it.
+    let mut frames = DriftingFrames {
+        size: DISPLACED_SIZE,
+        count: 4,
+    }
+    .build();
+    let moved = displace_region(&frames[2].image, 0.10, DISPLACEMENT_PX, 0);
+    replace_frame(&mut frames, 2, moved);
+    only_bad_excluded(&run(&frames), 2);
 }
 
 #[test]
 fn different_scene_frame_is_excluded() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let mut frames = clean_stack();
     let other = render(&Scene::new(404), SIZE, &Transform::identity());
     replace_frame(&mut frames, BAD, other);
-    only_bad_excluded(&run(&frames));
+    only_bad_excluded(&run(&frames), BAD);
 }
 
 #[test]
 fn clean_stack_is_all_included() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let a = run(&clean_stack());
     assert_eq!(
         classes(&a),
@@ -242,6 +287,7 @@ impl FrameSource for Undecodable {
 
 #[test]
 fn undecodable_frame_is_excluded_with_decoder_message() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let frames = clean_stack();
     let broken = Arc::new(Undecodable("Corrupt CR3: unexpected end of file"));
     let mut sources = shared(&frames);
@@ -263,6 +309,7 @@ fn undecodable_frame_is_excluded_with_decoder_message() {
 
 #[test]
 fn classification_stops_on_cancel() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let frames = clean_stack();
     let token = CancelToken::new();
     token.cancel();

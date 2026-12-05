@@ -20,9 +20,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+// Light tests (the user ordered small data that validates the algorithm, not
+// scale or memory): 480 x 360 instead of 800 x 600.
 const SIZE: Size = Size {
-    width: 800,
-    height: 600,
+    width: 480,
+    height: 360,
 };
 
 fn stack(seed: u64) -> SynthStack {
@@ -113,6 +115,7 @@ fn group_snapshot(s: &Session) -> Vec<(GroupId, String, Vec<ItemId>)> {
 
 #[test]
 fn open_wizard_covers_selected_groups() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let (mut s, _dir) = session_with_two_groups("sess_stack_open");
     // Nothing selected: refused.
     assert_eq!(s.open_wizard(), Err(SessionError::NoGroupSelected));
@@ -157,6 +160,7 @@ impl FrameSource for Recording {
 
 #[test]
 fn start_aligns_toggled_on_and_blends_non_excluded() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let (mut s, _dir) = session_with_two_groups("sess_stack_blend");
     let log = Arc::new(Mutex::new(Vec::new()));
     let sink = log.clone();
@@ -208,6 +212,7 @@ fn start_aligns_toggled_on_and_blends_non_excluded() {
 
 #[test]
 fn closing_before_processing_writes_nothing_and_keeps_groups() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let (mut s, dir) = session_with_two_groups("sess_stack_close");
     let before = group_snapshot(&s);
     for g in [GroupId(1), GroupId(2)] {
@@ -230,6 +235,7 @@ fn closing_before_processing_writes_nothing_and_keeps_groups() {
 
 #[test]
 fn groups_are_locked_while_queued_or_processing() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let (mut s, _dir) = session_with_two_groups("sess_stack_lock");
     start_both(&mut s);
     // Both groups are locked from the start; every edit of them is refused.
@@ -258,6 +264,7 @@ fn groups_are_locked_while_queued_or_processing() {
 
 #[test]
 fn navigation_during_batch_asks_to_cancel() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let (mut s, dir) = session_with_two_groups("sess_stack_nav");
     let other = temp_dir("sess_stack_nav_other");
     std::fs::create_dir_all(other.join("sub")).unwrap();
@@ -304,6 +311,7 @@ fn navigation_during_batch_asks_to_cancel() {
 
 #[test]
 fn two_selected_groups_produce_two_tiffs_end_to_end() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let (mut s, dir) = session_with_two_groups("sess_stack_e2e");
     start_both(&mut s);
     wait_batch_finished(&mut s);
@@ -359,6 +367,7 @@ fn fingerprint(dir: &Path) -> Vec<(String, u64, std::time::SystemTime, u64)> {
 
 #[test]
 fn source_files_are_never_modified() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("sess_stack_untouched");
     write_group_files(&stacks().0, &dir, "a_", 1_000);
     let before = fingerprint(&dir);
@@ -412,45 +421,16 @@ fn source_files_are_never_modified() {
     assert!(dir.join("stacked").is_dir(), "output went to stacked/");
 }
 
-/// Six frames at the analysis scale with a region of frame 3 displaced
-/// (OUT-01 AC 3), so processing leaves it out.
-fn bad_frame_stack() -> SynthStack {
-    let size = Size {
-        width: 2000,
-        height: 1333,
-    };
-    let centre = stacker_core::align::model::Transform::translation(1000.0, 666.5);
-    let transforms = (0..6)
-        .map(|k| {
-            let f = k as f64 / 5.0;
-            stacker_core::align::model::Transform::translation(30.0 * f, -24.0 * f)
-                .compose(&centre)
-                .compose(&stacker_core::align::model::Transform::similarity(
-                    1.0 + 0.03 * f,
-                    (0.6 * f).to_radians(),
-                    0.0,
-                    0.0,
-                ))
-                .compose(&centre.inverse())
-        })
-        .collect();
-    let mut s = build_stack(&StackSpec {
-        size,
-        frames: 6,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 0.8,
-        transforms,
-        seed: 5,
-    });
-    let moved = stacker_core::testkit::fabricate::displace_region(&s.frames[3].image, 0.10, 40, 0);
-    s.frames[3].image = Arc::new(moved);
-    s
-}
-
 #[test]
 fn reinclude_refuses_group_reusing_alignment() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("sess_stack_reinclude");
-    write_group_files(&bad_frame_stack(), &dir, "a_", 1_000);
+    write_group_files(
+        &SynthStack::drifting_with_foreign_frame(),
+        &dir,
+        "a_",
+        1_000,
+    );
     let log = Arc::new(Mutex::new(Vec::new()));
     let mut s = Session::new(Arc::new(|| {}));
     let sink = log.clone();
@@ -482,7 +462,7 @@ fn reinclude_refuses_group_reusing_alignment() {
     else {
         panic!("{:?}", s.wizard().unwrap().batch().unwrap().groups[0].state);
     };
-    // The displaced frame is the one outlier, and it was left out.
+    // The foreign frame is the one outlier, and it was left out.
     let outliers: Vec<ItemId> = s
         .wizard()
         .unwrap()

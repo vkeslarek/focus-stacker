@@ -16,9 +16,11 @@ use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stac
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+// Light tests (the user ordered small data that validates the algorithm, not
+// scale or memory): 480 x 360 instead of 800 x 600.
 const SIZE: Size = Size {
-    width: 800,
-    height: 600,
+    width: 480,
+    height: 360,
 };
 
 fn stack(seed: u64) -> SynthStack {
@@ -90,6 +92,7 @@ fn kind(s: &GroupRunState) -> &'static str {
 
 #[test]
 fn batch_reports_state_and_progress_per_group() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("batch_states");
     let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
     let ids = [GroupId(1), GroupId(2)];
@@ -149,6 +152,7 @@ fn batch_reports_state_and_progress_per_group() {
 /// aligning and fusing, with its own count of neighbour pairs.
 #[test]
 fn batch_reports_checking_state_with_pair_count() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("batch_checking");
     let jobs = vec![job(1, &dir, "a_", &stack(3))];
     let rec = Recorder::new(|_| {});
@@ -219,6 +223,7 @@ fn batch_reports_checking_state_with_pair_count() {
 
 #[test]
 fn batch_writes_one_tiff_per_group() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("batch_two");
     let (s1, s2) = (stack(3), stack(4));
     let jobs = vec![job(1, &dir, "a_", &s1), job(2, &dir, "b_", &s2)];
@@ -242,6 +247,7 @@ fn batch_writes_one_tiff_per_group() {
 
 #[test]
 fn cancel_stops_batch_without_partial_tiff() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("batch_cancel");
     let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
     let ids = [GroupId(1), GroupId(2)];
@@ -267,6 +273,7 @@ fn cancel_stops_batch_without_partial_tiff() {
 
 #[test]
 fn failed_group_records_reason_and_batch_continues() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir1 = temp_dir("batch_fail_1");
     let dir2 = temp_dir("batch_fail_2");
     // The first group cannot create its output directory.

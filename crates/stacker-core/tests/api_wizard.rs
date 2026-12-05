@@ -13,9 +13,11 @@ use std::time::{Duration, Instant};
 
 fn stack(seed: u64) -> SynthStack {
     build_stack(&StackSpec {
+        // Light tests (the user ordered small data that validates the algorithm,
+        // not scale or memory): 480 x 360 instead of 800 x 600.
         size: Size {
-            width: 800,
-            height: 600,
+            width: 480,
+            height: 360,
         },
         frames: 4,
         bands: BandLayout::Diagonal,
@@ -100,6 +102,7 @@ fn batch_over(s: &Stacker) -> bool {
 
 #[test]
 fn api_full_flow_open_to_finish() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("apiw_full_flow");
     write_group_files(&stacks().0, &dir, "a_", 1_000);
     write_group_files(&stacks().1, &dir, "b_", 5_000);
@@ -286,6 +289,7 @@ fn api_full_flow_open_to_finish() {
 
 #[test]
 fn api_cancel_batch_command_ends_the_batch() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("apiw_cancel");
     write_group_files(&stacks().0, &dir, "a_", 1_000);
     write_group_files(&stacks().1, &dir, "b_", 5_000);
@@ -322,50 +326,20 @@ fn api_cancel_batch_command_ends_the_batch() {
     s.execute(Command::CloseWizard).unwrap();
 }
 
-/// Six frames at the analysis scale with a region of frame 3 displaced, so
-/// processing leaves it out.
-fn bad_frame_stack() -> SynthStack {
-    use stacker_core::align::model::Transform;
-    let size = Size {
-        width: 2000,
-        height: 1333,
-    };
-    let centre = Transform::translation(1000.0, 666.5);
-    let transforms = (0..6)
-        .map(|k| {
-            let f = k as f64 / 5.0;
-            Transform::translation(30.0 * f, -24.0 * f)
-                .compose(&centre)
-                .compose(&Transform::similarity(
-                    1.0 + 0.03 * f,
-                    (0.6 * f).to_radians(),
-                    0.0,
-                    0.0,
-                ))
-                .compose(&centre.inverse())
-        })
-        .collect();
-    let mut s = build_stack(&StackSpec {
-        size,
-        frames: 6,
-        bands: BandLayout::Diagonal,
-        blur_sigma_per_step: 0.8,
-        transforms,
-        seed: 5,
-    });
-    let moved = stacker_core::testkit::fabricate::displace_region(&s.frames[3].image, 0.10, 40, 0);
-    s.frames[3].image = Arc::new(moved);
-    s
-}
-
 fn output_of(dir: &Path) -> PathBuf {
     dir.join("stacked").join("a_00_stack.tif")
 }
 
 #[test]
 fn refuse_through_api_reuses_alignment() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let dir = temp_dir("apiw_refuse");
-    write_group_files(&bad_frame_stack(), &dir, "a_", 1_000);
+    write_group_files(
+        &SynthStack::drifting_with_foreign_frame(),
+        &dir,
+        "a_",
+        1_000,
+    );
     let mut s = open(&dir);
     make_group(&mut s, 0, 5);
     s.execute(Command::SetGroupChecked {
@@ -378,7 +352,7 @@ fn refuse_through_api_reuses_alignment() {
     s.execute(Command::StartStacking).unwrap();
     pump_until(&mut s, "the batch", batch_over);
 
-    // The displaced frame was left out; the group shows it, opened.
+    // The foreign frame was left out; the group shows it, opened.
     let p = processing(&s);
     assert_eq!(p.rows[0].frames_text, "5 of 6 fused");
     let left = p.rows[0].left_out.clone().expect("a frame was left out");

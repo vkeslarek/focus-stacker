@@ -11,9 +11,11 @@ use stacker_core::image::{Rect, Rgb16, Size, StripF32};
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
 use std::sync::{Arc, OnceLock};
 
+// Light tests (the user ordered small data that validates the algorithm, not
+// scale or memory): 640 x 427 instead of 1200 x 800.
 pub const SIZE: Size = Size {
-    width: 1200,
-    height: 800,
+    width: 640,
+    height: 427,
 };
 pub const BANDS: usize = 6;
 
@@ -28,7 +30,7 @@ pub fn spec(size: Size, frames: usize) -> StackSpec {
     }
 }
 
-/// The 1200 x 800 stack with 6 diagonal depth bands (identity geometry).
+/// The 640 x 427 stack with 6 diagonal depth bands (identity geometry).
 pub fn stack() -> &'static SynthStack {
     static STACK: OnceLock<SynthStack> = OnceLock::new();
     STACK.get_or_init(|| build_stack(&spec(SIZE, BANDS)))
