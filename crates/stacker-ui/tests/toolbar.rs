@@ -56,7 +56,7 @@ async fn focus_stacking_button_follows_group_selection(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
-async fn regroup_confirmation_dialog_gates_replace(cx: &mut TestAppContext) {
+async fn toolbar_regroup_confirm_gates_replace(cx: &mut TestAppContext) {
     let dir = widget_support::temp_dir("toolbar_regroup");
     widget_support::bracket(&dir, "a", 3, 1_000);
     let (window, shell) = open_shell(cx, &dir);

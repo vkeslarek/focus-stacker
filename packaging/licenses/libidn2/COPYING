@@ -1,0 +1,21 @@
+Libidn2
+Copyright (C) 2011-2025 Simon Josefsson
+
+The library (the files under lib/) is dual-licensed: you may use it under either
+
+  - the GNU Lesser General Public License as published by the Free Software
+    Foundation, either version 3 of the License, or (at your option) any later
+    version (the text is LICENSES/LGPL-3.0.txt in this package); or
+
+  - the GNU General Public License as published by the Free Software
+    Foundation; either version 2 of the License, or (at your option) any later
+    version (the GPL-3.0 text is LICENSES/GPL-3.0.txt in this package; the
+    package as a whole is distributed under it).
+
+This library is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the licences for more details.
+
+The Unicode data tables it carries (Idna2008.txt, IdnaMappingTable.txt,
+DerivedNormalizationProps.txt) are Copyright (C) 2023 Unicode, Inc. and are
+distributed under the Unicode licence (https://www.unicode.org/license.txt).

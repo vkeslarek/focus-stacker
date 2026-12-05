@@ -171,6 +171,9 @@ impl Stacker {
                 self.settings_edit(|s| s.transform = transform_mode(choice))
             }
             Command::SetFusion(choice) => self.settings_edit(|s| s.method = method_choice(choice)),
+            Command::SetParam { key, value } if !value.is_finite() => Err(ApiError::Blocked(
+                format!("{key:?} needs a number, not {value}"),
+            )),
             Command::SetParam { key, value } => self.settings_edit(|s| match key {
                 ParamKey::SmoothingRadius => {
                     let r = DepthMapParams::RADIUS_RANGE;

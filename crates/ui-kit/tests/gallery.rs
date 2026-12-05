@@ -8,7 +8,7 @@ mod common;
 mod catalogue;
 
 use common::{hex, open_window};
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{AppContext as _, ElementId, TestAppContext, px, size};
 use ui_kit::IconName;
 use ui_kit::theme::{Mode, Palette, Tokens};
@@ -158,16 +158,45 @@ fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     .unwrap();
 }
 
+/// CMP AC 11: every interactive element the gallery draws (any element with an interactive
+/// accessibility role: buttons, checkboxes, switches, radios and segments, sliders, tabs) has an
+/// element ID and a non-empty accessible name. The list is read from the rendered window, not
+/// written by hand, so a component added to the gallery is checked without a test edit.
 #[gpui_kit::test]
 fn interactive_components_take_id_and_label(cx: &mut TestAppContext) {
+    use gpui_kit::Role;
+    let roles = [
+        Role::Button,
+        Role::CheckBox,
+        Role::Switch,
+        Role::RadioButton,
+        Role::Slider,
+        Role::Tab,
+        Role::Link,
+        Role::MenuItem,
+    ];
     let window = open(cx);
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
-        for id in catalogue::INTERACTIVE {
-            let label = window.find(*id).label().map(str::to_string);
+        let mut seen = std::collections::BTreeMap::new();
+        for element in window.elements() {
+            let Some(role) = element.role().filter(|r| roles.contains(r)) else {
+                continue;
+            };
+            *seen.entry(format!("{role:?}")).or_insert(0usize) += 1;
+            assert!(!element.path().is_empty(), "a {role:?} has no element ID");
+            let label = element.label().map(str::to_string);
             assert!(
-                label.as_deref().is_some_and(|l| !l.is_empty()),
-                "{id} has no accessibility label: {label:?}"
+                label.as_deref().is_some_and(|l| !l.trim().is_empty()),
+                "{role:?} {:?} has no accessibility label: {label:?}",
+                element.path().last()
+            );
+        }
+        // The scan sees the kinds of control the gallery draws.
+        for kind in ["Button", "CheckBox", "Switch", "RadioButton", "Slider"] {
+            assert!(
+                seen.contains_key(kind),
+                "no {kind} found in the gallery: {seen:?}"
             );
         }
     })

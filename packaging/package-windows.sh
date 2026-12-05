@@ -1,7 +1,9 @@
 #!/bin/bash
 # Build dist/focus-stacker-<version>-windows-x86_64.zip: the exe, its DLL closure, the notices and a README.
-# Run it through the machine's light wrapper (one heavy job at a time). The script takes its own lock
-# only when FOCUS_STACKER_PACKAGE_LOCK names a lock file.
+# PKG-14: the script holds a build lock (flock on $FOCUS_STACKER_PACKAGE_LOCK, default
+# ~/.cache/focus-stacker-package.lock) for the whole run, so a second package command waits, and caps
+# cargo at CARGO_BUILD_JOBS (default 1) unless the caller sets it. The lock file is not the one a
+# machine wrapper such as light.sh takes, so the two never deadlock.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,10 +17,11 @@ WORK=$ROOT/target/package-windows
 STAGE=$WORK/$NAME
 ZIP=$ROOT/dist/$NAME-windows-x86_64.zip
 
-if [ -n "${FOCUS_STACKER_PACKAGE_LOCK:-}" ]; then
-    exec 9>"$FOCUS_STACKER_PACKAGE_LOCK"
-    flock 9
-fi
+LOCK=${FOCUS_STACKER_PACKAGE_LOCK:-$HOME/.cache/focus-stacker-package.lock}
+mkdir -p "$(dirname "$LOCK")"
+exec 9>"$LOCK"
+flock 9
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1}
 
 # Any failure removes this run's output.
 cleanup() {
@@ -68,8 +71,8 @@ echo "== 4/6 notices"
 python3 packaging/notices.py "$TARGET" "$WORK/shipped-dlls.txt" "$STAGE"
 
 echo "== 5/6 embed notices"
-if ! cmp -s "$STAGE/THIRD-PARTY-NOTICES.txt" "$EMBED" 2>/dev/null; then
-    cp "$STAGE/THIRD-PARTY-NOTICES.txt" "$EMBED"
+if ! cmp -s "$STAGE/LICENSES/THIRD-PARTY-NOTICES.txt" "$EMBED" 2>/dev/null; then
+    cp "$STAGE/LICENSES/THIRD-PARTY-NOTICES.txt" "$EMBED"
     build
     stage_exe
 fi

@@ -148,6 +148,30 @@ fn set_group_frames_all_on_off_invert() {
     assert_eq!(on(&w, 1), [true, true, true, true]);
     assert_eq!(on(&w, 2), [false, false, false]);
 
+    // Quick actions touch decodable frames only: frame 1 of Group 1 carries a decoder message.
+    let mut event = classified(1, &[Included; 4]);
+    if let BatchEvent::Classified { analysis, .. } = &mut event {
+        analysis.frames[1].decode_error = Some("bad header".to_owned());
+    }
+    w.apply_batch(event);
+    w.toggle(GroupId(1), ItemId(1), false);
+    w.set_group_frames(GroupId(1), FramesOp::AllOn);
+    assert_eq!(
+        on(&w, 1),
+        [true, false, true, true],
+        "All on skips the undecodable frame"
+    );
+    w.set_group_frames(GroupId(1), FramesOp::Invert);
+    assert_eq!(
+        on(&w, 1),
+        [false, false, false, false],
+        "Invert skips it too"
+    );
+    w.set_group_frames(GroupId(1), FramesOp::AllOn);
+    w.set_group_frames(GroupId(1), FramesOp::AllOff);
+    assert_eq!(on(&w, 1), [false, false, false, false]);
+    w.set_group_frames(GroupId(1), FramesOp::AllOn);
+
     // The Method step has no frame switches.
     w.set_group_frames(GroupId(2), FramesOp::AllOn);
     w.next().unwrap();

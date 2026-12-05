@@ -21,7 +21,7 @@ pub fn media_opacity(dimmed: bool) -> f32 {
 ///
 /// Props: element ID, title, subtitle, a status chip (label and tone), an
 /// optional image, `dimmed` (the media at 45%), `first` (no line above), a
-/// track slot, a body slot and a trailing action. IDs: `(id, "media")`,
+/// track slot, a body slot and a trailing action. IDs: `(id, "media")`, `(id, "skeleton")` (inside the media while no image is set),
 /// `(id, "title")`, `(id, "subtitle")`, `(id, "status")`, `(id, "track")`,
 /// `(id, "body")` and `(id, "action")`; a slot that is not set draws nothing.
 #[derive(IntoElement)]
@@ -116,12 +116,25 @@ impl RenderOnce for ListRow {
             .flex_shrink_0()
             .rounded(tokens.radius.xs)
             .overflow_hidden()
-            .bg(p.sunken)
+            .bg(if self.image.is_some() {
+                p.sunken
+            } else {
+                p.skeleton
+            })
             .opacity(media_opacity(self.dimmed))
-            .children(
-                self.image
-                    .map(|source| img(source).size_full().object_fit(ObjectFit::Cover)),
-            );
+            .child(match self.image {
+                Some(source) => img(source)
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .into_any_element(),
+                // A missing thumbnail is the skeleton, never an empty box (edge case 1).
+                None => div()
+                    .id(part("skeleton"))
+                    .test_support()
+                    .aria_label("Loading")
+                    .size_full()
+                    .into_any_element(),
+            });
         let titles = div()
             .flex()
             .flex_col()

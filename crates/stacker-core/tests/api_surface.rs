@@ -1,6 +1,6 @@
-//! The facade's public surface against design.md "Core API Facade" (API AC 1
+//! The facade's public surface against `docs/api-facade.md` "Core API Facade" (API AC 1
 //! and 2): the same items with the same fields, variants and signatures, and
-//! no worker type in any of them. Both sides are read as text: the design's
+//! no worker type in any of them. Both sides are read as text: the doc's
 //! Rust blocks and the sources of `src/api`.
 
 use std::collections::BTreeSet;
@@ -11,10 +11,10 @@ fn read(relative: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The design's facade and view-data sections: every ```rust block between
+/// The facade and view-data sections of `docs/api-facade.md`: every ```rust block between
 /// "## Core API Facade" and "### Boundary rules".
 fn design_code() -> String {
-    let doc = read("../../.specs/features/ui-design-system/design.md");
+    let doc = read("../../docs/api-facade.md");
     let from = doc.find("## Core API Facade").expect("the facade section");
     let to = doc.find("### Boundary rules").expect("the boundary rules");
     let mut code = String::new();
@@ -273,13 +273,6 @@ fn api_source() -> String {
 
 #[test]
 fn api_surface_matches_design() {
-    // The specs live only in the maintainer's checkout (`.specs/` is not tracked).
-    let spec = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../.specs/features/ui-design-system/design.md");
-    if !spec.exists() {
-        eprintln!("skipped: {} is not in this checkout", spec.display());
-        return;
-    }
     let (design, _) = surface(&design_code());
     let (source, _) = surface(&api_source());
     assert!(
@@ -303,7 +296,7 @@ fn api_surface_matches_design() {
     let extra: Vec<_> = source.difference(&design).collect();
     assert!(
         missing.is_empty() && extra.is_empty(),
-        "design.md has but the api lacks:\n{missing:#?}\nthe api has but design.md lacks:\n{extra:#?}"
+        "docs/api-facade.md has but the api lacks:\n{missing:#?}\nthe api has but docs/api-facade.md lacks:\n{extra:#?}"
     );
 }
 

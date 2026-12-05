@@ -473,8 +473,9 @@ fn api_focus_stacking_hidden_during_batch() {
     stacker.session.wizard_mut().unwrap().next().unwrap();
     stacker.session.start_processing().unwrap();
     assert!(stacker.session.batch_running());
-    // The checked group is still checked, and the action is gone.
-    assert!(stacker.session.library().groups()[0].selected);
+    // U13: starting the batch unchecks its groups, and the action is gone.
+    assert!(!stacker.session.library().groups()[0].selected);
+    assert!(stacker.session.library().selected_groups().is_empty());
     assert_eq!(stacker.browser().toolbar.stack_action, None);
 }
 
@@ -547,7 +548,7 @@ fn api_locked_group_tooltip_and_flags() {
     assert_eq!(
         group.check,
         Some(CheckView {
-            checked: true,
+            checked: false,
             enabled: false,
             label: "Select Group 1".into()
         })

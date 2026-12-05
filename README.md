@@ -155,7 +155,7 @@ new, the merge also publishes them as a GitHub release.
 The project's own source code is licensed LGPL-3.0-or-later (`COPYING.LESSER`, with the GPL-3.0
 text in `COPYING`). Each package bundles libraries (libvips with its codecs, fftw, libtiff,
 LibRaw, GLib, OpenCV and more), some of them GPL. Each package as a whole is therefore
-distributed under the terms of the GPL-3.0. `THIRD-PARTY-NOTICES.txt` lists every library and
+distributed under the terms of the GPL-3.0. `LICENSES/THIRD-PARTY-NOTICES.txt` lists every library and
 Rust crate with its version and licence, and `LICENSES/` holds the licence texts, including the
 GPL-3.0.
 
@@ -164,5 +164,5 @@ GPL-3.0.
 The libraries are ordinary shared libraries beside the program (DLLs next to
 `focus-stacker.exe`; `.so` files in `lib/` on Linux). To use your own build of an LGPL library,
 such as libvips or LibRaw, build a compatible version (same major version and soname) and
-overwrite the file named in `THIRD-PARTY-NOTICES.txt`. The program loads the file in its own
+overwrite the file named in `LICENSES/THIRD-PARTY-NOTICES.txt`. The program loads the file in its own
 folder first.

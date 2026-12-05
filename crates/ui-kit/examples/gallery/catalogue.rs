@@ -66,26 +66,6 @@ pub const COMPONENTS: &[&str] = &[
     "Strip",
 ];
 
-/// The IDs of the gallery's interactive components; each must report a label.
-pub const INTERACTIVE: &[&str] = &[
-    "button-primary",
-    "button-secondary",
-    "button-ghost",
-    "button-danger",
-    "button-disabled",
-    "icon-button",
-    "checkbox-on",
-    "checkbox-off",
-    "switch-on",
-    "switch-off",
-    "action-tile",
-    "tile-ready",
-    "tile-selected",
-    "disclosure",
-    "header-delete",
-    "theme-switch",
-];
-
 fn section(name: &'static str, body: impl IntoElement) -> AnyElement {
     div()
         .id((ElementId::from("section"), name))

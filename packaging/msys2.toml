@@ -621,7 +621,7 @@ license_files = ["share/licenses/libiconv/COPYING", "share/licenses/libiconv/COP
 [dll."libidn2-0.dll"]
 package = "mingw-w64-ucrt-x86_64-libidn2"
 license = "GPL-2.0-or-later OR LGPL-3.0-or-later"
-license_files = []
+license_files = ["@repo/packaging/licenses/libidn2/COPYING"]
 
 [dll."libimagequant.dll"]
 package = "mingw-w64-ucrt-x86_64-libimagequant"
@@ -651,7 +651,7 @@ license_files = ["share/licenses/lcms2/LICENSE", "share/licenses/lcms2/LICENSE-f
 [dll."liblz4.dll"]
 package = "mingw-w64-ucrt-x86_64-lz4"
 license = "BSD-2-Clause AND GPL-2.0-or-later"
-license_files = []
+license_files = ["@repo/packaging/licenses/lz4/LICENSE"]
 
 [dll."liblzma-5.dll"]
 package = "mingw-w64-ucrt-x86_64-xz"

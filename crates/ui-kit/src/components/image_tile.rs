@@ -161,7 +161,7 @@ pub fn tile_opacity(dragging: bool, locked: bool) -> f32 {
 /// (accent wash, 2 px ring and a check), `dragging` (dimmed, dashed accent
 /// outline), `disabled` (locked: dimmed, no clicks) and a click handler. The
 /// image area is 3:2. IDs: `(id, "image")`, `(id, "caption")`,
-/// `(id, "skeleton")`, `(id, "badge")` and `(id, "check")`.
+/// `(id, "skeleton")`, `(id, "image-skeleton")` (the image area while no thumbnail is set), `(id, "badge")` and `(id, "check")`.
 #[derive(IntoElement)]
 pub struct ImageTile {
     id: ElementId,
@@ -256,7 +256,14 @@ impl RenderOnce for ImageTile {
             (TileState::Ready, Some(source)) => {
                 area.child(img(source).size_full().object_fit(ObjectFit::Cover))
             }
-            (TileState::Ready, None) => area.bg(p.raised),
+            // A missing thumbnail is the skeleton, never an empty box (edge case 1).
+            (TileState::Ready, None) => area.bg(p.skeleton).child(
+                div()
+                    .id(part("image-skeleton"))
+                    .test_support()
+                    .aria_label("Loading")
+                    .size_full(),
+            ),
         };
         let mut tooltip = None;
         if let TileState::Error {

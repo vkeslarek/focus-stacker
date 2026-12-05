@@ -519,24 +519,58 @@ fn api_reset_restores_defaults() {
     to_method(&mut stacker);
     let (_, fresh) = method_view(&stacker);
 
-    let mut settings = StackSettings {
-        transform: crate::align::model::TransformMode::Perspective,
-        method: MethodChoice::Pyramid,
-        ..StackSettings::default()
-    };
-    settings.pyramid.levels = 4;
-    settings.depth_map.transition_width = 2.5;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
+    // Change the transform, the method and every parameter through the commands.
+    let defaults = StackSettings::default();
+    for command in [
+        Command::SetTransform(TransformChoice::Perspective),
+        Command::SetFusion(FusionChoice::Pyramid),
+        Command::SetParam {
+            key: ParamKey::SmoothingRadius,
+            value: 30.0,
+        },
+        Command::SetParam {
+            key: ParamKey::TransitionWidth,
+            value: 2.5,
+        },
+        Command::SetParam {
+            key: ParamKey::PyramidLevels,
+            value: 4.0,
+        },
+        Command::SetParam {
+            key: ParamKey::ActivityWindow,
+            value: 7.0,
+        },
+    ] {
+        stacker.execute(command).unwrap();
+    }
+    let changed_settings = *stacker.session.wizard().unwrap().settings();
+    assert_ne!(changed_settings.transform, defaults.transform);
+    assert_ne!(changed_settings.method, defaults.method);
+    assert_ne!(
+        changed_settings.depth_map.smoothing_radius,
+        defaults.depth_map.smoothing_radius
+    );
+    assert_ne!(
+        changed_settings.depth_map.transition_width,
+        defaults.depth_map.transition_width
+    );
+    assert_ne!(changed_settings.pyramid.levels, defaults.pyramid.levels);
+    assert_ne!(
+        changed_settings.pyramid.activity_window,
+        defaults.pyramid.activity_window
+    );
     let (_, changed) = method_view(&stacker);
     assert_ne!(changed, fresh);
+    assert!(changed.reset.enabled);
 
-    // What Reset applies (Wizard AC 10): the defaults of transform, method
+    // Reset (Wizard AC 10) is the command: the defaults of transform, method
     // and every parameter, so the Method step reads as it opened.
-    stacker
-        .session
-        .wizard_mut()
-        .unwrap()
-        .set_settings(StackSettings::default());
+    assert_eq!(stacker.execute(Command::ResetParams), Ok(Outcome::Done));
+    let reset_settings = *stacker.session.wizard().unwrap().settings();
+    assert_eq!(reset_settings.transform, defaults.transform);
+    assert_eq!(reset_settings.method, defaults.method);
+    assert_eq!(reset_settings.depth_map, defaults.depth_map);
+    assert_eq!(reset_settings.pyramid, defaults.pyramid);
     let (_, reset) = method_view(&stacker);
     assert_eq!(reset, fresh);
     assert!(!reset.reset.enabled);
@@ -1337,4 +1371,83 @@ fn api_first_done_group_with_left_out_frames_opens() {
         stacker.execute(Command::ToggleLeftOut(GroupId(9))),
         Err(ApiError::UnknownGroup(GroupId(9)))
     );
+}
+
+#[test]
+fn api_start_stacking_unchecks_the_batch_groups() {
+    // UI design system U13: `Main.dc.html` `minWiz` clears the checks.
+    let dir = temp_dir("api_start_unchecks");
+    let mut stacker = open_wizard(&dir);
+    for section in stacker.browser().sections {
+        if matches!(section.key, SectionKey::Group(_)) {
+            assert!(section.check.as_ref().is_some_and(|c| c.checked));
+        }
+    }
+    to_method(&mut stacker);
+    assert_eq!(stacker.execute(Command::StartStacking), Ok(Outcome::Done));
+    let view = stacker.browser();
+    let groups: Vec<_> = view
+        .sections
+        .iter()
+        .filter(|s| matches!(s.key, SectionKey::Group(_)))
+        .collect();
+    assert_eq!(groups.len(), 2);
+    for section in groups {
+        let check = section
+            .check
+            .as_ref()
+            .expect("the group keeps its check box");
+        assert!(!check.checked, "{} is still checked", section.title);
+        assert!(!check.enabled, "{} is locked", section.title);
+    }
+    assert_eq!(view.toolbar.stack_action, None);
+}
+#[test]
+fn api_set_param_refuses_a_non_finite_value_and_changes_nothing() {
+    let dir = temp_dir("api_param_nan");
+    let mut stacker = open_wizard(&dir);
+    to_method(&mut stacker);
+    let before = *stacker.session.wizard().unwrap().settings();
+    for key in [
+        ParamKey::SmoothingRadius,
+        ParamKey::TransitionWidth,
+        ParamKey::PyramidLevels,
+        ParamKey::ActivityWindow,
+    ] {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let Err(ApiError::Blocked(message)) = stacker.execute(Command::SetParam { key, value })
+            else {
+                panic!("{key:?} {value} must be refused");
+            };
+            assert!(message.contains(&format!("{key:?}")), "{message}");
+        }
+    }
+    assert_eq!(*stacker.session.wizard().unwrap().settings(), before);
+}
+
+#[test]
+fn api_failed_group_crosses_the_phase_it_stopped_in() {
+    use PhaseState::{Done, Failed, Pending};
+    // Progress inside Align, Check frames and Fuse: the crossed phase follows it.
+    for (progress_at, want) in [
+        (0.1, [Failed, Pending, Pending]),
+        (0.45, [Done, Failed, Pending]),
+        (0.75, [Done, Done, Failed]),
+    ] {
+        let dir = temp_dir("api_wiz_failed_phase");
+        let mut stacker = started_batch(&dir);
+        post(&mut stacker, progress(1, progress_at));
+        post(
+            &mut stacker,
+            state(
+                1,
+                GroupRunState::Failed {
+                    reason: "Ran out of memory".into(),
+                },
+            ),
+        );
+        let (_, p) = processing_view(&stacker);
+        let got: Vec<PhaseState> = p.rows[0].phases.iter().map(|ph| ph.state).collect();
+        assert_eq!(got, want, "failed at progress {progress_at}");
+    }
 }

@@ -6,7 +6,7 @@
 Reads `cargo metadata --filter-platform <target>` for the release graph of `stacker-ui` (normal
 dependencies only), checks the crate licence expressions, looks up every shipped library in
 linux-libs.toml, msys2.toml (one row per DLL) or vendors.toml, checks its licence against the
-GPL-3.0-compatible list, and writes `<out-dir>/THIRD-PARTY-NOTICES.txt` and `<out-dir>/LICENSES/`.
+GPL-3.0-compatible list, and writes `<out-dir>/LICENSES/THIRD-PARTY-NOTICES.txt` and the licence texts beside it in `<out-dir>/LICENSES/`.
 """
 import fnmatch
 import json
@@ -159,11 +159,50 @@ def crate_license_files(crate):
     return files
 
 
+# ---------------------------------------------------------------- bundled assets
+
+FONT_SUFFIXES = {".ttf", ".otf", ".woff", ".woff2"}
+ASSET_LICENSE_RX = re.compile(r"^(licen[sc]e|copying|notice|ofl)", re.I)
+
+
+def asset_licenses(crates):
+    """Licence files of the fonts that workspace members compile in: [{name, license, files}], sorted.
+
+    A font folder is a directory under `<member>/assets` that holds a font file. Its licence files are
+    the files beside the fonts named LICENSE, COPYING, NOTICE or OFL. A font folder without one is an
+    error (the OFL says the licence travels with the font).
+    """
+    out, missing = [], []
+    for c in crates:
+        assets = c["dir"] / "assets"
+        if not c["member"] or not assets.is_dir():
+            continue
+        folders = sorted({p.parent for p in assets.rglob("*") if p.is_file() and p.suffix.lower() in FONT_SUFFIXES})
+        for folder in folders:
+            files = sorted(p for p in folder.iterdir() if p.is_file() and ASSET_LICENSE_RX.match(p.name))
+            name = folder.name
+            if not files:
+                missing.append(f"bundled font folder {folder.relative_to(c['dir'])} of {c['name']} has no licence file")
+                continue
+            lic = "OFL-1.1" if any(f.name.lower().startswith("ofl") for f in files) else "see the licence file"
+            out.append({"name": name, "license": lic, "files": files})
+    if missing:
+        raise NoticeError("\n".join(missing))
+    return out
+
+
 # ---------------------------------------------------------------- shipped libraries
+
+REPO_PREFIX = "@repo/"  # a licence text kept in this repository, relative to the repository root
+
 
 def _expand(base, patterns):
     out = []
     for pat in patterns:
+        if pat.startswith(REPO_PREFIX):
+            hits = sorted(ROOT.glob(pat[len(REPO_PREFIX):]))
+            out.extend(p for p in hits if p.is_file())
+            continue
         hits = sorted(base.glob(pat))
         out.extend(p for p in hits if p.is_file())
     return out
@@ -175,7 +214,7 @@ def lookup_library(name, linux, msys2, vendors, msys2_root, prefix_root):
     for glob, row in linux.get("lib", {}).items():
         if fnmatch.fnmatchcase(name, glob):
             return {"file": name, "version": row.get("version", "?"), "license": row.get("license", ""),
-                    "files": [Path(f) for f in row.get("license_files", [])],
+                    "files": [p for p in map(Path, row.get("license_files", [])) if p.is_file()],
                     "source": f"Debian package {row.get('package', '?')}"}
     for dll, row in msys2.get("dll", {}).items():
         if dll.lower() == low:
@@ -201,6 +240,9 @@ def resolve_libraries(shipped, **tables):
         elif not row["license"] or not eval_license(row["license"], LIB_ACCEPTED):
             bad.append(f"shipped library {name} has licence {row['license'] or '(none)'}, "
                        "which cannot join a GPL-3.0 work")
+        elif not row["files"]:
+            bad.append(f"shipped library {name} has no licence text: add one under packaging/licenses/ "
+                       "and list it in its row")
         else:
             entries.append(row)
     if bad:
@@ -225,12 +267,15 @@ def render(crates, libs):
     for lib in libs:
         out.append(f"\n{lib['file']}\n  version: {lib['version']}\n  licence: {lib['license']}\n"
                    f"  ships as: {lib['file']}\n  source: {lib['source']}\n")
-        if not lib["files"]:
-            out.append("  The upstream package ships no separate licence text; the licence is named above"
-                       " and the GPL texts are in LICENSES/.\n")
         if "LGPL" in lib["license"]:
             out.append(f"  This library is licensed under the LGPL: you may replace {lib['file']} with a "
                        "compatible build of the same library.\n")
+    assets = asset_licenses(crates)
+    if assets:
+        out.append("\nFonts compiled into the executable\n----------------------------------\n")
+        for a in assets:
+            out.append(f"\n{a['name']}\n  licence: {a['license']}\n  ships as: compiled into the executable\n"
+                       f"  licence text: LICENSES/assets/{a['name']}/\n")
     out.append("\nRust crates linked into the executable\n--------------------------------------\n")
     for c in crates:
         if c["member"]:
@@ -256,12 +301,17 @@ def write_outputs(out_dir, crates, libs, gpl_text, lgpl_text=None):
             dest = lic / "crates" / f"{c['name']}-{c['version']}"
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, dest / f.name)
+    for a in asset_licenses(crates):
+        dest = lic / "assets" / a["name"]
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in a["files"]:
+            shutil.copy(f, dest / f.name)
     for lib in libs:
         for f in lib["files"]:
             dest = lic / "libs" / lib["file"]
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, dest / f.name)
-    (out_dir / "THIRD-PARTY-NOTICES.txt").write_text(render(crates, libs))
+    (lic / "THIRD-PARTY-NOTICES.txt").write_text(render(crates, libs))
 
 
 def load_toml(path):
@@ -288,6 +338,7 @@ def main(argv):
     try:
         crates = release_crates(cargo_metadata(target))
         check_crates(crates)
+        asset_licenses(crates)
         libs = resolve_libraries(
             shipped, linux=load_toml(HERE / "linux-libs.toml"), msys2=load_toml(HERE / "msys2.toml"),
             vendors=load_toml(HERE / "vendors.toml"), msys2_root=common.msys2_dir() / "ucrt64",

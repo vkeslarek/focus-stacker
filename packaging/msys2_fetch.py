@@ -186,6 +186,8 @@ def walk_depends(db, roots, skip):
     chosen, queue = set(), list(roots)
     while queue:
         name = queue.pop(0)
+        if name in skip:  # a skip entry may name a virtual package: test the requested name first
+            continue
         name = name if name in db else provides.get(name, name)
         if name in skip or name in chosen:
             continue
@@ -197,10 +199,14 @@ def walk_depends(db, roots, skip):
 
 
 def lock(db, roots, skip, pin_file=None):
+    """Write `msys2.toml`: one pin per package; hand-written `dll` and `source` tables stay.
+
+    The pins cover the closure of the union of the earlier roots and `roots`, so a partial re-lock
+    keeps every earlier pin and `meta.roots` always lists what the pins were walked from."""
     pin_file = pin_file or PIN_FILE
-    """Write `msys2.toml`: one pin per package; hand-written `dll` and `source` tables stay."""
     old = tomllib.loads(pin_file.read_text()) if pin_file.exists() else {}
-    names = walk_depends(db, roots, set(skip))
+    all_roots = sorted(set(roots) | set(old.get("meta", {}).get("roots", [])))
+    names = walk_depends(db, all_roots, set(skip))
     package = {}
     for name in names:
         f = db[name]
@@ -210,7 +216,7 @@ def lock(db, roots, skip, pin_file=None):
             "sha256": f["%SHA256SUM%"][0],
         }
     meta = dict(old.get("meta", {}))
-    meta["roots"] = sorted(set(roots) | set(meta.get("roots", [])))
+    meta["roots"] = all_roots
     meta["skip"] = sorted(set(skip))
     data = {"meta": meta, "package": package}
     for key, value in old.items():
@@ -225,7 +231,8 @@ def lock(db, roots, skip, pin_file=None):
 def rewrite_pc_prefix(tree):
     """Point `/ucrt64` in every .pc file under `tree/ucrt64` at the extracted directory (PKG-38)."""
     prefix = str((tree / "ucrt64").resolve())
-    rx = re.compile(r"(?<![\w./-])/ucrt64(?=[/\s]|$)")
+    # A bare /ucrt64 path, or one right after -L or -I; an already rewritten path has a word character before it.
+    rx = re.compile(r"(?:(?<=-[LI])|(?<![\w./-]))/ucrt64(?=[/\s]|$)")
     for pc in (tree / "ucrt64").rglob("*.pc"):
         text = pc.read_text()
         new = rx.sub(lambda _m: prefix, text)
