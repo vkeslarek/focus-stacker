@@ -4,11 +4,14 @@
 mod widget_support;
 
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext};
+use gpui_kit::{
+    AppContext as _, ElementId, IntoElement, ParentElement as _, TestAppContext, div, px,
+};
 use stacker_core::api::{Command, ToolbarView};
 use stacker_ui::fixtures::{Artboard, fixture};
-use stacker_ui::widgets::AppToolbar;
+use stacker_ui::widgets::{AppToolbar, FolderGrid};
 use std::path::PathBuf;
+use ui_kit::TileGridState;
 use widget_support::{open_probe, recorder};
 
 fn at(root: &'static str, name: &'static str) -> ElementId {
@@ -23,8 +26,18 @@ fn toolbar_of(artboard: Artboard) -> ToolbarView {
 fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
     let (dispatch, log) = recorder();
     let view = toolbar_of(Artboard::Main);
-    let (window, _) = open_probe(cx, 1440.0, 120.0, move |_, _| {
-        AppToolbar::new(&view, dispatch.clone()).into_any_element()
+    let folders = fixture(Artboard::Main).browser.folders;
+    let state = TileGridState::new();
+    let (window, _) = open_probe(cx, 1440.0, 200.0, move |_, _| {
+        div()
+            .child(AppToolbar::new(&view, dispatch.clone()))
+            .child(FolderGrid::new(
+                &folders,
+                &state,
+                px(1384.0),
+                dispatch.clone(),
+            ))
+            .into_any_element()
     });
     cx.update_window(window, |_, w, cx| {
         w.render_frame(cx);
@@ -34,6 +47,8 @@ fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
         w.click("up", cx);
         w.click(at("path", "crumb-1"), cx);
         w.click("group-automatically", cx);
+        // A folder tile opens its subfolder.
+        w.click(("folder", 0usize), cx);
         // The current crumb is not a button.
         assert!(w.try_find(at("path", "crumb-2")).is_none());
         assert_eq!(w.find(at("path", "current")).label(), Some("Macro"));
@@ -45,6 +60,7 @@ fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
             Command::OpenParent,
             Command::OpenFolder(PathBuf::from("/home/ana/Pictures")),
             Command::GroupAutomatically,
+            Command::OpenSubfolder("stacked".into()),
         ]
     );
 }

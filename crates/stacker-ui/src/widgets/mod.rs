@@ -3,5 +3,7 @@
 //! `CoreHandle` internals.
 
 pub mod app_toolbar;
+pub mod folder_grid;
 
 pub use app_toolbar::{AppToolbar, pick_folder};
+pub use folder_grid::FolderGrid;
