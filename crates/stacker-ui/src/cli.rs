@@ -1,7 +1,7 @@
 //! Command-line options handled before the window opens: `--version` and
 //! `--licenses`. Anything else falls through to the GUI.
 
-use stacker_core::ffi::{libraw, vips};
+use stacker_core::api::library_versions;
 use std::io::Write;
 
 /// The third-party notices of this build.
@@ -16,13 +16,16 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Option<i32> {
 
 fn run_with(args: &[String], notices: &str, out: &mut dyn Write) -> Option<i32> {
     let text = match args.first().map(String::as_str) {
-        Some("--version") => format!(
-            "focus-stacker {}\nLibRaw {}\nlibvips {}\nOpenCV {}\n",
-            env!("CARGO_PKG_VERSION"),
-            libraw::version(),
-            vips::version(),
-            stacker_core::cv::version()
-        ),
+        Some("--version") => {
+            let v = library_versions();
+            format!(
+                "focus-stacker {}\nLibRaw {}\nlibvips {}\nOpenCV {}\n",
+                env!("CARGO_PKG_VERSION"),
+                v.libraw,
+                v.libvips,
+                v.opencv
+            )
+        }
         Some("--licenses") => notices.to_owned(),
         _ => return None,
     };
@@ -65,10 +68,7 @@ mod tests {
             );
         }
         // The libraries named are the ones that are loaded.
-        assert_eq!(
-            lines[1],
-            format!("LibRaw {}", stacker_core::ffi::libraw::version())
-        );
+        assert_eq!(lines[1], format!("LibRaw {}", library_versions().libraw));
         assert!(lines[3].starts_with("OpenCV 4."), "{}", lines[3]);
     }
 

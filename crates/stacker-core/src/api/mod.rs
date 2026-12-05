@@ -14,7 +14,25 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use crate::library::{GroupId, ItemId, SelectMode};
+pub use crate::platform::{Os, start_dir_for};
 pub use view::*;
+
+/// Versions of the native libraries that are loaded (`--version`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryVersions {
+    pub libraw: String,
+    pub libvips: String,
+    pub opencv: String,
+}
+
+/// Reads the versions from the loaded libraries, not from the headers.
+pub fn library_versions() -> LibraryVersions {
+    LibraryVersions {
+        libraw: crate::ffi::libraw::version(),
+        libvips: crate::ffi::vips::version(),
+        opencv: crate::cv::version(),
+    }
+}
 
 /// Called from worker threads when `Stacker::pump` has work.
 pub type Waker = Arc<dyn Fn() + Send + Sync>;

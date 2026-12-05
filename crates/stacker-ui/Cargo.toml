@@ -9,6 +9,10 @@ license.workspace = true
 # View-data for every artboard state (screens tests, pictures example).
 fixtures = []
 
+[[bin]]
+name = "focus-stacker"
+path = "src/main.rs"
+
 [[example]]
 name = "screens"
 required-features = ["fixtures"]

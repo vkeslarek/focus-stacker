@@ -528,9 +528,9 @@ In `stacker-ui/Cargo.toml`, add `[[bin]] name = "focus-stacker"`.
 
 **Done when**:
 
-- [ ] `target/debug/focus-stacker --version` prints four lines and exits 0
-- [ ] Gate check passes: the `**Build**` line, then Full
-- [ ] Test count: unchanged; no test deleted
+- [x] `target/debug/focus-stacker --version` prints four lines and exits 0
+- [x] Gate check passes: the `**Build**` line, then Full
+- [x] Test count: unchanged; no test deleted
 
 **Tests**: none
 **Gate**: build
@@ -935,6 +935,7 @@ The feature's live state, written as it happens - a compaction gives no warning.
 
 **Settled mid-build:** 2026-12-04, the toolchain is installed by the user ("comandos executados"): mingw-w64 GCC 14, meson 1.7.0, ninja 1.12.1, NASM 2.16.03, and the rustup target x86_64-pc-windows-gnu. The default `x86_64-w64-mingw32-gcc` uses the win32 thread model and the msvcrt CRT. 2026-12-05: the user installed the UCRT compilers ("ming w64 ucrt64 instalado"); the Windows target uses `x86_64-w64-mingw32ucrt-gcc`/`-g++` (POSIX threads). Answers to Q1-Q3: "1. Pode usar 0.22.3, não acho que vá dar ruim. 2. Oxe, somos GPL-3! 3. Usar do debian". Q5: "Segue o packing fio. Sem source empacotado, só preciso da version de windows para poder usar de verdade... Eu sei que preciso mas ainda não vou fazer release!"
 **Settled mid-build (batch 2):** SPEC_DEVIATION T10: `package-env.sh` does not export the build-lock variable (it would deadlock with light.sh and the package scripts, which take their own flock); the pkg-config variables are the target-suffixed `PKG_CONFIG_LIBDIR_x86_64_pc_windows_gnu`, so host build scripts are unaffected. C1 proof (cargo build --release --target x86_64-pc-windows-gnu --workspace --tests with package-env) exits 0 in 10m23s at 1 job; bindgen needs only `--target=x86_64-w64-windows-gnu --sysroot=/usr/x86_64-w64-mingw32ucrt`, and the opencv crate needed nothing beyond the OPENCV_* variables.
+**Settled mid-build (batch 2, T11-T12):** SPEC_DEVIATION T11/T12: `stacker-ui` may use `stacker_core` only through `api` (tests/boundary.rs), so `platform::{Os, start_dir_for}` and a new `api::library_versions()` are re-exported there, and `stacker-ui/build.rs` (new) embeds `FOCUS_STACKER_NOTICES` (path to the notices file) as `OUT_DIR/notices.txt`, or a dev placeholder. The Windows `AttachConsole` call uses a local `extern "system"` declaration (no new crate); it attaches only when no stdout handle is inherited, then writes to `CONOUT$`. Batch-3 facts: the release exe (77 MB, unstripped) imports `icuuc.dll` (symbol `u_strlen`, a Windows 10 system DLL) which the T13 allowlist seed lacks: add it with that reason; Wine 10 has no `icuuc.dll`, so the wine run used a throwaway stub. Under wine, with the exe, the six OpenCV DLLs and the whole MSYS2 `ucrt64/bin` beside it plus that stub, `focus-stacker.exe --version` printed `focus-stacker 0.1.0`, `LibRaw 0.22.3-Release`, `libvips 8.19.0`, `OpenCV 4.10.0`, exit 0 (needs `WINEPREFIX` set once: the first wine start creates the prefix and prints a harmless rundll32 error). One linker run for a stacker-ui test binary died once under the 3 GB cap during the host test run (no exit 137 seen, plain `linking with cc failed`); the same command succeeded on a single re-run.
 **Dispatched:** batch 1 (T1-T5), Sonnet, from 050e7ac; it returned with T1-T5 done (3863dfe), spike S1 PASS (UCRT, no msvcrt.dll). Dispatched: batch 2 (T6-T12), Sonnet, from the next commit; the gate `validate_tasks.py packaging --execute` passed on 2026-12-05. Plan (whole phases, about 7 tasks each): batch 1 = Phases 1-2 (T1-T5); batch 2 = Phases 3-4 (T6-T12); batch 3 = Phases 5-6 (T13-T17, ends with the Windows zip and the user's Windows walk); batch 4 = Phase 7 (T18-T22, Linux). Each dispatch is written here, with its `HEAD`, before it is sent.
 **Walked:** none
 
