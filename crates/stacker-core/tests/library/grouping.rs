@@ -1,8 +1,8 @@
 //! Automatic grouping on synthetic scenes written to image files (GRP-01).
 
 use stacker_core::align::model::Transform;
-use stacker_core::grouping::verify::{PairVerifier, SiftVerifier};
-use stacker_core::grouping::{GroupingItem, group_automatically};
+use stacker_core::grouping::verify::SiftVerifier;
+use stacker_core::grouping::{AutomaticGrouping, GroupingItem};
 use stacker_core::image::Size;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::thumb::ThumbnailLoader;
@@ -269,7 +269,7 @@ fn grouping_reports_progress_and_honours_cancel() {
 
     let events = Mutex::new(Vec::new());
     let sink = |progress: Progress| events.lock().unwrap().push(progress);
-    group_automatically(&items, &verifier, &sink, &CancelToken::new()).unwrap();
+    AutomaticGrouping::run(&items, &verifier, &sink, &CancelToken::new()).unwrap();
     let events = events.into_inner().unwrap();
     assert_eq!(events.len(), items.len());
     assert!(events.windows(2).all(|pair| pair[0].done < pair[1].done));
@@ -283,7 +283,7 @@ fn grouping_reports_progress_and_honours_cancel() {
         *seen.lock().unwrap() += 1;
         stopper.cancel();
     };
-    let result = group_automatically(&items, &verifier, &sink, &cancel);
+    let result = AutomaticGrouping::run(&items, &verifier, &sink, &cancel);
     assert!(matches!(result, Err(stacker_core::Error::Cancelled)));
     assert_eq!(*seen.lock().unwrap(), 1, "no event after the cancel");
 }

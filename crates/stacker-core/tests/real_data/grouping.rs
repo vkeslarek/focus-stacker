@@ -2,8 +2,8 @@
 //! truth in `groups.json` (GRP-01, AD-005). Fails, never skips, when the
 //! files are missing.
 
+use stacker_core::grouping::AutomaticGrouping;
 use stacker_core::grouping::GroupingItem;
-use stacker_core::grouping::group_automatically;
 use stacker_core::grouping::verify::SiftVerifier;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::thumb::ThumbnailLoader;
@@ -52,7 +52,7 @@ fn real_grouping_matches_ground_truth() {
         })
         .collect();
 
-    let groups = group_automatically(
+    let groups = AutomaticGrouping::run(
         &items,
         &SiftVerifier::new(),
         &|_: Progress| {},

@@ -3,14 +3,12 @@
 //! workers only post events (see "Threading and cancellation" in design.md).
 
 use crate::grouping::verify::SiftVerifier;
-use crate::grouping::{GroupingItem, group_automatically};
+use crate::grouping::{AutomaticGrouping, GroupingItem};
 use crate::image::Rgba8;
 use crate::io::source::{FileSource, FrameSource};
 use crate::io::thumb::ThumbnailLoader;
 use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
-use crate::library::{
-    EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode, scan_dir,
-};
+use crate::library::{EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode};
 use crate::stack::batch::{BatchEvent, GroupRunState, Records, run_batch_recording};
 use crate::stack::pipeline::{GroupEvent, GroupJob, fusion_method, refuse_group};
 use crate::wizard::{Wizard, WizardError, WizardGroupInput};
@@ -231,7 +229,7 @@ impl Session {
     }
 
     fn navigate(&mut self, dir: &Path) -> NavOutcome {
-        let listing = match scan_dir(dir) {
+        let listing = match Listing::scan(dir) {
             Ok(l) => l,
             Err(e) => return NavOutcome::Failed(e.to_string()),
         };
@@ -596,7 +594,7 @@ impl Session {
                     })
                 }
             };
-            let result = group_automatically(&items, &SiftVerifier::new(), &progress, &cancel)
+            let result = AutomaticGrouping::run(&items, &SiftVerifier::new(), &progress, &cancel)
                 .map_err(|e| e.to_string());
             sink.send(Tagged {
                 generation,

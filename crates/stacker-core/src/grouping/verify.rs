@@ -47,10 +47,7 @@ impl PairVerdict {
     }
 }
 
-pub trait PairVerifier: Send + Sync {
-    fn same_scene(&self, a: &GroupingItem, b: &GroupingItem) -> Result<PairVerdict>;
-}
-
+/// The SIFT keypoints and descriptors of one frame's preview.
 struct Features {
     points: Vec<(f32, f32)>,
     /// Row-major, 128 values per keypoint.
@@ -59,6 +56,14 @@ struct Features {
     height: f32,
 }
 
+impl Features {
+    /// The descriptors as a matrix with one row per keypoint.
+    fn rows(&self) -> opencv::Result<opencv::boxed_ref::BoxedRef<'_, Mat>> {
+        Mat::new_rows_cols_with_data(self.points.len() as i32, 128, &self.descriptors)
+    }
+}
+
+/// Verifies a pair of frames with SIFT: matches, a similarity fit and the thresholds.
 pub struct SiftVerifier {
     thresholds: Thresholds,
     cache: Mutex<Vec<(ItemId, std::sync::Arc<Features>)>>,
@@ -122,53 +127,19 @@ impl Default for SiftVerifier {
     }
 }
 
-impl PairVerifier for SiftVerifier {
-    fn same_scene(&self, a: &GroupingItem, b: &GroupingItem) -> Result<PairVerdict> {
+impl SiftVerifier {
+    /// Whether the frames `a` and `b` show one scene, with the measurements behind the verdict.
+    pub fn same_scene(&self, a: &GroupingItem, b: &GroupingItem) -> Result<PairVerdict> {
         let (fa, fb) = (self.features(a)?, self.features(b)?);
         if fa.points.len() < 3 || fb.points.len() < 3 {
             return Ok(PairVerdict::rejected(0));
         }
-        let matcher = BFMatcher::new(opencv::core::NORM_L2, false)?;
-        let mut knn = Vector::<Vector<DMatch>>::new();
-        fn rows(f: &Features) -> opencv::Result<opencv::boxed_ref::BoxedRef<'_, Mat>> {
-            Mat::new_rows_cols_with_data(f.points.len() as i32, 128, &f.descriptors)
-        }
-        matcher.knn_train_match_def(&rows(&fa)?, &rows(&fb)?, &mut knn, 2)?;
-        let good: Vec<DMatch> = knn
-            .iter()
-            .filter(|m| {
-                m.len() == 2 && m.get(0).unwrap().distance < RATIO_TEST * m.get(1).unwrap().distance
-            })
-            .map(|m| m.get(0).unwrap())
-            .collect();
+        let good = Self::good_matches(&fa, &fb)?;
         if good.len() < 3 {
             return Ok(PairVerdict::rejected(good.len()));
         }
-        let src: Vector<opencv::core::Point2f> = good
-            .iter()
-            .map(|m| {
-                let p = fa.points[m.query_idx as usize];
-                opencv::core::Point2f::new(p.0, p.1)
-            })
-            .collect();
-        let dst: Vector<opencv::core::Point2f> = good
-            .iter()
-            .map(|m| {
-                let p = fb.points[m.train_idx as usize];
-                opencv::core::Point2f::new(p.0, p.1)
-            })
-            .collect();
         let mut mask = Mat::default();
-        let m = opencv::calib3d::estimate_affine_partial_2d(
-            &src,
-            &dst,
-            &mut mask,
-            opencv::calib3d::RANSAC,
-            RANSAC_PX,
-            2000,
-            0.99,
-            10,
-        )?;
+        let m = Self::fit_similarity(&fa, &fb, &good, &mut mask)?;
         if m.empty() {
             return Ok(PairVerdict::rejected(good.len()));
         }
@@ -183,21 +154,7 @@ impl PairVerifier for SiftVerifier {
         );
         let diagonal = (fa.width as f64).hypot(fa.height as f64);
         let translation = moved.0.hypot(moved.1) / diagonal;
-
-        let flags = mask.data_typed::<u8>().map_err(Error::from)?;
-        let mut grid = [false; 16];
-        let mut inliers = 0usize;
-        for (m, &f) in good.iter().zip(flags) {
-            if f == 0 {
-                continue;
-            }
-            inliers += 1;
-            let p = fa.points[m.query_idx as usize];
-            let col = ((p.0 / fa.width * 4.0) as usize).min(3);
-            let row = ((p.1 / fa.height * 4.0) as usize).min(3);
-            grid[row * 4 + col] = true;
-        }
-        let cells = grid.iter().filter(|&&g| g).count();
+        let (inliers, cells) = Self::count_inliers(&fa, &good, &mask)?;
         let inlier_ratio = inliers as f32 / good.len() as f32;
         let t = &self.thresholds;
         let same_scene = inliers >= t.min_inliers
@@ -216,5 +173,76 @@ impl PairVerifier for SiftVerifier {
             translation,
             cells,
         })
+    }
+
+    /// The nearest-neighbour matches from `first` to `second` that pass the ratio test.
+    fn good_matches(first: &Features, second: &Features) -> Result<Vec<DMatch>> {
+        let matcher = BFMatcher::new(opencv::core::NORM_L2, false)?;
+        let mut knn = Vector::<Vector<DMatch>>::new();
+        matcher.knn_train_match_def(&first.rows()?, &second.rows()?, &mut knn, 2)?;
+        let mut good = Vec::new();
+        for pair in knn.iter() {
+            if pair.len() != 2 {
+                continue;
+            }
+            let (best, second) = (pair.get(0)?, pair.get(1)?);
+            if best.distance < RATIO_TEST * second.distance {
+                good.push(best);
+            }
+        }
+        Ok(good)
+    }
+
+    /// The RANSAC similarity from the keypoints of `first` to those of `second` over the matches
+    /// `good`; `mask` receives one flag per match, non-zero for an inlier.
+    fn fit_similarity(
+        first: &Features,
+        second: &Features,
+        good: &[DMatch],
+        mask: &mut Mat,
+    ) -> Result<Mat> {
+        let src: Vector<opencv::core::Point2f> = good
+            .iter()
+            .map(|m| {
+                let p = first.points[m.query_idx as usize];
+                opencv::core::Point2f::new(p.0, p.1)
+            })
+            .collect();
+        let dst: Vector<opencv::core::Point2f> = good
+            .iter()
+            .map(|m| {
+                let p = second.points[m.train_idx as usize];
+                opencv::core::Point2f::new(p.0, p.1)
+            })
+            .collect();
+        Ok(opencv::calib3d::estimate_affine_partial_2d(
+            &src,
+            &dst,
+            mask,
+            opencv::calib3d::RANSAC,
+            RANSAC_PX,
+            2000,
+            0.99,
+            10,
+        )?)
+    }
+
+    /// The number of inlier matches and the number of cells of the 4 x 4 grid that hold one.
+    fn count_inliers(features: &Features, good: &[DMatch], mask: &Mat) -> Result<(usize, usize)> {
+        let flags = mask.data_typed::<u8>().map_err(Error::from)?;
+        let mut grid = [false; 16];
+        let mut inliers = 0usize;
+        for (m, &f) in good.iter().zip(flags) {
+            if f == 0 {
+                continue;
+            }
+            inliers += 1;
+            let p = features.points[m.query_idx as usize];
+            let col = ((p.0 / features.width * 4.0) as usize).min(3);
+            let row = ((p.1 / features.height * 4.0) as usize).min(3);
+            grid[row * 4 + col] = true;
+        }
+        let cells = grid.iter().filter(|&&g| g).count();
+        Ok((inliers, cells))
     }
 }

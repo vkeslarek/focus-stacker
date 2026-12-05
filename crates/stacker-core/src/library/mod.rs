@@ -41,7 +41,7 @@ pub struct Item {
     pub sort_time: i64,
 }
 
-/// One supported file found by `scan_dir`.
+/// One supported file found by `Listing::scan`.
 #[derive(Clone, Debug)]
 pub struct ListedFile {
     pub path: PathBuf,
@@ -55,62 +55,70 @@ pub struct Listing {
     pub subdirs: Vec<String>,
 }
 
-/// Lists the files of `dir` with a supported extension and its subdirectory
-/// names. Not recursive. A file whose metadata cannot be read is still listed.
-pub fn scan_dir(dir: &Path) -> Result<Listing> {
-    let mut listing = Listing::default();
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if path.is_dir() {
-            listing.subdirs.push(name);
-        } else if FileKind::of(&path).is_some() {
-            let modified = std::fs::metadata(&path)?
-                .modified()?
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs() as i64);
-            let meta = FrameMeta::read(&path).map_err(|e| e.to_string());
-            listing.files.push(ListedFile {
-                path,
-                meta,
-                modified,
-            });
+impl Listing {
+    /// Lists the files of `folder` with a supported extension and its subdirectory
+    /// names. Not recursive. A file whose metadata cannot be read is still listed.
+    pub fn scan(folder: &Path) -> Result<Listing> {
+        let mut listing = Listing::default();
+        for entry in std::fs::read_dir(folder)? {
+            let entry = entry?;
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if path.is_dir() {
+                listing.subdirs.push(name);
+            } else if FileKind::of(&path).is_some() {
+                let modified = std::fs::metadata(&path)?
+                    .modified()?
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs() as i64);
+                let meta = FrameMeta::read(&path).map_err(|e| e.to_string());
+                listing.files.push(ListedFile {
+                    path,
+                    meta,
+                    modified,
+                });
+            }
         }
+        listing.subdirs.sort_by(|a, b| NaturalOrder::compare(a, b));
+        Ok(listing)
     }
-    listing.subdirs.sort_by(|a, b| natural_cmp(a, b));
-    Ok(listing)
 }
 
-/// Case-insensitive comparison where digit runs compare by value.
-pub fn natural_cmp(a: &str, b: &str) -> Ordering {
-    let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
-    loop {
-        match (a.peek().copied(), b.peek().copied()) {
-            (None, None) => return Ordering::Equal,
-            (None, Some(_)) => return Ordering::Less,
-            (Some(_), None) => return Ordering::Greater,
-            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
-                let run = |it: &mut std::iter::Peekable<std::str::Chars>| {
-                    let mut digits = String::new();
-                    while let Some(c) = it.next_if(char::is_ascii_digit) {
-                        digits.push(c);
+/// The order of file and folder names where letter case is ignored and digit runs compare by
+/// value, so `frame2` comes before `frame10`.
+pub struct NaturalOrder;
+
+impl NaturalOrder {
+    /// Case-insensitive comparison where digit runs compare by value.
+    pub fn compare(a: &str, b: &str) -> Ordering {
+        let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
+        loop {
+            match (a.peek().copied(), b.peek().copied()) {
+                (None, None) => return Ordering::Equal,
+                (None, Some(_)) => return Ordering::Less,
+                (Some(_), None) => return Ordering::Greater,
+                (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                    let run = |it: &mut std::iter::Peekable<std::str::Chars>| {
+                        let mut digits = String::new();
+                        while let Some(c) = it.next_if(char::is_ascii_digit) {
+                            digits.push(c);
+                        }
+                        digits.trim_start_matches('0').to_owned()
+                    };
+                    let (da, db) = (run(&mut a), run(&mut b));
+                    let ord = da.len().cmp(&db.len()).then_with(|| da.cmp(&db));
+                    if ord != Ordering::Equal {
+                        return ord;
                     }
-                    digits.trim_start_matches('0').to_owned()
-                };
-                let (da, db) = (run(&mut a), run(&mut b));
-                let ord = da.len().cmp(&db.len()).then_with(|| da.cmp(&db));
-                if ord != Ordering::Equal {
-                    return ord;
                 }
-            }
-            (Some(x), Some(y)) => {
-                let ord = x.to_lowercase().cmp(y.to_lowercase());
-                if ord != Ordering::Equal {
-                    return ord;
+                (Some(x), Some(y)) => {
+                    let ord = x.to_lowercase().cmp(y.to_lowercase());
+                    if ord != Ordering::Equal {
+                        return ord;
+                    }
+                    a.next();
+                    b.next();
                 }
-                a.next();
-                b.next();
             }
         }
     }
@@ -142,7 +150,7 @@ impl Library {
         files.sort_by(|a, b| {
             key(a)
                 .cmp(&key(b))
-                .then_with(|| natural_cmp(&name(a), &name(b)))
+                .then_with(|| NaturalOrder::compare(&name(a), &name(b)))
         });
         let items = files
             .into_iter()

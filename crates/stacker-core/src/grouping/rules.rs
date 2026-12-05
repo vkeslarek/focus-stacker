@@ -62,37 +62,39 @@ pub enum CutReason {
     TimeGap,
 }
 
-/// Step 1: a different camera, lens, focal length (beyond the tolerance of
-/// `Thresholds::default()`) or pixel size.
-pub fn hard_cut(a: &FrameMeta, b: &FrameMeta) -> Option<CutReason> {
-    let tolerance = Thresholds::default().focal_tolerance;
-    if a.camera != b.camera {
-        Some(CutReason::Camera)
-    } else if a.lens != b.lens {
-        Some(CutReason::Lens)
-    } else if (a.focal_length_mm - b.focal_length_mm).abs()
-        > tolerance * a.focal_length_mm.max(b.focal_length_mm)
-    {
-        Some(CutReason::FocalLength)
-    } else if (a.width, a.height) != (b.width, b.height) {
-        Some(CutReason::Dimensions)
-    } else {
-        None
+impl Thresholds {
+    /// Step 1: a different camera, lens, focal length (beyond `focal_tolerance`) or pixel
+    /// size between two adjacent frames.
+    pub fn hard_cut(&self, a: &FrameMeta, b: &FrameMeta) -> Option<CutReason> {
+        let tolerance = self.focal_tolerance;
+        if a.camera != b.camera {
+            Some(CutReason::Camera)
+        } else if a.lens != b.lens {
+            Some(CutReason::Lens)
+        } else if (a.focal_length_mm - b.focal_length_mm).abs()
+            > tolerance * a.focal_length_mm.max(b.focal_length_mm)
+        {
+            Some(CutReason::FocalLength)
+        } else if (a.width, a.height) != (b.width, b.height) {
+            Some(CutReason::Dimensions)
+        } else {
+            None
+        }
     }
-}
 
-/// Step 2: `gap_s` seconds since the previous frame cuts when it exceeds
-/// `max(floor, factor x median of group_gaps_s)`, the gaps inside the current group.
-pub fn time_gap_cut(gap_s: i64, group_gaps_s: &[i64], t: &Thresholds) -> Option<CutReason> {
-    let median = if group_gaps_s.is_empty() {
-        0
-    } else {
-        let mut sorted = group_gaps_s.to_vec();
-        sorted.sort_unstable();
-        sorted[sorted.len() / 2]
-    };
-    let limit = t.time_gap_floor_s.max(t.time_gap_factor * median);
-    (gap_s > limit).then_some(CutReason::TimeGap)
+    /// Step 2: `gap_s` seconds since the previous frame cuts when it exceeds
+    /// `max(floor, factor x median of group_gaps_s)`, the gaps inside the current group.
+    pub fn time_gap_cut(&self, gap_s: i64, group_gaps_s: &[i64]) -> Option<CutReason> {
+        let median = if group_gaps_s.is_empty() {
+            0
+        } else {
+            let mut sorted = group_gaps_s.to_vec();
+            sorted.sort_unstable();
+            sorted[sorted.len() / 2]
+        };
+        let limit = self.time_gap_floor_s.max(self.time_gap_factor * median);
+        (gap_s > limit).then_some(CutReason::TimeGap)
+    }
 }
 
 #[cfg(test)]
@@ -100,72 +102,93 @@ mod tests {
     use super::*;
     use crate::io::meta::{FileKind, TimeSource};
 
-    fn meta() -> FrameMeta {
-        FrameMeta {
-            kind: FileKind::Raw,
-            capture_time: 0,
-            time_source: TimeSource::Exif,
-            camera: "Canon EOS R5".into(),
-            lens: "RF100mm F2.8 L MACRO IS USM".into(),
-            focal_length_mm: 100.0,
-            width: 6024,
-            height: 4020,
+    /// The frame metadata the rule tests start from.
+    struct SampleFrame;
+
+    impl SampleFrame {
+        /// A Canon EOS R5 frame of 6024 x 4020 pixels at 100 mm.
+        fn meta() -> FrameMeta {
+            FrameMeta {
+                kind: FileKind::Raw,
+                capture_time: 0,
+                time_source: TimeSource::Exif,
+                camera: "Canon EOS R5".into(),
+                lens: "RF100mm F2.8 L MACRO IS USM".into(),
+                focal_length_mm: 100.0,
+                width: 6024,
+                height: 4020,
+            }
         }
     }
 
     #[test]
     fn hard_cut_on_camera_lens_focal_and_dimensions() {
-        let a = meta();
-        assert_eq!(hard_cut(&a, &a.clone()), None);
+        let a = SampleFrame::meta();
+        assert_eq!(Thresholds::default().hard_cut(&a, &a.clone()), None);
 
-        let mut b = meta();
+        let mut b = SampleFrame::meta();
         b.camera = "Canon EOS R6".into();
-        assert_eq!(hard_cut(&a, &b), Some(CutReason::Camera));
+        assert_eq!(
+            Thresholds::default().hard_cut(&a, &b),
+            Some(CutReason::Camera)
+        );
 
-        let mut b = meta();
+        let mut b = SampleFrame::meta();
         b.lens = "RF24-70mm".into();
-        assert_eq!(hard_cut(&a, &b), Some(CutReason::Lens));
+        assert_eq!(
+            Thresholds::default().hard_cut(&a, &b),
+            Some(CutReason::Lens)
+        );
 
-        let mut b = meta();
+        let mut b = SampleFrame::meta();
         b.focal_length_mm = 101.5;
-        assert_eq!(hard_cut(&a, &b), Some(CutReason::FocalLength));
+        assert_eq!(
+            Thresholds::default().hard_cut(&a, &b),
+            Some(CutReason::FocalLength)
+        );
 
-        let mut b = meta();
+        let mut b = SampleFrame::meta();
         b.width = 4020;
         b.height = 6024;
-        assert_eq!(hard_cut(&a, &b), Some(CutReason::Dimensions));
-        let mut b = meta();
+        assert_eq!(
+            Thresholds::default().hard_cut(&a, &b),
+            Some(CutReason::Dimensions)
+        );
+        let mut b = SampleFrame::meta();
         b.height = 4000;
-        assert_eq!(hard_cut(&a, &b), Some(CutReason::Dimensions));
+        assert_eq!(
+            Thresholds::default().hard_cut(&a, &b),
+            Some(CutReason::Dimensions)
+        );
 
         // The focal tolerance is 1%: 0.9% is the same lens setting, 1.5% is not.
-        let mut b = meta();
+        let mut b = SampleFrame::meta();
         b.focal_length_mm = 100.9;
-        assert_eq!(hard_cut(&a, &b), None);
+        assert_eq!(Thresholds::default().hard_cut(&a, &b), None);
         b.focal_length_mm = 99.1;
-        assert_eq!(hard_cut(&a, &b), None);
+        assert_eq!(Thresholds::default().hard_cut(&a, &b), None);
         b.focal_length_mm = 98.5;
-        assert_eq!(hard_cut(&a, &b), Some(CutReason::FocalLength));
+        assert_eq!(
+            Thresholds::default().hard_cut(&a, &b),
+            Some(CutReason::FocalLength)
+        );
     }
 
     #[test]
     fn time_gap_cut_uses_floor_and_relative_term() {
         let t = Thresholds::default();
         // No history or fast history: the 20 s floor decides.
-        assert_eq!(time_gap_cut(20, &[], &t), None);
-        assert_eq!(time_gap_cut(21, &[], &t), Some(CutReason::TimeGap));
-        assert_eq!(
-            time_gap_cut(21, &[1, 1, 2, 1], &t),
-            Some(CutReason::TimeGap)
-        );
-        assert_eq!(time_gap_cut(10, &[1, 1, 1], &t), None);
+        assert_eq!(t.time_gap_cut(20, &[]), None);
+        assert_eq!(t.time_gap_cut(21, &[]), Some(CutReason::TimeGap));
+        assert_eq!(t.time_gap_cut(21, &[1, 1, 2, 1]), Some(CutReason::TimeGap));
+        assert_eq!(t.time_gap_cut(10, &[1, 1, 1]), None);
         // A slow rig (median 10 s) allows up to 6 x 10 = 60 s.
         let slow = [10, 9, 11, 10, 10];
-        assert_eq!(time_gap_cut(60, &slow, &t), None);
-        assert_eq!(time_gap_cut(61, &slow, &t), Some(CutReason::TimeGap));
+        assert_eq!(t.time_gap_cut(60, &slow), None);
+        assert_eq!(t.time_gap_cut(61, &slow), Some(CutReason::TimeGap));
         // The median, not the mean, is used: one long gap in the group does not raise the limit.
         assert_eq!(
-            time_gap_cut(30, &[1, 1, 1, 1, 500], &t),
+            t.time_gap_cut(30, &[1, 1, 1, 1, 500]),
             Some(CutReason::TimeGap)
         );
     }

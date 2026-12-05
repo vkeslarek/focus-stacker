@@ -846,11 +846,6 @@ src/fusion/strips.rs StripSpan::rows
 src/fusion/strips.rs StripSpan::y0
 src/fusion/strips.rs tests::halo_is_clamped_at_borders
 src/fusion/strips.rs tests::strips_cover_image_exactly_once
-src/grouping/descriptor.rs SIDE
-src/grouping/descriptor.rs descriptor
-src/grouping/descriptor.rs normalise
-src/grouping/descriptor.rs tests::SIZE
-src/grouping/descriptor.rs tests::thumb
 src/grouping/descriptor.rs tests::zncc_is_high_for_same_scene_with_different_blur
 src/grouping/descriptor.rs tests::zncc_is_low_for_different_scenes
 src/grouping/descriptor.rs tests::zncc_is_one_for_identical_and_gain_invariant
@@ -863,10 +858,8 @@ src/grouping/rules.rs CutReason::FocalLength
 src/grouping/rules.rs CutReason::Lens
 src/grouping/rules.rs CutReason::TimeGap
 src/grouping/rules.rs tests::hard_cut_on_camera_lens_focal_and_dimensions
-src/grouping/rules.rs tests::meta
 src/grouping/rules.rs tests::time_gap_cut_uses_floor_and_relative_term
 src/grouping/verify.rs CACHE
-src/grouping/verify.rs Features
 src/grouping/verify.rs PairVerdict::inlier_ratio
 src/grouping/verify.rs PairVerdict::inliers
 src/grouping/verify.rs PairVerdict::matches
@@ -874,11 +867,8 @@ src/grouping/verify.rs PairVerdict::rejected
 src/grouping/verify.rs PairVerdict::rotation_deg
 src/grouping/verify.rs PairVerdict::same_scene
 src/grouping/verify.rs PairVerdict::scale
-src/grouping/verify.rs PairVerifier
-src/grouping/verify.rs PairVerifier::same_scene
 src/grouping/verify.rs RANSAC_PX
 src/grouping/verify.rs RATIO_TEST
-src/grouping/verify.rs SiftVerifier
 src/grouping/verify.rs SiftVerifier::features
 src/grouping/verify.rs SiftVerifier::new
 src/grouping/verify.rs SiftVerifier::with_thresholds

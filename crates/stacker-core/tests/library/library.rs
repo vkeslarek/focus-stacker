@@ -1,7 +1,7 @@
 //! Library model tests: listing, group editing, selection and locks.
 
 use stacker_core::image::{Rgb16, Rgba8};
-use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, SelectMode, scan_dir};
+use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, Listing, SelectMode};
 use stacker_core::testkit::files;
 use stacker_core_fixtures::TemporaryFolder;
 use std::path::{Path, PathBuf};
@@ -48,7 +48,7 @@ impl LibraryFolder {
         let bad = directory.join("bad.cr3");
         files::corrupt_file(&bad).unwrap();
         files::set_mtime(&bad, 2_000_000).unwrap();
-        (Library::open(scan_dir(&directory).unwrap()), directory)
+        (Library::open(Listing::scan(&directory).unwrap()), directory)
     }
 
     /// The item ids with the given numbers.
@@ -93,7 +93,7 @@ fn listing_filters_supported_extensions_and_sorts_by_capture_time() {
     std::fs::write(directory.join("notes.txt"), "x").unwrap();
     std::fs::create_dir(directory.join("sub")).unwrap();
 
-    let library = Library::open(scan_dir(&directory).unwrap());
+    let library = Library::open(Listing::scan(&directory).unwrap());
     assert_eq!(
         LibraryFolder::names(&library),
         ["C_UPPER.TIF", "b_mid.png", "broken.cr3", "a_late.jpg"]
@@ -109,12 +109,12 @@ fn listing_filters_supported_extensions_and_sorts_by_capture_time() {
 fn empty_directory_reports_no_images_message() {
     let only_text_file = TemporaryFolder::create("lib_empty");
     std::fs::write(only_text_file.join("notes.txt"), "x").unwrap();
-    let library = Library::open(scan_dir(&only_text_file).unwrap());
+    let library = Library::open(Listing::scan(&only_text_file).unwrap());
     assert_eq!(library.empty_message(), Some("No images in this folder"));
 
     let with_image = TemporaryFolder::create("lib_not_empty");
     LibraryFolder::raster(&with_image, "a.jpg", 1_000_000);
-    let library = Library::open(scan_dir(&with_image).unwrap());
+    let library = Library::open(Listing::scan(&with_image).unwrap());
     assert_eq!(library.empty_message(), None);
 }
 
@@ -125,7 +125,7 @@ fn undecodable_file_keeps_error_state_with_message() {
     let directory = TemporaryFolder::create("lib_error");
     LibraryFolder::raster(&directory, "ok.jpg", 1_000_000);
     files::corrupt_file(&directory.join("bad.cr3")).unwrap();
-    let mut library = Library::open(scan_dir(&directory).unwrap());
+    let mut library = Library::open(Listing::scan(&directory).unwrap());
     let bad = library
         .items()
         .iter()
