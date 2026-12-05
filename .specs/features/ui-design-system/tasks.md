@@ -1317,9 +1317,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `selection_bar_actions`, `clear_selection_hides_bar` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
-- [ ] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `selection_bar_actions`, `clear_selection_hides_bar` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
+- [x] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: full
