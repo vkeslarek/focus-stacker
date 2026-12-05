@@ -1,16 +1,9 @@
 # targets.txt
-align
 api_browser
 api_surface
 api_wizard
-batch
 decoding
-fingerprint
-fusion_dmap
-fusion_pmax
 library
-outlier
-pipeline
 real_decode
 real_grouping
 real_memory
@@ -18,4 +11,5 @@ real_outliers
 real_speed
 session
 session_stack
+stacking
 wizard
