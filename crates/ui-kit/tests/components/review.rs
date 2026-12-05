@@ -114,11 +114,39 @@ impl LeftOutSections {
     }
 }
 
-/// A collapsed section draws no panel, an expanded one shows its rows and footer, a busy one
-/// disables its switches, and the gestures reach their handlers.
+/// The state the three sections write to: toggles, opened states and Re-fuse clicks.
+struct SectionLog {
+    log: Rc<RefCell<Vec<(&'static str, bool)>>>,
+    opened: Rc<RefCell<Vec<bool>>>,
+    refused: Rc<RefCell<i32>>,
+}
+
+impl SectionLog {
+    /// An empty log.
+    fn new() -> SectionLog {
+        SectionLog {
+            log: Rc::default(),
+            opened: Rc::default(),
+            refused: Rc::new(RefCell::new(0)),
+        }
+    }
+
+    /// Opens the window that draws the three sections.
+    fn open(&self, cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
+        cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+        let (log_clone, opened_clone, refused_clone) =
+            (self.log.clone(), self.opened.clone(), self.refused.clone());
+        let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {
+            LeftOutSections::element(&log_clone, &opened_clone, &refused_clone)
+        });
+        window
+    }
+}
+
+/// A collapsed section draws no panel, an expanded one shows its rows and footer, and the changed
+/// label is drawn in the accent.
 #[gpui_kit::test]
-fn disclosure_review_row_states(cx: &mut TestAppContext) {
-    // The changed label is drawn in the accent, an unchanged one in secondary text.
+fn disclosure_review_row_content(cx: &mut TestAppContext) {
     let palette = Palette::dark();
     assert_eq!(
         ColourHex::hex(toggle_label_color(true, &palette)),
@@ -129,14 +157,7 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
         "#A7ADB6"
     );
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let log: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();
-    let opened: Rc<RefCell<Vec<bool>>> = Rc::default();
-    let refused = Rc::new(RefCell::new(0));
-    let (log_clone, opened_clone, refused_clone) = (log.clone(), opened.clone(), refused.clone());
-    let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {
-        LeftOutSections::element(&log_clone, &opened_clone, &refused_clone)
-    });
+    let window = SectionLog::new().open(cx);
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         // Collapsed: the header says so, no panel and no rows.
@@ -193,6 +214,18 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
             window.find(ProbeWindow::at("c-a", "switch")).checked(),
             Some(true)
         );
+    })
+    .unwrap();
+}
+
+/// A busy section disables its switches and its action; the gestures reach their handlers and a
+/// busy row ignores clicks.
+#[gpui_kit::test]
+fn disclosure_review_row_busy_and_clicks(cx: &mut TestAppContext) {
+    let sections = SectionLog::new();
+    let window = sections.open(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         // Busy: switches and the action are disabled.
         for id in ["b-a", "b-b"] {
             assert_eq!(
@@ -217,14 +250,14 @@ fn disclosure_review_row_states(cx: &mut TestAppContext) {
     })
     .unwrap();
     assert_eq!(
-        *opened.borrow(),
+        *sections.opened.borrow(),
         vec![true],
         "a click opens a collapsed section"
     );
     assert_eq!(
-        *log.borrow(),
+        *sections.log.borrow(),
         vec![("a", false)],
         "a busy row ignores clicks"
     );
-    assert_eq!(*refused.borrow(), 1);
+    assert_eq!(*sections.refused.borrow(), 1);
 }

@@ -41,16 +41,22 @@ fn text_helpers_use_type_scale() {
         assert_eq!(style.token(&scale), token, "{style:?}");
     }
     // The design's steps: 17/600, 14/600, 13/400, 12/500, 11.5/400, 11/400 mono.
-    let px_weight = |style: TextStyle| {
+    let size_weight_and_face = |style: TextStyle| {
         let token = style.token(&scale);
         (f32::from(token.size), token.weight.0, token.mono)
     };
-    assert_eq!(px_weight(TextStyle::Title), (17.0, 600.0, false));
-    assert_eq!(px_weight(TextStyle::Section), (14.0, 600.0, false));
-    assert_eq!(px_weight(TextStyle::Body), (13.0, 400.0, false));
-    assert_eq!(px_weight(TextStyle::Label), (12.0, 500.0, false));
-    assert_eq!(px_weight(TextStyle::Caption), (11.5, 400.0, false));
-    assert_eq!(px_weight(TextStyle::Mono), (11.0, 400.0, true));
+    assert_eq!(size_weight_and_face(TextStyle::Title), (17.0, 600.0, false));
+    assert_eq!(
+        size_weight_and_face(TextStyle::Section),
+        (14.0, 600.0, false)
+    );
+    assert_eq!(size_weight_and_face(TextStyle::Body), (13.0, 400.0, false));
+    assert_eq!(size_weight_and_face(TextStyle::Label), (12.0, 500.0, false));
+    assert_eq!(
+        size_weight_and_face(TextStyle::Caption),
+        (11.5, 400.0, false)
+    );
+    assert_eq!(size_weight_and_face(TextStyle::Mono), (11.0, 400.0, true));
 
     let palette = Palette::of(Mode::Dark);
     assert_eq!(palette.tone(Tone::Neutral), palette.text);

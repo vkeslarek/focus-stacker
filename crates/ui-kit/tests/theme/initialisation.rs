@@ -5,15 +5,22 @@ use gpui_kit::TestAppContext;
 use gpui_kit::component::ActiveTheme;
 use ui_kit::theme::{ActiveTokens, MONO_FAMILY, Mode, Palette, TEXT_FAMILY};
 
-/// Whether the font's name table carries `family`, as ASCII or UTF-16BE.
-fn names_family(font: &[u8], family: &str) -> bool {
-    let utf16: Vec<u8> = family.encode_utf16().flat_map(u16::to_be_bytes).collect();
-    let has = |needle: &[u8]| font.windows(needle.len()).any(|w| w == needle);
-    has(family.as_bytes()) || has(&utf16)
+/// The bundled font files.
+struct FontFile;
+
+impl FontFile {
+    /// Whether the font's name table carries `family`, as ASCII or UTF-16BE.
+    fn names_family(font: &[u8], family: &str) -> bool {
+        let utf16: Vec<u8> = family.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let has = |needle: &[u8]| font.windows(needle.len()).any(|window| window == needle);
+        has(family.as_bytes()) || has(&utf16)
+    }
 }
 
+/// `init` registers the four bundled fonts and maps the tokens onto the component theme colours;
+/// `set_mode` redraws in the other variant.
 #[gpui_kit::test]
-fn init_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) {
+fn initialisation_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) {
     cx.update(|cx| ui_kit::init(cx, Mode::Dark));
     cx.update(|cx| {
         // The headless platform's text system is a no-op, so registration is
@@ -27,43 +34,52 @@ fn init_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) {
         for font in fonts {
             assert!(font.starts_with(&[0, 1, 0, 0]), "a TrueType file");
         }
-        assert!(names_family(fonts[0], TEXT_FAMILY), "Inter regular");
-        assert!(names_family(fonts[1], TEXT_FAMILY), "Inter medium");
-        assert!(names_family(fonts[2], TEXT_FAMILY), "Inter semibold");
         assert!(
-            names_family(fonts[3], MONO_FAMILY),
+            FontFile::names_family(fonts[0], TEXT_FAMILY),
+            "Inter regular"
+        );
+        assert!(
+            FontFile::names_family(fonts[1], TEXT_FAMILY),
+            "Inter medium"
+        );
+        assert!(
+            FontFile::names_family(fonts[2], TEXT_FAMILY),
+            "Inter semibold"
+        );
+        assert!(
+            FontFile::names_family(fonts[3], MONO_FAMILY),
             "JetBrains Mono regular"
         );
 
-        let p = Palette::dark();
+        let palette = Palette::dark();
         assert_eq!(cx.tokens().mode, Mode::Dark, "the app starts dark");
-        let t = cx.theme();
-        assert_eq!(t.font_family.as_ref(), TEXT_FAMILY);
-        assert_eq!(t.mono_font_family.as_ref(), MONO_FAMILY);
-        assert_eq!(t.background, p.bg);
-        assert_eq!(t.foreground, p.text);
-        assert_eq!(t.border, p.line);
-        assert_eq!(t.ring, p.accent);
-        assert_eq!(t.primary, p.accent_fill);
-        assert_eq!(t.primary_foreground, p.on_fill);
-        assert_eq!(t.secondary, p.raised);
-        assert_eq!(t.danger, p.danger_fill);
-        assert_eq!(t.switch, p.track_off);
-        assert_eq!(t.progress_bar, p.accent);
-        assert_eq!(t.skeleton, p.skeleton);
-        assert_eq!(t.overlay, p.scrim);
-        assert_eq!(t.popover, p.tooltip);
-        assert_eq!(t.status_bar, p.panel);
-        assert_eq!(t.title_bar_border, p.line);
+        let theme = cx.theme();
+        assert_eq!(theme.font_family.as_ref(), TEXT_FAMILY);
+        assert_eq!(theme.mono_font_family.as_ref(), MONO_FAMILY);
+        assert_eq!(theme.background, palette.bg);
+        assert_eq!(theme.foreground, palette.text);
+        assert_eq!(theme.border, palette.line);
+        assert_eq!(theme.ring, palette.accent);
+        assert_eq!(theme.primary, palette.accent_fill);
+        assert_eq!(theme.primary_foreground, palette.on_fill);
+        assert_eq!(theme.secondary, palette.raised);
+        assert_eq!(theme.danger, palette.danger_fill);
+        assert_eq!(theme.switch, palette.track_off);
+        assert_eq!(theme.progress_bar, palette.accent);
+        assert_eq!(theme.skeleton, palette.skeleton);
+        assert_eq!(theme.overlay, palette.scrim);
+        assert_eq!(theme.popover, palette.tooltip);
+        assert_eq!(theme.status_bar, palette.panel);
+        assert_eq!(theme.title_bar_border, palette.line);
     });
 
     // DS AC 8: switching the mode redraws in the other variant.
     cx.update(|cx| ui_kit::set_mode(cx, Mode::Light));
     cx.update(|cx| {
-        let p = Palette::light();
+        let palette = Palette::light();
         assert_eq!(cx.tokens().mode, Mode::Light);
-        assert_eq!(cx.theme().background, p.bg);
-        assert_eq!(cx.theme().primary, p.accent_fill);
-        assert_eq!(cx.theme().skeleton, p.skeleton);
+        assert_eq!(cx.theme().background, palette.bg);
+        assert_eq!(cx.theme().primary, palette.accent_fill);
+        assert_eq!(cx.theme().skeleton, palette.skeleton);
     });
 }

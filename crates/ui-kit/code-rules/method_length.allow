@@ -17,4 +17,3 @@ src/components/section_header.rs SectionHeader::render
 src/components/slider.rs SliderField::render
 src/components/stepper.rs PhaseTrack::render
 src/components/stepper.rs Stepper::render
-tests/components/review.rs disclosure_review_row_states

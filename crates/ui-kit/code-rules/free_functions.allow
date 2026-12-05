@@ -31,12 +31,3 @@ src/theme/metrics.rs shadow
 src/theme/palette.rs alpha
 src/theme/palette.rs hex
 src/theme/typography.rs token
-tests/gallery.rs open
-tests/gallery.rs section
-tests/theme/initialisation.rs names_family
-tests/purity.rs banned_words
-tests/purity.rs parts
-tests/purity.rs rust_files
-tests/theme/tokens.rs alpha
-tests/theme/tokens.rs assert_hex
-tests/theme/tokens.rs assert_rgba

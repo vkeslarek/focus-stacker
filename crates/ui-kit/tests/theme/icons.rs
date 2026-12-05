@@ -34,6 +34,7 @@ const CANVAS_ICONS: [&str; 22] = [
     "arc",
 ];
 
+/// A window content that draws every icon of the set in a 24 px cell.
 struct Sheet;
 
 impl Render for Sheet {
@@ -51,9 +52,11 @@ impl Render for Sheet {
     }
 }
 
+/// The set holds exactly the canvas icons; each is a stroked SVG on the 24 grid, and each is drawn
+/// at 24 px.
 #[gpui_kit::test]
 fn icons_load_every_name(cx: &mut TestAppContext) {
-    let stems: Vec<_> = IconName::ALL.iter().map(|n| n.file_stem()).collect();
+    let stems: Vec<_> = IconName::ALL.iter().map(|name| name.file_stem()).collect();
     assert_eq!(
         stems, CANVAS_ICONS,
         "the set holds exactly the canvas icons"

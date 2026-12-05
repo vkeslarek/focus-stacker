@@ -494,7 +494,7 @@ assert|<|-1.5 0.01 "{id} image ratio {ratio}"
 assert|<|-440.0 1.0 "60 px above the bottom, got {:?}"
 assert|<|-500.0 1.0 "centred, got {centre:?}"
 assert|<|0.0 1e-3
-assert|<|0.005 "{label} alpha {} != {a}"
+assert|<|0.005 "{label} alpha {} != {expected_alpha}"
 assert|<|0.25 0.75
 assert|<|1.0 -1.0 1e-3
 assert|> && >|0.0 0.0

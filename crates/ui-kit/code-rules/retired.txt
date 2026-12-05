@@ -2,3 +2,6 @@
 # One line per baseline test that was retired: <name>  # <reason>.
 list_row_states  # split into list_row_states_name_each_group_and_follow_the_phase_track, list_row_progress_summary_and_done_details, list_row_notes_and_media (the test was 264 lines; each part builds the same eight rows)
 section_header_states  # split into section_header_surfaces, section_header_default_selected_and_drop_states, section_header_locked_states_and_clicks (the test was 189 lines; each part builds the same six headers)
+disclosure_review_row_states  # split into disclosure_review_row_content, disclosure_review_row_busy_and_clicks (the test was 146 lines; each part draws the same three sections)
+init_registers_fonts_and_maps_theme_color  # renamed to initialisation_registers_fonts_and_maps_theme_color (whole words)
+motion_token_is_140ms_ease_out  # renamed to motion_token_is_140_milliseconds_ease_out (whole words)
