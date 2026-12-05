@@ -3,7 +3,7 @@
 pub mod bridge;
 pub mod core_handle;
 pub mod dispatch;
-pub mod thumb_image;
+pub mod thumbnails;
 pub mod views;
 
 use gpui_kit::{WindowOptions, px, size};

@@ -1,6 +1,7 @@
+use stacker_core::api::Thumbnail;
 use stacker_core::image::Rgba8;
 use stacker_core::library::ItemId;
-use stacker_ui::thumb_image::{ThumbCache, to_render_image};
+use stacker_ui::thumbnails::{ThumbCache, thumbnail_to_render_image, to_render_image};
 use std::sync::Arc;
 
 fn source() -> Rgba8 {
@@ -12,7 +13,7 @@ fn source() -> Rgba8 {
 }
 
 #[test]
-fn render_image_bytes_are_bgra_of_source() {
+fn thumbnails_convert_to_bgra() {
     let src = source();
     let img = to_render_image(&src);
     let expected: Vec<u8> = src
@@ -26,6 +27,15 @@ fn render_image_bytes_are_bgra_of_source() {
     let size = img.size(0);
     assert_eq!((size.width.0, size.height.0), (3, 2));
     assert_eq!(img.frame_count(), 1);
+
+    // The facade's thumbnail converts the same way.
+    let thumb = Thumbnail {
+        width: src.width,
+        height: src.height,
+        rgba: Arc::from(src.data.as_slice()),
+    };
+    let from_facade = thumbnail_to_render_image(&thumb);
+    assert_eq!(from_facade.as_bytes(0).unwrap(), expected.as_slice());
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //! It adds no rules of its own (AD-002). Views are cached per `revision()`.
 
 use crate::dispatch::run_effect;
-use crate::thumb_image::ThumbCache;
+use crate::thumbnails::ThumbCache;
 use gpui_kit::{Context, EventEmitter, RenderImage, Task};
 use stacker_core::api::{
     ApiError, BatchBarView, BrowserView, Command, Confirmation, DragPreview, GroupId, ItemId,

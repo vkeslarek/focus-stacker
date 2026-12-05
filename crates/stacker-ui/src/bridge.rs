@@ -2,7 +2,7 @@
 //! gestures to it and pumps its worker events into view updates. It adds no
 //! rules of its own (AD-002).
 
-use crate::thumb_image::ThumbCache;
+use crate::thumbnails::ThumbCache;
 use gpui_kit::{Context, RenderImage, Task};
 use stacker_core::image::Rgba8;
 use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, SelectMode};

@@ -1139,9 +1139,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `thumbnails_convert_to_bgra` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
-- [ ] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `thumbnails_convert_to_bgra` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
+- [x] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: full
