@@ -13,5 +13,5 @@ src/screens/wizard/mod.rs StackingWizard::render
 src/widgets/app_toolbar.rs AppToolbar::render
 src/widgets/group_section.rs GroupSection::render
 src/widgets/left_out_panel.rs LeftOutPanel::render
-tests/app_status_bar.rs thumbnail_slider_reflows_grid
-tests/fixtures.rs fixtures_cover_every_artboard_state
+tests/shell/app_status_bar.rs thumbnail_slider_reflows_grid
+tests/shell/fixtures.rs fixtures_cover_every_artboard_state

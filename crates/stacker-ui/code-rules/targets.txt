@@ -1,15 +1,8 @@
 # targets.txt
-app
-app_shell
-app_status_bar
-app_toolbar
 batch_bar
 boundary
 browser
 confirm_dialog
-core_handle
-dispatch
-fixtures
 folder_grid
 frame_strip
 frames_step
@@ -18,13 +11,10 @@ grouping_callout
 groups
 left_out_panel
 method_step
-preferences
 processing_step
 run_list
 selection_bar
-thumbnails
-toolbar
-ui
+shell
 wizard_frames
 wizard_method
 wizard_processing
