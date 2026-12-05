@@ -2,6 +2,7 @@
 //! forwards `Command`s to it and pumps its worker events into view updates.
 //! It adds no rules of its own (AD-002). Views are cached per `revision()`.
 
+use crate::dispatch::run_effect;
 use crate::thumb_image::ThumbCache;
 use gpui_kit::{Context, EventEmitter, RenderImage, Task};
 use stacker_core::api::{
@@ -96,6 +97,19 @@ impl CoreHandle {
         cx.emit(CoreChanged);
         cx.notify();
         result
+    }
+
+    /// `execute`, then runs the platform `Effect` the core asked for.
+    pub fn dispatch(
+        &mut self,
+        command: Command,
+        cx: &mut Context<Self>,
+    ) -> Result<Outcome, ApiError> {
+        let outcome = self.execute(command, cx)?;
+        if let Outcome::Effect(effect) = &outcome {
+            run_effect(effect, cx);
+        }
+        Ok(outcome)
     }
 
     fn fresh(&mut self) {

@@ -2,6 +2,7 @@
 
 pub mod bridge;
 pub mod core_handle;
+pub mod dispatch;
 pub mod thumb_image;
 pub mod views;
 
