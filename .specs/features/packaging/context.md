@@ -120,3 +120,10 @@ The user's words: "Segue o packing fio. Sem source empacotado, só preciso da ve
 - **Priority:** the Windows zip comes first, because the user needs it to use the app for real. The Linux package follows in the same feature.
 - **Go-ahead:** the user approves executing the revised plan.
 - **Wine (2026-12-05):** the user installed Wine for testing ("Instalei o wine para testar"). It can check the Windows zip on this machine before the user's walk on real Windows: the exe starts, the DLLs resolve, and `--version` and `--licenses` work. It does not replace the walk on real Windows, because the GPU path under Wine is not representative.
+
+### AFK delegation (2026-12-05)
+
+The user's words: "Vou ficar AFK, tu pode tomar as decisões. O objetivo aqui é sair com o zip. Pode tomar as decisões por mim e depois só me informa ok?"
+
+The goal is the Windows zip. Until the user returns, the orchestrator decides every gray area: records each decision in tasks.md Handoff under "Settled mid-build", and reports them all when the user is back.
+- Scope of the delegation, in the user's words: "E terminando o zip, continue a feature até o final. Não inicie outras". After the zip, finish the packaging feature: batch 4 (Linux), check_proofs, the Verifier, the closing gate. Start no other feature. The ui-design-system final verification and segmentation-models wait for the user.
