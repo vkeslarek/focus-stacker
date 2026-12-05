@@ -142,10 +142,10 @@ impl SourceTree {
             let path = entry.path();
             if path.is_dir() {
                 self.collect(&path, found);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                if let Ok(relative) = path.strip_prefix(&self.root) {
-                    found.push(relative.to_string_lossy().replace('\\', "/"));
-                }
+            } else if path.extension().is_some_and(|extension| extension == "rs")
+                && let Ok(relative) = path.strip_prefix(&self.root)
+            {
+                found.push(relative.to_string_lossy().replace('\\', "/"));
             }
         }
     }

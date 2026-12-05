@@ -377,13 +377,13 @@ impl Collector {
 
 impl<'ast> Visit<'ast> for Collector {
     fn visit_attribute(&mut self, node: &'ast Attribute) {
-        if node.path().is_ident("doc") {
-            if let Some(text) = Self::doc_text(node) {
-                self.facts.doc_lines.push(DocLine {
-                    owner: self.owner(),
-                    text,
-                });
-            }
+        if node.path().is_ident("doc")
+            && let Some(text) = Self::doc_text(node)
+        {
+            self.facts.doc_lines.push(DocLine {
+                owner: self.owner(),
+                text,
+            });
         }
         self.record_lints(node);
         visit::visit_attribute(self, node);
@@ -608,12 +608,12 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_item_macro(&mut self, node: &'ast syn::ItemMacro) {
-        if node.mac.path.is_ident("macro_rules") {
-            if let Some(ident) = &node.ident {
-                self.facts
-                    .macro_definitions
-                    .push(self.path_of(&ident.to_string()));
-            }
+        if node.mac.path.is_ident("macro_rules")
+            && let Some(ident) = &node.ident
+        {
+            self.facts
+                .macro_definitions
+                .push(self.path_of(&ident.to_string()));
         }
         visit::visit_item_macro(self, node);
     }

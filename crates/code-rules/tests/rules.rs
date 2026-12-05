@@ -1,7 +1,10 @@
 //! The guards of the workspace. `engine` tests the ratchet on in-memory sources; one module per
 //! crate holds that crate's guard tests.
 
-use ::code_rules::rules::{DocCodeBlocks, FileHeaders, FreeFunctions, MethodLength, MissingDocs};
+use ::code_rules::rules::{
+    DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions, LintSuppressions,
+    MacroDefinitions, MethodLength, MissingDocs,
+};
 use ::code_rules::{Allowance, AllowanceFailure, Finding, Guard, Rule, RustFile, Workspace};
 
 /// A rule that reports every function, so the engine tests have findings to compare.
@@ -199,6 +202,64 @@ mod engine {
             .collect();
         assert_eq!(found, vec!["a", "c"]);
     }
+    /// `lint_suppressions` lists every `allow` and `expect` with its lint names, and marks a
+    /// file-scope one and `too_many_arguments` as debt that is never permanent.
+    #[test]
+    fn lint_suppressions_list_each_attribute_with_its_lints() {
+        let source = "#![allow(dead_code)]\n\
+                      #[allow(clippy::too_many_arguments)]\nfn many() {}\n\
+                      #[expect(unused, reason = \"kept\")]\nstruct Kept;\n";
+        let files = Sources::parsed("src/a.rs", source);
+        let found = Guard::findings(&files, &LintSuppressions);
+        let items: Vec<&str> = found.iter().map(|finding| finding.item.as_str()).collect();
+        assert_eq!(
+            items,
+            vec![
+                "(file)[dead_code]",
+                "many[clippy::too_many_arguments]",
+                "Kept[unused]"
+            ]
+        );
+        let reasons: Vec<Option<String>> = found
+            .iter()
+            .map(|finding| LintSuppressions.starting_reason(finding))
+            .collect();
+        assert!(
+            reasons[0]
+                .as_deref()
+                .is_some_and(|text| text.starts_with("debt"))
+        );
+        assert!(
+            reasons[1]
+                .as_deref()
+                .is_some_and(|text| text.starts_with("debt"))
+        );
+        assert_eq!(reasons[2], None);
+    }
+
+    /// `macro_definitions` lists a `macro_rules!` definition and nothing else.
+    #[test]
+    fn macro_definitions_list_macro_rules() {
+        let files = Sources::parsed("src/a.rs", "macro_rules! twice { () => {}; }\nfn a() {}\n");
+        let found = Guard::findings(&files, &MacroDefinitions);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].item, "twice");
+    }
+
+    /// `forbidden_module_names` lists a file named `utils`, `helpers`, `misc` or `common`
+    /// (also as the folder of a `mod.rs`) and an inline module with such a name.
+    #[test]
+    fn forbidden_module_names_list_files_and_inline_modules() {
+        let rule = ForbiddenModuleNames;
+        let by_folder = Sources::parsed("tests/common/mod.rs", "");
+        let by_stem = Sources::parsed("src/utils.rs", "");
+        let fine = Sources::parsed("src/music.rs", "mod helpers { }");
+        assert_eq!(Guard::findings(&by_folder, &rule).len(), 1);
+        assert_eq!(Guard::findings(&by_stem, &rule).len(), 1);
+        let inline = Guard::findings(&fine, &rule);
+        assert_eq!(inline.len(), 1);
+        assert_eq!(inline[0].item, "helpers");
+    }
 }
 
 /// The guards of `stacker-core`.
@@ -234,6 +295,24 @@ mod stacker_core {
     #[test]
     fn doc_code_blocks() {
         Guard::run("stacker-core", &DocCodeBlocks);
+    }
+
+    /// Every lint suppression in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn lint_suppressions() {
+        Guard::run("stacker-core", &LintSuppressions);
+    }
+
+    /// Every `macro_rules!` definition in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn macro_definitions() {
+        Guard::run("stacker-core", &MacroDefinitions);
+    }
+
+    /// Every file or module with a forbidden name in `stacker-core` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn forbidden_module_names() {
+        Guard::run("stacker-core", &ForbiddenModuleNames);
     }
 }
 
@@ -271,6 +350,24 @@ mod ui_kit {
     fn doc_code_blocks() {
         Guard::run("ui-kit", &DocCodeBlocks);
     }
+
+    /// Every lint suppression in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn lint_suppressions() {
+        Guard::run("ui-kit", &LintSuppressions);
+    }
+
+    /// Every `macro_rules!` definition in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn macro_definitions() {
+        Guard::run("ui-kit", &MacroDefinitions);
+    }
+
+    /// Every file or module with a forbidden name in `ui-kit` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn forbidden_module_names() {
+        Guard::run("ui-kit", &ForbiddenModuleNames);
+    }
 }
 
 /// The guards of `stacker-ui`.
@@ -307,6 +404,24 @@ mod stacker_ui {
     fn doc_code_blocks() {
         Guard::run("stacker-ui", &DocCodeBlocks);
     }
+
+    /// Every lint suppression in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn lint_suppressions() {
+        Guard::run("stacker-ui", &LintSuppressions);
+    }
+
+    /// Every `macro_rules!` definition in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn macro_definitions() {
+        Guard::run("stacker-ui", &MacroDefinitions);
+    }
+
+    /// Every file or module with a forbidden name in `stacker-ui` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn forbidden_module_names() {
+        Guard::run("stacker-ui", &ForbiddenModuleNames);
+    }
 }
 
 /// The guards of `code-rules` itself.
@@ -341,5 +456,23 @@ mod code_rules {
     #[test]
     fn doc_code_blocks() {
         Guard::run("code-rules", &DocCodeBlocks);
+    }
+
+    /// Every lint suppression in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn lint_suppressions() {
+        Guard::run("code-rules", &LintSuppressions);
+    }
+
+    /// Every `macro_rules!` definition in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn macro_definitions() {
+        Guard::run("code-rules", &MacroDefinitions);
+    }
+
+    /// Every file or module with a forbidden name in `code-rules` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn forbidden_module_names() {
+        Guard::run("code-rules", &ForbiddenModuleNames);
     }
 }

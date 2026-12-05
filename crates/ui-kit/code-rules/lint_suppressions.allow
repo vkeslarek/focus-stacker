@@ -1,0 +1,3 @@
+# lint_suppressions - ui-kit
+examples/gallery/catalogue.rs (file)[dead_code]  # debt: never permanent, a file-scope suppression
+tests/common/mod.rs (file)[dead_code]  # debt: never permanent, a file-scope suppression

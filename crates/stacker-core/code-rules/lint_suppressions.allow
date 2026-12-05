@@ -1,0 +1,11 @@
+# lint_suppressions - stacker-core
+src/align/sparse.rs refine_with_samples[clippy::too_many_arguments]  # debt: never permanent, group the parameters in a type
+src/api/present/text.rs check_summary[dead_code]
+src/api/present/text.rs frame_check[dead_code]
+src/api/present/text.rs group_name[dead_code]
+src/ffi/libraw.rs sys[non_camel_case_types,non_snake_case,non_upper_case_globals,dead_code,unsafe_op_in_unsafe_fn,unnecessary_transmutes,clippy::all]  # D8: item-scope allow with a reason on generated bindgen output, which differs per platform
+src/ffi/vips.rs sys[non_camel_case_types,non_snake_case,non_upper_case_globals,dead_code,unsafe_op_in_unsafe_fn,unnecessary_transmutes,clippy::all]  # D8: item-scope allow with a reason on generated bindgen output, which differs per platform
+src/fusion/dmap/render.rs blend[clippy::too_many_arguments]  # debt: never permanent, group the parameters in a type
+src/fusion/pmax.rs Pyramid::fold_strip[clippy::too_many_arguments]  # debt: never permanent, group the parameters in a type
+src/wizard.rs Wizard::next[clippy::should_implement_trait]
+tests/common/mod.rs (file)[dead_code]  # debt: never permanent, a file-scope suppression
