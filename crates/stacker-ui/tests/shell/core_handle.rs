@@ -8,12 +8,13 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+/// The core handle pumps worker events into view updates and announces each change.
 #[gpui_kit::test]
 async fn core_handle_pump_updates_views(cx: &mut TestAppContext) {
     // Worker threads are real; the test scheduler must wait for them.
     cx.executor().allow_parking();
-    let dir = TemporaryFolder::create("core_handle_pump");
-    SyntheticFolder::write_bracket(&dir, "a", 3, 1_000);
+    let folder = TemporaryFolder::create("core_handle_pump");
+    SyntheticFolder::write_bracket(&folder, "a", 3, 1_000);
 
     let handle = cx.new(CoreHandle::new);
     let changes = Rc::new(Cell::new(0usize));
@@ -26,7 +27,7 @@ async fn core_handle_pump_updates_views(cx: &mut TestAppContext) {
 
     handle.update(cx, |handle, cx| {
         handle
-            .execute(Command::OpenFolder(dir.clone()), cx)
+            .execute(Command::OpenFolder(folder.clone()), cx)
             .expect("the folder opens");
     });
     // Counted before the executor runs: on a fast machine the worker can post
@@ -43,10 +44,10 @@ async fn core_handle_pump_updates_views(cx: &mut TestAppContext) {
                 .browser()
                 .sections
                 .iter()
-                .flat_map(|s| s.tiles.iter())
-                .map(|t| t.state.clone())
+                .flat_map(|section| section.tiles.iter())
+                .map(|tile| tile.state.clone())
                 .collect();
-            tiles.len() == 3 && tiles.iter().all(|s| *s == TileState::Ready)
+            tiles.len() == 3 && tiles.iter().all(|state| *state == TileState::Ready)
         })
     };
     while !ready(cx) {
@@ -62,8 +63,8 @@ async fn core_handle_pump_updates_views(cx: &mut TestAppContext) {
     // A ready tile has its gpui image, converted once.
     handle.update(cx, |handle, _| {
         let item = handle.browser().sections[0].tiles[0].item;
-        let a = handle.image(item).expect("a ready thumbnail has an image");
-        let b = handle.image(item).unwrap();
-        assert!(std::sync::Arc::ptr_eq(&a, &b));
+        let first_image = handle.image(item).expect("a ready thumbnail has an image");
+        let second_image = handle.image(item).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&first_image, &second_image));
     });
 }

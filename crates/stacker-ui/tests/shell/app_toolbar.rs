@@ -10,14 +10,21 @@ use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::path::PathBuf;
 use ui_kit::TileGridState;
 
-fn toolbar_of(artboard: Artboard) -> ToolbarView {
-    fixture(artboard).browser.toolbar
+/// The toolbar view-data of the artboards.
+struct ArtboardToolbar;
+
+impl ArtboardToolbar {
+    /// The toolbar `artboard` shows.
+    fn of(artboard: Artboard) -> ToolbarView {
+        fixture(artboard).browser.toolbar
+    }
 }
 
+/// The up button, a breadcrumb and a folder tile each send the command that opens their folder.
 #[gpui_kit::test]
 fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
     let (dispatch, log) = CommandRecorder::recording();
-    let view = toolbar_of(Artboard::Main);
+    let view = ArtboardToolbar::of(Artboard::Main);
     let folders = fixture(Artboard::Main).browser.folders;
     let state = TileGridState::new();
     let (window, _) = WidgetProbe::open(cx, 1440.0, 200.0, move |_, _| {
@@ -31,20 +38,24 @@ fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
             ))
             .into_any_element()
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
         // Up, a crumb before the last, and Group Automatically each send their command.
-        assert_eq!(w.find("up").label(), Some("Up one folder"));
-        assert_ne!(w.find("up").disabled(), Some(true));
-        w.click("up", cx);
-        w.click(ProbeWindow::at("path", "crumb-1"), cx);
-        w.click("group-automatically", cx);
+        assert_eq!(window.find("up").label(), Some("Up one folder"));
+        assert_ne!(window.find("up").disabled(), Some(true));
+        window.click("up", cx);
+        window.click(ProbeWindow::at("path", "crumb-1"), cx);
+        window.click("group-automatically", cx);
         // A folder tile opens its subfolder.
-        w.click(("folder", 0usize), cx);
+        window.click(("folder", 0usize), cx);
         // The current crumb is not a button.
-        assert!(w.try_find(ProbeWindow::at("path", "crumb-2")).is_none());
+        assert!(
+            window
+                .try_find(ProbeWindow::at("path", "crumb-2"))
+                .is_none()
+        );
         assert_eq!(
-            w.find(ProbeWindow::at("path", "current")).label(),
+            window.find(ProbeWindow::at("path", "current")).label(),
             Some("Macro")
         );
     })
@@ -60,35 +71,39 @@ fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
     );
 }
 
+/// The toolbar hides the Focus stacking button while a batch runs.
 #[gpui_kit::test]
 fn toolbar_hides_focus_stacking_during_batch(cx: &mut TestAppContext) {
     // Main: two groups are checked, so the button shows with its badge and opens the wizard.
     let (dispatch, log) = CommandRecorder::recording();
-    let view = toolbar_of(Artboard::Main);
+    let view = ArtboardToolbar::of(Artboard::Main);
     assert!(view.stack_action.is_some());
     let (window, _) = WidgetProbe::open(cx, 1440.0, 120.0, move |_, _| {
         AppToolbar::new(&view, dispatch.clone()).into_any_element()
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        assert_eq!(w.find("focus-stacking").label(), Some("Focus stacking"));
-        w.click("focus-stacking", cx);
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(
+            window.find("focus-stacking").label(),
+            Some("Focus stacking")
+        );
+        window.click("focus-stacking", cx);
     })
     .unwrap();
     assert_eq!(*log.borrow(), vec![Command::OpenWizard]);
 
     // Locked: a batch runs, so the core hands over no action and the button is gone.
     let (dispatch, _) = CommandRecorder::recording();
-    let view = toolbar_of(Artboard::Locked);
+    let view = ArtboardToolbar::of(Artboard::Locked);
     assert!(view.stack_action.is_none());
     let (window, _) = WidgetProbe::open(cx, 1440.0, 120.0, move |_, _| {
         AppToolbar::new(&view, dispatch.clone()).into_any_element()
     });
-    cx.update_window(window, |_, w, cx| {
-        w.render_frame(cx);
-        assert!(w.try_find("focus-stacking").is_none());
-        assert!(w.try_find("group-automatically").is_some());
-        assert!(w.try_find("preferences").is_some());
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("focus-stacking").is_none());
+        assert!(window.try_find("group-automatically").is_some());
+        assert!(window.try_find("preferences").is_some());
     })
     .unwrap();
 }

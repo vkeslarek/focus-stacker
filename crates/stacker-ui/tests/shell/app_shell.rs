@@ -8,6 +8,7 @@ use stacker_ui::app::install;
 use stacker_ui_fixtures::ShellHarness;
 use ui_kit::theme::{ActiveTokens, Mode, Palette};
 
+/// The shell installs the dark theme and draws in it.
 #[gpui_kit::test]
 fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
     cx.update(install);
@@ -17,9 +18,13 @@ fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
         assert_eq!(cx.tokens().mode, Mode::Dark);
         assert_eq!(cx.theme().background, Palette::dark().bg);
     });
-    assert_eq!(shell.read_with(cx, |s, _| s.drawn_mode()), Mode::Dark);
+    assert_eq!(
+        shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        Mode::Dark
+    );
 }
 
+/// Setting the theme redraws every open window in the new variant.
 #[gpui_kit::test]
 fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
     cx.update(install);
@@ -28,9 +33,10 @@ fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
     ShellHarness::draw(cx, first);
     ShellHarness::draw(cx, second);
 
-    let handle = shell.read_with(cx, |s, _| s.handle().clone());
-    handle.update(cx, |h, cx| {
-        h.dispatch(Command::SetTheme(ThemeChoice::Light), cx)
+    let handle = shell.read_with(cx, |app_shell, _| app_shell.handle().clone());
+    handle.update(cx, |core_handle, cx| {
+        core_handle
+            .dispatch(Command::SetTheme(ThemeChoice::Light), cx)
             .expect("the theme changes");
     });
     ShellHarness::draw(cx, first);
@@ -39,15 +45,28 @@ fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
         assert_eq!(cx.tokens().mode, Mode::Light);
         assert_eq!(cx.theme().background, Palette::light().bg);
     });
-    assert_eq!(shell.read_with(cx, |s, _| s.drawn_mode()), Mode::Light);
-    assert_eq!(other.read_with(cx, |s, _| s.drawn_mode()), Mode::Light);
+    assert_eq!(
+        shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        Mode::Light
+    );
+    assert_eq!(
+        other.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        Mode::Light
+    );
 
-    handle.update(cx, |h, cx| {
-        h.dispatch(Command::SetTheme(ThemeChoice::Dark), cx)
+    handle.update(cx, |core_handle, cx| {
+        core_handle
+            .dispatch(Command::SetTheme(ThemeChoice::Dark), cx)
             .unwrap();
     });
     ShellHarness::draw(cx, first);
     ShellHarness::draw(cx, second);
-    assert_eq!(shell.read_with(cx, |s, _| s.drawn_mode()), Mode::Dark);
-    assert_eq!(other.read_with(cx, |s, _| s.drawn_mode()), Mode::Dark);
+    assert_eq!(
+        shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        Mode::Dark
+    );
+    assert_eq!(
+        other.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        Mode::Dark
+    );
 }

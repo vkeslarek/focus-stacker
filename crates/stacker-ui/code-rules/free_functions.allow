@@ -75,11 +75,6 @@ src/widgets/group_section.rs tile_state
 src/widgets/run_list.rs check_summary_text
 src/widgets/run_list.rs detail
 src/widgets/run_list.rs phase_state
-tests/shell/app.rs batch_running
-tests/shell/app.rs batch_shell
-tests/shell/app.rs start_batch_shell
-tests/shell/app_status_bar.rs status_texts
-tests/shell/app_toolbar.rs toolbar_of
 tests/boundary.rs core_modules
 tests/boundary.rs rust_files
 tests/boundary.rs violations
@@ -89,8 +84,6 @@ tests/browser/confirm_dialog.rs current_crumb
 tests/browser/confirm_dialog.rs group_count
 tests/browser/confirm_dialog.rs open_dialog
 tests/browser/confirm_dialog.rs processing
-tests/shell/fixtures.rs method
-tests/shell/fixtures.rs processing
 tests/wizard/frame_strip.rs frame_group
 tests/wizard/frames_step.rs frames_of
 tests/wizard/frames_step.rs open
@@ -102,14 +95,10 @@ tests/browser/groups.rs locked_app
 tests/wizard/left_out_panel.rs panel_of
 tests/wizard/method_step.rs method_of
 tests/wizard/method_step.rs open
-tests/shell/preferences.rs dialog_open
 tests/wizard/processing_step.rs draw
 tests/wizard/processing_step.rs view_of
 tests/wizard/run_list.rs rows_of
 tests/wizard/run_list.rs state_name
-tests/shell/thumbnails.rs source
-tests/shell/toolbar.rs checkbox
-tests/shell/toolbar.rs grouping_running
 tests/wizard/wizard_method.rs segment
 tests/wizard/wizard_method.rs selected
 tests/wizard/wizard_method.rs slide_to_max
