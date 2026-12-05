@@ -15,6 +15,7 @@ use crate::workspace::Workspace;
 /// the fixtures crate keeps its assertions pinned.
 pub struct TestPins {
     root: PathBuf,
+    crate_name: String,
     files: Vec<RustFile>,
 }
 
@@ -37,25 +38,36 @@ impl TestPins {
     /// The file of baseline tests that were retired, as `<name>  # <reason>`.
     pub const RETIRED_FILE: &'static str = "retired.txt";
 
-    /// The pins of the crate called `crate_name` in `workspace`.
-    pub fn of(workspace: &Workspace, crate_name: &str) -> TestPins {
+    /// The pins of the crate called `crate_name` in `workspace`. A source file that does not parse
+    /// is an error: it would otherwise hide its tests from every pin.
+    pub fn of(workspace: &Workspace, crate_name: &str) -> Result<TestPins, String> {
         let mut files = Vec::new();
         for name in [crate_name.to_string(), format!("{crate_name}-fixtures")] {
             let tree = workspace.crate_named(&name);
             if tree.root().is_dir() {
-                files.extend(tree.files_for_pins().unwrap_or_default());
+                files.extend(
+                    tree.files_for_pins()
+                        .map_err(|failure| failure.to_string())?,
+                );
             }
         }
-        TestPins {
+        Ok(TestPins {
             root: workspace.crate_named(crate_name).root().to_path_buf(),
+            crate_name: crate_name.to_string(),
             files,
-        }
+        })
     }
 
     /// Pins over `files` that are not read from or written to disk.
     pub fn from_files(files: Vec<RustFile>) -> TestPins {
+        TestPins::from_crate_files("", files)
+    }
+
+    /// Pins over `files` of the crate called `crate_name`, not read from or written to disk.
+    pub fn from_crate_files(crate_name: &str, files: Vec<RustFile>) -> TestPins {
         TestPins {
             root: PathBuf::new(),
+            crate_name: crate_name.to_string(),
             files,
         }
     }
@@ -126,7 +138,40 @@ impl TestPins {
             })
             .collect();
         sites.sort();
+        sites.dedup();
         sites
+    }
+
+    /// Every allowed `cfg` that sits outside the scope it is allowed in: `real-data` only in a
+    /// test file under `tests/real_*`, `fixtures` only in a `tests/` file of `stacker-ui`, and
+    /// `testkit` only on the `testkit` module. `<file> <owner>[<condition>]`, sorted.
+    pub fn misplaced_gates(&self) -> Vec<String> {
+        let mut sites: Vec<String> = self
+            .files
+            .iter()
+            .flat_map(|file| {
+                file.facts()
+                    .gates
+                    .iter()
+                    .filter(|site| !self.in_scope(file.path(), &site.owner, &site.what))
+                    .map(|site| format!("{} {}[{}]", file.path(), site.owner, site.what))
+            })
+            .collect();
+        sites.sort();
+        sites.dedup();
+        sites
+    }
+
+    /// Whether the allowed gate `condition` may sit on `owner` in the file at `path`. A condition
+    /// that is not scoped (`test`, `target_os="linux"`) may sit anywhere; one outside the
+    /// allow-list is reported by `gated` instead.
+    fn in_scope(&self, path: &str, owner: &str, condition: &str) -> bool {
+        match condition {
+            "feature=\"real-data\"" => path.starts_with("tests/real_"),
+            "feature=\"fixtures\"" => self.crate_name == "stacker-ui" && path.starts_with("tests/"),
+            "feature=\"testkit\"" => owner == "testkit",
+            _ => true,
+        }
     }
 
     /// The lines of `baseline` that `current` no longer holds, comparing as multisets: a name
@@ -154,6 +199,18 @@ impl TestPins {
             return self.write_missing(&path, current);
         };
         if file_name == Self::NAMES_FILE {
+            let retired_lines =
+                Self::read_lines(&self.root.join("code-rules").join(Self::RETIRED_FILE))
+                    .unwrap_or_default();
+            let unpinned = Self::unpinned_successors(&retired_lines, &baseline, current);
+            if !unpinned.is_empty() {
+                return Err(format!(
+                    "a retired test names a successor that is not a current test pinned in {}; \
+                     add the successor to the file in the commit that renames or splits:\n  {}",
+                    path.display(),
+                    unpinned.join("\n  ")
+                ));
+            }
             let retired = Self::retired_names(&self.root);
             baseline.retain(|name| !retired.contains(name));
         }
@@ -170,6 +227,50 @@ impl TestPins {
                 lost.join("\n  ")
             ))
         }
+    }
+
+    /// The successor names a line of the retired file gives: the name after `renamed to`, or the
+    /// comma-separated names after `split into` (up to a `(` that opens the reason).
+    pub fn successors_of(line: &str) -> Vec<String> {
+        let Some((_, reason)) = line.split_once('#') else {
+            return Vec::new();
+        };
+        let reason = reason.trim();
+        let names = if let Some(rest) = reason.strip_prefix("renamed to ") {
+            rest.split_whitespace()
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        } else if let Some(rest) = reason.strip_prefix("split into ") {
+            rest.split(" (").next().unwrap_or_default().to_string()
+        } else {
+            return Vec::new();
+        };
+        names
+            .split(',')
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .collect()
+    }
+
+    /// The successors of the `retired` lines that are not a name in `current`, or not a name in
+    /// `pinned`. Each entry says which.
+    pub fn unpinned_successors(
+        retired: &[String],
+        pinned: &[String],
+        current: &[String],
+    ) -> Vec<String> {
+        let mut problems = Vec::new();
+        for line in retired {
+            for successor in Self::successors_of(line) {
+                if !current.contains(&successor) {
+                    problems.push(format!("`{successor}` is not a current test"));
+                } else if !pinned.contains(&successor) {
+                    problems.push(format!("`{successor}` is not in {}", Self::NAMES_FILE));
+                }
+            }
+        }
+        problems
     }
 
     /// The names the retired file lists.
@@ -196,7 +297,8 @@ impl TestPins {
 
     /// Writes the names, assertions and constants of these pins into
     /// `<crate_root>/code-rules/`, replacing the three files. This is how a stronger extractor
-    /// regenerates the pins from the sources of the baseline commit.
+    /// regenerates the pins from the sources of the baseline commit. It refuses, writing nothing,
+    /// when a file would lose a pinned line (a retired name excepted).
     pub fn write_pin_files(&self, crate_root: &std::path::Path) -> Result<(), String> {
         let folder = crate_root.join("code-rules");
         std::fs::create_dir_all(&folder)
@@ -206,6 +308,23 @@ impl TestPins {
             (Self::ASSERTIONS_FILE, self.assertions()),
             (Self::CONSTANTS_FILE, self.constants()),
         ];
+        let retired = Self::retired_names(crate_root);
+        for (file_name, lines) in &files {
+            let existing = Self::read_lines(&folder.join(file_name)).unwrap_or_default();
+            let kept: Vec<String> = existing
+                .into_iter()
+                .filter(|line| !(*file_name == Self::NAMES_FILE && retired.contains(line)))
+                .collect();
+            let lost = Self::missing(&kept, lines);
+            if !lost.is_empty() {
+                return Err(format!(
+                    "writing {file_name} would drop {} pinned line(s); a loss is a hand edit with a \
+                     reason, never a regeneration:\n  {}",
+                    lost.len(),
+                    lost.join("\n  ")
+                ));
+            }
+        }
         for (file_name, lines) in files {
             let path = folder.join(file_name);
             let text = format!("# {file_name}\n{}\n", lines.join("\n"));

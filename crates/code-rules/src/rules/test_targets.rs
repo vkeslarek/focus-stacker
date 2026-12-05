@@ -82,25 +82,44 @@ impl TestTargets {
         features
     }
 
-    /// The targets of `sources` (name and the text of all its files) that read `image_tests` and
-    /// do not require the `real-data` feature in `manifest`. One line per target.
-    pub fn real_data_without_feature(manifest: &str, sources: &[(String, String)]) -> Vec<String> {
+    /// The words a target uses when it reads the real photos: the folder, or a fixture type that
+    /// reads it.
+    const REAL_DATA_WORDS: [&'static str; 3] = ["image_tests", "RealImageSet", "PeakMemory"];
+
+    /// The problems of `sources` (name and the text of all its files) against `manifest`, one
+    /// line each:
+    /// - a target that reads real photos must require the `real-data` feature;
+    /// - a target that requires it must read real photos;
+    /// - only a target named `real_*` may name `RealImageSet` or `PeakMemory`.
+    pub fn real_data_problems(manifest: &str, sources: &[(String, String)]) -> Vec<String> {
         let features = Self::required_features_in(manifest);
         let quoted = format!("\"{}\"", Self::REAL_DATA_FEATURE);
-        sources
-            .iter()
-            .filter(|(_, text)| text.contains("image_tests"))
-            .filter(|(name, _)| {
-                !features
-                    .get(name)
-                    .is_some_and(|value| value.contains(&quoted))
-            })
-            .map(|(name, _)| {
-                format!(
-                    "target `{name}` reads image_tests and needs required-features = [{quoted}]"
-                )
-            })
-            .collect()
+        let mut problems = Vec::new();
+        for (name, text) in sources {
+            let reads = Self::REAL_DATA_WORDS.iter().any(|word| text.contains(word));
+            let required = features
+                .get(name)
+                .is_some_and(|value| value.contains(&quoted));
+            if reads && !required {
+                problems.push(format!(
+                    "target `{name}` reads real photos and needs required-features = [{quoted}]"
+                ));
+            }
+            if required && !reads {
+                problems.push(format!(
+                    "target `{name}` requires {quoted} but reads no real photo"
+                ));
+            }
+            let fixture_user = ["RealImageSet", "PeakMemory"]
+                .iter()
+                .any(|word| text.contains(word));
+            if fixture_user && !name.starts_with("real_") {
+                problems.push(format!(
+                    "target `{name}` names a real-photo fixture; only a `real_*` target may"
+                ));
+            }
+        }
+        problems
     }
 
     /// The name and whole text of each integration target of the crate at `tree`: a
@@ -151,15 +170,14 @@ impl TestTargets {
         }
     }
 
-    /// Checks that every target of the crate at `tree` that reads `image_tests` requires the
-    /// `real-data` feature.
+    /// Checks the targets of the crate at `tree` against `real_data_problems`.
     pub fn check_real_data(tree: &SourceTree) -> Result<(), String> {
         let manifest = std::fs::read_to_string(tree.root().join("Cargo.toml")).unwrap_or_default();
-        let missing = Self::real_data_without_feature(&manifest, &Self::sources_of(tree));
-        if missing.is_empty() {
+        let problems = Self::real_data_problems(&manifest, &Self::sources_of(tree));
+        if problems.is_empty() {
             Ok(())
         } else {
-            Err(format!("{}:\n  {}", tree.name(), missing.join("\n  ")))
+            Err(format!("{}:\n  {}", tree.name(), problems.join("\n  ")))
         }
     }
 

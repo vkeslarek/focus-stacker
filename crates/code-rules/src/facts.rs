@@ -221,6 +221,8 @@ struct Scope {
 pub(crate) struct Collector {
     scopes: Vec<Scope>,
     file_is_test: bool,
+    /// How many function bodies the walk is inside.
+    block_depth: usize,
     facts: Facts,
 }
 
@@ -230,6 +232,7 @@ impl Collector {
         let mut collector = Collector {
             scopes: Vec::new(),
             file_is_test,
+            block_depth: 0,
             facts: Facts::default(),
         };
         collector.visit_file(tree);
@@ -461,7 +464,8 @@ impl Collector {
 
     /// Records `attribute` when it switches a test off: `#[ignore]` or `#[cfg(any())]`.
     fn record_disabled_attribute(&mut self, attribute: &Attribute) {
-        let what = if attribute.path().is_ident("ignore") {
+        let what = if attribute.path().is_ident("ignore") || Self::conditionally_ignored(attribute)
+        {
             "ignore"
         } else if attribute.path().is_ident("cfg")
             && attribute
@@ -475,6 +479,29 @@ impl Collector {
         };
         let site = self.site(what);
         self.facts.disabled.push(site);
+    }
+
+    /// Whether `attribute` is a `cfg_attr(condition, ..)` with `ignore` among the attributes it
+    /// applies: a test switched off under a condition.
+    fn conditionally_ignored(attribute: &Attribute) -> bool {
+        Self::conditional_attribute_parts(attribute)
+            .is_some_and(|(_, applied)| applied.iter().any(|entry| entry.path().is_ident("ignore")))
+    }
+
+    /// The condition and the applied attributes of a `cfg_attr(condition, applied, ..)`.
+    fn conditional_attribute_parts(attribute: &Attribute) -> Option<(Meta, Vec<Meta>)> {
+        if !attribute.path().is_ident("cfg_attr") {
+            return None;
+        }
+        let Meta::List(list) = &attribute.meta else {
+            return None;
+        };
+        let parsed = list
+            .parse_args_with(syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated)
+            .ok()?;
+        let mut entries = parsed.into_iter();
+        let condition = entries.next()?;
+        Some((condition, entries.collect()))
     }
 
     /// Records an assertion, `todo!` or `unimplemented!` that sits in test code.
@@ -535,14 +562,19 @@ impl Collector {
             let Meta::List(list) = &attribute.meta else {
                 continue;
             };
-            if list.path.is_ident("cfg") {
-                let mut site = self.site(&list.tokens.to_string().replace(' ', ""));
-                if !name.is_empty() {
-                    site.owner = self.path_of(name);
-                }
-                site.in_test_code = true;
-                self.facts.gates.push(site);
+            let condition = if list.path.is_ident("cfg") {
+                list.tokens.to_string().replace(' ', "")
+            } else if let Some((condition, _)) = Self::conditional_attribute_parts(attribute) {
+                condition.to_token_stream().to_string().replace(' ', "")
+            } else {
+                continue;
+            };
+            let mut site = self.site(&condition);
+            if !name.is_empty() {
+                site.owner = self.path_of(name);
             }
+            site.in_test_code = true;
+            self.facts.gates.push(site);
         }
     }
 
@@ -597,6 +629,12 @@ impl Collector {
 }
 
 impl<'ast> Visit<'ast> for Collector {
+    fn visit_block(&mut self, node: &'ast syn::Block) {
+        self.block_depth += 1;
+        visit::visit_block(self, node);
+        self.block_depth -= 1;
+    }
+
     fn visit_file(&mut self, node: &'ast syn::File) {
         self.record_gates(&node.attrs, self.file_is_test, "");
         visit::visit_file(self, node);
@@ -615,6 +653,11 @@ impl<'ast> Visit<'ast> for Collector {
         }
         self.record_lints(node);
         self.record_disabled_attribute(node);
+        // A `cfg` inside a function body sits on a statement or an expression of test code.
+        if self.block_depth > 0 {
+            let in_test_code = self.in_test_code(&[]);
+            self.record_gates(std::slice::from_ref(node), in_test_code, "");
+        }
         visit::visit_attribute(self, node);
     }
 

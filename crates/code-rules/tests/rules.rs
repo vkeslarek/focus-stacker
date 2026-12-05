@@ -54,22 +54,133 @@ mod engine {
         }
     }
 
-    /// A target that reads `image_tests` fails unless its `[[test]]` table requires `real-data`.
+    /// A target that reads real photos fails unless its `[[test]]` table requires `real-data`; a
+    /// table that requires it without reading real photos fails; and only `real_*` targets may
+    /// name the real-photo fixtures.
     #[test]
-    fn a_real_data_target_without_the_feature_is_flagged() {
-        let manifest = "[[test]]\nname = \"gated\"\nrequired-features = [\"real-data\"]\n\n[[test]]\nname = \"open\"\n";
+    fn real_data_targets_and_features_agree() {
+        let manifest = "[[test]]\nname = \"real_gated\"\nrequired-features = [\"real-data\"]\n\n\
+                        [[test]]\nname = \"real_open\"\n\n\
+                        [[test]]\nname = \"idle\"\nrequired-features = [\"real-data\"]\n";
         // Spelled in two parts, so this target does not itself read the folder name.
         let marker = ["image", "tests"].join("_");
-        let folder_text = format!("let folder = \"{marker}\";");
+        let fixture = ["Real", "ImageSet"].join("");
+        let reading = format!("let folder = \"{marker}\";");
         let sources = vec![
-            ("gated".to_string(), folder_text.clone()),
-            ("open".to_string(), folder_text.clone()),
-            ("absent".to_string(), folder_text),
+            ("real_gated".to_string(), reading.clone()),
+            ("real_open".to_string(), reading.clone()),
+            ("absent".to_string(), reading),
+            ("idle".to_string(), "let x = 1;".to_string()),
             ("light".to_string(), "let x = 1;".to_string()),
+            ("fixture_user".to_string(), format!("{fixture}::open();")),
         ];
-        let flagged = TestTargets::real_data_without_feature(manifest, &sources);
-        assert_eq!(flagged.len(), 2, "{flagged:?}");
-        assert!(flagged[0].contains("`open`") && flagged[1].contains("`absent`"));
+        let problems = TestTargets::real_data_problems(manifest, &sources);
+        assert_eq!(problems.len(), 5, "{problems:?}");
+        assert!(problems[0].contains("`real_open`"), "{problems:?}");
+        assert!(problems[1].contains("`absent`"), "{problems:?}");
+        assert!(problems[2].contains("`idle`") && problems[2].contains("reads no real photo"));
+        assert!(problems[3].contains("`fixture_user`") && problems[3].contains("needs"));
+        assert!(
+            problems[4].contains("only a `real_*` target"),
+            "{problems:?}"
+        );
+    }
+
+    /// A gate on a test is flagged where it sits outside its scope, and an allowed one inside its
+    /// scope is not.
+    #[test]
+    fn a_gate_outside_its_scope_is_misplaced() {
+        let source = "#![cfg(feature = \"real-data\")]\n#[cfg(feature = \"testkit\")]\nmod testkit {}\n\
+                      #[cfg(feature = \"testkit\")]\nmod other { #[test] fn a() {} }\n";
+        let inside = Sources::parsed("tests/real_data/main.rs", source);
+        let pins = TestPins::from_crate_files("stacker-core", inside);
+        assert_eq!(
+            pins.misplaced_gates(),
+            vec!["tests/real_data/main.rs other[feature=\"testkit\"]"]
+        );
+        let outside = Sources::parsed("tests/a.rs", "#![cfg(feature = \"real-data\")]\n");
+        let pins = TestPins::from_crate_files("stacker-core", outside);
+        assert_eq!(pins.misplaced_gates().len(), 1);
+        let fixtures = Sources::parsed("tests/a.rs", "#![cfg(feature = \"fixtures\")]\n");
+        assert!(
+            TestPins::from_crate_files("stacker-ui", fixtures)
+                .misplaced_gates()
+                .is_empty()
+        );
+        let misplaced = Sources::parsed("tests/a.rs", "#![cfg(feature = \"fixtures\")]\n");
+        assert_eq!(
+            TestPins::from_crate_files("ui-kit", misplaced)
+                .misplaced_gates()
+                .len(),
+            1
+        );
+    }
+
+    /// A `cfg` on a statement in a test, and a `cfg_attr` that gates or ignores a test, are seen.
+    #[test]
+    fn statement_and_conditional_attribute_gates_are_seen() {
+        let source = "#[test]\nfn a() {\n    #[cfg(windows)]\n    let _x = 1;\n}\n\
+                      #[cfg_attr(windows, ignore)]\n#[test]\nfn b() {}\n\
+                      #[cfg_attr(unix, should_panic)]\n#[test]\nfn c() {}\n";
+        let pins = TestPins::from_files(Sources::parsed("tests/a.rs", source));
+        assert_eq!(
+            pins.gated(),
+            vec![
+                "tests/a.rs a[windows]",
+                "tests/a.rs b[windows]",
+                "tests/a.rs c[unix]",
+            ]
+        );
+        assert_eq!(pins.disabled(), vec!["tests/a.rs b[ignore]"]);
+    }
+
+    /// A retired test whose successor is not a current, pinned test fails; a rename and a split
+    /// with pinned successors pass.
+    #[test]
+    fn a_retired_test_without_a_pinned_successor_fails() {
+        let retired = vec![
+            "old_name  # renamed to new_name (whole words)".to_string(),
+            "big  # split into part_one, part_two (the test was long)".to_string(),
+        ];
+        let names = |list: &[&str]| list.iter().map(|name| name.to_string()).collect::<Vec<_>>();
+        let current = names(&["new_name", "part_one", "part_two"]);
+        let pinned = names(&["old_name", "big", "new_name", "part_one", "part_two"]);
+        assert!(TestPins::unpinned_successors(&retired, &pinned, &current).is_empty());
+        let unpinned = names(&["old_name", "big", "new_name", "part_one"]);
+        let problems = TestPins::unpinned_successors(&retired, &unpinned, &current);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("part_two"), "{problems:?}");
+        let gone = names(&["new_name", "part_one"]);
+        let problems = TestPins::unpinned_successors(&retired, &pinned, &gone);
+        assert!(problems[0].contains("part_two") && problems[0].contains("not a current test"));
+    }
+
+    /// Writing pin files refuses to drop a pinned line, and writes nothing.
+    #[test]
+    fn writing_pin_files_refuses_to_lose_a_line() {
+        let folder = std::env::temp_dir().join(format!("code-rules-pins-{}", std::process::id()));
+        let pins_folder = folder.join("code-rules");
+        std::fs::create_dir_all(&pins_folder).expect("the folder is created");
+        std::fs::write(pins_folder.join("tests.txt"), "# tests.txt\nkept\nlost\n")
+            .expect("the pin file is written");
+        let kept = "#[test]\nfn kept() {}\n";
+        let pins = TestPins::from_files(Sources::parsed("tests/a.rs", kept));
+        let refused = pins
+            .write_pin_files(&folder)
+            .expect_err("a line would be lost");
+        assert!(refused.contains("lost"), "{refused}");
+        let text = std::fs::read_to_string(pins_folder.join("tests.txt")).expect("the file stays");
+        assert!(text.contains("lost"));
+        std::fs::write(
+            pins_folder.join("retired.txt"),
+            "lost  # renamed to kept (x)\n",
+        )
+        .expect("the retired file is written");
+        assert!(
+            pins.write_pin_files(&folder).is_ok(),
+            "a retired name may go"
+        );
+        std::fs::remove_dir_all(&folder).expect("the folder is removed");
     }
 
     /// A finding the allowance file does not list fails, and the verdict names its file, item
@@ -937,7 +1048,7 @@ mod tests {
             let workspace = Workspace::locate();
             let mut failures = Vec::new();
             for name in PINNED {
-                let pins = TestPins::of(&workspace, name);
+                let pins = TestPins::of(&workspace, name).expect("the sources of the crate parse");
                 if let Err(text) = pins.check(file_name, &current(&pins)) {
                     failures.push(format!("{name}: {text}"));
                 }
@@ -997,8 +1108,26 @@ mod tests {
     fn no_test_is_compiled_out() {
         let workspace = Workspace::locate();
         for name in PINNED {
-            let gated = TestPins::of(&workspace, name).gated();
+            let gated = TestPins::of(&workspace, name)
+                .expect("the sources of the crate parse")
+                .gated();
             assert!(gated.is_empty(), "{name}:\n  {}", gated.join("\n  "));
+        }
+    }
+
+    /// Every allowed `cfg` sits in its scope: `real-data` in `tests/real_*`, `fixtures` in the
+    /// tests of `stacker-ui`, `testkit` on the `testkit` module.
+    #[test]
+    fn no_test_gate_is_out_of_place() {
+        let workspace = Workspace::locate();
+        for name in PINNED {
+            let pins = TestPins::of(&workspace, name).expect("the sources of the crate parse");
+            let misplaced = pins.misplaced_gates();
+            assert!(
+                misplaced.is_empty(),
+                "{name}:\n  {}",
+                misplaced.join("\n  ")
+            );
         }
     }
 
@@ -1008,7 +1137,9 @@ mod tests {
     fn no_disabled_test() {
         let workspace = Workspace::locate();
         for name in PINNED {
-            let disabled = TestPins::of(&workspace, name).disabled();
+            let disabled = TestPins::of(&workspace, name)
+                .expect("the sources of the crate parse")
+                .disabled();
             assert!(disabled.is_empty(), "{name}:\n  {}", disabled.join("\n  "));
         }
     }

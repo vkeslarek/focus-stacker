@@ -27,6 +27,7 @@ again
 against
 age
 aggregation
+agree
 ahead
 alert
 alias
@@ -281,6 +282,8 @@ compression
 computations
 concatenate
 condition
+conditional
+conditionally
 confidence
 confident
 configure
@@ -614,6 +617,7 @@ gain
 gallery
 gap
 gaps
+gate
 gated
 gates
 gauss
@@ -690,6 +694,7 @@ identity
 idle
 ids
 ignore
+ignored
 image
 images
 implementer
@@ -812,6 +817,7 @@ logo
 long
 look
 looser
+lose
 lost
 low
 lower
@@ -870,6 +876,7 @@ minimize
 minimized
 minimum
 minus
+misplaced
 missing
 mix
 mixed
@@ -1072,6 +1079,7 @@ prints
 prior
 private
 probe
+problems
 process
 processing
 produce
@@ -1115,6 +1123,7 @@ reaches
 reaching
 read
 reader
+reading
 reads
 ready
 real
@@ -1377,6 +1386,7 @@ started
 starting
 starts
 state
+statement
 states
 static
 statistics
@@ -1410,6 +1420,8 @@ subscription
 subscriptions
 subtitle
 success
+successor
+successors
 suffix
 sum
 summary
@@ -1549,6 +1561,7 @@ unlisted
 unlock
 unlocked
 unmatched
+unpinned
 unreachable
 unreached
 unreadable
@@ -1641,6 +1654,7 @@ wrapped
 write
 writer
 writes
+writing
 written
 wrong
 yields

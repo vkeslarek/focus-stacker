@@ -36,7 +36,7 @@ impl PinWriter {
     /// Writes the pin files of every crate.
     fn write(&self) -> Result<(), String> {
         for name in &self.crates {
-            let pins = TestPins::of(&self.source, name);
+            let pins = TestPins::of(&self.source, name)?;
             let crate_root = self.destination.join("crates").join(name);
             pins.write_pin_files(&crate_root)?;
         }
