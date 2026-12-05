@@ -1027,9 +1027,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `action_and_activity_bars`, `drag_preview_stacks_three_images` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
-- [ ] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `action_and_activity_bars`, `drag_preview_stacks_three_images` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p ui-kit -- --test-threads=1`
+- [x] Test count: 2 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: quick

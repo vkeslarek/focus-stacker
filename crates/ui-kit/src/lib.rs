@@ -9,12 +9,13 @@ pub mod icon;
 pub mod theme;
 
 pub use components::{
-    ActionTile, Alert, Badge, BadgeSize, BadgeTone, Breadcrumb, Button, ButtonSize, ButtonVariant,
-    Callout, Card, Checkbox, ChoiceCardGroup, ChoiceOption, Dialog, Disclosure, Divider, DotColors,
-    EmptyState, IconButton, ImageTile, Indicator, ListRow, MediaCard, Modal, PhaseState,
-    PhaseTrack, ProgressBar, ProgressSize, RadioCardGroup, ReviewRow, SectionHeader, Segment,
-    SegmentedControl, Skeleton, SkeletonShape, Slider, SliderField, Spinner, StatusBar, StepState,
-    Stepper, Switch, Tag, TagColors, TagSize, Text, TextStyle, TileState, Toolbar, Tooltip,
+    ActionBar, ActionTile, ActivityBar, Alert, Badge, BadgeSize, BadgeTone, Breadcrumb, Button,
+    ButtonSize, ButtonVariant, Callout, Card, Checkbox, ChoiceCardGroup, ChoiceOption, Dialog,
+    Disclosure, Divider, DotColors, DragPreview, EmptyState, IconButton, ImageTile, Indicator,
+    ListRow, MediaCard, Modal, PhaseState, PhaseTrack, ProgressBar, ProgressSize, RadioCardGroup,
+    ReviewRow, SectionHeader, Segment, SegmentedControl, Skeleton, SkeletonShape, Slider,
+    SliderField, Spinner, StatusBar, StepState, Stepper, Switch, Tag, TagColors, TagSize, Text,
+    TextStyle, TileState, Toolbar, Tooltip,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};
