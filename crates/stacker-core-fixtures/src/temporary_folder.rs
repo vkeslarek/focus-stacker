@@ -11,18 +11,25 @@ pub struct TemporaryFolder;
 
 impl TemporaryFolder {
     /// The folder under the build's target directory that cargo reserves for test files
-    /// (`target/tmp`), found from the path of the running test binary: the folder that holds
-    /// cargo's `.fingerprint` folder is the profile folder, and its parent is the target
-    /// directory. The system temp folder when the binary is not in a cargo target directory.
+    /// (`target/tmp`). The target directory is the nearest ancestor of the running test binary
+    /// that holds cargo's `CACHEDIR.TAG`.
+    ///
+    /// # Panics
+    ///
+    /// When the binary is not inside a cargo target directory. Test files never go to the
+    /// system temp folder.
     fn root() -> PathBuf {
-        let target = std::env::current_exe().ok().and_then(|binary| {
-            binary
-                .ancestors()
-                .find(|folder| folder.join(".fingerprint").is_dir())
-                .and_then(Path::parent)
-                .map(PathBuf::from)
-        });
-        target.map_or_else(std::env::temp_dir, |target| target.join("tmp"))
+        let binary = std::env::current_exe().expect("the path of the running test binary");
+        let target = binary
+            .ancestors()
+            .find(|folder| folder.join("CACHEDIR.TAG").is_file())
+            .unwrap_or_else(|| {
+                panic!(
+                    "no CACHEDIR.TAG above {}: tests must run from a cargo target directory",
+                    binary.display()
+                )
+            });
+        target.join("tmp")
     }
 
     /// An empty directory called `name` under the target temp dir.
