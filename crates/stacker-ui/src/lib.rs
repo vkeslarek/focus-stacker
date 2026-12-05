@@ -8,6 +8,7 @@ pub mod dispatch;
 pub mod fixtures;
 pub mod thumbnails;
 pub mod views;
+pub mod widgets;
 
 use gpui_kit::{WindowOptions, px, size};
 

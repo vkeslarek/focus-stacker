@@ -1,0 +1,7 @@
+//! Domain widgets of the browser: `ui-kit` components over the core's
+//! view-data. Each takes its view-data and a `Dispatch`; none reads
+//! `CoreHandle` internals.
+
+pub mod app_toolbar;
+
+pub use app_toolbar::{AppToolbar, pick_folder};
