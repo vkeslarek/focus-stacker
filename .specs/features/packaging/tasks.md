@@ -10,20 +10,21 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 **Design**: `.specs/features/packaging/design.md`
 **Status**: Approved
-**Approved**: 2026-12-04 - user: "O empacotamento está aprovado, já quebrou em tasks"
-**Build**: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo build --workspace --all-targets`; `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets -- -D warnings`; `cargo fmt --all -- --check`
-**Run core**: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo test -p stacker-core -- --test-threads=1`
-**Run ui**: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo test -p stacker-ui -- --test-threads=1`
+**Approved**: 2026-12-05 - user: "Claro que aprovo o empacotamento revisado, windows primeiro! Fui eu que pedi kkk"
+**Build**: `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo build --workspace --all-targets`; `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo clippy --workspace --all-targets -- -D warnings`; `cargo fmt --all -- --check`
+**Run core**: `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo test -p stacker-core -- --test-threads=1`
+**Run ui**: `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
 **Run pkg**: `python3 -m unittest discover -s packaging/tests -v`
 
 How the runs divide, and the machine rules:
 
-- `core` and `ui` are the existing dev-mode suites (dynamic, system pkg-config libraries, AD-019). `pkg` is the standard-library Python suite of the packaging scripts. It needs no build.
-- Every cargo, cmake, meson or vendor command holds `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock` with `CARGO_BUILD_JOBS=2` / 2 build jobs. Never run two heavy jobs at once. The package scripts read the same lock through `FOCUS_STACKER_BUILD_LOCK=/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock`.
+- `core` and `ui` are the existing dev-mode suites (dynamic, system pkg-config libraries, no RPATH). `pkg` is the standard-library Python suite of the packaging scripts. It needs no build.
+- Every cargo, cmake, vendor or package command holds `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock` with `CARGO_BUILD_JOBS=1` / 2 build jobs. Never run two heavy jobs at once. The package scripts read the same lock through `FOCUS_STACKER_BUILD_/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock=/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock`.
 - No proof uses real images: no `--features real-data`, no `image_tests/`.
-- Runs on Windows are manual walks by the user on their Windows PC (AD-020). They are listed in the Checks as `walk` proofs and recorded under `## Handoff` **Walked**.
-- Downloads (apt packages, the Rust target, vendor tarballs) happen only during Execute, after the user's go-ahead. The apt set: `mingw-w64`, `meson`, `ninja-build`, `nasm`. The Rust target: `rustup target add x86_64-pc-windows-gnu`.
+- Runs on Windows are manual walks by the user on their Windows PC (AD-027 proposed, formerly AD-020). They are listed in the Checks as `walk` proofs and recorded under `## Handoff` **Walked**.
+- Downloads (MSYS2 packages and their database, the OpenCV tarball) happen only during Execute, after the user's go-ahead. Installed: `mingw-w64`, the UCRT compilers `g++-mingw-w64-ucrt64` (2026-12-05), `meson`, `ninja-build`, `nasm`, the Rust target `x86_64-pc-windows-gnu`, `bwrap`, `zstd`, GNU tar 1.35.
 - `COPYING`, `COPYING.LESSER` and the crates' `license` field are written by the orchestrator, not by a task here (PKG-29).
+- No source archive is built: PKG-34 is deferred to the first public release (Q5). A complete source archive per package is a precondition of any public release.
 
 ---
 
@@ -37,8 +38,8 @@ How the runs divide, and the machine rules:
 | Core I/O changes (`io/cache.rs`, `io/raw.rs`, `ffi/vips.rs`) | unit, integration | Existing tests keep passing unchanged (PKG-10); each new function has a test | `crates/stacker-core/src/io/*.rs`, `crates/stacker-core/tests/*.rs` | Run core |
 | UI CLI (`cli.rs`) | unit | `--version` and `--licenses` output and exit codes; other args fall through | `#[cfg(test)]` in `crates/stacker-ui/src/cli.rs` | Run ui |
 | Binary entry (`main.rs`), `build.rs`, cargo config, vendored gpui patch | none | build gate plus the lone build proofs | - | Build, plus cross-build proofs |
-| Packaging Python (`vendor.py`, `closure.py`, `notices.py`) | unit | Every rule a criterion names: allowlist match, failure naming, floor, licence expressions, GPL refusal, SHA mismatch, cache hit | `packaging/tests/test_*.py` | Run pkg |
-| Vendor recipes, package shell scripts, allowlists, README | none | lone proofs run on the produced prefix and artifacts | `packaging/recipes/*.sh`, `packaging/*.sh` | the lone proofs in Checks |
+| Packaging Python (`msys2_fetch.py`, `vendor.py`, `so_collect.py`, `dll_collect.py`, `notices.py`) | unit | Every rule a criterion names: lock from `ucrt64.db`, SHA mismatch, cache hit, missing pin, `.pc` rewrite, lock and jobs, closure parsing, allowlist, `not found`, RUNPATH, floor, unresolved DLL, missing symbol, msvcrt, licence rows, GPL-3.0 compatibility, crate expressions | `packaging/tests/test_*.py` | Run pkg |
+| Toolchain files, the OpenCV recipe, pin tables, package shell scripts, allowlists, README | none | lone proofs run on the produced prefix, tree and artifacts | `packaging/toolchains/*`, `packaging/recipes/*.sh`, `packaging/*.toml`, `packaging/*.sh` | the lone proofs in Checks |
 
 ## Gate Check Commands
 
@@ -49,8 +50,8 @@ How the runs divide, and the machine rules:
 | Quick | A task whose tests live in one place | Run core, or Run ui, or Run pkg |
 | Full | A task that changes core code the UI uses | Run core, then Run ui |
 | Build | The last task of a phase, and config-only tasks | the `**Build**` line, then Full |
-| Cross | Tasks that touch the Windows target | `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` (from T1), widened to the workspace after T13 |
-| Vendor | Recipe tasks | `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock python3 packaging/vendor.py <target> --only <lib>` |
+| Cross | Tasks that touch the Windows target | `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` (from T1), widened to the workspace after T9 |
+| Vendor | The OpenCV recipe | `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock python3 packaging/vendor.py x86_64-pc-windows-gnu --only opencv` |
 
 Commands run one at a time.
 
@@ -58,268 +59,188 @@ Commands run one at a time.
 
 ## Execution Plan
 
-Phases run in order. Tasks within a phase run in order.
+Phases run in order. Tasks within a phase run in order. The Windows zip is reachable at the end of Phase 6; the Linux package follows in Phase 7.
 
-### Phase 1: Spikes S1 and S3 (cheap, no vendor build)
+### Phase 1: Spike S1 (gpui on windows-gnu with UCRT)
 
-S1 proves that gpui cross-compiles for `windows-gnu` with the AD-021 patch. S3 seeds the Linux allowlist from the binary that already exists in `target/release`. If S1 fails, stop: approach B (MSVC) goes back to the user.
-
-```
-T1 → T2
-```
-
-### Phase 2: Vendor machinery
+S1 proves that gpui cross-compiles for `windows-gnu` with the AD-021 patch and that a Rust binary linked by the UCRT toolchain imports the UCRT, not `msvcrt.dll`. If S1 fails, stop: the toolchain question goes back to the user.
 
 ```
-T3 → T4
+T1
 ```
 
-### Phase 3: Vendor recipes, spikes S4 and S2
-
-S4 (static libvips + GLib for Windows) comes first because it carries the most risk. If it fails, stop and offer the user the A5 fallback. S2 is LibRaw and OpenCV. Each recipe is built for both targets, once, into the cache.
+### Phase 2: MSYS2 tree and the OpenCV build
 
 ```
-T5 → T6 → T7 → T8 → T9
+T2 → T3 → T4 → T5
 ```
 
-### Phase 4: Core portability
+### Phase 3: Core portability
 
 ```
-T10 → T11 → T12 → T13
+T6 → T7 → T8 → T9
 ```
 
-### Phase 5: Build integration and CLI
+### Phase 4: Build integration and CLI
 
 ```
-T14 → T15 → T16
+T10 → T11 → T12
 ```
 
-### Phase 6: Packaging scripts
+### Phase 5: DLL collector, notices, README
 
 ```
-T17 → T18 → T19 → T20 → T21 → T22
+T13 → T14 → T15
 ```
 
-### Phase 7: Artifacts and walks
+### Phase 6: Windows zip and walk
+
+The Windows zip is usable at the end of this phase; the user needs it first (Q5 answer).
 
 ```
-T23
+T16 → T17
+```
+
+### Phase 7: Linux package
+
+S3 seeds the Linux allowlist, then the `.so` collector, the Linux package script, the clean-run check and the Linux walk.
+
+```
+T18 → T19 → T20 → T21 → T22
 ```
 
 ---
 
 ## Task Breakdown
 
-### Phase 1: Spikes S1 and S3
+### Phase 1: Spike S1 (gpui on windows-gnu with UCRT)
 
-#### T1: Vendor and patch `gpui-pre-windows` for runtime shader compilation (spike S1)
+#### T1: Vendor and patch `gpui-pre-windows`, set the UCRT linker (spike S1)
 
-**What**: Copy `gpui-pre-windows` 0.3.15 into `vendor/gpui-pre-windows`. Remove the shader precompilation from its `build.rs`. Make `RawShaderBytes::new` compile from `include_str!("shaders.hlsl")` with `D3DCompile` in every profile. Add `[patch.crates-io]` to the workspace `Cargo.toml`, and `[target.x86_64-pc-windows-gnu]` (linker `x86_64-w64-mingw32-gcc-posix`, `-static`, `-static-libgcc`, `-static-libstdc++`) to `.cargo/config.toml`. Record the S1 result in design.md "Spikes".
+**What**: Copy `gpui-pre-windows` 0.3.15 into `vendor/gpui-pre-windows`. Remove the shader precompilation from its `build.rs`. Make `RawShaderBytes::new` compile from `include_str!("shaders.hlsl")` with `D3DCompile` in every profile. Add `[patch.crates-io]` to the workspace `Cargo.toml`, and `[target.x86_64-pc-windows-gnu] linker = "x86_64-w64-mingw32ucrt-gcc"` (no `-static` flags) to `.cargo/config.toml`. Link a scratch hello-world (outside the repo, same config) and check its imports. Record the S1 result in design.md "Spikes".
 **Where**: `vendor/gpui-pre-windows/src/directx_renderer.rs`
 **Depends on**: None
 **Reuses**: the crate's own `build_shader_blob` (debug path), with `D3DCompileFromFile` swapped for `D3DCompile` over the embedded source
-**Requirement**: PKG-28
+**Requirement**: PKG-28, PKG-42
 
 **Done when**:
 
-- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` exits 0
+- [ ] `/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` exits 0
+- [ ] `x86_64-w64-mingw32ucrt-objdump -p` of the scratch hello-world `.exe` lists `api-ms-win-crt-` or `ucrtbase` DLLs and no `msvcrt.dll`
 - [ ] Gate check passes: the `**Build**` line (the host build does not compile the patched crate)
 - [ ] Test count: Run core and Run ui counts unchanged; no test deleted
 
 **Tests**: none
 **Gate**: build
 
-**Commit**: `build(ui): vendor gpui-pre-windows with runtime shader compilation`
+**Commit**: `build(ui): vendor gpui-pre-windows with runtime shader compilation and link with UCRT mingw`
 
 ---
 
-#### T2: Seed the Linux allowlist from today's binary (spike S3)
+### Phase 2: MSYS2 tree and the OpenCV build
 
-**What**: Run `readelf -d target/release/stacker-ui` (already built, no build needed) and drop the vendor entries (`libraw_r`, `libvips`, `libglib`, `libgobject`, `libopencv_*`). Write the rest to `packaging/allow-linux.txt`, one name or glob per line, each with a `#` reason. Record the GLIBC/GLIBCXX maximum seen in design.md "Spikes".
-**Where**: `packaging/allow-linux.txt`
-**Depends on**: T1
-**Reuses**: design.md seed list
-**Requirement**: PKG-17
+#### T2: Add the MSYS2 fetcher and its pins
 
-**Done when**:
-
-- [ ] Every non-vendor `NEEDED` entry of today's binary matches a line, and no line names a vendor library
-- [ ] Gate check passes: `cargo fmt --all -- --check` (no code changes)
-
-**Tests**: none
-**Gate**: build
-
-**Commit**: `build(packaging): seed the Linux system library allowlist`
-
----
-
-### Phase 2: Vendor machinery
-
-#### T3: Add the vendor driver and pins
-
-**What**: `packaging/vendor.py <target> [--only <lib>]` plus `packaging/vendors.toml` with the 14 pins from design.md (version, URL, SHA-256, licence id, licence files, recipe, targets). The driver:
-- holds `flock` on `FOCUS_STACKER_BUILD_LOCK`;
-- refuses `GPL-*`/`AGPL-*` licence ids;
-- downloads to `~/.cache/focus-stacker-vendor/downloads/` and checks SHA-256, deleting and naming a mismatch;
-- skips a library whose `.done` stamp matches its pin, and prints `cached <lib>`;
-- runs `packaging/recipes/<recipe>.sh` with `JOBS=2`, `PREFIX`, `TARGET`, the toolchain files and `SRC`.
-
-The SHA-256 values are filled from the official release pages at Execute time.
-**Where**: `packaging/vendor.py`
-**Depends on**: T2 (previous phase)
-**Reuses**: none (standard-library Python, `tomllib`)
-**Requirement**: PKG-11, PKG-12, PKG-13, PKG-14, PKG-30
+**What**: `packaging/msys2_fetch.py` plus `packaging/msys2.toml`. The fetcher:
+- `lock <package>...`: downloads `ucrt64.db`, walks `%DEPENDS%` from the roots of design.md minus the `skip` list, and writes each package's file name, version and SHA-256 into `msys2.toml`, keeping the hand-written `dll` licence rows and `source` pins;
+- fetch: holds `flock` on `FOCUS_STACKER_BUILD_/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock`; downloads to `~/.cache/focus-stacker-vendor/downloads/msys2/`, checks SHA-256, deletes and names a mismatch; names a pin that answers 404 and exits 1; skips a package whose `.done` stamp matches its pin, printing `cached <name>`; extracts with `tar --zstd -xf` into `~/.cache/focus-stacker-vendor/x86_64-pc-windows-gnu/msys2/`;
+- rewrites `prefix=` in every extracted `.pc` file to the absolute `ucrt64` path.
+**Where**: `packaging/msys2_fetch.py`
+**Depends on**: T1 (previous phase)
+**Reuses**: none (standard-library Python, `tomllib`, `subprocess` for `tar`)
+**Requirement**: PKG-12, PKG-13, PKG-14, PKG-37, PKG-38, PKG-43
 
 **Done when**:
 
-- [ ] Tests `test_gpl_recipe_is_refused`, `test_sha_mismatch_deletes_and_names_archive`, `test_stamped_library_is_skipped`, `test_recipe_gets_two_jobs_and_lock` pass (network and recipes stubbed)
+- [ ] Tests `test_lock_walks_depends_and_skips`, `test_msys2_sha_mismatch_deletes_and_names_archive`, `test_msys2_cached_package_is_skipped`, `test_missing_msys2_pin_is_named`, `test_pc_prefix_is_rewritten_to_cache`, `test_msys2_fetch_holds_lock` pass (network and `tar` stubbed, a fixture `desc` set)
+- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock python3 packaging/msys2_fetch.py` fills the tree, and `PKG_CONFIG_LIBDIR=<tree>/ucrt64/lib/pkgconfig pkg-config --modversion vips` prints the pinned libvips version
 - [ ] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
-- [ ] Test count: 4 tests pass
+- [ ] Test count: 6 tests pass
 
 **Tests**: unit
 **Gate**: quick
 
-**Commit**: `build(packaging): add the vendor driver with pinned, checked sources`
+**Commit**: `build(packaging): fetch pinned MSYS2 UCRT64 packages for the Windows target`
 
 ---
 
-#### T4: Add the mingw toolchain files
+#### T3: Add the vendor driver and the OpenCV pin
 
-**What**: A CMake toolchain file and a meson cross file for `x86_64-w64-mingw32` (posix g++, `windres`, sysroot `/usr/x86_64-w64-mingw32`, `pkg-config` pointed at the target prefix only). `vendor.py` passes them to the recipes.
+**What**: `packaging/vendor.py <target> [--only <lib>]` plus `packaging/vendors.toml` with the OpenCV 4.10.0 pin (version, URL, SHA-256, licence id, licence files, recipe, targets). The driver:
+- holds `flock` on `FOCUS_STACKER_BUILD_/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock`;
+- downloads to `~/.cache/focus-stacker-vendor/downloads/` and checks SHA-256, deleting and naming a mismatch;
+- skips a library whose `.done` stamp matches its pin, and prints `cached <lib>`;
+- runs `packaging/recipes/<recipe>.sh` with `JOBS=2`, `PREFIX`, `TARGET`, `SRC`, the toolchain files and the MSYS2 tree.
+
+The SHA-256 is filled from the official release page at Execute time.
+**Where**: `packaging/vendor.py`
+**Depends on**: T2
+**Reuses**: the T2 download, stamp and lock helpers
+**Requirement**: PKG-11, PKG-12, PKG-13, PKG-14
+
+**Done when**:
+
+- [ ] Tests `test_sha_mismatch_deletes_and_names_archive`, `test_stamped_library_is_skipped`, `test_recipe_gets_two_jobs_and_lock` pass (network and recipe stubbed)
+- [ ] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
+- [ ] Test count: 9 tests pass (6 + 3)
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `build(packaging): add the vendor driver for the OpenCV build`
+
+---
+
+#### T4: Add the UCRT mingw toolchain files
+
+**What**: A CMake toolchain file and a meson cross file for `x86_64-w64-mingw32ucrt` (UCRT gcc/g++, `windres`, sysroot `/usr/x86_64-w64-mingw32ucrt`, `pkg-config` pointed at the MSYS2 tree only). `vendor.py` passes them to the recipe.
 **Where**: `packaging/toolchains/`
 **Depends on**: T3
-**Reuses**: Debian `mingw-w64` layout
+**Reuses**: Debian `mingw-w64-ucrt64` layout, the T2 tree
 **Requirement**: PKG-11
 
 **Done when**:
 
-- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock python3 packaging/vendor.py x86_64-pc-windows-gnu --only zlib` installs `libz.a` into the Windows prefix
-- [ ] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
-- [ ] Test count: 4 tests pass
-
-**Tests**: none
-**Gate**: quick
-
-**Commit**: `build(packaging): add the mingw cmake toolchain and meson cross files`
-
----
-
-### Phase 3: Vendor recipes, spikes S4 and S2
-
-#### T5: Add the codec recipes (zlib, libjpeg-turbo, libpng, libtiff, lcms2, libexif, expat)
-
-**What**: One recipe file with a function per codec, each building static only with the minimal options in design.md. Build them for both targets.
-**Where**: `packaging/recipes/codecs.sh`
-**Depends on**: T4 (previous phase)
-**Reuses**: T3 driver, T4 toolchains
-**Requirement**: PKG-11
-
-**Done when**:
-
-- [ ] For both targets, `vendor.py <target> --only codecs` installs `libz.a`, `libjpeg.a`, `libpng16.a`, `libtiff.a`, `liblcms2.a`, `libexif.a` and `libexpat.a`, and no `.so`/`.dll`
-- [ ] A second run prints `cached` for each and downloads nothing
+- [ ] A two-line probe project in the scratch directory configures with `cmake -DCMAKE_TOOLCHAIN_FILE=packaging/toolchains/mingw-ucrt.cmake` and with `meson setup --cross-file packaging/toolchains/mingw-ucrt.ini`, and both find zlib from the MSYS2 tree
 - [ ] Gate check passes: Run pkg
-- [ ] Test count: 4 tests pass
+- [ ] Test count: 9 tests pass
 
 **Tests**: none
 **Gate**: quick
 
-**Commit**: `build(packaging): add static codec recipes`
+**Commit**: `build(packaging): add the UCRT mingw cmake toolchain and meson cross files`
 
 ---
 
-#### T6: Add the GLib recipe (libffi, pcre2, proxy-libintl, GLib)
+#### T5: Add the minimal OpenCV recipe for Windows
 
-**What**: Static GLib/GObject with its dependencies: proxy-libintl on Windows only; `-Dtests=false`, `-Dintrospection=disabled`. Build it for both targets.
-**Where**: `packaging/recipes/glib.sh`
-**Depends on**: T5
-**Reuses**: T5 zlib
-**Requirement**: PKG-11
-
-**Done when**:
-
-- [ ] For both targets, `libglib-2.0.a` and `libgobject-2.0.a` are installed with their `.pc` files, and no shared library
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 4 tests pass
-
-**Tests**: none
-**Gate**: quick
-
-**Commit**: `build(packaging): add the static GLib recipe`
-
----
-
-#### T7: Add the libvips recipe and prove static libvips for Windows (spike S4)
-
-**What**: libvips 8.16.1 built static with meson, `-Dmodules=disabled`, every optional dependency off except jpeg, png, tiff, lcms, exif, expat and zlib. Build it for both targets. Then link a 20-line C test program (`vips_init`, `jpegload` of a generated JPEG, `tiffsave`) for Windows. Its `objdump -p` must list only `allow-windows` system DLLs. Record the S4 result in design.md. **If it fails, stop and give the user the A5 fallback; do not ship a DLL without their answer.**
-**Where**: `packaging/recipes/vips.sh`
-**Depends on**: T6
-**Reuses**: T5, T6
-**Requirement**: PKG-11
-
-**Done when**:
-
-- [ ] For both targets, `libvips.a` and `vips.pc` are installed, with no module directory
-- [ ] The Windows test program links, and its imports are system DLLs only
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 4 tests pass
-
-**Tests**: none
-**Gate**: quick
-
-**Commit**: `build(packaging): add the static libvips recipe`
-
----
-
-#### T8: Add the LibRaw recipe (spike S2, part 1)
-
-**What**: LibRaw 0.21.4 `libraw_r.a` built static with zlib and libjpeg and without OpenMP, plus a `libraw_r.pc` written by the recipe. Build it for both targets. Record in design.md whether mingw's `libraw.h` declares `libraw_open_wfile`.
-**Where**: `packaging/recipes/libraw.sh`
-**Depends on**: T7
-**Reuses**: T5
-**Requirement**: PKG-11
-
-**Done when**:
-
-- [ ] For both targets, `libraw_r.a` and `libraw_r.pc` are installed
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 4 tests pass
-
-**Tests**: none
-**Gate**: quick
-
-**Commit**: `build(packaging): add the static LibRaw recipe`
-
----
-
-#### T9: Add the minimal OpenCV recipe (spike S2, part 2)
-
-**What**: OpenCV 4.10.0 built static with `BUILD_LIST=core,imgproc,features2d,flann,calib3d,video` and every option in design.md OFF, against the T5 zlib. Build it for both targets. Record the build time and peak disk in design.md "One-time cost".
+**What**: OpenCV 4.10.0 built shared for `x86_64-pc-windows-gnu` with `BUILD_LIST=core,imgproc,features2d,flann,calib3d,video` and every option in design.md OFF, against MSYS2 zlib. Record in design.md the DLL names (for `OPENCV_LINK_LIBS`), whether `video` needed `dnn`, the build time and the peak disk.
 **Where**: `packaging/recipes/opencv.sh`
-**Depends on**: T8
-**Reuses**: T5
+**Depends on**: T4
+**Reuses**: T3, T4
 **Requirement**: PKG-11
 
 **Done when**:
 
-- [ ] For both targets, `libopencv_{core,imgproc,features2d,flann,calib3d,video}.a` are installed, and there is no `opencv_dnn`
+- [ ] Windows prefix holds `bin/libopencv_{core,imgproc,features2d,flann,calib3d,video}*.dll` and their import libraries, and no `opencv_videoio`, `opencv_highgui` or `opencv_imgcodecs`
+- [ ] A second run prints `cached opencv` and builds nothing
 - [ ] Gate check passes: Run pkg
-- [ ] Test count: 4 tests pass
+- [ ] Test count: 9 tests pass
 
 **Tests**: none
 **Gate**: quick
 
-**Commit**: `build(packaging): add the minimal static OpenCV recipe`
+**Commit**: `build(packaging): add the minimal shared OpenCV recipe for Windows`
 
 ---
 
-### Phase 4: Core portability
+### Phase 3: Core portability
 
-#### T10: Add `platform.rs` with the OS rules
+#### T6: Add `platform.rs` with the OS rules
 
 **What**: `Os { Linux, Windows }`, `Os::current()`, `cache_base_for`, `start_dir_for`, `direct_io_refused`, as in design.md. `cache_base_for(Os::Linux, ..)` equals today's `cache_base_from`.
 **Where**: `crates/stacker-core/src/platform.rs`
-**Depends on**: T9 (previous phase)
+**Depends on**: T5 (previous phase)
 **Reuses**: `io::cache::cache_base_from`
 **Requirement**: PKG-03, PKG-04, PKG-05, PKG-09
 
@@ -336,7 +257,7 @@ The SHA-256 values are filled from the official release pages at Execute time.
 
 ---
 
-#### T11: Make the frame cache portable
+#### T7: Make the frame cache portable
 
 **What**: In `io/cache.rs`:
 - `cache_base()` calls `platform::cache_base_for(Os::current(), env)`;
@@ -347,15 +268,15 @@ The SHA-256 values are filled from the official release pages at Execute time.
 
 `Drop for FrameCache` already clears the mappings before `remove_dir_all`. Keep that order and add a comment that Windows needs it.
 **Where**: `crates/stacker-core/src/io/cache.rs`
-**Depends on**: T10
-**Reuses**: T10
+**Depends on**: T6
+**Reuses**: T6
 **Requirement**: PKG-02, PKG-08, PKG-09, PKG-10
 
 **Done when**:
 
 - [ ] Existing tests `cache_base_follows_xdg_then_home`, `direct_write_falls_back_when_refused`, `direct_written_frame_reads_back_identically`, `cache_directory_is_removed_on_drop_and_cancel` pass unchanged
 - [ ] Gate check passes: Run core
-- [ ] Test count: core suite count unchanged from T10; no test deleted
+- [ ] Test count: core suite count unchanged from T6; no test deleted
 
 **Tests**: unit
 **Gate**: quick
@@ -364,11 +285,11 @@ The SHA-256 values are filled from the official release pages at Execute time.
 
 ---
 
-#### T12: Open RAW files through a buffer on Windows
+#### T8: Open RAW files through a buffer on Windows
 
 **What**: `io/raw.rs`: `cfg(unix)` keeps `libraw_open_file` with the byte path. `cfg(windows)` maps the file with memmap2 and calls `libraw_open_buffer`, and the handle keeps the mapping alive.
 **Where**: `crates/stacker-core/src/io/raw.rs`
-**Depends on**: T11
+**Depends on**: T7
 **Reuses**: `ffi::libraw` handle, memmap2
 **Requirement**: PKG-02, PKG-06
 
@@ -385,11 +306,11 @@ The SHA-256 values are filled from the official release pages at Execute time.
 
 ---
 
-#### T13: Gate the Linux-only real-data tests
+#### T9: Gate the Linux-only real-data tests
 
 **What**: Put `#![cfg(target_os = "linux")]` on `tests/real_speed.rs` and `tests/real_memory.rs` (they use `/proc/self` and `std::os::unix::fs::symlink`), next to their existing `real-data` gate.
 **Where**: `crates/stacker-core/tests/`
-**Depends on**: T12
+**Depends on**: T8
 **Reuses**: AD-005 gating
 **Requirement**: PKG-02
 
@@ -406,39 +327,38 @@ The SHA-256 values are filled from the official release pages at Execute time.
 
 ---
 
-### Phase 5: Build integration and CLI
+### Phase 4: Build integration and CLI
 
-#### T14: Add the vendor mode to `build.rs`
+#### T10: Add the package mode to `build.rs`
 
-**What**: Also add `packaging/package-env.sh <target>`, which prints the `export` lines of package mode (`FOCUS_STACKER_VENDOR`, `OPENCV_LINK_LIBS`, `OPENCV_LINK_PATHS`, `OPENCV_INCLUDE_PATHS`, `CXX_x86_64_pc_windows_gnu`, `FOCUS_STACKER_BUILD_LOCK`) for the target's prefix. With `FOCUS_STACKER_VENDOR` unset, nothing changes. With it set, as design.md describes:
-- pkg-config limited to `<prefix>/lib/pkgconfig`, with `ALLOW_CROSS`;
-- `.statik(true)` for `libraw_r` and `vips`;
-- bindgen `--target` (plus the mingw sysroot and the `GLIB_STATIC_COMPILATION` define for Windows);
+**What**: Also add `packaging/package-env.sh <target>`, which prints the `export` lines of package mode for the target: `FOCUS_STACKER_PACKAGE`, `FOCUS_STACKER_BUILD_/tmp/claude-1000/s/460880431042/scratchpad/heavy.lock`; on Linux the RPATH `RUSTFLAGS` of design.md; on Windows the pkg-config variables for the MSYS2 tree, `OPENCV_LINK_LIBS`, `OPENCV_LINK_PATHS`, `OPENCV_INCLUDE_PATHS` and `CXX_x86_64_pc_windows_gnu`. With `FOCUS_STACKER_PACKAGE` unset, `build.rs` changes nothing. With it set, as design.md describes:
+- Linux: the probes stay as today;
+- Windows: pkg-config sees the MSYS2 tree only, with `ALLOW_CROSS`; bindgen gets `--target` and the UCRT sysroot;
 - `rerun-if-env-changed`.
 **Where**: `crates/stacker-core/build.rs`
-**Depends on**: T13 (previous phase)
+**Depends on**: T9 (previous phase)
 **Reuses**: existing probes
 **Requirement**: PKG-15, PKG-01
 
 **Done when**:
 
-- [ ] Dev mode: Run core passes and `ldd target/debug/stacker-ui` still lists `libraw_r`, `libvips` and `libopencv_core` (dynamic)
-- [ ] Package mode: the C1 proof command exits 0 (PKG-01)
+- [ ] Dev mode: Run core passes, and `readelf -d target/debug/stacker-ui` shows no `RPATH` or `RUNPATH`
+- [ ] Package mode: the C1 proof command exits 0 (PKG-01), with the bindings generated from the MSYS2 libvips 8.19 and LibRaw 0.22.3 headers
 - [ ] Gate check passes: the `**Build**` line, then Run core
 - [ ] Test count: unchanged; no test deleted
 
 **Tests**: none
 **Gate**: build
 
-**Commit**: `build(core): link the static vendor prefix when FOCUS_STACKER_VENDOR is set`
+**Commit**: `build(core): link the MSYS2 tree and set the RPATH in package mode`
 
 ---
 
-#### T15: Add `--version` and `--licenses`
+#### T11: Add `--version` and `--licenses`
 
-**What**: `vips::version()` (`vips_version_string`) in `ffi/vips.rs`, and `stacker_ui::cli::run(args, out) -> Option<i32>`. It handles `--version` (four lines: app, LibRaw, libvips, OpenCV) and `--licenses` (the notices text embedded from `FOCUS_STACKER_NOTICES`, else a dev placeholder), and returns `None` for anything else.
+**What**: `vips::version()` (`vips_version_string`) in `ffi/vips.rs`, and `stacker_ui::cli::run(args, out) -> Option<i32>`. It handles `--version` (four lines: app, LibRaw, libvips, OpenCV, read from the loaded libraries) and `--licenses` (the notices text embedded from `FOCUS_STACKER_NOTICES`, else a dev placeholder), and returns `None` for anything else.
 **Where**: `crates/stacker-ui/src/cli.rs`
-**Depends on**: T14
+**Depends on**: T10
 **Reuses**: `libraw::version()`, `opencv::core::get_version_string()`
 **Requirement**: PKG-20, PKG-32
 
@@ -455,7 +375,7 @@ The SHA-256 values are filled from the official release pages at Execute time.
 
 ---
 
-#### T16: Wire the binary entry for both platforms
+#### T12: Wire the binary entry for both platforms
 
 **What**: In `main.rs`:
 - call `cli::run` first;
@@ -465,8 +385,8 @@ The SHA-256 values are filled from the official release pages at Execute time.
 
 In `stacker-ui/Cargo.toml`, add `[[bin]] name = "focus-stacker"`.
 **Where**: `crates/stacker-ui/src/main.rs`
-**Depends on**: T15
-**Reuses**: T10, T15
+**Depends on**: T11
+**Reuses**: T6, T11
 **Requirement**: PKG-05, PKG-25, PKG-26
 
 **Done when**:
@@ -482,147 +402,106 @@ In `stacker-ui/Cargo.toml`, add `[[bin]] name = "focus-stacker"`.
 
 ---
 
-### Phase 6: Packaging scripts
+### Phase 5: DLL collector, notices, README
 
-#### T17: Add the import closure checker
+#### T13: Add the Windows DLL collector
 
-**What**: `closure.py <exe> <target> <allowlist>` parses `readelf -d` / `x86_64-w64-mingw32-objdump -p` output and matches names case-insensitively against the globs in the allowlist. It names every import that is not allowed and exits 1, and prints the highest `GLIBC_`/`GLIBCXX_` from `objdump -T` (Linux). It also writes `packaging/allow-windows.txt` (design.md seed). The parsing functions are pure, tested on fixture text.
-**Where**: `packaging/closure.py`
-**Depends on**: T16 (previous phase)
-**Reuses**: T2 allowlist
-**Requirement**: PKG-17, PKG-18, PKG-19, PKG-23, PKG-24
+**What**: `dll_collect.py collect <exe> <out-folder> <allowlist> --search <dir>...` walks the import closure breadth-first with `x86_64-w64-mingw32ucrt-objdump -p`, resolving DLL names case-insensitively in the search dirs (own prefix `bin/`, then MSYS2 `ucrt64/bin/`). It:
+- keeps allowlisted names on the system;
+- fails on an unresolved DLL, naming it and its importer;
+- fails on an imported symbol that the resolved DLL does not export, naming module, DLL and symbol;
+- fails on any `msvcrt.dll` import, naming the module;
+- copies the closure beside the `.exe` and writes the shipped list.
+
+`dll_collect.py check <folder> <allowlist>` re-walks the folder and fails on a missing DLL or on a DLL outside the closure. It also writes `packaging/allow-windows.txt` (design.md seed). The parsing functions are pure, tested on fixture text.
+**Where**: `packaging/dll_collect.py`
+**Depends on**: T12 (previous phase)
+**Reuses**: none (owns the allowlist matching that T19 reuses)
+**Requirement**: PKG-23, PKG-24, PKG-41, PKG-42
 
 **Done when**:
 
-- [ ] Tests `test_linux_needed_parsed`, `test_windows_dll_names_parsed_case_insensitive`, `test_unlisted_import_is_named_and_fails`, `test_glibc_floor_is_highest_version`, `test_glibcxx_floor_reported` pass
+- [ ] Tests `test_import_closure_is_recursive_and_case_insensitive`, `test_unresolved_dll_names_importer_and_fails`, `test_missing_exported_symbol_is_named_and_fails`, `test_msvcrt_import_is_named_and_fails`, `test_allowlisted_dll_is_not_copied` pass
 - [ ] Gate check passes: Run pkg
-- [ ] Test count: 9 tests pass (4 + 5)
+- [ ] Test count: 14 tests pass (9 + 5)
 
 **Tests**: unit
 **Gate**: quick
 
-**Commit**: `build(packaging): add the import closure and glibc floor checker`
+**Commit**: `build(packaging): add the Windows DLL import closure collector`
 
 ---
 
-#### T18: Add the notices generator
+#### T14: Add the notices generator
 
-**What**: `notices.py <target> <out-dir>` reads `cargo metadata --filter-platform <target>` for `stacker-ui`'s release graph, without dev-dependencies. It:
-- checks licence expressions against the accepted list (`OR` passes if one side is accepted; `AND` only if every side is), and names a crate that fails, exiting 1;
-- copies each crate's `LICENSE*`/`COPYING*`/`NOTICE*`;
-- adds each vendor's licence files from `vendors.toml`, with the LGPL relinking paragraph (version, `focus-stacker-<ver>-source.tar.gz`, rebuild commands);
-- writes `LICENSES/` and `THIRD-PARTY-NOTICES.txt`.
+**What**: `notices.py <target> <shipped-list> <out-dir>` reads `cargo metadata --filter-platform <target>` for `stacker-ui`'s release graph, without dev-dependencies. It:
+- checks crate licence expressions against the accepted list (`OR` passes if one side is accepted; `AND` only if every side is), and names a crate that fails, exiting 1;
+- looks up every shipped library in `linux-libs.toml`, `msys2.toml` (per DLL) or `vendors.toml`, and exits 1 naming a library with no row, or whose licence is outside the GPL-3.0-compatible list of design.md;
+- copies each crate's `LICENSE*`/`COPYING*`/`NOTICE*`, each library's licence files, and the GPL-3.0 text;
+- opens `THIRD-PARTY-NOTICES.txt` with the statement that the package as a whole is distributed under GPL-3.0 terms and the project source is LGPL-3.0-or-later, then writes per library its version, licence, the file it ships as, and for LGPL libraries that a compatible build can replace that file;
+- writes `LICENSES/`.
 **Where**: `packaging/notices.py`
-**Depends on**: T17
-**Reuses**: T3 `vendors.toml`
-**Requirement**: PKG-31, PKG-33, PKG-35
+**Depends on**: T13
+**Reuses**: T2 `msys2.toml`, T3 `vendors.toml`, the T13 shipped list (T19's list later; `linux-libs.toml` rows are read when present)
+**Requirement**: PKG-30, PKG-31, PKG-33, PKG-35, PKG-44
 
 **Done when**:
 
-- [ ] Tests `test_or_expression_accepts_one_side`, `test_and_expression_needs_both`, `test_unaccepted_crate_is_named_and_fails`, `test_vendor_licences_included`, `test_lgpl_entry_states_version_and_source_archive` pass (fixture metadata JSON)
+- [ ] Tests `test_or_expression_accepts_one_side`, `test_and_expression_needs_both`, `test_unaccepted_crate_is_named_and_fails`, `test_shipped_library_without_row_or_incompatible_licence_fails`, `test_gpl2_or_later_and_gcc_runtime_exception_are_accepted`, `test_every_shipped_library_licence_included`, `test_entry_states_version_licence_and_file`, `test_notices_state_package_is_gpl3_as_a_whole` pass (fixture metadata JSON and pin tables)
 - [ ] Gate check passes: Run pkg
-- [ ] Test count: 14 tests pass
+- [ ] Test count: 22 tests pass (14 + 8)
 
 **Tests**: unit
 **Gate**: quick
 
-**Commit**: `build(packaging): generate licence notices from cargo metadata and vendor pins`
+**Commit**: `build(packaging): generate GPL-3.0 package notices for crates and shipped libraries`
 
 ---
 
-#### T19: Add the source archive script
+#### T15: Add the README
 
-**What**: `source.sh <version>` writes `dist/focus-stacker-<version>-source.tar.gz` with `git archive HEAD` (app source, `packaging/`, `vendor/`) plus `vendor-sources/<tarball>` for every LGPL pin (libvips, GLib, LibRaw, libexif, proxy-libintl) from the download cache.
-**Where**: `packaging/source.sh`
-**Depends on**: T18
-**Reuses**: the T3 download cache
-**Requirement**: PKG-34
-
-**Done when**:
-
-- [ ] `tar -tzf dist/focus-stacker-*-source.tar.gz` lists `Cargo.toml`, `packaging/vendors.toml` and the five LGPL tarballs
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 14 tests pass
-
-**Tests**: none
-**Gate**: quick
-
-**Commit**: `build(packaging): add the source archive with LGPL library sources`
-
----
-
-#### T20: Add the system requirements README
-
-**What**: `README.md` with what the app is, how to run each artifact, the system requirements from PKG-36 (glibc floor, Vulkan; Windows 10 22H2/11 x64, Direct3D 11; CPU processing), the licence (LGPL-3.0-or-later), and how to rebuild from the source archive. `package-windows.sh` copies the requirements section as `README.txt`.
+**What**: `README.md` with what the app is, how to run each package, the system requirements from PKG-36 (glibc floor, Vulkan; Windows 10 22H2/11 x64, Direct3D 11; CPU processing), the licence statement of PKG-44 (project source LGPL-3.0-or-later, each package GPL-3.0 as a whole), and how to replace a bundled library. Both package scripts copy the requirements and licence sections as `README.txt`.
 **Where**: `README.md`
-**Depends on**: T19
-**Reuses**: spec A9-A11, AD-022
-**Requirement**: PKG-36
+**Depends on**: T14
+**Reuses**: spec A9-A11, A21, AD-022
+**Requirement**: PKG-36, PKG-44
 
 **Done when**:
 
-- [ ] `README.md` holds a "System requirements" section naming glibc, Vulkan, Windows 10 22H2, Windows 11, Direct3D 11 and CPU
+- [ ] `README.md` holds a "System requirements" section naming glibc, Vulkan, Windows 10 22H2, Windows 11, Direct3D 11 and CPU, and a "Licence" section naming `GPL-3.0` and `LGPL-3.0-or-later`
 - [ ] Gate check passes: Run pkg
-- [ ] Test count: 14 tests pass
+- [ ] Test count: 22 tests pass
 
 **Tests**: none
 **Gate**: quick
 
-**Commit**: `docs: add README with system requirements and rebuild steps`
+**Commit**: `docs: add README with system requirements and the licence of the packages`
 
 ---
 
-#### T21: Add the Linux package script
+### Phase 6: Windows zip and walk
 
-**What**: `package-linux.sh`, under the lock:
-1. `vendor.py x86_64-unknown-linux-gnu`;
-2. a release package-mode build (`CARGO_BUILD_JOBS=2`, `FOCUS_STACKER_VENDOR`, `OPENCV_LINK_*`, `FOCUS_STACKER_NOTICES`);
-3. `closure.py` with `allow-linux.txt`;
-4. `notices.py`;
-5. `source.sh`;
-6. copy to `dist/focus-stacker-<ver>-linux-x86_64`, print the floor.
-
-Any failure removes this run's `dist/` output.
-**Where**: `packaging/package-linux.sh`
-**Depends on**: T20
-**Reuses**: T3, T17, T18, T19
-**Requirement**: PKG-16, PKG-17, PKG-18, PKG-19
-
-**Done when**:
-
-- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock packaging/package-linux.sh` exits 0, prints `glibc floor:`, and `dist/focus-stacker-<ver>-linux-x86_64 --version` prints four lines
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 14 tests pass
-
-**Tests**: none
-**Gate**: quick
-
-**Commit**: `build(packaging): add the Linux single-executable package script`
-
----
-
-#### T22: Add the Windows package script
+#### T16: Add the Windows package script
 
 **What**: `package-windows.sh`, under the lock:
-1. `vendor.py x86_64-pc-windows-gnu`;
+1. `msys2_fetch.py`, then `vendor.py x86_64-pc-windows-gnu`;
 2. a release package-mode build for `x86_64-pc-windows-gnu`;
-3. `closure.py` with `allow-windows.txt`;
+3. stage `focus-stacker-<ver>/` with `focus-stacker.exe`, then `dll_collect.py collect` (search: own prefix `bin/`, MSYS2 `ucrt64/bin/`);
 4. `notices.py` into `LICENSES/`;
 5. `README.txt`;
-6. `source.sh`;
-7. zip `focus-stacker-<ver>/` into `dist/focus-stacker-<ver>-windows-x86_64.zip`.
+6. zip `focus-stacker-<ver>/` into `dist/focus-stacker-<ver>-windows-x86_64.zip`.
 
-Any failure removes this run's `dist/` output.
+Any failure removes this run's `dist/` output. Fill the `dll` licence rows of `msys2.toml` for every DLL the first run collects.
 **Where**: `packaging/package-windows.sh`
-**Depends on**: T21
-**Reuses**: T3, T17, T18, T19, T20
-**Requirement**: PKG-22, PKG-23, PKG-24, PKG-25, PKG-28
+**Depends on**: T15 (previous phase)
+**Reuses**: T2, T3, T10, T13, T14, T15
+**Requirement**: PKG-22, PKG-23, PKG-24, PKG-25, PKG-28, PKG-41, PKG-42
 
 **Done when**:
 
-- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock packaging/package-windows.sh` exits 0, and `unzip -l` shows `focus-stacker.exe`, `README.txt`, `LICENSES/` and no `.dll`
+- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock packaging/package-windows.sh` exits 0, and `unzip -l` shows `focus-stacker.exe`, `libvips-42.dll`, `libraw_r-25.dll`, `libglib-2.0-0.dll`, `libopencv_core*.dll`, `README.txt` and `LICENSES/`
 - [ ] Gate check passes: Run pkg, then the `**Build**` line
-- [ ] Test count: 14 tests pass
+- [ ] Test count: 22 tests pass
 
 **Tests**: none
 **Gate**: build
@@ -631,36 +510,149 @@ Any failure removes this run's `dist/` output.
 
 ---
 
-### Phase 7: Artifacts and walks
+#### T17: Produce the Windows zip and hand its walk to the user
 
-#### T23: Produce both artifacts and hand the walks to the user
-
-**What**: Run both package scripts (one at a time, under the lock). Record the measured glibc floor, the artifact sizes and the vendor build cost in `## Handoff`. Send the user the Windows walk list (C6, C7, C26, C27) and the Linux walk (C21), and record their results under **Walked**. Only `.specs` changes are committed.
+**What**: Run `package-windows.sh` under the lock. Record in `## Handoff` the zip size, the DLL count and the OpenCV build cost. Send the user the Windows walk list (C6, C7, C26, C27) and record their results under **Walked**. Only `.specs` changes are committed.
 **Where**: `.specs/features/packaging/tasks.md`
-**Depends on**: T22 (previous phase)
-**Reuses**: T21, T22
-**Requirement**: PKG-06, PKG-07, PKG-21, PKG-26, PKG-27
+**Depends on**: T16
+**Reuses**: T16
+**Requirement**: PKG-06, PKG-07, PKG-26, PKG-27
 
 **Done when**:
 
-- [ ] Both artifacts and the source archive are in `dist/`, and the floor and sizes are written in `## Handoff`
-- [ ] The user's walk results are recorded under **Walked**
+- [ ] The zip is in `dist/`, and its size and DLL count are written in `## Handoff`
+- [ ] The user's Windows walk results are recorded under **Walked**
 - [ ] Gate check passes: the `**Build**` line, then Full, then Run pkg
 
 **Tests**: none
 **Gate**: build
 
-**Commit**: `docs(packaging): record artifact sizes, glibc floor and Windows walks`
+**Commit**: `docs(packaging): record the Windows zip and the user's Windows walks`
+
+---
+
+### Phase 7: Linux package
+
+#### T18: Seed the Linux allowlist from today's binary (spike S3)
+
+**What**: Run `ldd target/release/stacker-ui` (already built, no build needed). Write the system libraries of A23 found there, plus the design.md seed, to `packaging/allow-linux.txt`, one name or glob per line, each with a `#` reason. Every other entry of the closure is bundled. Record in design.md "Spikes" the count of bundled versus system libraries and the GLIBC/GLIBCXX maximum seen.
+**Where**: `packaging/allow-linux.txt`
+**Depends on**: T17 (previous phase)
+**Reuses**: design.md seed list
+**Requirement**: PKG-17
+
+**Done when**:
+
+- [ ] Every allowlist line has a reason, and no line names LibRaw, libvips, GLib, GObject, OpenCV, libtiff or any codec
+- [ ] Gate check passes: `cargo fmt --all -- --check` (no code changes)
+
+**Tests**: none
+**Gate**: build
+
+**Commit**: `build(packaging): seed the Linux system library allowlist`
+
+---
+
+#### T19: Add the Linux `.so` collector
+
+**What**: `so_collect.py collect <exe> <out-folder> <allowlist>` runs `ldd` on the executable, drops allowlisted names, copies every other library into `<out-folder>/lib/` under its soname, fails on `not found` naming the library, fails on a copied file with `DT_RUNPATH`, and prints `glibc floor: GLIBC_x GLIBCXX_y` from `objdump -T` over the executable and `lib/*`. It writes the shipped list for `notices.py`. `so_collect.py check <folder> <allowlist>` re-runs `ldd` under `env -i` and fails if any non-allowlisted library resolves outside `<folder>/lib`. The parsing functions are pure, tested on fixture text.
+**Where**: `packaging/so_collect.py`
+**Depends on**: T18
+**Reuses**: T18 allowlist, T13 allowlist matching
+**Requirement**: PKG-17, PKG-18, PKG-19, PKG-39
+
+**Done when**:
+
+- [ ] Tests `test_ldd_closure_parsed`, `test_lib_dir_gets_no_allowlisted_lib_and_no_runpath`, `test_not_found_is_named_and_fails`, `test_glibc_floor_is_highest_over_exe_and_libs`, `test_glibcxx_floor_reported`, `test_check_mode_flags_lib_resolved_outside_folder` pass
+- [ ] Gate check passes: Run pkg
+- [ ] Test count: 28 tests pass (22 + 6)
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `build(packaging): add the Linux shared library collector and glibc floor`
+
+---
+
+#### T20: Add the Linux package script
+
+**What**: `package-linux.sh`, under the lock:
+1. a release package-mode build (`eval "$(package-env.sh x86_64-unknown-linux-gnu)"`, `CARGO_BUILD_JOBS=1`, `FOCUS_STACKER_NOTICES`);
+2. stage `focus-stacker-<ver>/` with the executable, then `so_collect.py collect`;
+3. `notices.py` into `LICENSES/`;
+4. `README.txt`;
+5. `clean-run.sh` on the staged folder (from T21, skipped until it exists);
+6. `tar -czf dist/focus-stacker-<ver>-linux-x86_64.tar.gz`, print the floor.
+
+Any failure removes this run's `dist/` output. Also write `packaging/linux-libs.toml`, one row per library the first run collects (Debian package and version from `dpkg -S`/`dpkg-query`, SPDX licence from its copyright file, licence path). Classify `libsasl2` and `libldap` (design.md, GPL-3.0 compatibility) and record the result in design.md.
+**Where**: `packaging/package-linux.sh`
+**Depends on**: T19
+**Reuses**: T10, T19, T14, T15
+**Requirement**: PKG-16, PKG-17, PKG-18, PKG-19, PKG-39
+
+**Done when**:
+
+- [ ] `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock packaging/package-linux.sh` exits 0, prints `glibc floor:`, and the extracted `focus-stacker --version` prints four lines
+- [ ] Gate check passes: Run pkg
+- [ ] Test count: 28 tests pass
+
+**Tests**: none
+**Gate**: quick
+
+**Commit**: `build(packaging): add the Linux tar.gz package script and library table`
+
+---
+
+#### T21: Add the clean-environment run
+
+**What**: `clean-run.sh <folder>` builds a `bwrap` sandbox: `--ro-bind / /`, `--tmpfs` over `/usr/lib/x86_64-linux-gnu` and `/usr/local/lib`, then `--ro-bind` back each host library matching `allow-linux.txt` (with its symlink chain), and `--dev /dev --proc /proc`. Inside it runs `env -i <folder>/focus-stacker --version`, and exits 0 only when that prints four lines and exits 0. `package-linux.sh` calls it on the staged folder before it writes the tar.gz.
+**Where**: `packaging/clean-run.sh`
+**Depends on**: T20
+**Reuses**: T18 allowlist, T20 staging
+**Requirement**: PKG-40
+
+**Done when**:
+
+- [ ] The C40 proof command exits 0
+- [ ] Run against a copy of the folder with `lib/libvips.so.42` removed, it exits non-zero and the loader names `libvips.so.42`
+- [ ] Gate check passes: Run pkg
+- [ ] Test count: 28 tests pass
+
+**Tests**: none
+**Gate**: quick
+
+**Commit**: `build(packaging): check the Linux package in a sandbox without host libraries`
+
+---
+
+#### T22: Produce the Linux tar.gz and hand its walk to the user
+
+**What**: Run `package-linux.sh` under the lock. Record in `## Handoff` the measured glibc floor, the tar.gz size and the count of bundled libraries. Send the user the Linux walk (C21) and record the result under **Walked**. Only `.specs` changes are committed.
+**Where**: `.specs/features/packaging/tasks.md`
+**Depends on**: T21
+**Reuses**: T20, T21
+**Requirement**: PKG-21
+
+**Done when**:
+
+- [ ] The tar.gz is in `dist/`, and the floor, size and count are written in `## Handoff`
+- [ ] The user's Linux walk result is recorded under **Walked**
+- [ ] Gate check passes: the `**Build**` line, then Full, then Run pkg
+
+**Tests**: none
+**Gate**: build
+
+**Commit**: `docs(packaging): record the Linux tar.gz, its glibc floor and the Linux walk`
 
 ---
 
 ## Checks
 
 **C1** - The workspace and its tests compile for `x86_64-pc-windows-gnu` in release on the Linux host (PKG-01, AC 1)
-Proof: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock sh -c 'eval "$(packaging/package-env.sh x86_64-pc-windows-gnu)" && CARGO_BUILD_JOBS=2 cargo build --release --target x86_64-pc-windows-gnu --workspace --tests'`
+Proof: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock sh -c 'eval "$(packaging/package-env.sh x86_64-pc-windows-gnu)" && CARGO_BUILD_JOBS=1 cargo build --release --target x86_64-pc-windows-gnu --workspace --tests'`
 
 **C2** - Unix-only APIs appear only inside `cfg(unix)` / `cfg(target_os = "linux")` items (PKG-02, AC 2)
-Proof: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo check --release --target x86_64-pc-windows-gnu -p stacker-core --tests`
+Proof: `flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock sh -c 'eval "$(packaging/package-env.sh x86_64-pc-windows-gnu)" && CARGO_BUILD_JOBS=1 cargo check --release --target x86_64-pc-windows-gnu -p stacker-core --tests'`
 
 **C3** - The Windows cache base is `<LOCALAPPDATA>\focus-stacker\cache` (PKG-03, AC 3)
 Proof: run core | test platform::tests::windows_cache_base_is_localappdata_focus_stacker_cache ... ok
@@ -686,68 +678,68 @@ Proof: run core | test platform::tests::direct_io_refusal_codes_per_os ... ok
 **C10** - The Linux cache base rule is unchanged (PKG-10, AC 10)
 Proof: run core | test io::cache::tests::cache_base_follows_xdg_then_home ... ok
 
-**C11** - Each target's vendor prefix holds static archives for every vendor and no shared library (PKG-11, AC 1)
-Proof: `sh -c 'for t in x86_64-unknown-linux-gnu x86_64-pc-windows-gnu; do p=$HOME/.cache/focus-stacker-vendor/$t/prefix/lib; for a in libraw_r libvips libglib-2.0 libgobject-2.0 libopencv_core libopencv_video libjpeg libpng16 libtiff liblcms2 libexif libexpat libz; do test -f $p/$a.a || exit 1; done; ! ls $p | grep -E "\.(so|dll)(\.|$)"; done'`
+**C11** - The own-build prefix holds shared OpenCV 4.10.0 with the six modules for Windows, without `opencv_videoio`/`highgui`/`imgcodecs` (PKG-11, AC 1)
+Proof: `sh -c 'w=$HOME/.cache/focus-stacker-vendor/x86_64-pc-windows-gnu/prefix/bin; for m in core imgproc features2d flann calib3d video; do ls $w/libopencv_$m*.dll >/dev/null || exit 1; done && ! ls $w | grep -E "opencv_(videoio|highgui|imgcodecs)"'`
 
-**C12** - A warm cache downloads and compiles nothing (PKG-12, AC 2)
+**C12** - A warm vendor cache downloads and compiles nothing (PKG-12, AC 2)
 Proof: run pkg | test_stamped_library_is_skipped ... ok
 
-**C13** - A SHA-256 mismatch deletes and names the archive and fails (PKG-13, AC 3)
+**C13** - A SHA-256 mismatch in an own-build tarball deletes and names it and fails (PKG-13, AC 3)
 Proof: run pkg | test_sha_mismatch_deletes_and_names_archive ... ok
 
-**C14** - Vendor and package steps hold the build lock and use 2 jobs (PKG-14, AC 4)
+**C14** - Vendor recipes hold the build lock and use 2 jobs (PKG-14, AC 4)
 Proof: run pkg | test_recipe_gets_two_jobs_and_lock ... ok
 
-**C15** - Dev builds stay dynamic on the system pkg-config libraries (PKG-15, AC 5)
-Proof: `sh -c 'flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo build -p stacker-ui && ldd target/debug/focus-stacker | grep -q libvips && ldd target/debug/focus-stacker | grep -q libraw_r'`
+**C15** - Dev builds stay dynamic on the system pkg-config libraries, with no RPATH (PKG-15, AC 5)
+Proof: `sh -c '/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo build -p stacker-ui && ldd target/debug/focus-stacker | grep -q "libvips.so.42 => /usr/lib" && ! readelf -d target/debug/focus-stacker | grep -qE "RPATH|RUNPATH"'`
 
-**C16** - The Linux package command produces the single file `dist/focus-stacker-<ver>-linux-x86_64` (PKG-16, AC 1)
-Proof: `sh -c 'flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env FOCUS_STACKER_BUILD_LOCK=/dev/null packaging/package-linux.sh && test -x dist/focus-stacker-$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1)-linux-x86_64'`
+**C16** - The Linux package command produces the tar.gz with one folder holding `focus-stacker`, `lib/`, `LICENSES/` and `README.txt` (PKG-16, AC 1)
+Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); /tmp/claude-1000/s/460880431042/scratchpad/light.sh env FOCUS_STACKER_BUILD_LOCK=/dev/null packaging/package-linux.sh && t=dist/focus-stacker-$v-linux-x86_64.tar.gz && for e in focus-stacker lib/ LICENSES/ README.txt; do tar -tzf $t | grep -q "^focus-stacker-$v/$e" || exit 1; done'`
 
-**C17** - The Linux executable needs only allowlisted libraries and no vendor library (PKG-17, AC 2)
-Proof: `sh -c 'f=dist/focus-stacker-$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1)-linux-x86_64; python3 packaging/closure.py $f x86_64-unknown-linux-gnu packaging/allow-linux.txt && ! ldd $f | grep -E "libraw|libvips|libglib|libgobject|libopencv"'`
+**C17** - The packaged executable has `RPATH` `$ORIGIN/lib`, no `RUNPATH`, and every non-allowlisted library resolves inside `lib/` (PKG-17, AC 2)
+Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); d=$(mktemp -d); tar -xzf dist/focus-stacker-$v-linux-x86_64.tar.gz -C $d && f=$d/focus-stacker-$v; readelf -d $f/focus-stacker | grep -q "(RPATH).*\[\$ORIGIN/lib\]" && ! readelf -d $f/focus-stacker | grep -q RUNPATH && python3 packaging/so_collect.py check $f packaging/allow-linux.txt'`
 
-**C18** - A non-allowlisted library is named, fails, and leaves no artifact (PKG-18, AC 3)
-Proof: run pkg | test_unlisted_import_is_named_and_fails ... ok
+**C18** - A library that is neither allowlisted nor found is named, fails, and leaves no artifact (PKG-18, AC 3)
+Proof: run pkg | test_not_found_is_named_and_fails ... ok
 
-**C19** - The package command prints the highest GLIBC/GLIBCXX version required (PKG-19, AC 4)
-Proof: run pkg | test_glibc_floor_is_highest_version ... ok
+**C19** - The package command prints the highest GLIBC version over the executable and `lib/` (PKG-19, AC 4)
+Proof: run pkg | test_glibc_floor_is_highest_over_exe_and_libs ... ok
 
 **C20** - `--version` prints the app, LibRaw, libvips and OpenCV versions and exits 0 without a window (PKG-20, AC 5)
 Proof: run ui | test cli::tests::version_prints_app_and_three_library_versions ... ok
 
-**C21** - On another Linux desktop at or above the floor without vendor libraries, the executable opens and stacks (PKG-21, AC 6)
-Proof: walk - the user copies the single file to a second Linux machine (or a fresh user account with the `-dev` and vendor runtime packages absent), runs it, and stacks a group
+**C21** - On another Linux desktop at or above the floor without vendor libraries, the extracted package opens and stacks (PKG-21, AC 6)
+Proof: walk - the user extracts the tar.gz on a second Linux machine (or a fresh user account with the `-dev` and vendor runtime packages absent), runs `focus-stacker`, and stacks a group
 
-**C22** - The Windows package command produces the zip with `focus-stacker.exe`, `README.txt` and `LICENSES/` in one folder (PKG-22, AC 1)
-Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env FOCUS_STACKER_BUILD_LOCK=/dev/null packaging/package-windows.sh && unzip -l dist/focus-stacker-$v-windows-x86_64.zip | grep -q "focus-stacker-$v/focus-stacker.exe" && unzip -l dist/focus-stacker-$v-windows-x86_64.zip | grep -q "focus-stacker-$v/README.txt" && unzip -l dist/focus-stacker-$v-windows-x86_64.zip | grep -q "focus-stacker-$v/LICENSES/"'`
+**C22** - The Windows package command produces the zip with `focus-stacker.exe`, its DLLs, `README.txt` and `LICENSES/` in one folder (PKG-22, AC 1)
+Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); /tmp/claude-1000/s/460880431042/scratchpad/light.sh env FOCUS_STACKER_BUILD_LOCK=/dev/null packaging/package-windows.sh && z=dist/focus-stacker-$v-windows-x86_64.zip && for e in focus-stacker.exe libvips-42.dll README.txt LICENSES/; do unzip -l $z | grep -q "focus-stacker-$v/$e" || exit 1; done'`
 
-**C23** - The `.exe` imports only allowlisted system DLLs, and the zip holds no DLL (PKG-23, AC 2)
-Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); d=$(mktemp -d); unzip -q dist/focus-stacker-$v-windows-x86_64.zip -d $d && python3 packaging/closure.py $d/focus-stacker-$v/focus-stacker.exe x86_64-pc-windows-gnu packaging/allow-windows.txt && ! unzip -l dist/focus-stacker-$v-windows-x86_64.zip | grep -i "\.dll"'`
+**C23** - Every DLL in the `.exe`'s import closure is allowlisted or beside it, and the zip holds no other DLL (PKG-23, AC 2)
+Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); d=$(mktemp -d); unzip -q dist/focus-stacker-$v-windows-x86_64.zip -d $d && python3 packaging/dll_collect.py check $d/focus-stacker-$v packaging/allow-windows.txt'`
 
-**C24** - A non-allowlisted DLL is named, fails, and leaves no zip (PKG-24, AC 3)
-Proof: run pkg | test_windows_dll_names_parsed_case_insensitive ... ok
+**C24** - A DLL that is neither allowlisted nor found is named with its importer, fails, and leaves no zip (PKG-24, AC 3)
+Proof: run pkg | test_unresolved_dll_names_importer_and_fails ... ok
 
 **C25** - The `.exe` declares the Windows GUI subsystem (PKG-25, AC 4)
-Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); d=$(mktemp -d); unzip -q dist/focus-stacker-$v-windows-x86_64.zip -d $d && x86_64-w64-mingw32-objdump -p $d/focus-stacker-$v/focus-stacker.exe | grep -q "(Windows GUI)"'`
+Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); d=$(mktemp -d); unzip -q dist/focus-stacker-$v-windows-x86_64.zip -d $d && x86_64-w64-mingw32ucrt-objdump -p $d/focus-stacker-$v/focus-stacker.exe | grep -q "(Windows GUI)"'`
 
 **C26** - `focus-stacker.exe --version` prints four lines in a Windows console and exits 0 (PKG-26, AC 5)
 Proof: walk - the user runs `focus-stacker.exe --version` in `cmd.exe` on their Windows PC and sees the app, LibRaw, libvips and OpenCV versions
 
 **C27** - Extracted to a path with a space and a non-ASCII character on Windows 10 22H2/11, the window draws and a group stacks (PKG-27, AC 6)
-Proof: walk - the user extracts the zip to `C:\Users\<user>\Área de Trabalho\fs test\`, opens the `.exe` from Explorer (no console appears), sees the window drawn, and stacks a group
+Proof: walk - the user extracts the zip to `C:\Users\<user>\Área de Trabalho\fs test\`, opens the `.exe` from Explorer (no console appears, no missing-DLL dialog), sees the window drawn, and stacks a group
 
 **C28** - The release cross-build compiles the vendored, patched `gpui-pre-windows` (PKG-28, AC 7)
-Proof: `sh -c 'flock /tmp/claude-1000/s/460880431042/scratchpad/heavy.lock env CARGO_BUILD_JOBS=2 cargo tree --target x86_64-pc-windows-gnu -p stacker-ui -i gpui-pre-windows | grep -q "vendor/gpui-pre-windows"'`
+Proof: `sh -c '/tmp/claude-1000/s/460880431042/scratchpad/light.sh env CARGO_BUILD_JOBS=1 cargo tree --target x86_64-pc-windows-gnu -p stacker-ui -i gpui-pre-windows | grep -q "vendor/gpui-pre-windows"'`
 
 **C29** - The repo holds `COPYING` and `COPYING.LESSER`, and every crate declares `LGPL-3.0-or-later` (PKG-29, AC 1)
 Proof: `sh -c 'test -f COPYING && test -f COPYING.LESSER && for c in crates/*/Cargo.toml; do grep -q "license = \"LGPL-3.0-or-later\"" $c || grep -q "license.workspace = true" $c || exit 1; done'`
 
-**C30** - A GPL or AGPL vendor recipe is refused (PKG-30, AC 2)
-Proof: run pkg | test_gpl_recipe_is_refused ... ok
+**C30** - A shipped library with no licence row, or with a licence that cannot join a GPL-3.0 work, is named and fails (PKG-30, AC 2)
+Proof: run pkg | test_shipped_library_without_row_or_incompatible_licence_fails ... ok
 
-**C31** - The notices include every vendor licence and every crate in the release graph (PKG-31, AC 3)
-Proof: run pkg | test_vendor_licences_included ... ok
+**C31** - The notices include the licence of every shipped library and every crate in the release graph (PKG-31, AC 3)
+Proof: run pkg | test_every_shipped_library_licence_included ... ok
 
 **C32** - `--licenses` prints the embedded notices and exits 0 without a window (PKG-32, AC 4)
 Proof: run ui | test cli::tests::licenses_prints_embedded_notices ... ok
@@ -755,23 +747,57 @@ Proof: run ui | test cli::tests::licenses_prints_embedded_notices ... ok
 **C33** - A crate outside the accepted licence list is named and fails (PKG-33, AC 5)
 Proof: run pkg | test_unaccepted_crate_is_named_and_fails ... ok
 
-**C34** - The source archive holds the app source and every LGPL library's tarball (PKG-34, AC 6)
-Proof: `sh -c 'tar -tzf dist/focus-stacker-$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1)-source.tar.gz > /tmp/claude-1000/s/460880431042/scratchpad/src.lst && for n in Cargo.toml packaging/vendors.toml vendor-sources/vips- vendor-sources/glib- vendor-sources/LibRaw- vendor-sources/libexif- vendor-sources/proxy-libintl-; do grep -q "$n" /tmp/claude-1000/s/460880431042/scratchpad/src.lst || exit 1; done'`
+**C35** - Each library entry states its version, licence and file, and LGPL entries the replacement note (PKG-35, AC 6)
+Proof: run pkg | test_entry_states_version_licence_and_file ... ok
 
-**C35** - Each LGPL entry states its version and the source archive with the rebuild commands (PKG-35, AC 7)
-Proof: run pkg | test_lgpl_entry_states_version_and_source_archive ... ok
-
-**C36** - README states the Linux, Windows and GPU requirements and CPU processing (PKG-36, AC 8)
+**C36** - README states the Linux, Windows and GPU requirements and CPU processing (PKG-36, AC 7)
 Proof: `sh -c 'for w in glibc Vulkan "Windows 10 22H2" "Windows 11" "Direct3D 11" CPU; do grep -q "$w" README.md || exit 1; done'`
 
+**C37** - The MSYS2 tree holds the pinned UCRT64 packages, and GLib resolves from it (PKG-37, AC 6)
+Proof: `sh -c 'm=$HOME/.cache/focus-stacker-vendor/x86_64-pc-windows-gnu/msys2/ucrt64; test -f $m/bin/libglib-2.0-0.dll && test -f $m/bin/libjpeg-8.dll && test -f $m/bin/libstdc++-6.dll && PKG_CONFIG_LIBDIR=$m/lib/pkgconfig pkg-config --exists glib-2.0'`
+
+**C38** - Every extracted `.pc` file's prefix points into the cache (PKG-38, AC 7)
+Proof: run pkg | test_pc_prefix_is_rewritten_to_cache ... ok
+
+**C39** - `lib/` gets no allowlisted library and no library with `DT_RUNPATH` (PKG-39, AC 7)
+Proof: run pkg | test_lib_dir_gets_no_allowlisted_lib_and_no_runpath ... ok
+
+**C40** - The packaged `--version` prints four lines in a sandbox with only allowlisted host libraries and an empty environment (PKG-40, AC 8)
+Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); d=$(mktemp -d); tar -xzf dist/focus-stacker-$v-linux-x86_64.tar.gz -C $d && packaging/clean-run.sh $d/focus-stacker-$v'`
+
+**C41** - An imported symbol missing from the shipped DLL is named with module and DLL, and fails (PKG-41, AC 8)
+Proof: run pkg | test_missing_exported_symbol_is_named_and_fails ... ok
+
+**C42** - An `msvcrt.dll` import anywhere in the closure is named and fails (PKG-42, AC 9)
+Proof: run pkg | test_msvcrt_import_is_named_and_fails ... ok
+
+**C43** - A warm MSYS2 cache downloads nothing (PKG-12, AC 2)
+Proof: run pkg | test_msys2_cached_package_is_skipped ... ok
+
+**C44** - A SHA-256 mismatch in an MSYS2 package deletes and names it and fails (PKG-13, AC 3)
+Proof: run pkg | test_msys2_sha_mismatch_deletes_and_names_archive ... ok
+
+**C45** - The MSYS2 fetcher holds the build lock (PKG-14, AC 4)
+Proof: run pkg | test_msys2_fetch_holds_lock ... ok
+
+**C46** - A pinned MSYS2 package missing from the repo is named and fails (PKG-37, AC 6)
+Proof: run pkg | test_missing_msys2_pin_is_named ... ok
+
+**C47** - `msys2_fetch.py lock` pins the roots and their transitive `%DEPENDS%` from `ucrt64.db` with its versions and SHA-256, minus the skip list (PKG-43, AC 8)
+Proof: run pkg | test_lock_walks_depends_and_skips ... ok
+
+**C48** - The notices, README and both packages state that each package is GPL-3.0 as a whole and the project source LGPL-3.0-or-later, and `LICENSES/` holds the GPL-3.0 text (PKG-44, AC 8)
+Proof: `sh -c 'v=$(sed -n "s/^version = \"\(.*\)\"/\1/p" Cargo.toml | head -1); grep -q "GPL-3.0" README.md && grep -q "LGPL-3.0-or-later" README.md && d=$(mktemp -d) && tar -xzf dist/focus-stacker-$v-linux-x86_64.tar.gz -C $d && grep -q "GPL-3.0" $d/focus-stacker-$v/README.txt && grep -q "GPL-3.0" $d/focus-stacker-$v/LICENSES/THIRD-PARTY-NOTICES.txt && ls $d/focus-stacker-$v/LICENSES | grep -qi "gpl-3" && unzip -l dist/focus-stacker-$v-windows-x86_64.zip | grep -qi "LICENSES/.*gpl-3"'`
+
 ---
+
 
 ## Handoff
 
 The feature's live state, written as it happens - a compaction gives no warning.
 
-**Settled mid-build:** 2026-12-04, the toolchain is installed by the user ("comandos executados"): mingw-w64 GCC 14, meson 1.7.0, ninja 1.12.1, NASM 2.16.03, and the rustup target x86_64-pc-windows-gnu. The default `x86_64-w64-mingw32-gcc` uses the win32 thread model; the C++ vendors (OpenCV, LibRaw) and the Rust linker must use the `-posix` variants (`x86_64-w64-mingw32-gcc-posix`, `x86_64-w64-mingw32-g++-posix`), so the toolchain files name those explicitly.
-**Dispatched:** none
+**Settled mid-build:** 2026-12-04, the toolchain is installed by the user ("comandos executados"): mingw-w64 GCC 14, meson 1.7.0, ninja 1.12.1, NASM 2.16.03, and the rustup target x86_64-pc-windows-gnu. The default `x86_64-w64-mingw32-gcc` uses the win32 thread model and the msvcrt CRT. 2026-12-05: the user installed the UCRT compilers ("ming w64 ucrt64 instalado"); the Windows target uses `x86_64-w64-mingw32ucrt-gcc`/`-g++` (POSIX threads). Answers to Q1-Q3: "1. Pode usar 0.22.3, não acho que vá dar ruim. 2. Oxe, somos GPL-3! 3. Usar do debian". Q5: "Segue o packing fio. Sem source empacotado, só preciso da version de windows para poder usar de verdade... Eu sei que preciso mas ainda não vou fazer release!"
+**Dispatched:** batch 1 (T1-T5), Sonnet, from the next commit; the gate `validate_tasks.py packaging --execute` passed on 2026-12-05. Plan (whole phases, about 7 tasks each): batch 1 = Phases 1-2 (T1-T5); batch 2 = Phases 3-4 (T6-T12); batch 3 = Phases 5-6 (T13-T17, ends with the Windows zip and the user's Windows walk); batch 4 = Phase 7 (T18-T22, Linux). Each dispatch is written here, with its `HEAD`, before it is sent.
 **Walked:** none
 
 ---
@@ -781,16 +807,16 @@ The feature's live state, written as it happens - a compaction gives no warning.
 ```
 Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6 → Phase 7
 
-Phase 1:  T1 ------→ T2
-Phase 2:  T3 ------→ T4
-Phase 3:  T5 ------→ T6 ------→ T7 ------→ T8 ------→ T9
-Phase 4:  T10 -----→ T11 -----→ T12 -----→ T13
-Phase 5:  T14 -----→ T15 -----→ T16
-Phase 6:  T17 -----→ T18 -----→ T19 -----→ T20 -----→ T21 -----→ T22
-Phase 7:  T23
+Phase 1:  T1
+Phase 2:  T2 ------→ T3 ------→ T4 ------→ T5
+Phase 3:  T6 ------→ T7 ------→ T8 ------→ T9
+Phase 4:  T10 -----→ T11 -----→ T12
+Phase 5:  T13 -----→ T14 -----→ T15
+Phase 6:  T16 -----→ T17
+Phase 7:  T18 -----→ T19 -----→ T20 -----→ T21 -----→ T22
 ```
 
-Execution is strictly sequential. 23 tasks pack into about 4 batches: Phases 1-3 (T1-T9), Phases 4-5 (T10-T16), Phase 6 (T17-T22), Phase 7 (T23).
+Execution is strictly sequential. 22 tasks pack into 4 batches (see **Dispatched:**).
 
 ---
 
@@ -799,62 +825,72 @@ Execution is strictly sequential. 23 tasks pack into about 4 batches: Phases 1-3
 | Task | Scope | Status |
 | ---- | ----- | ------ |
 | T1 | one vendored crate patch + its wiring | ✅ cohesive |
-| T2 | one allowlist file | ✅ |
-| T3 | one driver + its pins | ✅ cohesive |
+| T2 | one fetcher + its pins | ✅ cohesive |
+| T3 | one driver + its pin | ✅ cohesive |
 | T4 | toolchain files for one target | ✅ cohesive |
-| T5 | one recipe file (7 small codec functions) | ⚠️ cohesive, one file |
-| T6-T9 | one recipe each | ✅ |
-| T10-T12 | one source file each | ✅ |
-| T13 | cfg gates in two test files | ✅ cohesive |
-| T14-T16 | one file each | ✅ |
-| T17-T22 | one script each | ✅ |
-| T23 | artifacts + handoff | ✅ |
+| T5 | one recipe | ✅ |
+| T6-T8 | one source file each | ✅ |
+| T9 | cfg gates in two test files | ✅ cohesive |
+| T10 | `build.rs` + the env script it reads | ⚠️ cohesive, one mode |
+| T11-T12 | one file each | ✅ |
+| T13-T15 | one script or file each | ✅ |
+| T16 | one script | ✅ |
+| T17 | Windows artifact + walk record | ✅ |
+| T18 | one allowlist file | ✅ |
+| T19 | one script | ✅ |
+| T20 | one script + the library table its first run fills | ⚠️ cohesive |
+| T21 | one script | ✅ |
+| T22 | Linux artifact + walk record | ✅ |
 
 ## Diagram-Definition Cross-Check
 
 | Task | Depends On (task body) | Diagram Shows | Status |
 | ---- | ---------------------- | ------------- | ------ |
 | T1 | None | start of Phase 1 | ✅ |
-| T2 | T1 | T1 → T2 | ✅ |
-| T3 | T2 | Phase 1 → Phase 2 | ✅ |
+| T2 | T1 | Phase 1 → Phase 2 | ✅ |
+| T3 | T2 | T2 → T3 | ✅ |
 | T4 | T3 | T3 → T4 | ✅ |
-| T5 | T4 | Phase 2 → Phase 3 | ✅ |
-| T6 | T5 | T5 → T6 | ✅ |
+| T5 | T4 | T4 → T5 | ✅ |
+| T6 | T5 | Phase 2 → Phase 3 | ✅ |
 | T7 | T6 | T6 → T7 | ✅ |
 | T8 | T7 | T7 → T8 | ✅ |
 | T9 | T8 | T8 → T9 | ✅ |
 | T10 | T9 | Phase 3 → Phase 4 | ✅ |
 | T11 | T10 | T10 → T11 | ✅ |
 | T12 | T11 | T11 → T12 | ✅ |
-| T13 | T12 | T12 → T13 | ✅ |
-| T14 | T13 | Phase 4 → Phase 5 | ✅ |
+| T13 | T12 | Phase 4 → Phase 5 | ✅ |
+| T14 | T13 | T13 → T14 | ✅ |
 | T15 | T14 | T14 → T15 | ✅ |
-| T16 | T15 | T15 → T16 | ✅ |
-| T17 | T16 | Phase 5 → Phase 6 | ✅ |
-| T18 | T17 | T17 → T18 | ✅ |
+| T16 | T15 | Phase 5 → Phase 6 | ✅ |
+| T17 | T16 | T16 → T17 | ✅ |
+| T18 | T17 | Phase 6 → Phase 7 | ✅ |
 | T19 | T18 | T18 → T19 | ✅ |
 | T20 | T19 | T19 → T20 | ✅ |
 | T21 | T20 | T20 → T21 | ✅ |
 | T22 | T21 | T21 → T22 | ✅ |
-| T23 | T22 | Phase 6 → Phase 7 | ✅ |
 
 ## Test Co-location Validation
 
 | Task | Code Layer Created/Modified | Matrix Requires | Task Says | Status |
 | ---- | --------------------------- | --------------- | --------- | ------ |
 | T1 | vendored gpui patch, cargo config | none | none | ✅ OK |
-| T2 | allowlist | none | none | ✅ OK |
+| T2 | packaging Python | unit | unit | ✅ OK |
 | T3 | packaging Python | unit | unit | ✅ OK |
 | T4 | toolchain files | none | none | ✅ OK |
-| T5-T9 | vendor recipes | none | none | ✅ OK |
-| T10 | core platform rules | unit | unit | ✅ OK |
-| T11 | core I/O | unit, integration | unit | ✅ OK (existing tests cover every changed path; no new behaviour on Linux) |
-| T12 | core I/O | unit, integration | unit | ✅ OK |
-| T13 | test gating | none | none | ✅ OK |
-| T14 | `build.rs` | none | none | ✅ OK |
-| T15 | UI CLI | unit | unit | ✅ OK |
-| T16 | binary entry | none | none | ✅ OK |
-| T17 | packaging Python | unit | unit | ✅ OK |
-| T18 | packaging Python | unit | unit | ✅ OK |
-| T19-T22 | package shell scripts | none | none | ✅ OK |
-| T23 | artifacts, handoff | none | none | ✅ OK |
+| T5 | recipe | none | none | ✅ OK |
+| T6 | core platform rules | unit | unit | ✅ OK |
+| T7 | core I/O | unit, integration | unit | ✅ OK (existing tests cover every changed path; no new behaviour on Linux) |
+| T8 | core I/O | unit, integration | unit | ✅ OK |
+| T9 | test gating | none | none | ✅ OK |
+| T10 | `build.rs`, env script | none | none | ✅ OK |
+| T11 | UI CLI | unit | unit | ✅ OK |
+| T12 | binary entry | none | none | ✅ OK |
+| T13 | packaging Python | unit | unit | ✅ OK |
+| T14 | packaging Python | unit | unit | ✅ OK |
+| T15 | README | none | none | ✅ OK |
+| T16 | package shell script | none | none | ✅ OK |
+| T17 | artifact, handoff | none | none | ✅ OK |
+| T18 | allowlist | none | none | ✅ OK |
+| T19 | packaging Python | unit | unit | ✅ OK |
+| T20-T21 | package shell scripts, pin table | none | none | ✅ OK |
+| T22 | artifact, handoff | none | none | ✅ OK |

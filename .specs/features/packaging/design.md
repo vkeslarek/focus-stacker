@@ -2,8 +2,9 @@
 
 **Spec**: `.specs/features/packaging/spec.md`
 **Context**: `.specs/features/packaging/context.md`
-**Decisions**: AD-018 (LGPL-3.0-or-later), AD-019 (static in release, dynamic in debug), AD-020 (formats, mingw cross-build, manual Windows walks), AD-021 (gpui-pre-windows patch), AD-022 (platform floors)
-**Status**: Draft
+**Decisions**: AD-018 (LGPL-3.0-or-later source; amended: packages GPL-3.0 as a whole), AD-021 (gpui-pre-windows patch), AD-022 (platform floors); AD-019 and AD-020 are superseded by the proposed AD-026 and AD-027 (spec.md, "Decisions to record on approval")
+**Status**: Draft - revision for dynamic linking, needs re-approval
+**Order**: the Windows zip first (S1, MSYS2, OpenCV, core, build/CLI, DLL collector and notices, Windows package and walk), then the Linux package (Q5 answer). No source archive until the first public release.
 
 ---
 
@@ -11,82 +12,85 @@
 
 All builds run on the developer's Debian 13 x86_64 machine. There are two build modes:
 
-- **Dev mode** (default: `cargo build`, `cargo test`, debug or release). `build.rs` probes the system's shared LibRaw and libvips through pkg-config, and the `opencv` crate probes the system's OpenCV. This is today's behaviour (PKG-15).
-- **Package mode** (`packaging/package-*.sh`). The scripts set `FOCUS_STACKER_VENDOR=<prefix>` and the `OPENCV_*` variables, and build `--release`. Everything links statically from a vendor prefix that is built once per target.
+- **Dev mode** (default: `cargo build`, `cargo test`, debug or release). `build.rs` probes the system's shared LibRaw and libvips through pkg-config, and the `opencv` crate probes the system's OpenCV. No RPATH. This is today's behaviour (PKG-15).
+- **Package mode** (`packaging/package-*.sh`). `packaging/package-env.sh <target>` prints the environment. Linux: the dev-mode probes plus the RPATH link arguments. Windows: pkg-config pointed at the MSYS2 tree only, the `OPENCV_*` variables for our OpenCV build, and the UCRT cross compilers. Everything links dynamically.
 
 ```mermaid
 flowchart TD
-    R[packaging/vendors.toml<br/>version, url, sha256, licence, recipe] --> V[packaging/vendor.py TARGET<br/>flock, -j2]
-    V -->|cache miss: fetch, check sha256, build static| C[(~/.cache/focus-stacker-vendor/TARGET/prefix<br/>.a + headers + pkgconfig)]
-    V -->|cache hit| C
-    C --> B[cargo build --release --target TARGET<br/>FOCUS_STACKER_VENDOR, OPENCV_LINK_*]
-    B --> X[one executable]
-    X --> K[packaging/closure.py<br/>readelf / mingw objdump vs allowlist]
-    K -->|not allowed: exit 1, dist/ cleaned| F[fail]
-    K --> N[packaging/notices.py<br/>cargo metadata + vendor licences]
-    N --> S[packaging/source.sh<br/>git archive + LGPL tarballs]
-    S --> L[dist/focus-stacker-VER-linux-x86_64]
-    S --> W[dist/focus-stacker-VER-windows-x86_64.zip]
-    S --> T[dist/focus-stacker-VER-source.tar.gz]
+    subgraph Windows inputs
+      M[packaging/msys2.toml<br/>UCRT64 pins from ucrt64.db: version, sha256, per-DLL licence] --> MF[msys2_fetch.py<br/>download, sha256, tar --zstd -x, .pc rewrite]
+      MF --> MT[(cache/x86_64-pc-windows-gnu/msys2/ucrt64)]
+      V[packaging/vendors.toml<br/>OpenCV 4.10.0] --> VD[vendor.py<br/>flock, -j2]
+      MT --> VD
+      VD --> P[(cache/x86_64-pc-windows-gnu/prefix)]
+    end
+    P --> B[cargo build --release --target TARGET<br/>package-env.sh]
+    MT --> B
+    D[(Debian system libraries)] --> B
+    B --> X[executable]
+    X --> SC[so_collect.py: ldd closure minus allowlist -> lib/]
+    X --> DC[dll_collect.py: objdump -p closure, symbols, CRT -> DLLs beside .exe]
+    SC --> N[notices.py<br/>crates + linux-libs.toml / msys2.toml / vendors.toml<br/>GPL-3.0 compatibility]
+    DC --> N
+    N --> L[dist/...-linux-x86_64.tar.gz]
+    N --> W[dist/...-windows-x86_64.zip]
+    L --> CR[clean-run.sh: bwrap, allowlisted libs only, --version]
 ```
 
 ---
 
-## Toolchain (Windows cross-build)
+## Version check (2026-12-05, updated with the user's answers)
 
-| | **A. Debian mingw-w64 (chosen)** | B. cargo-xwin (MSVC ABI) | C. llvm-mingw / zig |
-| - | - | - | - |
-| Rust target | `x86_64-pc-windows-gnu` (tier 1) | `x86_64-pc-windows-msvc` | `x86_64-pc-windows-gnullvm` / zig linker |
-| C/C++ | `gcc`/`g++-mingw-w64-x86-64-posix` (apt) | clang-cl + lld-link | clang + libc++ |
-| Downloads | apt only | MSVC CRT + Windows SDK, Microsoft licence | a toolchain outside apt |
-| Static C++ vendors | one libstdc++ for LibRaw, OpenCV, the libvips C++ files and the `opencv` crate shim | MSVC STL | libc++, which clashes with any libstdc++ archive |
+What the code needs: `build.rs` asks pkg-config for `libraw_r >= 0.21` and `vips >= 8.6`, and bindgen regenerates the bindings from each target's headers. The `opencv` crate 0.102 is built with the features `imgproc`, `features2d`, `calib3d`, `video`; the code calls `calib3d::find_homography`, `calib3d::estimate_affine_partial_2d` and modules from `core`, `features2d`, `imgproc`, `video`. Those are OpenCV 4 module names; OpenCV 5 renames and splits `calib3d` and `features2d`.
 
-Choice: **A**. The `posix` thread model is required for C++11 threads. `.cargo/config.toml` `[target.x86_64-pc-windows-gnu]` sets `linker = "x86_64-w64-mingw32-gcc-posix"` and the link arguments `-static -static-libgcc -static-libstdc++`, so winpthreads and the C++ runtime go in as well (PKG-23). Host builds are not affected. If spike S1 shows that gpui or the `opencv` crate cannot target `windows-gnu`, B becomes a new decision for the user.
+| Library | Linux (Debian 13, as shipped) | Windows source | Windows version | Why |
+| ------- | ----------------------------- | -------------- | --------------- | --- |
+| libvips | 8.16.1 | MSYS2 UCRT64 as shipped | 8.19.0-1 | Q2: GPL accepted; FFI compatible (below) |
+| libtiff | 4.7.0 | MSYS2 as shipped | 4.7.2-2 (with jbigkit) | Q2 |
+| LibRaw | 0.21.4 | MSYS2 as shipped | 0.22.3-1 (`libraw_r-25.dll`, OpenMP) | Q1 |
+| OpenCV | 4.10.0 | **our own build**, six modules | 4.10.0 | MSYS2 has only 5.0.0-8 (DLLs `-500`, 27 dependencies incl. ffmpeg, tesseract-ocr, hdf5, ogre3d); re-checked 2026-12-05, no 4.x in UCRT64 and no MINGW64 build at all. Licence played no part, so the GPL answer changes nothing here |
+| GLib | 2.84.4 | MSYS2 as shipped | 2.90.2-1 | |
+| codecs (jpeg, png, lcms2, exif, expat, zlib) | Debian | MSYS2 as shipped | 3.2.1 / 1.6.59 / 2.20 / 0.6.26 / current / current | |
+| GCC runtime | system (allowlisted) | MSYS2 `gcc-libs`, `libwinpthread` | 16.2.0-7 / 14.0.0 | A25 |
+| everything else libvips pulls (fftw, cfitsio, matio, hdf5, librsvg, pango, cairo, harfbuzz, OpenEXR, libarchive, highway, libimagequant, libultrahdr, libwebp, openjpeg2, curl, ...) | Debian | MSYS2 as shipped | from `ucrt64.db` | Q2 |
+
+### FFI compatibility: libvips 8.19 (Windows) versus 8.16 (Linux)
+
+Read-only check against the libvips ChangeLog for 8.17-8.19 and `include/vips/vips.h` at master:
+
+- The FFI binds `vips_init`, `vips_thread_shutdown`, `vips_error_buffer`, `vips_error_clear`, `vips_operation_new`, `vips_cache_operation_buildp`, `vips_object_set_from_string`, `vips_object_unref_outputs`, `vips_image_new_from_memory_copy`, `vips_image_write_to_memory`, `vips_image_get_{width,height,bands,format,type,as_string}`, `vips_image_set_blob_copy`, `vips_blob_copy`, `vips_blob_get_type`, `vips_area_unref`, the `g_object_*`/`g_value_*` calls, and `vips_version_string` (T11). No ChangeLog entry in 8.17-8.19 removes or renames any of them, and the soname stays `libvips-42`.
+- `vips_thread_shutdown` is still declared `VIPS_API` in `vips.h` at master. 8.19 builds `deprecated` off by default, which drops only `vips7compat.h` (the vips7 `im_*` API); the FFI uses none of it.
+- Operations and arguments used: `jpegload`, `pngload`, `tiffload`, `tiffsave` (`compression=deflate`, `predictor=horizontal`, `bitdepth`), `jpegsave`, `pngsave`, `thumbnail`/`thumbnail_buffer` (`width`, `height`, `size`), `icc_transform` (`output_profile`, `embedded`), `autorot`, `cast`. 8.17 renamed `thumbnail`'s import/export profile options (unused here); no other argument we pass changed.
+- Behaviour differences to expect, not API breaks: 8.17 raises the tiffload memory limit and changes tiffsave resolution-unit handling; 8.19 fixes `icc_transform` on float images and passes `fail_on` through `thumbnail`. Output pixels can differ slightly between platforms. Covered by the user's walks (C7, C27).
+- Verdict: compatible. The cross-build (C1) regenerates the bindings from the 8.19 headers and fails loudly if anything is missing.
+
+### FFI compatibility: LibRaw 0.22.3 (Windows) versus 0.21.4 (Linux)
+
+The FFI reads `params.{use_camera_wb, half_size, output_bps, no_auto_bright, gamm, output_color, user_qual}`, `idata.{make, model}`, `sizes.{iwidth, iheight, flip}`, `other.{timestamp, focal_len}`, `lens.Lens` and calls `libraw_init`, `libraw_open_file`/`libraw_open_buffer`, `libraw_unpack`, `libraw_unpack_thumb`, `libraw_dcraw_process`, `libraw_dcraw_make_mem_image`, `libraw_dcraw_make_mem_thumb`, `libraw_dcraw_clear_mem`, `libraw_set_output_bps`, `libraw_set_no_auto_bright`, `libraw_strerror`, `libraw_version`, `libraw_close`. The 0.22 Changelog lists only additions to these structures and no change to these calls or to the gamma, colour and auto-bright defaults; bindgen regenerates the struct layouts from the 0.22.3 headers. Behaviour differences: new camera support, Sony YCC and Phase One corrections, Canon auto-rotation only behind a new option bit, and OpenMP inside `libraw_r-25.dll` (`libgomp-1.dll`), which can oversubscribe threads next to rayon. Accepted with Q1.
+
+## Toolchain and C runtime (Windows)
+
+Debian's default mingw-w64 (12.0.0, GCC 14.2) targets **msvcrt**: `/usr/x86_64-w64-mingw32/lib/libmsvcrt.a` is byte-identical to `libmsvcrt-os.a`, `_mingw.h` defaults `__MSVCRT_VERSION__` to 0x700, and the specs link `-lmsvcrt`. MSYS2's MINGW64 environment is the msvcrt one, and UCRT64 the ucrt one. MSYS2 deprecated MINGW64 on 2026-03-15 and began dropping its leaf packages on 2026-10-24; libvips and OpenCV already have no MINGW64 build.
+
+Mixing msvcrt and ucrt in one process gives two heaps, two `errno`s and two locale states. The whole Windows process therefore uses **UCRT**: Debian's `g++-mingw-w64-ucrt64` (installed 2026-12-05, `x86_64-w64-mingw32ucrt-g++` 14, POSIX threads, SEH), matching MSYS2 UCRT64. `.cargo/config.toml` `[target.x86_64-pc-windows-gnu]` sets `linker = "x86_64-w64-mingw32ucrt-gcc"`, with no `-static` flags: the GCC runtime ships as DLLs. Spike S1 proves that a Rust binary linked this way imports the UCRT (`api-ms-win-crt-*.dll` / `ucrtbase.dll`) and not `msvcrt.dll`; rustup's self-contained `crt2.o` is the msvcrt one, so the external linker's start files must be used (unverified; S1 decides). If S1 fails, stop: the toolchain goes back to the user.
 
 ---
 
-## Vendor build (AD-019)
+## Own build: OpenCV for Windows (vendor.py)
 
-The same recipes, from the same pinned source tarballs, run for both targets. A per-target file selects the compiler: a CMake toolchain file and a meson cross file for mingw, native for Linux. Every library is built with `-Ddefault_library=static` / `BUILD_SHARED_LIBS=OFF`, `-fPIC` on Linux, and installed into `<target>/prefix`.
+| Library | Pin | Licence | Build | Notes |
+| ------- | --- | ------- | ----- | ----- |
+| OpenCV | 4.10.0 (the Linux version) | Apache-2.0 | cmake with `packaging/toolchains/mingw-ucrt.cmake` | `BUILD_SHARED_LIBS=ON`, `BUILD_LIST=core,imgproc,features2d,flann,calib3d,video`, `WITH_IPP=OFF`, `WITH_ITT=OFF`, `WITH_OPENCL=OFF`, `WITH_TBB=OFF`, `WITH_OPENMP=OFF`, every GUI, codec and video-I/O option OFF, `BUILD_ZLIB=OFF` (MSYS2 zlib). mingw DLL names carry the version, `libopencv_core4100.dll` (verify in T5). `video` must build without `dnn` (verify in T5; else add `dnn`) |
 
-| # | Library | Pin (proposed) | Licence | Build system | Notes |
-| - | ------- | -------------- | ------- | ------------ | ----- |
-| 1 | zlib | 1.3.x | Zlib | cmake | |
-| 2 | libjpeg-turbo | 3.x | IJG + BSD-3 + Zlib | cmake + nasm | |
-| 3 | libpng | 1.6.x | libpng-2.0 | cmake | |
-| 4 | libtiff | 4.7.x | libtiff (BSD-like) | cmake | jpeg + zlib only; no webp, zstd, lzma or jbig |
-| 5 | lcms2 | 2.16+ | MIT | meson | |
-| 6 | libexif | 0.6.x | LGPL-2.1+ | autotools | source goes into the source archive |
-| 7 | expat | 2.6+ | MIT | cmake | |
-| 8 | libffi | 3.4+ | MIT | meson (GLib subproject) or autotools | GLib dependency |
-| 9 | pcre2 | 10.4x | BSD-3 | cmake | GLib dependency |
-| 10 | proxy-libintl | 0.4+ | LGPL-2.1+ | meson | Windows only. On Linux, glibc provides gettext |
-| 11 | GLib/GObject | 2.80+ | LGPL-2.1+ | meson | `-Dtests=false -Dintrospection=disabled`. On Windows, consumers need `GLIB_STATIC_COMPILATION` and `GOBJECT_STATIC_COMPILATION` (from GLib's `.pc` `Cflags`; verify in S4) |
-| 12 | libvips | 8.16.1 (as installed now) | LGPL-2.1+ | meson | `-Dmodules=disabled`, every optional dependency disabled except jpeg, png, tiff, lcms, exif, expat, zlib (A19). Has C++ sources, so it links libstdc++ |
-| 13 | LibRaw | 0.21.4 (as installed now) | LGPL-2.1 (chosen, AD-018) | its makefiles (`Makefile.dist` / `Makefile.mingw`; verify in S2) | thread-safe `libraw_r.a`, with zlib and libjpeg, without OpenMP (rayon parallelises across frames) |
-| 14 | OpenCV | 4.10.0 (as installed now) | Apache-2.0 | cmake | `BUILD_LIST=core,imgproc,features2d,flann,calib3d,video`, `BUILD_SHARED_LIBS=OFF`, `WITH_IPP=OFF`, `WITH_ITT=OFF`, `WITH_OPENCL=OFF`, every GUI, codec and video-I/O option OFF, `BUILD_ZLIB=OFF` (uses #1). `dnn` is only an optional dependency of `video` (verify in S2) |
+`vendors.toml` records version, URL, SHA-256, licence id, licence files and recipe. A `.done` stamp holding the pin's hash marks the finished build (PKG-12). The build tree is deleted after install; the tarball stays in `downloads/` for the source archive. Estimated one-time cost at 2 jobs (not measured): about 20-30 min, about 2 GB of peak disk, below about 1.5 GB of memory, under `flock "$FOCUS_STACKER_BUILD_LOCK"`.
 
-`vendors.toml` records each entry's licence. `vendor.py` refuses `GPL-*` and `AGPL-*` (PKG-30). A `.done` stamp holding the pin's hash marks a finished library, and a later run skips it (PKG-12). Build trees are deleted after install, and the downloaded tarballs stay in `downloads/` for the source archive (PKG-34).
+## MSYS2 fetcher (msys2_fetch.py)
 
-### One-time cost (estimate, not measured)
-
-| | Linux target | Windows target |
-| - | - | - |
-| Time at 2 jobs | ~50-80 min (OpenCV ~25-40, GLib + libvips ~20-30, the rest ~10) | the same, plus proxy-libintl |
-| Disk, peak during the build | ~2-3 GB (OpenCV build tree) | ~2-3 GB |
-| Disk, kept | ~150 MB tarballs (shared) + ~300-500 MB prefix | ~300-500 MB prefix |
-| Memory | below ~1.5 GB at 2 jobs (OpenCV's largest units) | same |
-| Rust release build per target | as today's release build | the same again, in `target/x86_64-pc-windows-gnu` (+3-5 GB) |
-
-All of it runs under `flock "$FOCUS_STACKER_BUILD_LOCK"`, one step at a time, with `cmake --build -j2`, `ninja -j2` and `CARGO_BUILD_JOBS=2` (PKG-14). Apt packages to install once: `mingw-w64` (the posix g++), `meson`, `ninja-build`, `nasm`. `cmake`, `clang` and `pkg-config` are already installed. Downloads happen during Execute only, with the user's go-ahead.
-
-### Spike S4: static libvips for Windows
-
-Goal: archives 1-12 build for `x86_64-pc-windows-gnu`, and a tiny C program (`vips_init`, `jpegload`, `tiffsave`) links against them with no DLL import except system DLLs (checked with `objdump -p`).
-
-Why not libvips/build-win64-mxe: its `build.sh` has an `x86_64-w64-mingw32.static` target and refuses GPL libraries for static builds. But it needs Podman or Docker, which this machine does not have. It builds with llvm-mingw (libc++), whose C++ archives would clash with the libstdc++ that OpenCV and LibRaw use. Whether its static target leaves reusable `.a` archives, or only a single DLL, is **unverified**. Its static target is kept as the source of the fallback below.
-
-If S4 fails, stop and ask the user (A5): the fallback is one self-contained `libvips-42.dll`, with GLib and the codecs linked into it, shipped beside the `.exe`.
+- `msys2_fetch.py lock <package>...` downloads `https://repo.msys2.org/mingw/ucrt64/ucrt64.db` (a zstd tar of `desc` files), walks `%DEPENDS%` from the roots (`mingw-w64-ucrt-x86_64-libvips`, `-libraw`, `-glib2`, `-gcc-libs`, `-libwinpthread`, `-zlib`), drops the names on the `skip` list (build-time or tool-only dependencies such as `python`, `python-packaging`), and writes `packaging/msys2.toml` with `%FILENAME%`, `%VERSION%` and `%SHA256SUM%` for each (PKG-43). The `dll` table (licence per DLL that may ship, licence files) and the `source` pins are filled per package; a DLL with no row fails the notices (PKG-30).
+- `msys2_fetch.py` (fetch) downloads each pinned file into `downloads/msys2/`, checks the SHA-256 (PKG-13), and extracts with `tar --zstd -xf` (GNU tar 1.35 and `zstd` are installed; Python 3.13's standard library has no zstd) into `msys2/`, keeping `.PKGINFO`'s `license` and dropping `.BUILDINFO` and `.MTREE`.
+- It rewrites `prefix=/ucrt64` in every `.pc` file to the absolute cache path (PKG-38).
+- A pinned file that answers 404 is named and fails; a cached archive is reused (spec edge case).
+- Source pins (MSYS2 source packages) are deferred with the source archive to the first public release (spec Out of Scope, Q5).
 
 ---
 
@@ -94,13 +98,14 @@ If S4 fails, stop and ask the user (A5): the fallback is one self-contained `lib
 
 ### `crates/stacker-core/build.rs`
 
-- With `FOCUS_STACKER_VENDOR` unset, nothing changes (PKG-15).
-- With it set:
-  - Set `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig`, `PKG_CONFIG_LIBDIR` to the same path (no fallback to the system), and `PKG_CONFIG_ALLOW_CROSS=1`.
-  - Probe `libraw_r` and `vips` with `.statik(true)`, so `Libs.private` (GLib, codecs, `stdc++`, and on Windows `ws2_32`, `ole32` and the like) is emitted.
-  - bindgen gets `--target=<clang triple>`, plus `--sysroot=/usr/x86_64-w64-mingw32` for Windows, and the `GLIB_STATIC_COMPILATION` define (verify in S1).
-  - `cargo:rerun-if-env-changed=FOCUS_STACKER_VENDOR`.
-- The `opencv` crate is configured by the scripts through its own variables: `OPENCV_LINK_LIBS=static=opencv_video,static=opencv_calib3d,static=opencv_features2d,static=opencv_flann,static=opencv_imgproc,static=opencv_core,static=z`, plus `OPENCV_LINK_PATHS`, `OPENCV_INCLUDE_PATHS`, and `CXX_x86_64_pc_windows_gnu=x86_64-w64-mingw32-g++-posix`.
+- With `FOCUS_STACKER_PACKAGE` unset, nothing changes (PKG-15).
+- With it set (by `package-env.sh`):
+  - Linux: the probes stay as today (system pkg-config).
+  - Windows: `PKG_CONFIG_LIBDIR=<msys2>/ucrt64/lib/pkgconfig` (no system fallback), `PKG_CONFIG_ALLOW_CROSS=1`; bindgen gets `--target=x86_64-w64-windows-gnu` and `--sysroot=/usr/x86_64-w64-mingw32ucrt` (verify in T10).
+  - The probes stay dynamic (no `.statik`).
+  - `cargo:rerun-if-env-changed=FOCUS_STACKER_PACKAGE`.
+- The `opencv` crate on Windows is configured by `package-env.sh` through its own variables: `OPENCV_LINK_LIBS=opencv_video4100,opencv_calib3d4100,opencv_features2d4100,opencv_flann4100,opencv_imgproc4100,opencv_core4100` (names verified in T5), `OPENCV_LINK_PATHS`, `OPENCV_INCLUDE_PATHS`, and `CXX_x86_64_pc_windows_gnu=x86_64-w64-mingw32ucrt-g++`.
+- Linux RPATH: `package-env.sh` sets `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-Wl,-rpath,\$ORIGIN/lib -C link-arg=-Wl,--disable-new-dtags"`. `--disable-new-dtags` writes `DT_RPATH`, which also serves the bundled libraries' own dependencies and is searched before `LD_LIBRARY_PATH`. No `patchelf` is needed (it is not installed); `so_collect.py` fails if a bundled library carries a `DT_RUNPATH` (PKG-39).
 
 ### `stacker-core` portability (PKG-01 to PKG-10)
 
@@ -113,7 +118,7 @@ New module `crates/stacker-core/src/platform.rs`. It holds pure functions that t
 
 | Site | Change |
 | ---- | ------ |
-| `io/raw.rs:48-52` | `cfg(unix)`: unchanged. `cfg(windows)`: memory-map the file and call `libraw_open_buffer`, keeping the mapping alive with the handle. `libraw_open_file` uses the ANSI code page. `libraw_open_wfile` is declared for MSVC only (verify in S2) |
+| `io/raw.rs:48-52` | `cfg(unix)`: unchanged. `cfg(windows)`: memory-map the file and call `libraw_open_buffer`, keeping the mapping alive with the handle. `libraw_open_file` uses the ANSI code page, and `libraw_open_wfile` is declared for MSVC only |
 | `io/cache.rs:155-162` `open_direct` | `cfg(unix)`: `O_DIRECT`. `cfg(windows)`: `custom_flags(FILE_FLAG_NO_BUFFERING)` (0x20000000). The writer already writes `BLOCK`-aligned chunks from an aligned buffer |
 | `io/cache.rs:216` | `refused` calls `platform::direct_io_refused(Os::current(), e.raw_os_error())` |
 | `io/cache.rs:488-524` | `cfg(unix)` around the advice calls. They do nothing on Windows (A16) |
@@ -125,7 +130,7 @@ New module `crates/stacker-core/src/platform.rs`. It holds pure functions that t
 
 - `src/main.rs` uses `platform::start_dir_for`.
 - `--version` and `--licenses` are parsed before gpui starts, in a small `cli` module:
-  - `--version` prints `focus-stacker <ver>`, `LibRaw <x>`, `libvips <x>` and `OpenCV <x>`. The versions come from `libraw::version()`, a new `vips::version()` (`vips_version_string`) and `opencv::core::get_version_string()`.
+  - `--version` prints `focus-stacker <ver>`, `LibRaw <x>`, `libvips <x>` and `OpenCV <x>`. The versions come from the loaded libraries: `libraw::version()`, a new `vips::version()` (`vips_version_string`) and `opencv::core::get_version_string()`. Running it from the package is the headless proof that every library resolves (PKG-40).
   - `--licenses` prints the notices file that `notices.py` writes into `$OUT_DIR` through `FOCUS_STACKER_NOTICES`, or a one-line placeholder in dev mode.
 - `#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]` (PKG-25). Before it prints, the CLI calls `AttachConsole(ATTACH_PARENT_PROCESS)` on Windows (PKG-26).
 - `[[bin]] name = "focus-stacker"`, `path = "src/main.rs"`.
@@ -144,20 +149,27 @@ New module `crates/stacker-core/src/platform.rs`. It holds pure functions that t
 
 | File | Role |
 | ---- | ---- |
-| `packaging/vendors.toml` | Pins: name, version, URL, SHA-256, licence id, licence files, recipe, targets |
-| `packaging/vendor.py <target>` | Checks the apt tools, holds the lock, fetches and verifies, builds what is missing, writes the stamps |
-| `packaging/closure.py` | Parses `readelf -d` / `objdump -p` text, compares it with the allowlists, and prints the glibc floor (pure parsing, unit-tested with fixture text) |
-| `packaging/notices.py` | `cargo metadata --filter-platform <target>` over the release graph of `stacker-ui` (no dev-dependencies). Checks licence expressions, collects licence files, adds the vendors' licences, and writes `THIRD-PARTY-NOTICES.txt` and `LICENSES/` (unit-tested with a fixture metadata JSON) |
-| `packaging/source.sh` | `git archive HEAD` plus the LGPL tarballs from `downloads/` → `dist/focus-stacker-<ver>-source.tar.gz` |
-| `packaging/package-linux.sh`, `packaging/package-windows.sh` | vendor → cargo build (release, package mode) → closure → notices → source → artifact; on any failure, removes its partial `dist/` output |
-| `packaging/allow-linux.txt`, `packaging/allow-windows.txt` | Allowed system libraries, one per line, each with a comment saying why |
-| `packaging/tests/` | `python3 -m unittest` tests for `closure.py` and `notices.py` |
+| `packaging/msys2.toml`, `packaging/msys2_fetch.py` | UCRT64 pins from `ucrt64.db` with per-DLL licences; `lock`, download, SHA-256, extract, `.pc` rewrite (PKG-37, PKG-38, PKG-43) |
+| `packaging/vendors.toml`, `packaging/vendor.py <target>` | The OpenCV pin; lock, fetch and verify, build if missing, write the stamp (PKG-11 to PKG-14) |
+| `packaging/toolchains/` | CMake toolchain file and meson cross file for `x86_64-w64-mingw32ucrt` |
+| `packaging/recipes/opencv.sh` | The shared OpenCV recipe |
+| `packaging/package-env.sh <target>` | Prints the package-mode `export` lines |
+| `packaging/so_collect.py` | Linux: parses `ldd` of the executable, drops allowlisted names, copies the rest into `lib/` (following symlinks to the soname), checks `readelf -d` of each copied file for `DT_RUNPATH`, fails on `not found`, and prints the glibc floor from `objdump -T` over the executable and `lib/*` (PKG-17 to PKG-19, PKG-39). Writes the shipped list. Pure parsing functions, unit-tested on fixture text |
+| `packaging/dll_collect.py` | Windows: walks the import closure breadth-first with `x86_64-w64-mingw32ucrt-objdump -p`, resolving each DLL name case-insensitively in the own prefix's `bin/`, then the MSYS2 `ucrt64/bin/`; allowlisted names stay on the system. Fails on an unresolved DLL naming the importer (PKG-24), on an imported symbol the resolved DLL does not export (PKG-41), and on any `msvcrt.dll` import (PKG-42). Copies the closure beside the `.exe` and writes the shipped list. Pure parsing functions, unit-tested on fixture text |
+| `packaging/linux-libs.toml` | One row per library that may land in `lib/`: soname glob, Debian package and version, SPDX licence and licence file path. Source pins are deferred to the first public release (Q5). Seeded from the first package-mode closure (T20) |
+| `packaging/notices.py` | `cargo metadata --filter-platform <target>` over the release graph of `stacker-ui` (no dev-dependencies). Checks crate licence expressions; for every shipped library looks up its row in `linux-libs.toml`, `msys2.toml` or `vendors.toml`, and fails on a missing row or a licence outside the GPL-3.0-compatible list (PKG-30); collects licence files; writes `THIRD-PARTY-NOTICES.txt` (opening with the GPL-3.0 statement of PKG-44, then one entry per library: version, licence, file, source location, and for LGPL libraries the replacement note) and `LICENSES/`, including the GPL-3.0 text |
+| `packaging/package-linux.sh`, `packaging/package-windows.sh` | fetch/vendor (Windows) → cargo build (release, package mode) → collect → notices → README → tar.gz / zip; on any failure, remove this run's `dist/` output |
+| `packaging/clean-run.sh <folder>` | `bwrap --ro-bind / / --tmpfs /usr/lib/x86_64-linux-gnu --tmpfs /usr/local/lib`, then `--ro-bind` back each host library matching `allow-linux.txt` (resolved through its symlinks); runs `env -i <folder>/focus-stacker --version` (PKG-40). Debian 13 is merged-`/usr`, so `/lib` is covered. `bwrap` runs unprivileged on this host (checked 2026-12-05) |
+| `packaging/allow-linux.txt`, `packaging/allow-windows.txt` | System libraries that stay on the system, one per line, each with a comment saying why |
+| `packaging/tests/` | `python3 -m unittest` tests for `msys2_fetch.py`, `vendor.py`, `so_collect.py`, `dll_collect.py` and `notices.py` |
 
 Accepted crate licences (PKG-33): MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, Unicode-DFS-2016, CC0-1.0, BSL-1.0, MPL-2.0, OFL-1.1, LGPL-3.0-or-later (the workspace's own crates). An `OR` expression passes if one side is accepted. An `AND` expression passes only if every side is.
 
-`allow-linux.txt` (seed): `linux-vdso.so.1`, `ld-linux-x86-64.so.2`, `libc.so.6`, `libm.so.6`, `libdl.so.2`, `libpthread.so.0`, `librt.so.1`, `libgcc_s.so.1`, `libstdc++.so.6`, `libX11.so.6`, `libxcb*.so.*`, `libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libfontconfig.so.1`, `libfreetype.so.6`. Vulkan and Wayland are loaded with `dlopen` (S3 confirms they are not `NEEDED`).
+GPL-3.0-compatible licences for shipped libraries (PKG-30): the crate list above, plus LGPL-2.0/2.1/3.0 (`-only` or `-or-later`), GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, the GCC runtime exceptions (`GPL-3.0-or-later WITH GCC-exception-3.1`), libtiff, libpng-2.0, IJG, bzip2-1.0.6, curl, X11, OpenSSL's Apache-2.0, OLDAP-2.8 (to confirm at T20), and public-domain dedications. Refused: GPL-2.0-only, AGPL (not expected; it would add network-use terms), CDDL, the original 4-clause BSD and other advertising clauses (Cyrus SASL's `libsasl2`, pulled through Debian's `libcurl-gnutls` ← `libcfitsio` ← libvips, must be classified at T20). The `OR` and `AND` rules are the same.
 
-`allow-windows.txt` (seed): `KERNEL32`, `USER32`, `GDI32`, `ADVAPI32`, `SHELL32`, `OLE32`, `OLEAUT32`, `COMCTL32`, `COMDLG32`, `IMM32`, `WS2_32`, `BCRYPT`, `bcryptprimitives`, `ntdll`, `USERENV`, `CRYPT32`, `SECUR32`, `d3d11`, `dxgi`, `dcomp`, `DWrite`, `d3dcompiler_47`, `dwmapi`, `UxTheme`, `SHCORE`, `WINMM`, `VERSION`, `msvcrt`, `api-ms-win-crt-*`, `api-ms-win-core-*`, `propsys`, `windowscodecs`. Every addition after S1 needs a comment. All names are matched case-insensitively.
+`allow-linux.txt` (seed, A23): `linux-vdso.so.1`, `ld-linux-x86-64.so.2`, `libc.so.6`, `libm.so.6`, `libdl.so.2`, `libpthread.so.0`, `librt.so.1`, `libresolv.so.2`, `libgcc_s.so.1`, `libstdc++.so.6`, `libX11.so.6`, `libX11-xcb.so.1`, `libXau.so.6`, `libXdmcp.so.6`, `libXext.so.6`, `libXrender.so.1`, `libxcb*.so.*`, `libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libwayland-*.so.0`, `libvulkan.so.1`, `libGL*.so.*`, `libEGL.so.1`, `libdrm.so.2`, `libfontconfig.so.1`, `libfreetype.so.6`. Vulkan and Wayland are loaded with `dlopen` (S3 confirms they are not `NEEDED`).
+
+`allow-windows.txt` (seed): `KERNEL32`, `USER32`, `GDI32`, `ADVAPI32`, `SHELL32`, `OLE32`, `OLEAUT32`, `COMCTL32`, `COMDLG32`, `IMM32`, `WS2_32`, `BCRYPT`, `bcryptprimitives`, `ntdll`, `USERENV`, `CRYPT32`, `SECUR32`, `IPHLPAPI`, `DNSAPI`, `SHLWAPI`, `WINHTTP`, `WLDAP32`, `NORMALIZ`, `d3d11`, `dxgi`, `dcomp`, `DWrite`, `d3dcompiler_47`, `dwmapi`, `UxTheme`, `SHCORE`, `WINMM`, `VERSION`, `ucrtbase`, `api-ms-win-crt-*`, `api-ms-win-core-*`, `propsys`, `windowscodecs`, `USP10`, `MSIMG32`. `msvcrt` is **not** on it (PKG-42). Every addition after S1 needs a comment. All names are matched case-insensitively.
 
 ---
 
@@ -165,10 +177,10 @@ Accepted crate licences (PKG-33): MIT, Apache-2.0, Apache-2.0 WITH LLVM-exceptio
 
 | # | Question | Pass | If it fails |
 | - | -------- | ---- | ----------- |
-| S1 | Do gpui (patched), the `windows` crate and the `opencv` crate (against the system headers, binding generation only) cross-build for `x86_64-pc-windows-gnu`? | `cargo check --release --target x86_64-pc-windows-gnu -p stacker-ui` succeeds with a stub vendor prefix | approach B, which goes to the user |
-| S2 | Do LibRaw (static, mingw) and minimal OpenCV build? Does `video` build without `dnn`? Does mingw get `libraw_open_wfile`? | archives installed, a C++ test program links | add `dnn` to the build list, or use the buffer open |
-| S3 | Linux closure of a package-mode build | `closure.py` passes, and the floor is printed | extend the allowlist with a reason, or link the library statically |
-| S4 | Static libvips + GLib for Windows | the test program links with system DLL imports only | the A5 fallback, which goes to the user |
+| S1 | Do gpui (patched), the `windows` crate and the `opencv` crate's binding generation cross-build for `x86_64-pc-windows-gnu` with the UCRT linker, and does a linked Rust binary import the UCRT and not `msvcrt.dll`? | `cargo check --release --target x86_64-pc-windows-gnu -p gpui-kit` succeeds, and a scratch hello-world built with the same `.cargo/config.toml` imports `api-ms-win-crt-*`/`ucrtbase` and no `msvcrt.dll` | stop; the toolchain goes to the user |
+| S3 | Linux closure of today's binary | every `NEEDED` entry of the `ldd` closure of `target/release/stacker-ui` is classified as system (allowlist) or bundled | extend the allowlist with a reason |
+
+S2 (static LibRaw and OpenCV) and S4 (static libvips for Windows) are gone with the static plan, and the own builds of libvips, libtiff and LibRaw are gone with the answers to Q1 and Q2.
 
 ---
 
@@ -177,9 +189,13 @@ Accepted crate licences (PKG-33): MIT, Apache-2.0, Apache-2.0 WITH LLVM-exceptio
 | Error Scenario | Handling | User Impact |
 | -------------- | -------- | ----------- |
 | SHA-256 mismatch | delete, name, exit 1 (PKG-13) | the developer fixes the pin |
-| Missing apt tool | `vendor.py` prints the `apt install` line and exits 1 | the developer installs it |
-| GPL vendor in the recipes | exit 1, naming it (PKG-30) | nothing GPL is built |
-| Library or DLL outside the allowlist | name it, exit 1, clean `dist/` (PKG-18, PKG-24) | no broken artifact |
+| Pinned MSYS2 file gone from the repo (404) | name the pin, exit 1; a cached archive is reused | the developer runs `lock` again |
+| Missing apt tool | the script prints the `apt install` line and exits 1 | the developer installs it |
+| A shipped library with no licence row, or a licence that cannot join a GPL-3.0 work | exit 1, naming it and its licence (PKG-30) | the developer classifies it or removes the dependency |
+| Library or DLL not found for the closure | name it and its importer, exit 1, clean `dist/` (PKG-18, PKG-24) | no broken artifact |
+| Imported symbol missing in the shipped DLL | name module, DLL and symbol, exit 1 (PKG-41) | no artifact that fails at start on Windows |
+| `msvcrt.dll` import | name the module, exit 1 (PKG-42) | no mixed-CRT process |
+| A bundled `.so` with `DT_RUNPATH` | name it, exit 1 (PKG-39) | the RPATH chain stays intact |
 | Crate licence not accepted | name the crate, exit 1 (PKG-33) | the developer decides |
 | `LOCALAPPDATA` unset | `Error::Invalid` naming it (PKG-04) | readable failure |
 | Unbuffered write refused | buffered fallback (PKG-09) | none |
@@ -191,17 +207,25 @@ Accepted crate licences (PKG-33): MIT, Apache-2.0, Apache-2.0 WITH LLVM-exceptio
 | Concern | Location (file:line) | Impact | Mitigation |
 | ------- | -------------------- | ------ | ---------- |
 | gpui shaders are precompiled only on a Windows host | `gpui-pre-windows-0.3.15/build.rs:3-11`, `src/directx_renderer.rs:1887` | the release cross-build fails | AD-021 patch, S1 |
-| gpui on `windows-gnu` is less exercised than on MSVC (unverified) | upstream | link or runtime faults | S1, then the user's walks |
-| Static GLib on Windows needs the `*_STATIC_COMPILATION` defines; static libvips on mingw is not a common path | GLib, libvips | S4 fails | the A5 fallback, through the user |
-| The `opencv` crate's binding generator targets the host by default | `opencv-binding-generator` | wrong bindings for the target | S1/S2; extra clang args via `OPENCV_CLANG_ARGS` |
+| Rust's `windows-gnu` target with a UCRT linker is less common; rustup's self-contained `crt2.o` is the msvcrt one | toolchain | the exe imports `msvcrt.dll`, or fails to link | S1 checks the imports; PKG-42 guards every build |
+| libvips 8.16 (Linux) versus 8.19 (Windows), LibRaw 0.21.4 versus 0.22.3 | `ffi/vips.rs`, `io/raw.rs` | slightly different pixels or metadata per platform | API checked above; bindings regenerate per target (C1); the user's walks |
+| LibRaw 0.22.3 from MSYS2 uses OpenMP | `libraw_r-25.dll` | thread oversubscription next to rayon on Windows | measured later; `OMP_NUM_THREADS=1` in the process environment if it shows |
+| The distributions' libvips pulls about a hundred libraries | Debian and MSYS2 closures | packages of 100 MB or more (unmeasured), long notices | accepted with Q2; sizes recorded in T17 and T22 |
+| A bundled library's licence cannot join a GPL-3.0 work (candidates: Cyrus SASL, OpenLDAP) | Debian closure through `libcfitsio` → `libcurl-gnutls` | the Linux package fails PKG-30 | classify at T20; if refused, the user decides (drop the library is not possible without rebuilding libvips or cfitsio) |
+| Debian's libvips loads `vips-modules-8.16` from the host if present | compiled-in module path | foreign modules in the process on hosts with libvips 8.16 | accepted (spec edge case) |
+| MSYS2 is dropping MINGW64 and moves fast: pinned UCRT64 files may leave the repo | `repo.msys2.org` | a fresh machine cannot fetch a pin | archives stay in `downloads/`; `lock` re-pins; a 404 names the pin |
+| MSYS2's GCC 16 runtime DLLs with code built by Debian's GCC 14 | `libstdc++-6.dll`, `libgcc_s_seh-1.dll` | a missing or changed symbol at load | libstdc++ is backward compatible; PKG-41 checks every imported symbol at package time |
+| Debian security updates change the bundled libraries' versions | `linux-libs.toml` | rows go stale | the row's version is checked against the installed package; a mismatch names the library |
+| The `opencv` crate's binding generator targets the host by default | `opencv-binding-generator` | wrong bindings for the target | S1; extra clang args via `OPENCV_CLANG_ARGS` |
+| `video` may need `dnn` in OpenCV 4.10 | OpenCV CMake | the minimal Windows build fails | add `dnn` to `BUILD_LIST` (T5 records it) |
 | Unix-only APIs in the core | `io/raw.rs:49`, `io/cache.rs:156,161,216,488-524,1291` | no Windows compile | `platform.rs` and the `cfg` gates (PKG-02) |
 | `cache_base` and `start_dir` read `HOME`/XDG only | `io/cache.rs:83-100`, `stacker-ui/src/main.rs:6-12` | stacking fails on Windows, and the wrong start folder | `platform.rs` (PKG-03 to PKG-05) |
 | LibRaw narrow-path open | `io/raw.rs:48-52` | non-ASCII folders fail on Windows | `libraw_open_buffer` (PKG-06) |
 | Mapped files cannot be deleted on Windows | `io/cache.rs` cleanup | the cache grows | drop before remove (PKG-08) |
 | Windows memory behaviour is unproven | `io/cache.rs:470-530` | more resident memory on Windows | A16; measured later |
-| The build host's glibc floor is 2.41 | host | Linux builds run only on new distributions | AD-022, printed (PKG-19) |
+| The build host's glibc floor is 2.41, and bundled Debian libraries carry their own | host | Linux builds run only on new distributions | AD-022, printed over `lib/` too (PKG-19) |
 | Build load on the 7.8 GB machine | vendor and cargo builds | swapping next to the running worker | flock, 2 jobs, built once (PKG-14) |
-| No automated Windows run | process | Windows defects found late | the user's walks per release (AD-020) |
+| No automated Windows run | process | Windows defects found late | the user's walks per release (AD-027) |
 
 ---
 
@@ -209,8 +233,13 @@ Accepted crate licences (PKG-33): MIT, Apache-2.0, Apache-2.0 WITH LLVM-exceptio
 
 | Decision | Choice | Rationale |
 | -------- | ------ | --------- |
-| Cross toolchain | Debian mingw-w64 posix, `x86_64-pc-windows-gnu` | apt only, one libstdc++ for every static C++ archive |
-| Vendor source | our own recipes from upstream tarballs, for both targets | build-win64-mxe needs a container and uses libc++ |
-| libvips features | JPEG, PNG, TIFF, lcms2, EXIF only | what the app uses (A19) |
+| Link mode | dynamic, libraries bundled | the user's revision |
+| Cross toolchain | Debian UCRT mingw-w64, `x86_64-pc-windows-gnu` | the CRT MSYS2 still maintains; one CRT per process |
+| Windows DLL source | MSYS2 UCRT64 as shipped; own OpenCV 4.10.0 only | Q1, Q2; MSYS2 has only OpenCV 5.0 |
+| Linux library source | build host's Debian packages as shipped | Q3; same versions as dev |
+| Package licence | GPL-3.0 as a whole; project source LGPL-3.0-or-later | Q2 |
+| MSYS2 pin set | closure of `%DEPENDS%` from `ucrt64.db`, with a skip list | complete and reproducible without pacman |
+| Linux library lookup | `DT_RPATH` `$ORIGIN/lib` through link arguments | no `patchelf`; precedes `LD_LIBRARY_PATH` |
+| Clean-environment proof | `bwrap` sandbox with allowlisted host libraries only | no VM on this machine |
 | Platform rules | pure functions in `platform.rs` taking the OS | the Windows rules get tested on Linux |
-| Scripts | bash + standard-library Python | no new cargo tools to download |
+| Scripts | bash + standard-library Python; `tar --zstd` for MSYS2 archives | no new cargo tools to download |
