@@ -27,6 +27,7 @@ its expansion, in the commit that first uses it.
 | RMSE, MSE, PSNR, ZNCC | error and similarity measures |
 | LCG | linear congruential generator |
 | FFI | foreign function interface |
+| FNV | Fowler-Noll-Vo, the hash of the output fingerprints |
 | API, CLI, UI, GPUI | interfaces; the UI framework |
 | CPU, GPU | processors |
 | OS, IO, UTF, XDG | platform terms |

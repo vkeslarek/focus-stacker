@@ -629,6 +629,7 @@ handler
 handles
 hard
 has
+hash
 head
 headed
 header
@@ -1274,6 +1275,7 @@ sign
 signal
 signature
 signatures
+silent
 similar
 similarities
 similarity

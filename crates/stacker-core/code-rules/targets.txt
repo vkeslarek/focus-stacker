@@ -5,6 +5,7 @@ api_surface
 api_wizard
 batch
 ffi
+fingerprint
 fusion_dmap
 fusion_pmax
 grouping
