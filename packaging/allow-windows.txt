@@ -1,0 +1,43 @@
+# System DLLs that stay on Windows, one name or glob per line (case-insensitive, `.dll` optional).
+# msvcrt is deliberately absent: the whole process uses the UCRT (PKG-42).
+KERNEL32      # core Win32 API
+USER32        # windowing and input
+GDI32         # drawing
+ADVAPI32      # registry, security
+SHELL32       # shell folders and dialogs
+OLE32         # COM
+OLEAUT32      # COM automation
+COMCTL32      # common controls
+COMDLG32      # common dialogs
+IMM32         # input method editors
+WS2_32        # sockets (libcurl, libvips)
+BCRYPT        # Windows CNG crypto
+bcryptprimitives  # Rust std random numbers
+ntdll         # NT native API
+USERENV       # profile directories
+CRYPT32       # certificates
+SECUR32       # SSPI
+IPHLPAPI      # network adapters
+DNSAPI        # DNS
+SHLWAPI       # shell helpers
+WINHTTP       # HTTP client
+WLDAP32       # LDAP (libcurl)
+NORMALIZ      # IDN normalisation (libcurl)
+d3d11         # Direct3D 11, the gpui renderer
+dxgi          # DirectX graphics infrastructure
+dcomp         # DirectComposition
+DWrite        # text rendering
+d3dcompiler_47  # runtime shader compiler (gpui patch, AD-021)
+dwmapi        # window manager
+UxTheme       # visual styles
+SHCORE        # DPI awareness
+WINMM         # multimedia timers
+VERSION       # file version info
+ucrtbase      # the Universal C Runtime
+api-ms-win-crt-*   # UCRT API sets
+api-ms-win-core-*  # core API sets
+propsys       # property system
+windowscodecs # Windows imaging component
+USP10         # complex text layout
+MSIMG32       # image blending
+icuuc         # ICU 'u_strlen' (Windows 10 1903+ system ICU); Wine lacks it, so Wine checks use a stub

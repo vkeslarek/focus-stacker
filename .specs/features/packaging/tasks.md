@@ -558,9 +558,9 @@ In `stacker-ui/Cargo.toml`, add `[[bin]] name = "focus-stacker"`.
 
 **Done when**:
 
-- [ ] Tests `test_import_closure_is_recursive_and_case_insensitive`, `test_unresolved_dll_names_importer_and_fails`, `test_missing_exported_symbol_is_named_and_fails`, `test_msvcrt_import_is_named_and_fails`, `test_allowlisted_dll_is_not_copied` pass
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 14 tests pass (9 + 5)
+- [x] Tests `test_import_closure_is_recursive_and_case_insensitive`, `test_unresolved_dll_names_importer_and_fails`, `test_missing_exported_symbol_is_named_and_fails`, `test_msvcrt_import_is_named_and_fails`, `test_allowlisted_dll_is_not_copied` pass
+- [x] Gate check passes: Run pkg
+- [x] Test count: 14 tests pass (9 + 5)
 
 **Tests**: unit
 **Gate**: quick
