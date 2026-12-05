@@ -77,6 +77,19 @@ class SoCollectTests(unittest.TestCase):
         self.assertEqual(glibc, "2.39")
         self.assertIn("GLIBC_2.39", sc.floor_line(glibc, None))
 
+    def test_collect_floor_comes_from_a_file_in_lib_not_only_the_exe(self):
+        host = self.fake_host()
+        ldd = LDD.replace("/lib/x86_64-linux-gnu", str(host))
+        versions = {"exe": "GLIBC_2.2.5", "libraw_r.so.23": "GLIBC_2.17", "libvips.so.42": "GLIBC_2.39"}
+        names, floor = sc.collect(self.root / "exe", self.root / "out", ALLOW, ldd=lambda e: ldd,
+                                  dump=lambda p: objdump(versions[Path(p).name]), dyn=lambda p: "")
+        self.assertIn("GLIBC_2.39", floor)
+        versions["libvips.so.42"] = "GLIBC_2.20"  # the highest now sits in another lib
+        _, floor = sc.collect(self.root / "exe", self.root / "out2", ALLOW, ldd=lambda e: ldd,
+                              dump=lambda p: objdump(versions[Path(p).name]), dyn=lambda p: "")
+        self.assertIn("GLIBC_2.20", floor)
+        self.assertNotIn("GLIBC_2.2.5", floor)
+
     def test_glibcxx_floor_reported(self):
         glibc, glibcxx = sc.floor_of([objdump("GLIBCXX_3.4.9", "GLIBCXX_3.4.29", "GLIBC_2.3")])
         self.assertEqual(glibcxx, "3.4.29")  # numeric, not lexical: 3.4.9 < 3.4.29
