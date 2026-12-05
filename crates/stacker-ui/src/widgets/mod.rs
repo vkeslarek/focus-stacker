@@ -4,6 +4,7 @@
 
 pub mod app_status_bar;
 pub mod app_toolbar;
+pub mod batch_bar;
 pub mod folder_grid;
 pub mod group_section;
 pub mod grouping_callout;
@@ -11,6 +12,7 @@ pub mod selection_bar;
 
 pub use app_status_bar::AppStatusBar;
 pub use app_toolbar::{AppToolbar, pick_folder};
+pub use batch_bar::BatchBar;
 pub use folder_grid::FolderGrid;
 pub use group_section::{
     DragGhost, DraggedTile, GroupSection, drag_sources, section_id, tile_height,
