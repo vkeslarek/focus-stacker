@@ -1,6 +1,5 @@
 # method_length - stacker-core
 src/align/mod.rs align_planes
-src/align/refine.rs refine_with_correlation
 src/align/sparse.rs gauss_newton_step
 src/align/sparse.rs select_samples
 src/api/mod.rs Stacker::run

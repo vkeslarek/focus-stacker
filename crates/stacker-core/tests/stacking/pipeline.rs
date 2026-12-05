@@ -4,7 +4,7 @@
 use stacker_core::Error;
 use stacker_core::align::Alignment;
 use stacker_core::align::model::Transform;
-use stacker_core::align::resample::resample_strip;
+use stacker_core::align::resample::Resampler;
 use stacker_core::fusion::{AlignedFrames, FusionMethod, StripSpan};
 use stacker_core::image::{Rect, Rgb16, Size};
 use stacker_core::io::icc::IccProfile;
@@ -265,7 +265,7 @@ fn aligned_pixels_are_interpolated_exactly_once() {
         .fuse(&group, group.size(), &|_: Progress| {}, &CancelToken::new())
         .unwrap();
     // One bicubic resample of the decoded frame with its transform, rounded.
-    let want = resample_strip(&stack.frames[1].image, &transforms[1], crop, 0, 342);
+    let want = Resampler::strip(&stack.frames[1].image, &transforms[1], crop, 0, 342);
     let want: Vec<u16> = want
         .data
         .iter()

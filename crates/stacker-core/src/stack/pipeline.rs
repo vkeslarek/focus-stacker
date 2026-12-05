@@ -5,7 +5,7 @@ use super::settings::{MethodChoice, StackSettings};
 use crate::align::chain::{ChainSolver, Link};
 use crate::align::crop::CommonCrop;
 use crate::align::model::Transform;
-use crate::align::resample::resample_strip;
+use crate::align::resample::Resampler;
 use crate::align::{Alignment, GroupAlignment, align_cached, align_link, unreached_error};
 use crate::fusion::dmap::fgs::FgsRegulariser;
 use crate::fusion::dmap::{DepthMap, DepthMapParams};
@@ -70,7 +70,7 @@ struct DecodedFrame {
 
 impl AlignedFrame for DecodedFrame {
     fn strip(&self, span: StripSpan) -> StripF32 {
-        resample_strip(
+        Resampler::strip(
             &self.image,
             &self.transform,
             self.crop,

@@ -11,7 +11,7 @@ mod frame_file;
 mod location;
 
 use crate::align::model::Transform;
-use crate::align::resample::{resample_luma_view, resample_strip_view};
+use crate::align::resample::Resampler;
 use crate::fusion::strips::{AlignedFrame, AlignedFrames, StripSpan};
 use crate::image::{Plane, Rect, Rgb16, Size, StripF32};
 use crate::io::source::FrameSource;
@@ -424,7 +424,7 @@ impl Colour {
             Colour::Cache(cache, k) => {
                 let s = cache.size(*k);
                 cache.read_ahead(*k, span.load_y0, span.load_rows);
-                let strip = resample_strip_view(
+                let strip = Resampler::strip_view(
                     s.width,
                     s.height,
                     cache.rgb(*k),
@@ -437,7 +437,7 @@ impl Colour {
                 cache.release_rows(*k, span.load_y0, span.load_rows);
                 strip
             }
-            Colour::Decoded(rgb) => resample_strip_view(
+            Colour::Decoded(rgb) => Resampler::strip_view(
                 rgb.width,
                 rgb.height,
                 &rgb.data,
@@ -488,7 +488,7 @@ impl AlignedFrame for CachedFrame {
         let strip = match self.cache.luma_view(self.k) {
             Some(plane) => {
                 self.cache.read_ahead(self.k, span.load_y0, span.load_rows);
-                let strip = resample_luma_view(
+                let strip = Resampler::luma_view(
                     s.width,
                     s.height,
                     plane,
@@ -503,7 +503,7 @@ impl AlignedFrame for CachedFrame {
             }
             None => {
                 let plane = self.luma.get_or_init(|| self.cache.luma(self.k));
-                resample_luma_view(
+                Resampler::luma_view(
                     s.width,
                     s.height,
                     plane,
@@ -848,7 +848,7 @@ mod tests {
             let span = StripPlan::new(16, 2, 4).strips(29).nth(1).unwrap();
             let got = frames.open(0).unwrap().strip(span);
             let want =
-                resample_strip_view(37, 29, &direct.data, &t, crop, span.load_y0, span.load_rows);
+                Resampler::strip_view(37, 29, &direct.data, &t, crop, span.load_y0, span.load_rows);
             assert_eq!(got.data, want.data);
         }
         let _ = std::fs::remove_dir_all(&base);

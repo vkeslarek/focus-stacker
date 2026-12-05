@@ -7,7 +7,7 @@
 
 use super::features::{Estimate, FeatureMatcher, Matches, RobustEstimator};
 use super::model::{Model, Point, Transform};
-use super::refine::refine_with_correlation;
+use super::refine::EccRefiner;
 use crate::Result;
 use crate::image::Plane;
 use crate::stack::settings::AlignParams;
@@ -227,13 +227,14 @@ impl PairAligner {
             ..*settings
         };
         let settings = if ecc_only { &dense } else { settings };
-        let (transform, converged, correlation) =
-            match refine_with_correlation(reference, frame, start, model, settings, last_level) {
-                Ok(r) => (r.transform, true, r.correlation),
-                Err(e) if ecc_only => return Err(e),
-                // The feature estimate is already a member of the model.
-                Err(_) => (*start, false, 0.0),
-            };
+        let (transform, converged, correlation) = match EccRefiner::refine_with_correlation(
+            reference, frame, start, model, settings, last_level,
+        ) {
+            Ok(r) => (r.transform, true, r.correlation),
+            Err(e) if ecc_only => return Err(e),
+            // The feature estimate is already a member of the model.
+            Err(_) => (*start, false, 0.0),
+        };
         Ok(Refinement {
             transform,
             converged,

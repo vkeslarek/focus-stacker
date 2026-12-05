@@ -1157,6 +1157,7 @@ reference
 refine
 refined
 refinement
+refiner
 refit
 reflows
 reframing
@@ -1208,6 +1209,8 @@ require
 required
 requires
 rerun
+resample
+resampler
 rescaled
 reset
 resident

@@ -2,7 +2,7 @@
 
 use stacker_core::Result;
 use stacker_core::align::model::Transform;
-use stacker_core::align::resample::resample_strip;
+use stacker_core::align::resample::Resampler;
 use stacker_core::fusion::{AlignedFrame, AlignedFrames, StripSpan};
 use stacker_core::image::{Rect, Rgb16, StripF32};
 use stacker_core::testkit::synth::SynthStack;
@@ -19,7 +19,7 @@ impl AlignedFrame for Frame {
             width: self.0.width,
             height: self.0.height,
         };
-        resample_strip(
+        Resampler::strip(
             &self.0,
             &Transform::identity(),
             crop,

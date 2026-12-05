@@ -9,7 +9,7 @@
 //! rotation see the borders (a central window failed with 0.8-3.5 px error).
 
 use super::model::{Model, Point, Transform};
-use super::refine::{corner_shift, from_cv, to_cv};
+use super::refine::EccRefiner;
 use crate::image::Plane;
 use crate::stack::settings::AlignParams;
 use crate::{Error, Result};
@@ -548,7 +548,7 @@ pub fn refine_sparse(
 ) -> Result<(Transform, f64)> {
     let scale = a.width.max(a.height) as f64 / 2.0;
     let (fa, fb) = (Frame::of(a, scale), Frame::of(b, scale));
-    let partner = to_cv(init);
+    let partner = EccRefiner::to_cv(init);
     let samples = select_samples(
         a,
         Some((b, &partner)),
@@ -586,7 +586,7 @@ fn refine_with_samples(
     let na = fa.normalise();
     let nb = fb.normalise();
     let to_pixels = |p: &Params| nb.inverse().compose(&p.matrix()).compose(&na);
-    let f = nb.compose(&to_cv(init)).compose(&na.inverse());
+    let f = nb.compose(&EccRefiner::to_cv(init)).compose(&na.inverse());
     let mut current = Params::from_matrix(model, &f);
     let mut step = gauss_newton_step(samples, &current, fb, b, np)?;
     for _ in 0..iterations {
@@ -605,14 +605,14 @@ fn refine_with_samples(
         let Some((candidate, next)) = accepted else {
             break;
         };
-        let moved = corner_shift(&to_pixels(&current), &to_pixels(&candidate), a);
+        let moved = EccRefiner::corner_shift(&to_pixels(&current), &to_pixels(&candidate), a);
         current = candidate;
         step = next;
         if moved < params.convergence_px {
             break;
         }
     }
-    let result = snap(model, &from_cv(&to_pixels(&current)));
+    let result = snap(model, &EccRefiner::from_cv(&to_pixels(&current)));
     // `grid_correlation` works in index coordinates.
     let correlation = grid_correlation(a, b, &to_pixels(&current));
     Ok((result, correlation))
@@ -622,7 +622,7 @@ fn refine_with_samples(
 mod tests {
     use super::*;
     use crate::align::features::FeatureDetector;
-    use crate::align::refine::refine_with;
+    use crate::align::refine::EccRefiner;
     use crate::image::Size;
     use crate::testkit::scene::{Scene, render};
     use crate::testkit::synth::corner_error;
@@ -682,8 +682,8 @@ mod tests {
         for (model, truth) in cases {
             let (a, b) = pair(&truth);
             let init = Transform::translation(1.5, -1.0).compose(&truth);
-            let want = refine_with(&a, &b, &init, model, &dense).unwrap();
-            let got = refine_with(&a, &b, &init, model, &sparse).unwrap();
+            let want = EccRefiner::refine_with(&a, &b, &init, model, &dense).unwrap();
+            let got = EccRefiner::refine_with(&a, &b, &init, model, &sparse).unwrap();
             let apart = corner_error(&got, &want, SIZE);
             assert!(apart <= 0.05, "{model:?}: sparse is {apart} px from dense");
             let off_truth = corner_error(&got, &truth, SIZE);
