@@ -1,0 +1,197 @@
+//! CMP AC 9: `Disclosure` with its `ReviewRow` list draws the three states of
+//! `Components.dc.html` "Frames left out" panel: collapsed; expanded with one
+//! change ("Changes ready.", the action enabled, the changed label in the
+//! accent); and busy (switches disabled, "Re-fusing…").
+
+mod common;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use common::{hex, open_probe};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    AppContext as _, ElementId, IntoElement, ParentElement as _, Styled as _, TestAppContext, div,
+    px, size,
+};
+use ui_kit::components::toggle_label_color;
+use ui_kit::theme::{Mode, Palette, Tone};
+use ui_kit::{Button, ButtonSize, ButtonVariant, Disclosure, ReviewRow};
+
+fn at(root: &'static str, name: &'static str) -> ElementId {
+    (ElementId::from(root), name).into()
+}
+
+fn rows(
+    prefix: &'static str,
+    busy: bool,
+    log: &Rc<RefCell<Vec<(&'static str, bool)>>>,
+) -> impl IntoElement {
+    let log_a = log.clone();
+    let log_b = log.clone();
+    div()
+        .child(
+            ReviewRow::new(
+                (prefix.to_string() + "-a").leak() as &'static str,
+                "DSC04816.ARW",
+                "Excluded",
+                Tone::Danger,
+            )
+            .subtitle("#05")
+            .reason("Too much movement between frames")
+            .detail("shift 14.2 px · overlap 61%")
+            .toggle_label("Use in fusion", true)
+            .on(true)
+            .disabled(busy)
+            .first(true)
+            .on_toggle(move |next, _, _, _| log_a.borrow_mut().push(("a", next))),
+        )
+        .child(
+            ReviewRow::new(
+                (prefix.to_string() + "-b").leak() as &'static str,
+                "DSC04820.ARW",
+                "Suspect",
+                Tone::Warning,
+            )
+            .subtitle("#09")
+            .reason("Sharpness differs from its neighbours")
+            .warning("Used in the fusion. Check this area in the result.")
+            .detail("sharpness 0.41 · expected 0.78")
+            .toggle_label("Used", false)
+            .on(true)
+            .disabled(busy)
+            .on_toggle(move |next, _, _, _| log_b.borrow_mut().push(("b", next))),
+        )
+}
+
+#[gpui_kit::test]
+fn disclosure_review_row_states(cx: &mut TestAppContext) {
+    // The changed label is drawn in the accent, an unchanged one in secondary text.
+    let p = Palette::dark();
+    assert_eq!(hex(toggle_label_color(true, &p)), "#86A4FF");
+    assert_eq!(hex(toggle_label_color(false, &p)), "#A7ADB6");
+
+    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    let log: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();
+    let opened: Rc<RefCell<Vec<bool>>> = Rc::default();
+    let refused = Rc::new(RefCell::new(0));
+    let (l, o, r) = (log.clone(), opened.clone(), refused.clone());
+    let (window, _) = open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {
+        let o = o.clone();
+        let r = r.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                Disclosure::new("normal", "Frames left out")
+                    .trailing("2 excluded · 1 suspect")
+                    .body(rows("n", false, &l))
+                    .on_toggle(move |next, _, _, _| o.borrow_mut().push(next)),
+            )
+            .child(
+                Disclosure::new("changed", "Frames left out")
+                    .expanded(true)
+                    .body(rows("c", false, &l))
+                    .footer(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child("Changes ready.")
+                            .child(
+                                Button::new("go", "Re-fuse group")
+                                    .variant(ButtonVariant::Primary)
+                                    .size(ButtonSize::Sm)
+                                    .on_click(move |_, _, _| *r.borrow_mut() += 1),
+                            ),
+                    ),
+            )
+            .child(
+                Disclosure::new("busy", "Frames left out")
+                    .expanded(true)
+                    .body(rows("b", true, &l))
+                    .footer(
+                        Button::new("busy-go", "Re-fusing…")
+                            .variant(ButtonVariant::Primary)
+                            .size(ButtonSize::Sm)
+                            .disabled(true),
+                    ),
+            )
+            .into_any_element()
+    });
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        // Collapsed: the header says so, no panel and no rows.
+        assert_eq!(window.find("normal").label(), Some("Frames left out"));
+        assert_eq!(window.find("normal").expanded(), Some(false));
+        assert!(window.try_find(at("normal", "body")).is_none());
+        assert!(window.try_find(at("n-a", "title")).is_none());
+        // Expanded: panel, both rows, footer.
+        assert_eq!(window.find("changed").expanded(), Some(true));
+        assert!(window.find(at("changed", "body")).visible());
+        assert!(window.find(at("changed", "footer")).visible());
+        // Row content.
+        assert_eq!(
+            window.find(at("c-a", "title")).label(),
+            Some("DSC04816.ARW")
+        );
+        assert_eq!(window.find(at("c-a", "subtitle")).label(), Some("#05"));
+        assert_eq!(window.find(at("c-a", "badge")).label(), Some("Excluded"));
+        assert_eq!(
+            window.find(at("c-a", "reason")).label(),
+            Some("Too much movement between frames")
+        );
+        assert_eq!(
+            window.find(at("c-a", "detail")).label(),
+            Some("shift 14.2 px · overlap 61%")
+        );
+        assert_eq!(
+            window.find(at("c-a", "toggle-label")).label(),
+            Some("Use in fusion")
+        );
+        assert!(
+            window.try_find(at("c-a", "warning")).is_none(),
+            "only a suspect row warns"
+        );
+        assert_eq!(window.find(at("c-b", "badge")).label(), Some("Suspect"));
+        assert_eq!(
+            window.find(at("c-b", "warning")).label(),
+            Some("Used in the fusion. Check this area in the result.")
+        );
+        assert_eq!(
+            window.find(at("c-a", "switch")).label(),
+            Some("Use DSC04816.ARW")
+        );
+        assert_eq!(window.find(at("c-a", "switch")).checked(), Some(true));
+        // Busy: switches and the action are disabled.
+        for id in ["b-a", "b-b"] {
+            assert_eq!(window.find(at(id, "switch")).disabled(), Some(true), "{id}");
+        }
+        assert_eq!(window.find("busy-go").label(), Some("Re-fusing…"));
+        assert_eq!(window.find("busy-go").disabled(), Some(true));
+        assert_ne!(
+            window.find("go").disabled(),
+            Some(true),
+            "Re-fuse is enabled"
+        );
+
+        // Gestures.
+        window.click("normal", cx);
+        window.click(at("c-a", "switch"), cx);
+        window.click(at("b-a", "switch"), cx);
+        window.click("go", cx);
+    })
+    .unwrap();
+    assert_eq!(
+        *opened.borrow(),
+        vec![true],
+        "a click opens a collapsed section"
+    );
+    assert_eq!(
+        *log.borrow(),
+        vec![("a", false)],
+        "a busy row ignores clicks"
+    );
+    assert_eq!(*refused.borrow(), 1);
+}

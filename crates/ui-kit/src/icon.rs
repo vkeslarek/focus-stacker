@@ -70,6 +70,7 @@ pub struct Icon {
     name: IconName,
     size: Pixels,
     color: Option<Hsla>,
+    rotation: Option<f32>,
 }
 
 impl Icon {
@@ -79,7 +80,14 @@ impl Icon {
             name,
             size: px(16.0),
             color: None,
+            rotation: None,
         }
+    }
+
+    /// Turns the icon by `radians`.
+    pub fn rotate(mut self, radians: f32) -> Self {
+        self.rotation = Some(radians);
+        self
     }
 
     /// Sets the width and height.
@@ -97,7 +105,10 @@ impl Icon {
 
 impl RenderOnce for Icon {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let icon = SvgIcon::default().data(self.name.svg()).size(self.size);
+        let mut icon = SvgIcon::default().data(self.name.svg()).size(self.size);
+        if let Some(radians) = self.rotation {
+            icon = icon.rotate(gpui_kit::radians(radians));
+        }
         match self.color {
             Some(color) => icon.text_color(color),
             None => icon,
