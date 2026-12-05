@@ -1,5 +1,4 @@
 # panics_in_production - stacker-core
-src/align/chain.rs compose_along_tree[expect]
 src/align/mod.rs align_planes[expect]
 src/align/mod.rs align_planes[expect]
 src/align/model.rs Transform::inverse[expect]  # invariant: only the normalising and scaling matrices built by this crate are inverted, and they are never singular

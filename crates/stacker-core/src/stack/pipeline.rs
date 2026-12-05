@@ -2,7 +2,7 @@
 //! aligned frames, export (design.md "stack").
 
 use super::settings::{MethodChoice, StackSettings};
-use crate::align::chain::{Link, solve_chain};
+use crate::align::chain::{ChainSolver, Link};
 use crate::align::crop::CommonCrop;
 use crate::align::model::Transform;
 use crate::align::resample::resample_strip;
@@ -362,7 +362,7 @@ fn resolve_chain(
         })
         .collect();
     let sizes: Vec<Size> = members.iter().map(|&k| cache.size(k)).collect();
-    let solution = solve_chain(&compact_links, &sizes)?;
+    let solution = ChainSolver::solve(&compact_links, &sizes)?;
     let mut transforms = Vec::with_capacity(members.len());
     for (c, t) in solution.transforms.iter().enumerate() {
         match t {

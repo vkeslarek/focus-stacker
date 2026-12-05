@@ -16,7 +16,7 @@ use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::stack::settings::{AlignParams, SkipLinks};
 use crate::{Error, Result};
-use chain::{Link, solve_chain};
+use chain::{ChainSolver, Link};
 use model::{Model, Transform, TransformMode};
 use pair::{PairAligner, PairMatches, PairResult};
 use rayon::prelude::*;
@@ -384,7 +384,7 @@ fn align_planes(
         }
         first = last;
     }
-    let solution = solve_chain(&links, &sizes)?;
+    let solution = ChainSolver::solve(&links, &sizes)?;
     let mut transforms = Vec::with_capacity(n);
     let mut unreached = Vec::new();
     for (k, t) in solution.transforms.iter().enumerate() {

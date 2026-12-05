@@ -10,15 +10,9 @@ src/align/chain.rs ChainSolution
 src/align/chain.rs Link::from
 src/align/chain.rs Link::to
 src/align/chain.rs Link::transform
-src/align/chain.rs is_similarity
-src/align/chain.rs solve_chain
 src/align/chain.rs tests::Noise::next
-src/align/chain.rs tests::SIZE
-src/align/chain.rs tests::assert_matches
 src/align/chain.rs tests::chain_composes_links_to_reference
 src/align/chain.rs tests::chain_relinks_across_missing_frame
-src/align/chain.rs tests::narrowest
-src/align/chain.rs tests::noisy_link
 src/align/chain.rs tests::reference_is_narrowest_field_of_view
 src/align/chain.rs tests::skip_links_reduce_accumulated_drift
 src/align/crop.rs tests::SIZE

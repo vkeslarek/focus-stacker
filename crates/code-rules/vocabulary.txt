@@ -53,6 +53,7 @@ analyze
 anchor
 and
 angle
+angles
 animation
 anonymous
 any
@@ -411,6 +412,7 @@ disabled
 discard
 discards
 disclosure
+disjoint
 disk
 dismiss
 dispatch
@@ -1269,6 +1271,7 @@ sampling
 saved
 scale
 scaled
+scales
 scaling
 scan
 scanned
@@ -1368,6 +1371,7 @@ snapshot
 soft
 solution
 solve
+solver
 some
 sort
 sorted
@@ -1538,6 +1542,7 @@ transform
 transforms
 transition
 translation
+translations
 transpose
 tree
 trees
