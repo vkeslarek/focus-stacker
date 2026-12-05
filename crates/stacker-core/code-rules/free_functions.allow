@@ -461,15 +461,6 @@ tests/batch.rs job
 tests/batch.rs kind
 tests/batch.rs run
 tests/batch.rs stack
-tests/common/mod.rs best_psnr_in
-tests/common/mod.rs file_sources
-tests/common/mod.rs seam_errors
-tests/common/mod.rs spec
-tests/common/mod.rs stack
-tests/common/mod.rs stacked_outputs
-tests/common/mod.rs temp_dir
-tests/common/mod.rs truth_as_decoded
-tests/common/mod.rs write_group_files
 tests/fusion_dmap.rs fuse
 tests/fusion_dmap.rs fused_default
 tests/fusion_dmap.rs quiet

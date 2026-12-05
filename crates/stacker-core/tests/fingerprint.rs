@@ -3,9 +3,6 @@
 //! identical. Each literal was produced by two runs with equal hashes and is never rewritten by a
 //! later task; a stage that differs between two runs is not pinned.
 
-mod common;
-
-use common::{file_sources, temp_dir, write_group_files};
 use stacker_core::align::model::TransformMode;
 use stacker_core::align::{WorkRes, align_stack};
 use stacker_core::image::Rgb16;
@@ -17,6 +14,7 @@ use stacker_core::stack::pipeline::{GroupEvent, GroupJob, process_group};
 use stacker_core::stack::settings::{MethodChoice, StackSettings};
 use stacker_core::testkit::heavy::HeavyTest;
 use stacker_core::testkit::synth::SynthStack;
+use stacker_core_fixtures::TemporaryFolder;
 
 /// A 64-bit FNV-1a hash.
 struct Fnv1a(u64);
@@ -65,16 +63,16 @@ impl FingerprintStack {
 
     /// The whole per-group pipeline with `method`, and the written TIFF decoded back.
     fn stacked(method: MethodChoice) -> Rgb16 {
-        let folder = temp_dir(match method {
+        let folder = TemporaryFolder::create(match method {
             MethodChoice::DepthMap => "fingerprint_depth_map",
             MethodChoice::Pyramid => "fingerprint_pyramid",
         });
-        let paths = write_group_files(&Self::frames(), &folder, "synth_", 1_000);
+        let paths = TemporaryFolder::write_group_files(&Self::frames(), &folder, "synth_", 1_000);
         let job = GroupJob {
             group: GroupId(1),
             name: "Group 1".into(),
             dir: folder.clone(),
-            frames: file_sources(&paths),
+            frames: TemporaryFolder::file_sources(&paths),
         };
         let settings = StackSettings {
             method,

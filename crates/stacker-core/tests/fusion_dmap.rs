@@ -1,8 +1,5 @@
 //! Depth map fusion on the synthetic depth-band stack (STK-03).
 
-mod common;
-
-use common::{BANDS, SIZE, StackFrames, seam_errors, stack};
 use stacker_core::Error;
 use stacker_core::fusion::FusionMethod;
 use stacker_core::fusion::dmap::fgs::FgsRegulariser;
@@ -11,6 +8,7 @@ use stacker_core::fusion::dmap::{DepthMap, DepthMapParams, depth_at};
 use stacker_core::image::{Rgb16, u16_to_f32};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::synth::{build_stack, psnr};
+use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
 use std::sync::Mutex;
 
 fn quiet(_: Progress) {}
@@ -21,19 +19,25 @@ fn fuse(map: &DepthMap, frames: &StackFrames, size: stacker_core::image::Size) -
 
 fn fused_default() -> &'static Rgb16 {
     static OUT: std::sync::OnceLock<Rgb16> = std::sync::OnceLock::new();
-    OUT.get_or_init(|| fuse(&DepthMap::default(), &StackFrames::of(stack()), SIZE))
+    OUT.get_or_init(|| {
+        fuse(
+            &DepthMap::default(),
+            &StackFrames::of(SyntheticBracket::stack()),
+            SyntheticBracket::SIZE,
+        )
+    })
 }
 
 #[test]
 fn depth_map_fusion_psnr_at_least_35db() {
-    let db = psnr(fused_default(), &stack().ground_truth);
+    let db = psnr(fused_default(), &SyntheticBracket::stack().ground_truth);
     eprintln!("depth map PSNR {db:.2} dB");
     assert!(db >= 35.0, "PSNR {db}");
 }
 
 #[test]
 fn depth_map_output_within_input_min_max() {
-    let frames = StackFrames::of(stack());
+    let frames = StackFrames::of(SyntheticBracket::stack());
     let regularisers: [(
         &str,
         Box<dyn stacker_core::fusion::dmap::regularise::DepthRegulariser>,
@@ -45,7 +49,7 @@ fn depth_map_output_within_input_min_max() {
         let out = fuse(
             &DepthMap::new(DepthMapParams::default(), reg),
             &frames,
-            SIZE,
+            SyntheticBracket::SIZE,
         );
         let mut outside = 0usize;
         for i in 0..out.data.len() {
@@ -65,19 +69,22 @@ fn depth_map_output_within_input_min_max() {
 
 #[test]
 fn fusion_matches_float_reference_within_rounding() {
-    let frames = StackFrames::of(stack());
+    let frames = StackFrames::of(SyntheticBracket::stack());
     let map = DepthMap::default();
-    let out = fuse(&map, &frames, SIZE);
+    let out = fuse(&map, &frames, SyntheticBracket::SIZE);
     let depth = map
-        .estimate_depth(&frames, SIZE, &quiet, &CancelToken::new())
+        .estimate_depth(&frames, SyntheticBracket::SIZE, &quiet, &CancelToken::new())
         .unwrap();
     // An independent f64 tent blend of the same depth.
-    let (w, h) = (SIZE.width as usize, SIZE.height as usize);
+    let (w, h) = (
+        SyntheticBracket::SIZE.width as usize,
+        SyntheticBracket::SIZE.height as usize,
+    );
     let (mut equal, mut worst) = (0usize, 0i64);
     for y in 0..h {
         for x in 0..w {
             let d = depth_at(&depth, x as u32, y as u32) as f64;
-            let weights: Vec<f64> = (0..BANDS)
+            let weights: Vec<f64> = (0..SyntheticBracket::BANDS)
                 .map(|k| (1.0 - (d - k as f64).abs()).max(0.0))
                 .collect();
             let total: f64 = weights.iter().sum();
@@ -111,7 +118,7 @@ fn depth_map_is_strip_size_invariant() {
         width: 301,
         height: 203,
     };
-    let small = build_stack(&common::spec(size, 4));
+    let small = build_stack(&SyntheticBracket::spec(size, 4));
     let frames = StackFrames::of(&small);
     let reference = fuse(&DepthMap::default(), &frames, size);
     for rows in [2u32, 16, 50, 128] {
@@ -127,13 +134,13 @@ fn depth_map_is_strip_size_invariant() {
 
 #[test]
 fn depth_map_stops_on_cancel() {
-    let frames = StackFrames::of(stack());
+    let frames = StackFrames::of(SyntheticBracket::stack());
     let map = DepthMap::default();
     // Cancelled before the start: nothing is produced.
     let token = CancelToken::new();
     token.cancel();
     assert!(matches!(
-        map.fuse(&frames, SIZE, &quiet, &token),
+        map.fuse(&frames, SyntheticBracket::SIZE, &quiet, &token),
         Err(Error::Cancelled)
     ));
     // Cancelled after the first frame operation: stops before finishing.
@@ -144,16 +151,20 @@ fn depth_map_stops_on_cancel() {
         token.cancel();
     };
     assert!(matches!(
-        map.fuse(&frames, SIZE, &sink, &token),
+        map.fuse(&frames, SyntheticBracket::SIZE, &sink, &token),
         Err(Error::Cancelled)
     ));
     let events = events.into_inner().unwrap();
-    assert_eq!(events, vec![Progress::new(1, 2 * BANDS)]);
+    assert_eq!(events, vec![Progress::new(1, 2 * SyntheticBracket::BANDS)]);
 }
 
 #[test]
 fn depth_map_has_no_seam_at_band_boundaries() {
-    let (near, far) = seam_errors(fused_default(), &stack().ground_truth, BANDS);
+    let (near, far) = FusionRun::seam_errors(
+        fused_default(),
+        &SyntheticBracket::stack().ground_truth,
+        SyntheticBracket::BANDS,
+    );
     eprintln!(
         "depth map seam: near {near:.2}, far {far:.2}, ratio {:.3}",
         near / far

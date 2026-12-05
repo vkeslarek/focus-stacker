@@ -1151,3 +1151,86 @@ mod code_rules {
         Guard::run("code-rules", &Names::load(&Workspace::locate()));
     }
 }
+
+/// The guards of `stacker-core-fixtures`.
+mod stacker_core_fixtures {
+    use super::*;
+
+    /// Every free function of `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn free_functions() {
+        Guard::run("stacker-core-fixtures", &FreeFunctions);
+    }
+
+    /// Every function of `stacker-core-fixtures` over its length limit is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn method_length() {
+        Guard::run("stacker-core-fixtures", &MethodLength);
+    }
+
+    /// Every item without a doc comment in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn missing_docs() {
+        Guard::run("stacker-core-fixtures", &MissingDocs);
+    }
+
+    /// Every file without a `//!` header in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn file_headers() {
+        Guard::run("stacker-core-fixtures", &FileHeaders);
+    }
+
+    /// Every doc code block that is not `text` in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn doc_code_blocks() {
+        Guard::run("stacker-core-fixtures", &DocCodeBlocks);
+    }
+
+    /// Every lint suppression in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn lint_suppressions() {
+        Guard::run("stacker-core-fixtures", &LintSuppressions);
+    }
+
+    /// Every `macro_rules!` definition in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn macro_definitions() {
+        Guard::run("stacker-core-fixtures", &MacroDefinitions);
+    }
+
+    /// Every file or module with a forbidden name in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn forbidden_module_names() {
+        Guard::run("stacker-core-fixtures", &ForbiddenModuleNames);
+    }
+
+    /// Every `unwrap`, `expect` and `panic!` outside test code in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn panics_in_production() {
+        Guard::run("stacker-core-fixtures", &PanicsInProduction);
+    }
+
+    /// Every `unsafe` site outside the named files in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn unsafe_sites() {
+        Guard::run("stacker-core-fixtures", &UnsafeSites);
+    }
+
+    /// Every inherent `impl` away from its type in `stacker-core-fixtures` is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn impl_location() {
+        Guard::run("stacker-core-fixtures", &ImplLocation);
+    }
+
+    /// Every trait of `stacker-core-fixtures` with fewer than two implementers is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn single_implementer_traits() {
+        Guard::run("stacker-core-fixtures", &SingleImplementerTraits);
+    }
+
+    /// Every declared identifier of `stacker-core-fixtures` with a word outside the vocabulary is listed in its allowance file, and no listed line is stale.
+    #[test]
+    fn names() {
+        Guard::run("stacker-core-fixtures", &Names::load(&Workspace::locate()));
+    }
+}

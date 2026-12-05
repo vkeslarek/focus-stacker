@@ -23,6 +23,7 @@ opencv = { version = "0.102.0", default-features = false, features = ["clang-run
 
 [dev-dependencies]
 stacker-core = { path = ".", features = ["testkit"] }
+stacker-core-fixtures = { path = "../stacker-core-fixtures" }
 
 [build-dependencies]
 bindgen = "0.71"

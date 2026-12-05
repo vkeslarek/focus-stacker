@@ -1404,6 +1404,7 @@ target
 targets
 tau
 teardown
+temporary
 tent
 term
 terms

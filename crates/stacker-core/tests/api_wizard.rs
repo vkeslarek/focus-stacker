@@ -1,12 +1,10 @@
 //! The wizard through the facade on synthetic TIFF stacks: from the open
 //! folder to the finished batch and the re-fuse (Wizard AC 3-20, API AC 9).
 
-mod common;
-
-use common::{stacked_outputs, temp_dir, write_group_files};
 use stacker_core::api::*;
 use stacker_core::image::Size;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
+use stacker_core_fixtures::TemporaryFolder;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -103,9 +101,9 @@ fn batch_over(s: &Stacker) -> bool {
 #[test]
 fn api_full_flow_open_to_finish() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("apiw_full_flow");
-    write_group_files(&stacks().0, &dir, "a_", 1_000);
-    write_group_files(&stacks().1, &dir, "b_", 5_000);
+    let dir = TemporaryFolder::create("apiw_full_flow");
+    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
+    TemporaryFolder::write_group_files(&stacks().1, &dir, "b_", 5_000);
     let mut s = open(&dir);
     make_group(&mut s, 0, 3);
     make_group(&mut s, 4, 7);
@@ -237,7 +235,7 @@ fn api_full_flow_open_to_finish() {
     assert_eq!(p.heading, "Batch finished");
     assert_eq!(p.summary, "2 stacked · 0 failed");
     assert_eq!(
-        stacked_outputs(&dir),
+        TemporaryFolder::stacked_outputs(&dir),
         ["a_00_stack.tif".to_string(), "b_00_stack.tif".to_string()]
     );
     assert_eq!(
@@ -290,9 +288,9 @@ fn api_full_flow_open_to_finish() {
 #[test]
 fn api_cancel_batch_command_ends_the_batch() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("apiw_cancel");
-    write_group_files(&stacks().0, &dir, "a_", 1_000);
-    write_group_files(&stacks().1, &dir, "b_", 5_000);
+    let dir = TemporaryFolder::create("apiw_cancel");
+    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
+    TemporaryFolder::write_group_files(&stacks().1, &dir, "b_", 5_000);
     let mut s = open(&dir);
     make_group(&mut s, 0, 3);
     make_group(&mut s, 4, 7);
@@ -333,8 +331,8 @@ fn output_of(dir: &Path) -> PathBuf {
 #[test]
 fn refuse_through_api_reuses_alignment() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("apiw_refuse");
-    write_group_files(
+    let dir = TemporaryFolder::create("apiw_refuse");
+    TemporaryFolder::write_group_files(
         &SynthStack::drifting_with_foreign_frame(),
         &dir,
         "a_",
@@ -415,7 +413,10 @@ fn refuse_through_api_reuses_alignment() {
     assert_eq!(p.summary, "1 stacked · 0 failed");
     assert_eq!(p.rows[0].frames_text, "6 of 6 fused");
     assert_ne!(std::fs::read(output_of(&dir)).unwrap(), before);
-    assert_eq!(stacked_outputs(&dir), ["a_00_stack.tif".to_string()]);
+    assert_eq!(
+        TemporaryFolder::stacked_outputs(&dir),
+        ["a_00_stack.tif".to_string()]
+    );
 
     // The disclosure the user flipped stays flipped.
     s.execute(Command::ToggleLeftOut(GroupId(1))).unwrap();

@@ -6894,6 +6894,14 @@ dependencies = [
  "pkg-config",
  "rayon",
  "stacker-core",
+ "stacker-core-fixtures",
+]
+
+[[package]]
+name = "stacker-core-fixtures"
+version = "0.9.0"
+dependencies = [
+ "stacker-core",
 ]
 
 [[package]]

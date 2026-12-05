@@ -1,10 +1,5 @@
 //! The batch state machine and runner on synthetic TIFF groups (STK-01, STK-04).
 
-mod common;
-
-use common::{
-    best_psnr_in, file_sources, stacked_outputs, temp_dir, truth_as_decoded, write_group_files,
-};
 use stacker_core::image::Size;
 use stacker_core::io::raster::decode_raster;
 use stacker_core::jobs::{CancelToken, EventSink};
@@ -13,6 +8,7 @@ use stacker_core::stack::batch::{BatchEvent, BatchState, GroupRunState, run_batc
 use stacker_core::stack::pipeline::GroupJob;
 use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
+use stacker_core_fixtures::{FusionRun, TemporaryFolder};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -35,12 +31,12 @@ fn stack(seed: u64) -> SynthStack {
 }
 
 fn job(id: u32, dir: &Path, prefix: &str, stack: &SynthStack) -> GroupJob {
-    let paths = write_group_files(stack, dir, prefix, 1_000 + 100 * id as i64);
+    let paths = TemporaryFolder::write_group_files(stack, dir, prefix, 1_000 + 100 * id as i64);
     GroupJob {
         group: GroupId(id),
         name: format!("Group {id}"),
         dir: dir.to_path_buf(),
-        frames: file_sources(&paths),
+        frames: TemporaryFolder::file_sources(&paths),
     }
 }
 
@@ -93,7 +89,7 @@ fn kind(s: &GroupRunState) -> &'static str {
 #[test]
 fn batch_reports_state_and_progress_per_group() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("batch_states");
+    let dir = TemporaryFolder::create("batch_states");
     let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
     let ids = [GroupId(1), GroupId(2)];
     let rec = Recorder::new(|_| {});
@@ -153,7 +149,7 @@ fn batch_reports_state_and_progress_per_group() {
 #[test]
 fn batch_reports_checking_state_with_pair_count() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("batch_checking");
+    let dir = TemporaryFolder::create("batch_checking");
     let jobs = vec![job(1, &dir, "a_", &stack(3))];
     let rec = Recorder::new(|_| {});
     run(jobs, &rec, CancelToken::new());
@@ -224,7 +220,7 @@ fn batch_reports_checking_state_with_pair_count() {
 #[test]
 fn batch_writes_one_tiff_per_group() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("batch_two");
+    let dir = TemporaryFolder::create("batch_two");
     let (s1, s2) = (stack(3), stack(4));
     let jobs = vec![job(1, &dir, "a_", &s1), job(2, &dir, "b_", &s2)];
     let ids = [GroupId(1), GroupId(2)];
@@ -232,7 +228,7 @@ fn batch_writes_one_tiff_per_group() {
     run(jobs, &rec, CancelToken::new());
     let state = rec.state(&ids);
     assert_eq!(
-        stacked_outputs(&dir),
+        TemporaryFolder::stacked_outputs(&dir),
         vec!["a_00_stack.tif".to_string(), "b_00_stack.tif".to_string()]
     );
     for (run, truth) in state.groups.iter().zip([&s1, &s2]) {
@@ -240,7 +236,10 @@ fn batch_writes_one_tiff_per_group() {
             panic!("group {:?} is {:?}", run.group, run.state);
         };
         let out = decode_raster(output).unwrap();
-        let db = best_psnr_in(&truth_as_decoded(&truth.ground_truth, &dir), &out);
+        let db = FusionRun::best_psnr_in(
+            &FusionRun::truth_as_decoded(&truth.ground_truth, &dir),
+            &out,
+        );
         assert!(db >= 35.0, "group {:?}: PSNR {db:.1} dB", run.group);
     }
 }
@@ -248,7 +247,7 @@ fn batch_writes_one_tiff_per_group() {
 #[test]
 fn cancel_stops_batch_without_partial_tiff() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("batch_cancel");
+    let dir = TemporaryFolder::create("batch_cancel");
     let jobs = vec![job(1, &dir, "a_", &stack(3)), job(2, &dir, "b_", &stack(4))];
     let ids = [GroupId(1), GroupId(2)];
     let cancel = CancelToken::new();
@@ -265,17 +264,17 @@ fn cancel_stops_batch_without_partial_tiff() {
     assert_eq!(state.groups[1].state, GroupRunState::Cancelled);
     assert!(state.finished());
     assert!(
-        stacked_outputs(&dir).is_empty(),
+        TemporaryFolder::stacked_outputs(&dir).is_empty(),
         "{:?}",
-        stacked_outputs(&dir)
+        TemporaryFolder::stacked_outputs(&dir)
     );
 }
 
 #[test]
 fn failed_group_records_reason_and_batch_continues() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir1 = temp_dir("batch_fail_1");
-    let dir2 = temp_dir("batch_fail_2");
+    let dir1 = TemporaryFolder::create("batch_fail_1");
+    let dir2 = TemporaryFolder::create("batch_fail_2");
     // The first group cannot create its output directory.
     std::fs::write(dir1.join("stacked"), b"in the way").unwrap();
     let jobs = vec![
@@ -291,5 +290,8 @@ fn failed_group_records_reason_and_batch_continues() {
         other => panic!("group 1 is {other:?}"),
     }
     assert!(matches!(state.groups[1].state, GroupRunState::Done { .. }));
-    assert_eq!(stacked_outputs(&dir2), vec!["b_00_stack.tif".to_string()]);
+    assert_eq!(
+        TemporaryFolder::stacked_outputs(&dir2),
+        vec!["b_00_stack.tif".to_string()]
+    );
 }

@@ -1,9 +1,6 @@
 //! The per-group pipeline on synthetic TIFF stacks in temp directories
 //! (STK-02, STK-03, STK-04).
 
-mod common;
-
-use common::{file_sources, stacked_outputs, temp_dir, write_group_files};
 use stacker_core::Error;
 use stacker_core::align::Alignment;
 use stacker_core::align::model::Transform;
@@ -22,6 +19,7 @@ use stacker_core::stack::pipeline::{
 use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack, corner_error};
 use stacker_core::testkit::tiffcheck::read_tags;
+use stacker_core_fixtures::TemporaryFolder;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -91,11 +89,11 @@ impl Events {
 #[test]
 fn group_output_is_written_at_a4_path_with_crop_dimensions() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("pipe_path");
-    let paths = write_group_files(&drifting_stack(), &dir, "synth_", 1_000);
+    let dir = TemporaryFolder::create("pipe_path");
+    let paths = TemporaryFolder::write_group_files(&drifting_stack(), &dir, "synth_", 1_000);
     let events = Events::default();
     let out = process_group(
-        &job(&dir, file_sources(&paths)),
+        &job(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &events,
         &CancelToken::new(),
@@ -120,17 +118,17 @@ fn group_output_is_written_at_a4_path_with_crop_dimensions() {
     assert_eq!(tags.samples_per_pixel, 3);
     assert_eq!(tags.compression, 8, "deflate");
     assert_eq!(tags.icc, Some(srgb_primaries_bt709_curve()));
-    assert!(stacked_outputs(&dir) == vec!["synth_00_stack.tif".to_string()]);
+    assert!(TemporaryFolder::stacked_outputs(&dir) == vec!["synth_00_stack.tif".to_string()]);
 }
 
 #[test]
 fn rerun_never_overwrites_existing_output() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("pipe_rerun");
-    let paths = write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
+    let dir = TemporaryFolder::create("pipe_rerun");
+    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
     let run = || {
         process_group(
-            &job(&dir, file_sources(&paths)),
+            &job(&dir, TemporaryFolder::file_sources(&paths)),
             &StackSettings::default(),
             &Events::default(),
             &CancelToken::new(),
@@ -245,9 +243,9 @@ impl FrameSource for Undecodable {
 #[test]
 fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("pipe_decode_fail");
-    let paths = write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
-    let mut frames = file_sources(&paths);
+    let dir = TemporaryFolder::create("pipe_decode_fail");
+    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
+    let mut frames = TemporaryFolder::file_sources(&paths);
     frames[2] = Arc::new(Undecodable("synth_02.tif".into()));
     let events = Events::default();
     let out = process_group(
@@ -278,12 +276,12 @@ fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
 #[test]
 fn unwritable_stacked_dir_fails_group_with_os_error() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("pipe_unwritable");
-    let paths = write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
+    let dir = TemporaryFolder::create("pipe_unwritable");
+    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 7), &dir, "synth_", 1_000);
     // A file where the output directory must go.
     std::fs::write(dir.join("stacked"), b"in the way").unwrap();
     let err = process_group(
-        &job(&dir, file_sources(&paths)),
+        &job(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
         &CancelToken::new(),
@@ -291,20 +289,20 @@ fn unwritable_stacked_dir_fails_group_with_os_error() {
     .unwrap_err();
     let text = err.to_string();
     assert!(text.contains("(os error"), "{text}");
-    assert!(stacked_outputs(&dir).is_empty());
+    assert!(TemporaryFolder::stacked_outputs(&dir).is_empty());
 }
 
 #[test]
 fn unalignable_frame_fails_group_naming_the_frame() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("pipe_unalignable");
+    let dir = TemporaryFolder::create("pipe_unalignable");
     let good = stack_with(vec![], 7);
     let foreign = stack_with(vec![], 99);
     let mut stack = good;
     stack.frames[2].image = foreign.frames[2].image.clone();
-    let paths = write_group_files(&stack, &dir, "synth_", 1_000);
+    let paths = TemporaryFolder::write_group_files(&stack, &dir, "synth_", 1_000);
     let err = process_group(
-        &job(&dir, file_sources(&paths)),
+        &job(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
         &CancelToken::new(),
@@ -312,14 +310,14 @@ fn unalignable_frame_fails_group_naming_the_frame() {
     .unwrap_err();
     let text = err.to_string();
     assert!(text.contains("synth_02.tif"), "{text}");
-    assert!(stacked_outputs(&dir).is_empty());
+    assert!(TemporaryFolder::stacked_outputs(&dir).is_empty());
 }
 
 #[test]
 fn cancelled_group_leaves_no_tiff_and_no_partial() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("pipe_cancel");
-    let paths = write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
+    let dir = TemporaryFolder::create("pipe_cancel");
+    let paths = TemporaryFolder::write_group_files(&stack_with(vec![], 3), &dir, "synth_", 1_000);
     let cancel = CancelToken::new();
     let trigger = cancel.clone();
     // Cancel once fusion is under way.
@@ -329,13 +327,13 @@ fn cancelled_group_leaves_no_tiff_and_no_partial() {
         }
     };
     let result = process_group(
-        &job(&dir, file_sources(&paths)),
+        &job(&dir, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &sink,
         &cancel,
     );
     assert!(matches!(result, Err(Error::Cancelled)), "{result:?}");
-    assert!(stacked_outputs(&dir).is_empty());
+    assert!(TemporaryFolder::stacked_outputs(&dir).is_empty());
 }
 
 /// The frame `BAD` is the foreign-scene frame (OUT-01), in the middle
@@ -409,7 +407,7 @@ fn with_brightness_steps(mut stack: SynthStack) -> SynthStack {
 fn processing_leaves_excluded_frames_out_of_blend() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let stack = with_brightness_steps(SynthStack::drifting_with_foreign_frame());
-    let dir = temp_dir("pipe_excluded_left_out");
+    let dir = TemporaryFolder::create("pipe_excluded_left_out");
     let events = Events::default();
     let spy = Fingerprints(Mutex::new(Vec::new()));
     stacker_core::stack::pipeline::process_group_with(
@@ -451,7 +449,7 @@ fn processing_leaves_excluded_frames_out_of_blend() {
 fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let stack = SynthStack::drifting_with_foreign_frame();
-    let dir = temp_dir("pipe_bridged_chain");
+    let dir = TemporaryFolder::create("pipe_bridged_chain");
     let done = process_group_full(
         &memory_job(&stack, &dir),
         &StackSettings::default(),
@@ -482,7 +480,7 @@ fn excluded_inner_frame_is_bridged_and_chain_resolved() {
 fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let stack = with_brightness_steps(SynthStack::drifting_with_foreign_frame());
-    let dir = temp_dir("pipe_refuse");
+    let dir = TemporaryFolder::create("pipe_refuse");
     let first = process_group_full(
         &memory_job(&stack, &dir),
         &StackSettings::default(),
@@ -506,7 +504,7 @@ fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
     .unwrap();
     assert_eq!(out, first.output, "the same file");
     assert_ne!(std::fs::read(&out).unwrap(), before, "overwritten");
-    assert_eq!(stacked_outputs(&dir).len(), 1);
+    assert_eq!(TemporaryFolder::stacked_outputs(&dir).len(), 1);
     let all = events.all();
     assert!(
         !all.iter()

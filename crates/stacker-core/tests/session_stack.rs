@@ -1,9 +1,6 @@
 //! The session's wizard and batch on synthetic TIFF stacks written to temp
 //! directories (STK-01, WIZ-01, EDIT-01).
 
-mod common;
-
-use common::{best_psnr_in, temp_dir, truth_as_decoded, write_group_files};
 use stacker_core::image::Size;
 use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::raster::decode_raster;
@@ -14,6 +11,7 @@ use stacker_core::stack::batch::GroupRunState;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack};
 use stacker_core::testkit::tiffcheck::read_tags;
 use stacker_core::wizard::Step;
+use stacker_core_fixtures::{FusionRun, TemporaryFolder};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -47,9 +45,9 @@ fn stacks() -> &'static (SynthStack, SynthStack) {
 /// A directory with the frames `a_00..a_03` and `b_00..b_03`, opened in a
 /// session with both brackets grouped by hand: Group 1 is `a_`, Group 2 `b_`.
 fn session_with_two_groups(name: &str) -> (Session, PathBuf) {
-    let dir = temp_dir(name);
-    write_group_files(&stacks().0, &dir, "a_", 1_000);
-    write_group_files(&stacks().1, &dir, "b_", 5_000);
+    let dir = TemporaryFolder::create(name);
+    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
+    TemporaryFolder::write_group_files(&stacks().1, &dir, "b_", 5_000);
     let mut s = Session::new(Arc::new(|| {}));
     assert_eq!(s.open_dir(&dir), NavOutcome::Opened);
     pump_until(&mut s, "thumbnails", |s| {
@@ -266,7 +264,7 @@ fn groups_are_locked_while_queued_or_processing() {
 fn navigation_during_batch_asks_to_cancel() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let (mut s, dir) = session_with_two_groups("sess_stack_nav");
-    let other = temp_dir("sess_stack_nav_other");
+    let other = TemporaryFolder::create("sess_stack_nav_other");
     std::fs::create_dir_all(other.join("sub")).unwrap();
     s.select_group(GroupId(1), true);
     s.open_wizard().unwrap();
@@ -304,7 +302,7 @@ fn navigation_during_batch_asks_to_cancel() {
     // The cancelled batch writes nothing more.
     std::thread::sleep(Duration::from_secs(3));
     assert_eq!(
-        common::stacked_outputs(&dir),
+        TemporaryFolder::stacked_outputs(&dir),
         vec!["a_00_stack.tif".to_string()]
     );
 }
@@ -318,7 +316,7 @@ fn two_selected_groups_produce_two_tiffs_end_to_end() {
     let batch = s.wizard().unwrap().batch().unwrap().clone();
     assert!(batch.finished());
     assert_eq!(
-        common::stacked_outputs(&dir),
+        TemporaryFolder::stacked_outputs(&dir),
         vec!["a_00_stack.tif".to_string(), "b_00_stack.tif".to_string()]
     );
     for (run, truth) in batch.groups.iter().zip([&stacks().0, &stacks().1]) {
@@ -337,7 +335,10 @@ fn two_selected_groups_produce_two_tiffs_end_to_end() {
             tags.height
         );
         let out = decode_raster(output).unwrap();
-        let db = best_psnr_in(&truth_as_decoded(&truth.ground_truth, &dir), &out);
+        let db = FusionRun::best_psnr_in(
+            &FusionRun::truth_as_decoded(&truth.ground_truth, &dir),
+            &out,
+        );
         assert!(db >= 35.0, "group {:?}: PSNR {db:.1} dB", run.group);
     }
     s.close_wizard().unwrap();
@@ -368,8 +369,8 @@ fn fingerprint(dir: &Path) -> Vec<(String, u64, std::time::SystemTime, u64)> {
 #[test]
 fn source_files_are_never_modified() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("sess_stack_untouched");
-    write_group_files(&stacks().0, &dir, "a_", 1_000);
+    let dir = TemporaryFolder::create("sess_stack_untouched");
+    TemporaryFolder::write_group_files(&stacks().0, &dir, "a_", 1_000);
     let before = fingerprint(&dir);
     assert_eq!(before.len(), 4);
 
@@ -424,8 +425,8 @@ fn source_files_are_never_modified() {
 #[test]
 fn reinclude_refuses_group_reusing_alignment() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let dir = temp_dir("sess_stack_reinclude");
-    write_group_files(
+    let dir = TemporaryFolder::create("sess_stack_reinclude");
+    TemporaryFolder::write_group_files(
         &SynthStack::drifting_with_foreign_frame(),
         &dir,
         "a_",
@@ -502,7 +503,7 @@ fn reinclude_refuses_group_reusing_alignment() {
         "the TIFF is overwritten"
     );
     assert_eq!(
-        common::stacked_outputs(&dir),
+        TemporaryFolder::stacked_outputs(&dir),
         vec!["a_00_stack.tif".to_string()]
     );
     // The re-fuse decodes the six frames for its cache, the re-included one

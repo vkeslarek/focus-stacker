@@ -1,0 +1,27 @@
+# names - stacker-core-fixtures
+src/fusion_run.rs FusionRun::best_psnr_in::oh
+src/fusion_run.rs FusionRun::best_psnr_in::ow
+src/fusion_run.rs FusionRun::best_psnr_in::ox
+src/fusion_run.rs FusionRun::best_psnr_in::oy
+src/fusion_run.rs FusionRun::best_psnr_in::th
+src/fusion_run.rs FusionRun::best_psnr_in::tw
+src/fusion_run.rs FusionRun::seam_errors::c
+src/fusion_run.rs FusionRun::seam_errors::dist
+src/fusion_run.rs FusionRun::seam_errors::e
+src/fusion_run.rs FusionRun::seam_errors::h
+src/fusion_run.rs FusionRun::seam_errors::j
+src/fusion_run.rs FusionRun::seam_errors::s
+src/fusion_run.rs FusionRun::seam_errors::w
+src/fusion_run.rs FusionRun::truth_as_decoded::dir
+src/fusion_run.rs FusionRun::truth_as_decoded::n
+src/stack_frames.rs StackFrames::of::f
+src/stack_frames.rs StackFrames::open::k
+src/synthetic_bracket.rs SyntheticBracket::spec
+src/temporary_folder.rs TemporaryFolder::create::dir
+src/temporary_folder.rs TemporaryFolder::file_sources::p
+src/temporary_folder.rs TemporaryFolder::stacked_outputs::dir
+src/temporary_folder.rs TemporaryFolder::stacked_outputs::e
+src/temporary_folder.rs TemporaryFolder::stacked_outputs::n
+src/temporary_folder.rs TemporaryFolder::write_group_files::dir
+src/temporary_folder.rs TemporaryFolder::write_group_files::f
+src/temporary_folder.rs TemporaryFolder::write_group_files::k

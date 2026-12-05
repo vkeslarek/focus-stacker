@@ -18,14 +18,15 @@ pub struct DependencyArrows;
 
 impl DependencyArrows {
     /// For each crate: its internal `[dependencies]`, then its internal `[dev-dependencies]`.
-    /// `stacker-core`, `ui-kit` and `code-rules` are leaves.
+    /// `ui-kit` and `code-rules` are leaves; `stacker-core` has its fixtures crate as a dev-dependency.
     pub const TABLE: [(
         &'static str,
         &'static [&'static str],
         &'static [&'static str],
-    ); 4] = [
+    ); 5] = [
         ("code-rules", &[], &[]),
-        ("stacker-core", &[], &[]),
+        ("stacker-core", &[], &["stacker-core-fixtures"]),
+        ("stacker-core-fixtures", &["stacker-core"], &[]),
         ("stacker-ui", &["stacker-core", "ui-kit"], &["stacker-core"]),
         ("ui-kit", &[], &[]),
     ];

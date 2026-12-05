@@ -1,0 +1,10 @@
+[package]
+name = "stacker-core-fixtures"
+description = "Test support for stacker-core: temporary folders, synthetic brackets and fusion helpers."
+edition.workspace = true
+version.workspace = true
+publish = false
+license.workspace = true
+
+[dependencies]
+stacker-core = { path = "../stacker-core", features = ["testkit"] }

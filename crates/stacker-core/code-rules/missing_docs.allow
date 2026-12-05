@@ -1396,12 +1396,6 @@ tests/batch.rs job
 tests/batch.rs kind
 tests/batch.rs run
 tests/batch.rs stack
-tests/common/mod.rs BANDS
-tests/common/mod.rs Frame
-tests/common/mod.rs SIZE
-tests/common/mod.rs StackFrames::of
-tests/common/mod.rs file_sources
-tests/common/mod.rs spec
 tests/ffi.rs libraw_runtime_version_matches_headers
 tests/ffi.rs vips_call_by_name_creates_image
 tests/ffi.rs vips_error_text_is_returned
