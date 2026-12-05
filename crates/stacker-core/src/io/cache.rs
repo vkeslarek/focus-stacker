@@ -80,10 +80,11 @@ pub struct Built {
     pub dropped: Vec<(usize, String)>,
 }
 
-/// `$XDG_CACHE_HOME/focus-stacker`, else `~/.cache/focus-stacker`.
+/// `$XDG_CACHE_HOME/focus-stacker`, else `~/.cache/focus-stacker`; on Windows
+/// `%LOCALAPPDATA%\focus-stacker\cache`.
 pub fn cache_base() -> Result<PathBuf> {
     let get = |k: &str| std::env::var(k).ok();
-    cache_base_from(get("XDG_CACHE_HOME").as_deref(), get("HOME").as_deref())
+    crate::platform::cache_base_for(crate::platform::Os::current(), &get)
 }
 
 /// [`cache_base`] for given values of the two environment variables.
@@ -149,16 +150,24 @@ impl Drop for AlignedBuf {
     }
 }
 
-/// Opens `path` for writing with `O_DIRECT`: the pages never enter the page
+/// Opens `path` for writing with `O_DIRECT` (`FILE_FLAG_NO_BUFFERING` on
+/// Windows): the pages never enter the page
 /// cache, so writing 4 GB of frames does not make the kernel reclaim (and
 /// swap) memory the fusion needs.
 fn open_direct(path: &Path) -> std::io::Result<File> {
+    #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
+    #[cfg(windows)]
+    use std::os::windows::fs::OpenOptionsExt;
+    #[cfg(unix)]
+    let flags = libc::O_DIRECT;
+    #[cfg(windows)]
+    let flags = 0x2000_0000; // FILE_FLAG_NO_BUFFERING
     std::fs::OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
-        .custom_flags(libc::O_DIRECT)
+        .custom_flags(flags)
         .open(path)
 }
 
@@ -213,7 +222,9 @@ fn write_raw_with(
     data: &[u16],
     open: &dyn Fn(&Path) -> std::io::Result<File>,
 ) -> Result<()> {
-    let refused = |e: &std::io::Error| e.raw_os_error() == Some(libc::EINVAL);
+    let refused = |e: &std::io::Error| {
+        crate::platform::direct_io_refused(crate::platform::Os::current(), e.raw_os_error())
+    };
     match open(path).and_then(|mut f| write_stream(&mut f, size, data)) {
         Ok(()) => Ok(()),
         Err(e) if refused(&e) => {
@@ -482,6 +493,8 @@ impl FrameCache {
         let row = self.row_bytes(k);
         let start = (HEADER + y0 as usize * row) / 4096 * 4096;
         let end = (HEADER + (y0 + rows) as usize * row).min(f.data.len());
+        // Page advice exists on Unix only; on Windows this does nothing.
+        #[cfg(unix)]
         if end > start {
             let _ = f
                 .data
@@ -490,6 +503,8 @@ impl FrameCache {
                 .data
                 .advise_range(memmap2::Advice::WillNeed, start, end - start);
         }
+        #[cfg(not(unix))]
+        let _ = (f, start, end);
     }
 
     /// Bytes of one row of the stored frame.
@@ -510,6 +525,10 @@ impl FrameCache {
         self.release_bytes(k, HEADER + y0 as usize * row, rows as usize * row);
     }
 
+    #[cfg(not(unix))]
+    fn release_bytes(&self, _k: usize, _offset: usize, _len: usize) {}
+
+    #[cfg(unix)]
     fn release_bytes(&self, k: usize, offset: usize, len: usize) {
         const PAGE: usize = 4096;
         let m = &self.frames[k].data;
@@ -594,6 +613,8 @@ fn decode_to_files(
 
 impl Drop for FrameCache {
     fn drop(&mut self) {
+        // The mappings go first: Windows cannot delete a file that is still
+        // mapped.
         self.frames.clear();
         let _ = std::fs::remove_dir_all(&self.dir);
     }
@@ -1287,6 +1308,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    #[cfg(target_os = "linux")]
     fn rss_file_kb() -> u64 {
         std::fs::read_to_string("/proc/self/status")
             .unwrap()
@@ -1296,6 +1318,7 @@ mod tests {
             .unwrap()
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn cache_releases_consumed_pages() {
         let base = base("release");

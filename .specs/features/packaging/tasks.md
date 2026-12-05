@@ -411,9 +411,9 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] Existing tests `cache_base_follows_xdg_then_home`, `direct_write_falls_back_when_refused`, `direct_written_frame_reads_back_identically`, `cache_directory_is_removed_on_drop_and_cancel` pass unchanged
-- [ ] Gate check passes: Run core
-- [ ] Test count: core suite count unchanged from T6; no test deleted
+- [x] Existing tests `cache_base_follows_xdg_then_home`, `direct_write_falls_back_when_refused`, `direct_written_frame_reads_back_identically`, `cache_directory_is_removed_on_drop_and_cancel` pass unchanged
+- [x] Gate check passes: Run core
+- [x] Test count: core suite count unchanged from T6; no test deleted
 
 **Tests**: unit
 **Gate**: quick
