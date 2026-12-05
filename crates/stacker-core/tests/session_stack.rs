@@ -282,7 +282,9 @@ fn navigation_during_batch_asks_to_cancel() {
     assert!(dir.join("stacked").join("a_00_stack.tif").exists());
     s.close_wizard().unwrap();
 
-    // Accepting cancels the batch and navigates.
+    // Accepting cancels the batch and navigates. Starting the first batch
+    // unchecked its group (U13), so it is checked again.
+    s.select_group(GroupId(1), true);
     s.open_wizard().unwrap();
     s.wizard_mut().unwrap().next().unwrap();
     s.start_processing().unwrap();
@@ -397,6 +399,8 @@ fn source_files_are_never_modified() {
     s.start_processing().unwrap();
     wait_batch_finished(&mut s);
     s.close_wizard().unwrap();
+    // The finished batch unchecked the group (U13); check it again.
+    s.select_group(group, true);
     s.open_wizard().unwrap();
     s.wizard_mut().unwrap().next().unwrap();
     s.start_processing().unwrap();
