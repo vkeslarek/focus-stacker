@@ -32,6 +32,7 @@ pub struct Checkbox {
     id: ElementId,
     checked: bool,
     label: Option<SharedString>,
+    accessibility_label: Option<SharedString>,
     disabled: bool,
     on_change: Option<ToggleHandler>,
 }
@@ -43,9 +44,16 @@ impl Checkbox {
             id: id.into(),
             checked: false,
             label: None,
+            accessibility_label: None,
             disabled: false,
             on_change: None,
         }
+    }
+
+    /// Names the control for the accessibility tree without drawing a label.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
     }
 
     /// Sets the checked state.
@@ -109,6 +117,9 @@ impl RenderOnce for Checkbox {
             .items_center()
             .gap(px(8.0))
             .child(mark.flex_shrink_0());
+        if let Some(name) = self.accessibility_label {
+            root = root.accessibility_label(name);
+        }
         if let Some(label) = self.label {
             root = root
                 .accessibility_label(label.clone())
