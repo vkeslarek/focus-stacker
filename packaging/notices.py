@@ -6,7 +6,7 @@
 Reads `cargo metadata --filter-platform <target>` for the release graph of `stacker-ui` (normal
 dependencies only), checks the crate licence expressions, looks up every shipped library in
 linux-libs.toml, msys2.toml (one row per DLL) or vendors.toml, checks its licence against the
-GPL-3.0-compatible list, and writes `<out-dir>/THIRD-PARTY-NOTICES.txt` and `<out-dir>/LICENSES/`.
+GPL-3.0-compatible list, and writes `<out-dir>/LICENSES/THIRD-PARTY-NOTICES.txt` and the licence texts beside it in `<out-dir>/LICENSES/`.
 """
 import fnmatch
 import json
@@ -261,7 +261,7 @@ def write_outputs(out_dir, crates, libs, gpl_text, lgpl_text=None):
             dest = lic / "libs" / lib["file"]
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, dest / f.name)
-    (out_dir / "THIRD-PARTY-NOTICES.txt").write_text(render(crates, libs))
+    (lic / "THIRD-PARTY-NOTICES.txt").write_text(render(crates, libs))
 
 
 def load_toml(path):

@@ -63,8 +63,8 @@ echo "== 3/6 notices"
 python3 packaging/notices.py "$TARGET" "$WORK/shipped-libs.txt" "$STAGE"
 
 echo "== 4/6 embed notices"
-if ! cmp -s "$STAGE/THIRD-PARTY-NOTICES.txt" "$EMBED" 2>/dev/null; then
-    cp "$STAGE/THIRD-PARTY-NOTICES.txt" "$EMBED"
+if ! cmp -s "$STAGE/LICENSES/THIRD-PARTY-NOTICES.txt" "$EMBED" 2>/dev/null; then
+    cp "$STAGE/LICENSES/THIRD-PARTY-NOTICES.txt" "$EMBED"
     build
     stage_exe
 fi

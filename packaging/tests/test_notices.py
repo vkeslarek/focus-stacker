@@ -110,9 +110,14 @@ class NoticesTests(unittest.TestCase):
         self.assertTrue((out / "LICENSES/crates/serde-1.0.0/LICENSE-MIT").is_file())
         self.assertTrue((out / "LICENSES/crates/serde-1.0.0/NOTICE").is_file())
 
+    def test_notices_file_lives_in_licenses_dir_not_the_root(self):
+        out, _ = self._write()
+        self.assertTrue((out / "LICENSES/THIRD-PARTY-NOTICES.txt").is_file())
+        self.assertFalse((out / "THIRD-PARTY-NOTICES.txt").exists())
+
     def test_entry_states_version_licence_and_file(self):
         out, _ = self._write()
-        text = (out / "THIRD-PARTY-NOTICES.txt").read_text()
+        text = (out / "LICENSES/THIRD-PARTY-NOTICES.txt").read_text()
         entry = text[text.index("libfoo-1.dll\n"):]
         self.assertIn("version: 2.3-1", entry)
         self.assertIn("licence: LGPL-2.1-or-later", entry)
@@ -121,7 +126,7 @@ class NoticesTests(unittest.TestCase):
 
     def test_notices_state_package_is_gpl3_as_a_whole(self):
         out, _ = self._write()
-        text = (out / "THIRD-PARTY-NOTICES.txt").read_text()
+        text = (out / "LICENSES/THIRD-PARTY-NOTICES.txt").read_text()
         head = text[:text.index("Libraries shipped")]
         self.assertIn("package as a whole is distributed under the terms of the GNU General Public License", head)
         self.assertIn("GPL-3.0", head)
