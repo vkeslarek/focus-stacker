@@ -1205,9 +1205,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `ui_uses_only_stacker_core_api` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1` and the Build line
-- [ ] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `ui_uses_only_stacker_core_api` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1` and the Build line
+- [x] Test count: 1 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: unit
 **Gate**: build
