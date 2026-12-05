@@ -9,11 +9,11 @@ pub mod icon;
 pub mod theme;
 
 pub use components::{
-    Alert, Badge, BadgeSize, BadgeTone, Button, ButtonSize, ButtonVariant, Callout, Card, Checkbox,
-    ChoiceCardGroup, ChoiceOption, Dialog, DotColors, EmptyState, IconButton, Indicator, Modal,
-    PhaseState, PhaseTrack, ProgressBar, ProgressSize, RadioCardGroup, Segment, SegmentedControl,
-    Skeleton, SkeletonShape, Slider, SliderField, Spinner, StepState, Stepper, Switch, Tag,
-    TagColors, TagSize, Text, TextStyle, Tooltip,
+    ActionTile, Alert, Badge, BadgeSize, BadgeTone, Button, ButtonSize, ButtonVariant, Callout,
+    Card, Checkbox, ChoiceCardGroup, ChoiceOption, Dialog, DotColors, EmptyState, IconButton,
+    ImageTile, Indicator, Modal, PhaseState, PhaseTrack, ProgressBar, ProgressSize, RadioCardGroup,
+    Segment, SegmentedControl, Skeleton, SkeletonShape, Slider, SliderField, Spinner, StepState,
+    Stepper, Switch, Tag, TagColors, TagSize, Text, TextStyle, TileState, Tooltip,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{init, set_mode};
