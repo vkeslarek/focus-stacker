@@ -8,12 +8,18 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use common::{hex, open_probe};
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::component::slider::SliderState;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
-    AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, px, size,
+    AppContext as _, ElementId, IntoElement, ParentElement as _, Role, Styled as _, TestAppContext,
+    px, size,
 };
+use ui_kit::theme::Tone;
 use ui_kit::theme::{Mode, Palette};
-use ui_kit::{Button, ButtonSize, ButtonVariant, IconButton, IconName};
+use ui_kit::{
+    Button, ButtonSize, ButtonVariant, Checkbox, ChoiceOption, IconButton, IconName, ImageTile,
+    RadioCardGroup, ReviewRow, Segment, SegmentedControl, Slider, Switch,
+};
 
 /// Fill, border and text of each variant, as `Components.dc.html` "Controls"
 /// draws them in the dark theme.
@@ -159,4 +165,116 @@ fn disabled_components_report_disabled_and_ignore_clicks(cx: &mut TestAppContext
     assert_eq!(on.get(), 1, "an enabled button calls its handler once");
     assert_eq!(off.get(), 0, "a disabled button never calls it");
     assert_eq!(icon_off.get(), 0, "a disabled icon button never calls it");
+}
+
+/// CMP AC 11 for every other interactive component with a `disabled` prop: it reports disabled and
+/// its handler never runs, while an enabled twin in the same window does run.
+#[gpui_kit::test]
+fn disabled_toggles_choices_tiles_and_rows_ignore_clicks(cx: &mut TestAppContext) {
+    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    let log: Rc<std::cell::RefCell<Vec<&'static str>>> = Rc::default();
+    let slider =
+        cx.update(|cx| cx.new(|_| SliderState::new().min(0.0).max(10.0).default_value(5.0)));
+    let (l, sl) = (log.clone(), slider.clone());
+    let (window, _) = open_probe(cx, size(px(900.0), px(1600.0)), move |_, _| {
+        let push = |name: &'static str| {
+            let l = l.clone();
+            move || l.borrow_mut().push(name)
+        };
+        let (cb, sw, tile, seg, row, radio, on) = (
+            push("cb"),
+            push("sw"),
+            push("tile"),
+            push("seg"),
+            push("row"),
+            push("radio"),
+            push("sw-on"),
+        );
+        gpui_kit::div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                Checkbox::new("cb-off")
+                    .accessibility_label("Off")
+                    .disabled(true)
+                    .on_change(move |_, _, _, _| cb()),
+            )
+            .child(
+                Switch::new("sw-off")
+                    .accessibility_label("Off")
+                    .disabled(true)
+                    .on_change(move |_, _, _, _| sw()),
+            )
+            .child(
+                ImageTile::new("tile-off", "A.ARW")
+                    .disabled(true)
+                    .on_click(move |_, _, _| tile()),
+            )
+            .child(
+                SegmentedControl::new("seg-off")
+                    .options([Segment::new("a", "A"), Segment::new("b", "B")])
+                    .selected("a")
+                    .disabled(true)
+                    .on_change(move |_, _, _| seg()),
+            )
+            .child(
+                ReviewRow::new("row-off", "B.ARW", "Excluded", Tone::Danger)
+                    .toggle_label("Use", false)
+                    .on(false)
+                    .disabled(true)
+                    .on_toggle(move |_, _, _, _| row()),
+            )
+            .child(
+                RadioCardGroup::new("radio-off")
+                    .options([
+                        ChoiceOption::new("x", "X", "x"),
+                        ChoiceOption::new("y", "Y", "y"),
+                    ])
+                    .selected("x")
+                    .disabled(true)
+                    .on_change(move |_, _, _| radio()),
+            )
+            .child(Slider::new(&sl, "Radius").disabled(true))
+            .child(
+                Switch::new("sw-on")
+                    .accessibility_label("On")
+                    .on_change(move |_, _, _, _| on()),
+            )
+            .into_any_element()
+    });
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        for id in ["cb-off", "sw-off", "tile-off"] {
+            assert_eq!(window.find(id).disabled(), Some(true), "{id}");
+        }
+        let seg_b: ElementId = (ElementId::from("seg-off"), "b").into();
+        assert_eq!(window.find(seg_b.clone()).disabled(), Some(true));
+        let row: ElementId = (ElementId::from("row-off"), "switch").into();
+        assert_eq!(window.find(row.clone()).disabled(), Some(true));
+        let radio: ElementId = (ElementId::from("radio-off"), "y").into();
+        assert_eq!(window.find(radio.clone()).disabled(), Some(true));
+        let sliders = window.find_all_by_role(Role::Slider);
+        assert_eq!(sliders.len(), 1);
+        assert_eq!(
+            sliders[0].disabled(),
+            Some(true),
+            "a disabled slider reports it"
+        );
+        assert_ne!(window.find("sw-on").disabled(), Some(true));
+
+        for id in ["cb-off", "sw-off", "tile-off"] {
+            window.click(id, cx);
+        }
+        window.click(seg_b, cx);
+        window.click(row, cx);
+        window.click(radio, cx);
+        window.click("sw-on", cx);
+    })
+    .unwrap();
+    assert_eq!(
+        *log.borrow(),
+        vec!["sw-on"],
+        "only the enabled switch ran its handler"
+    );
 }
