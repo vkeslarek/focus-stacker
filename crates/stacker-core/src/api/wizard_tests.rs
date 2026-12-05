@@ -1424,3 +1424,30 @@ fn api_set_param_refuses_a_non_finite_value_and_changes_nothing() {
     }
     assert_eq!(*stacker.session.wizard().unwrap().settings(), before);
 }
+
+#[test]
+fn api_failed_group_crosses_the_phase_it_stopped_in() {
+    use PhaseState::{Done, Failed, Pending};
+    // Progress inside Align, Check frames and Fuse: the crossed phase follows it.
+    for (progress_at, want) in [
+        (0.1, [Failed, Pending, Pending]),
+        (0.45, [Done, Failed, Pending]),
+        (0.75, [Done, Done, Failed]),
+    ] {
+        let dir = temp_dir("api_wiz_failed_phase");
+        let mut stacker = started_batch(&dir);
+        post(&mut stacker, progress(1, progress_at));
+        post(
+            &mut stacker,
+            state(
+                1,
+                GroupRunState::Failed {
+                    reason: "Ran out of memory".into(),
+                },
+            ),
+        );
+        let (_, p) = processing_view(&stacker);
+        let got: Vec<PhaseState> = p.rows[0].phases.iter().map(|ph| ph.state).collect();
+        assert_eq!(got, want, "failed at progress {progress_at}");
+    }
+}
