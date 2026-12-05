@@ -1295,9 +1295,9 @@ T67
 
 **Done when**:
 
-- [ ] Tests `drag_shows_ghost_and_drop_hint`, `locked_group_refuses_selection_and_shows_tooltip`, `show_output_reveals_file` pass
-- [ ] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
-- [ ] Test count: 3 tests named above pass (ported ones keep their names); no test deleted
+- [x] Tests `drag_shows_ghost_and_drop_hint`, `locked_group_refuses_selection_and_shows_tooltip`, `show_output_reveals_file` pass
+- [x] Gate check passes: `CARGO_BUILD_JOBS=2 cargo test -p stacker-ui --features fixtures -- --test-threads=1`
+- [x] Test count: 3 tests named above pass (ported ones keep their names); no test deleted
 
 **Tests**: integration
 **Gate**: full

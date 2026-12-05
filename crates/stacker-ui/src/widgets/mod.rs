@@ -4,8 +4,12 @@
 
 pub mod app_toolbar;
 pub mod folder_grid;
+pub mod group_section;
 pub mod grouping_callout;
 
 pub use app_toolbar::{AppToolbar, pick_folder};
 pub use folder_grid::FolderGrid;
+pub use group_section::{
+    DragGhost, DraggedTile, GroupSection, drag_sources, section_id, tile_height,
+};
 pub use grouping_callout::GroupingCallout;
