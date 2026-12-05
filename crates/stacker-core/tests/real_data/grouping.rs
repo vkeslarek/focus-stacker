@@ -5,8 +5,8 @@
 use stacker_core::grouping::GroupingItem;
 use stacker_core::grouping::group_automatically;
 use stacker_core::grouping::verify::SiftVerifier;
-use stacker_core::io::meta::read_meta;
-use stacker_core::io::thumb::load_thumbnail;
+use stacker_core::io::meta::FrameMeta;
+use stacker_core::io::thumb::ThumbnailLoader;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::ItemId;
 use stacker_core_fixtures::RealImageSet;
@@ -43,9 +43,10 @@ fn real_grouping_matches_ground_truth() {
         .map(|(index, path)| GroupingItem {
             id: ItemId(index as u32),
             path: path.clone(),
-            meta: read_meta(path).unwrap_or_else(|error| panic!("{}: {error}", path.display())),
+            meta: FrameMeta::read(path)
+                .unwrap_or_else(|error| panic!("{}: {error}", path.display())),
             thumb: Arc::new(
-                load_thumbnail(path, 256)
+                ThumbnailLoader::load(path, 256)
                     .unwrap_or_else(|error| panic!("{}: {error}", path.display())),
             ),
         })

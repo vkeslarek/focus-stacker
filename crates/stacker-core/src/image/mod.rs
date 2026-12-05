@@ -104,6 +104,32 @@ impl Rgb16 {
     pub fn code_from_unit(v: f32) -> u16 {
         (v * 65535.0).round().clamp(0.0, 65535.0) as u16
     }
+
+    /// Average 2 x 2 blocks; odd trailing rows and columns are dropped.
+    pub fn halved(&self) -> Rgb16 {
+        let (w, h) = ((self.width / 2).max(1), (self.height / 2).max(1));
+        let at = |x: u32, y: u32, c: usize| {
+            let (x, y) = (x.min(self.width - 1), y.min(self.height - 1));
+            self.data[(y as usize * self.width as usize + x as usize) * 3 + c] as u32
+        };
+        let mut data = Vec::with_capacity(w as usize * h as usize * 3);
+        for y in 0..h {
+            for x in 0..w {
+                for c in 0..3 {
+                    let sum = at(2 * x, 2 * y, c)
+                        + at(2 * x + 1, 2 * y, c)
+                        + at(2 * x, 2 * y + 1, c)
+                        + at(2 * x + 1, 2 * y + 1, c);
+                    data.push(((sum + 2) / 4) as u16);
+                }
+            }
+        }
+        Rgb16 {
+            width: w,
+            height: h,
+            data,
+        }
+    }
 }
 
 /// Interleaved 8-bit RGBA, used for thumbnails.

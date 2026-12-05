@@ -4,8 +4,8 @@ use stacker_core::align::model::Transform;
 use stacker_core::grouping::verify::{PairVerifier, SiftVerifier};
 use stacker_core::grouping::{GroupingItem, group_automatically};
 use stacker_core::image::Size;
-use stacker_core::io::meta::{FrameMeta, read_meta};
-use stacker_core::io::thumb::load_thumbnail;
+use stacker_core::io::meta::FrameMeta;
+use stacker_core::io::thumb::ThumbnailLoader;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::ItemId;
 use stacker_core::testkit::files;
@@ -44,8 +44,8 @@ impl SceneFiles {
         GroupingItem {
             id: ItemId(id),
             path: path.to_path_buf(),
-            meta: read_meta(path).unwrap(),
-            thumb: Arc::new(load_thumbnail(path, 256).unwrap()),
+            meta: FrameMeta::read(path).unwrap(),
+            thumb: Arc::new(ThumbnailLoader::load(path, 256).unwrap()),
         }
     }
 

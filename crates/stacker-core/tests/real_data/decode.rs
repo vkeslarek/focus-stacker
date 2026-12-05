@@ -60,9 +60,9 @@ fn raw_decode_applies_the_camera_parameters() {
 /// The metadata of a real CR3 names the camera and the lens and has an EXIF capture time.
 #[test]
 fn real_cr3_metadata_has_camera_lens_and_capture_time() {
-    use stacker_core::io::meta::{FileKind, TimeSource, read_meta};
+    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
     let path = RealImageSet::first_cr3();
-    let metadata = read_meta(&path).expect("read_meta");
+    let metadata = FrameMeta::read(&path).expect("read_meta");
     eprintln!("{metadata:?}");
     assert_eq!(metadata.kind, FileKind::Raw);
     assert!(!metadata.camera.is_empty(), "camera is empty");
@@ -75,7 +75,7 @@ fn real_cr3_metadata_has_camera_lens_and_capture_time() {
 /// The embedded thumbnail of a real CR3 loads at 256 pixels and is not a flat colour.
 #[test]
 fn real_cr3_embedded_thumbnail_loads() {
-    let thumb = stacker_core::io::thumb::load_thumbnail(&RealImageSet::first_cr3(), 256)
+    let thumb = stacker_core::io::thumb::ThumbnailLoader::load(&RealImageSet::first_cr3(), 256)
         .expect("thumbnail");
     assert_eq!(thumb.width.max(thumb.height), 256);
     assert!(thumb.width > 0 && thumb.height > 0);

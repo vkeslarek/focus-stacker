@@ -4,7 +4,7 @@
 
 use super::view::{AlertView, Confirmation, ThemeChoice};
 use super::{Effect, GroupId, ItemId};
-use crate::io::meta::kind_of;
+use crate::io::meta::FileKind;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -100,7 +100,7 @@ fn count_photos(dir: &Path) -> usize {
     std::fs::read_dir(dir).map_or(0, |entries| {
         entries
             .flatten()
-            .filter(|e| e.path().is_file() && kind_of(&e.path()).is_some())
+            .filter(|e| e.path().is_file() && FileKind::of(&e.path()).is_some())
             .count()
     })
 }

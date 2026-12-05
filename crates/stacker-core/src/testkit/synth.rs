@@ -441,7 +441,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let paths = write_stack_as_tiffs(&stack, &dir).unwrap();
         assert_eq!(paths.len(), n);
-        let meta = crate::io::meta::read_meta(&paths[2]).unwrap();
+        let meta = crate::io::meta::FrameMeta::read(&paths[2]).unwrap();
         assert_eq!((meta.width, meta.height), (192, 128));
     }
 

@@ -1,6 +1,6 @@
 //! The batch state machine and runner on synthetic TIFF groups (STK-01, STK-04).
 
-use stacker_core::io::raster::decode_raster;
+use stacker_core::io::raster::RasterDecoder;
 use stacker_core::jobs::{CancelToken, EventSink};
 use stacker_core::library::GroupId;
 use stacker_core::stack::batch::{BatchEvent, BatchState, GroupRunState, run_batch};
@@ -235,7 +235,7 @@ fn batch_writes_one_tiff_per_group() {
         let GroupRunState::Done { output } = &run.state else {
             panic!("group {:?} is {:?}", run.group, run.state);
         };
-        let out = decode_raster(output).unwrap();
+        let out = RasterDecoder::decode(output).unwrap();
         let peak_ratio = FusionRun::best_psnr_in(
             &FusionRun::truth_as_decoded(&truth.ground_truth, &directory),
             &out,

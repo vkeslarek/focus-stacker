@@ -946,13 +946,8 @@ src/io/meta.rs RAW_EXTENSIONS
 src/io/meta.rs TimeSource
 src/io/meta.rs TimeSource::Exif
 src/io/meta.rs TimeSource::FileModified
-src/io/meta.rs raster_meta
 src/io/raster.rs FORMAT_UCHAR
 src/io/raster.rs FORMAT_USHORT
-src/io/raster.rs bt709_encode
-src/io/raster.rs loader_for
-src/io/raster.rs srgb_to_linear
-src/io/raster.rs to_working_encoding
 src/io/source.rs FileSource::new
 src/io/source.rs FileSource::path
 src/io/source.rs FrameSource
@@ -964,7 +959,6 @@ src/io/source.rs testkit_sources::MemorySource::image
 src/io/source.rs testkit_sources::MemorySource::meta
 src/io/source.rs testkit_sources::MemorySource::name
 src/io/thumb.rs FORMAT_USHORT
-src/io/thumb.rs to_rgba8
 src/jobs.rs CancelToken::cancel
 src/jobs.rs CancelToken::is_cancelled
 src/jobs.rs CancelToken::new

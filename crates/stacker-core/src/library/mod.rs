@@ -9,7 +9,7 @@ pub use selection::SelectMode;
 
 use crate::Result;
 use crate::image::Rgba8;
-use crate::io::meta::{FrameMeta, kind_of, read_meta};
+use crate::io::meta::{FileKind, FrameMeta};
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -65,12 +65,12 @@ pub fn scan_dir(dir: &Path) -> Result<Listing> {
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
             listing.subdirs.push(name);
-        } else if kind_of(&path).is_some() {
+        } else if FileKind::of(&path).is_some() {
             let modified = std::fs::metadata(&path)?
                 .modified()?
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs() as i64);
-            let meta = read_meta(&path).map_err(|e| e.to_string());
+            let meta = FrameMeta::read(&path).map_err(|e| e.to_string());
             listing.files.push(ListedFile {
                 path,
                 meta,

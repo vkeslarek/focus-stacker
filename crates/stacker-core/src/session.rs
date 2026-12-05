@@ -6,7 +6,7 @@ use crate::grouping::verify::SiftVerifier;
 use crate::grouping::{GroupingItem, group_automatically};
 use crate::image::Rgba8;
 use crate::io::source::{FileSource, FrameSource};
-use crate::io::thumb::load_thumbnail;
+use crate::io::thumb::ThumbnailLoader;
 use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
 use crate::library::{
     EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode, scan_dir,
@@ -553,7 +553,7 @@ impl Session {
                 if cancel.is_cancelled() {
                     return;
                 }
-                let thumb = load_thumbnail(path, THUMB_PX).map_err(|e| e.to_string());
+                let thumb = ThumbnailLoader::load(path, THUMB_PX).map_err(|e| e.to_string());
                 sink.send(Tagged {
                     generation,
                     event: Event::Thumb(*id, thumb),

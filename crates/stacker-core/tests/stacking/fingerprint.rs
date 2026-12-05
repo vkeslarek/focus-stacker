@@ -6,7 +6,7 @@
 use stacker_core::align::model::TransformMode;
 use stacker_core::align::{WorkRes, align_stack};
 use stacker_core::image::Rgb16;
-use stacker_core::io::raster::decode_raster;
+use stacker_core::io::raster::RasterDecoder;
 use stacker_core::io::source::FrameSource;
 use stacker_core::jobs::{CancelToken, EventSink, Progress};
 use stacker_core::library::GroupId;
@@ -80,7 +80,7 @@ impl FingerprintStack {
         };
         let output = process_group(&job, &settings, &Silent, &CancelToken::new())
             .expect("the group is stacked");
-        decode_raster(&output).expect("the output decodes")
+        RasterDecoder::decode(&output).expect("the output decodes")
     }
 }
 

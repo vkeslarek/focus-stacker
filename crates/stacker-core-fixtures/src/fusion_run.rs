@@ -84,7 +84,7 @@ impl FusionRun {
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let path = dir.join(format!("truth_probe_{n}.tif"));
         files::write_tiff(&path, truth, true, None).unwrap();
-        let decoded = stacker_core::io::raster::decode_raster(&path).unwrap();
+        let decoded = stacker_core::io::raster::RasterDecoder::decode(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         decoded
     }

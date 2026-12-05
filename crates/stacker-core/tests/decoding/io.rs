@@ -62,7 +62,7 @@ fn testkit_writes_tiff_png_jpeg() {
 /// Every RAW and raster extension the app lists is recognised in lower and upper case, and other extensions and files without one are not frames.
 #[test]
 fn supported_extensions_are_case_insensitive() {
-    use stacker_core::io::meta::{FileKind, kind_of};
+    use stacker_core::io::meta::FileKind;
     let raw = [
         "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "dng", "pef", "srw",
     ];
@@ -70,7 +70,7 @@ fn supported_extensions_are_case_insensitive() {
     for extension in raw {
         for suffix in [extension.to_string(), extension.to_uppercase()] {
             assert_eq!(
-                kind_of(Path::new(&format!("a.{suffix}"))),
+                FileKind::of(Path::new(&format!("a.{suffix}"))),
                 Some(FileKind::Raw),
                 "{suffix}"
             );
@@ -79,27 +79,27 @@ fn supported_extensions_are_case_insensitive() {
     for extension in raster {
         for suffix in [extension.to_string(), extension.to_uppercase()] {
             assert_eq!(
-                kind_of(Path::new(&format!("a.{suffix}"))),
+                FileKind::of(Path::new(&format!("a.{suffix}"))),
                 Some(FileKind::Raster),
                 "{suffix}"
             );
         }
     }
-    assert_eq!(kind_of(Path::new("Img.JpG")), Some(FileKind::Raster));
-    assert_eq!(kind_of(Path::new("a.txt")), None);
-    assert_eq!(kind_of(Path::new("a.xmp")), None);
-    assert_eq!(kind_of(Path::new("noext")), None);
+    assert_eq!(FileKind::of(Path::new("Img.JpG")), Some(FileKind::Raster));
+    assert_eq!(FileKind::of(Path::new("a.txt")), None);
+    assert_eq!(FileKind::of(Path::new("a.xmp")), None);
+    assert_eq!(FileKind::of(Path::new("noext")), None);
 }
 
 /// A raster file without EXIF takes its capture time from the file modification time, and reports the size and kind read from the file.
 #[test]
 fn raster_without_exif_uses_modification_time() {
-    use stacker_core::io::meta::{FileKind, TimeSource, read_meta};
+    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
     let directory = TemporaryFolder::create("t10");
     let path = directory.join("plain.png");
     files::write_image(&path, &ImageFiles::ramp(9, 5)).unwrap();
     files::set_mtime(&path, 1_600_000_000).unwrap();
-    let metadata = read_meta(&path).unwrap();
+    let metadata = FrameMeta::read(&path).unwrap();
     assert_eq!(metadata.time_source, TimeSource::FileModified);
     assert_eq!(metadata.capture_time, 1_600_000_000);
     assert_eq!(metadata.kind, FileKind::Raster);
@@ -134,7 +134,7 @@ impl ToneCurve {
 /// Decoding a raster file turns sRGB codes into the BT.709 curve in 16 bits: exact to one code for a 16-bit TIFF and within one 8-bit step of the nominal value for a PNG.
 #[test]
 fn raster_is_converted_to_bt709_curve_16bit() {
-    use stacker_core::io::raster::decode_raster;
+    use stacker_core::io::raster::RasterDecoder;
     let directory = TemporaryFolder::create("t11_curve");
 
     // 16-bit TIFF: input codes are exact, tolerance 1/65535.
@@ -148,7 +148,7 @@ fn raster_is_converted_to_bt709_curve_16bit() {
         .collect();
     let tiff_path = directory.join("patches.tif");
     files::write_image(&tiff_path, &Rgb16::new(5, 1, data).unwrap()).unwrap();
-    let out = decode_raster(&tiff_path).unwrap();
+    let out = RasterDecoder::decode(&tiff_path).unwrap();
     assert_eq!((out.width, out.height), (5, 1));
     for (index, &code) in codes16.iter().enumerate() {
         let want = ToneCurve::bt709(ToneCurve::srgb_to_linear(code as f64 / 65535.0));
@@ -169,7 +169,7 @@ fn raster_is_converted_to_bt709_curve_16bit() {
     let data8: Vec<u8> = codes8.iter().flat_map(|&code| [code, code, code]).collect();
     let png = directory.join("patches.png");
     files::write_png8(&png, &data8, 5, 1, 3).unwrap();
-    let out = decode_raster(&png).unwrap();
+    let out = RasterDecoder::decode(&png).unwrap();
     for (index, &code) in codes8.iter().enumerate() {
         let want = ToneCurve::bt709(ToneCurve::srgb_to_linear(code as f64 / 255.0));
         let nominal = ToneCurve::bt709(ToneCurve::srgb_to_linear(ToneCurve::PATCHES[index]));
@@ -190,7 +190,7 @@ fn raster_is_converted_to_bt709_curve_16bit() {
 /// Grey, grey-with-alpha and RGBA PNG files all decode to three equal-or-coloured channels per pixel with the same BT.709 curve, dropping the alpha.
 #[test]
 fn raster_grey_and_alpha_inputs_become_rgb() {
-    use stacker_core::io::raster::decode_raster;
+    use stacker_core::io::raster::RasterDecoder;
     let directory = TemporaryFolder::create("t11_grey");
     let grey = [0u8, 51, 128, 204, 255];
     // Grey: 1 band. Grey + alpha: 2 bands. RGBA: 4 bands.
@@ -214,7 +214,7 @@ fn raster_grey_and_alpha_inputs_become_rgb() {
     for (name, data, bands) in cases {
         let path = directory.join(name);
         files::write_png8(&path, &data, 5, 1, bands).unwrap();
-        let out = decode_raster(&path).unwrap();
+        let out = RasterDecoder::decode(&path).unwrap();
         assert_eq!(out.data.len(), 5 * 3, "{name}: 3 channels per pixel");
         for (index, &grey_level) in grey.iter().enumerate() {
             let want = ToneCurve::bt709(ToneCurve::srgb_to_linear(grey_level as f64 / 255.0));
@@ -247,7 +247,7 @@ fn file_source_decodes_raster_by_extension() {
         // 16-bit lossless formats: the sRGB curve is applied to the stored
         // values, so size matches and the decode is not the identity.
         assert_eq!((out.width, out.height), (6, 4), "{extension}");
-        let want = stacker_core::io::raster::decode_raster(&path).unwrap();
+        let want = stacker_core::io::raster::RasterDecoder::decode(&path).unwrap();
         assert_eq!(out, want, "{extension}");
         let half = source.decode(true).unwrap();
         assert_eq!((half.width, half.height), (3, 2), "{extension} half");
@@ -332,12 +332,12 @@ fn memory_source_returns_its_image() {
 /// A thumbnail of a JPEG, PNG or TIFF fits the requested longest side in both orientations, is opaque, and is never enlarged beyond the image.
 #[test]
 fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
-    use stacker_core::io::thumb::load_thumbnail;
+    use stacker_core::io::thumb::ThumbnailLoader;
     let directory = TemporaryFolder::create("t13_fit");
     for extension in ["jpg", "png", "tif"] {
         let landscape = directory.join(format!("l.{extension}"));
         files::write_image(&landscape, &ImageFiles::ramp(40, 20)).unwrap();
-        let thumbnail = load_thumbnail(&landscape, 16).unwrap();
+        let thumbnail = ThumbnailLoader::load(&landscape, 16).unwrap();
         assert_eq!(
             (thumbnail.width, thumbnail.height),
             (16, 8),
@@ -347,7 +347,7 @@ fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
 
         let portrait = directory.join(format!("p.{extension}"));
         files::write_image(&portrait, &ImageFiles::ramp(20, 40)).unwrap();
-        let thumbnail = load_thumbnail(&portrait, 16).unwrap();
+        let thumbnail = ThumbnailLoader::load(&portrait, 16).unwrap();
         assert_eq!(
             (thumbnail.width, thumbnail.height),
             (8, 16),
@@ -359,7 +359,7 @@ fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
         );
 
         // An image smaller than max_px is not enlarged.
-        let thumbnail = load_thumbnail(&landscape, 100).unwrap();
+        let thumbnail = ThumbnailLoader::load(&landscape, 100).unwrap();
         assert_eq!(
             (thumbnail.width, thumbnail.height),
             (40, 20),
@@ -372,17 +372,17 @@ fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
 #[test]
 fn corrupt_file_yields_decoder_message() {
     use stacker_core::Error;
-    use stacker_core::io::thumb::load_thumbnail;
+    use stacker_core::io::thumb::ThumbnailLoader;
     let directory = TemporaryFolder::create("t13_corrupt");
     let jpg = directory.join("bad.jpg");
     let cr3 = directory.join("bad.cr3");
     files::corrupt_file(&jpg).unwrap();
     files::corrupt_file(&cr3).unwrap();
-    match load_thumbnail(&jpg, 64) {
+    match ThumbnailLoader::load(&jpg, 64) {
         Err(Error::Vips(message)) => assert!(!message.is_empty()),
         other => panic!("jpg: expected a libvips error, got ok={}", other.is_ok()),
     }
-    match load_thumbnail(&cr3, 64) {
+    match ThumbnailLoader::load(&cr3, 64) {
         Err(Error::Raw(message)) => assert!(!message.is_empty()),
         other => panic!("cr3: expected a LibRaw error, got ok={}", other.is_ok()),
     }

@@ -3,7 +3,7 @@
 
 use super::GroupingItem;
 use super::rules::Thresholds;
-use crate::io::thumb::load_thumbnail;
+use crate::io::thumb::ThumbnailLoader;
 use crate::library::ItemId;
 use crate::{Error, Result};
 use opencv::core::{DMatch, KeyPoint, Mat, MatTraitConst, Vector, no_array};
@@ -85,7 +85,7 @@ impl SiftVerifier {
         if let Some(f) = cached {
             return Ok(f);
         }
-        let preview = load_thumbnail(&item.path, SIFT_LONG_SIDE)?;
+        let preview = ThumbnailLoader::load(&item.path, SIFT_LONG_SIDE)?;
         let grey: Vec<u8> = preview
             .data
             .as_chunks::<4>()

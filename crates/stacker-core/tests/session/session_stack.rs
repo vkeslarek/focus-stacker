@@ -2,7 +2,7 @@
 //! directories (STK-01, WIZ-01, EDIT-01).
 
 use stacker_core::io::meta::FrameMeta;
-use stacker_core::io::raster::decode_raster;
+use stacker_core::io::raster::RasterDecoder;
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::library::{EditError, EditOp, GroupId, ItemId, ItemState};
 use stacker_core::session::{NavOutcome, Session, SessionError};
@@ -395,7 +395,7 @@ fn two_selected_groups_produce_two_tiffs_end_to_end() {
             tags.width,
             tags.height
         );
-        let out = decode_raster(output).unwrap();
+        let out = RasterDecoder::decode(output).unwrap();
         let peak_ratio = FusionRun::best_psnr_in(
             &FusionRun::truth_as_decoded(&truth.ground_truth, &directory),
             &out,
