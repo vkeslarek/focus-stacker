@@ -700,9 +700,9 @@ Any failure removes this run's `dist/` output. Fill the `dll` licence rows of `m
 
 **Done when**:
 
-- [ ] Tests `test_ldd_closure_parsed`, `test_lib_dir_gets_no_allowlisted_lib_and_no_runpath`, `test_not_found_is_named_and_fails`, `test_glibc_floor_is_highest_over_exe_and_libs`, `test_glibcxx_floor_reported`, `test_check_mode_flags_lib_resolved_outside_folder` pass
-- [ ] Gate check passes: Run pkg
-- [ ] Test count: 28 tests pass (22 + 6)
+- [x] Tests `test_ldd_closure_parsed`, `test_lib_dir_gets_no_allowlisted_lib_and_no_runpath`, `test_not_found_is_named_and_fails`, `test_glibc_floor_is_highest_over_exe_and_libs`, `test_glibcxx_floor_reported`, `test_check_mode_flags_lib_resolved_outside_folder` pass
+- [x] Gate check passes: Run pkg
+- [x] Test count: 28 tests pass (22 + 6)
 
 **Tests**: unit
 **Gate**: quick
