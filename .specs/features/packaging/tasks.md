@@ -180,9 +180,9 @@ The SHA-256 is filled from the official release page at Execute time.
 
 **Done when**:
 
-- [ ] Tests `test_sha_mismatch_deletes_and_names_archive`, `test_stamped_library_is_skipped`, `test_recipe_gets_two_jobs_and_lock` pass (network and recipe stubbed)
-- [ ] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
-- [ ] Test count: 9 tests pass (6 + 3)
+- [x] Tests `test_sha_mismatch_deletes_and_names_archive`, `test_stamped_library_is_skipped`, `test_recipe_gets_two_jobs_and_lock` pass (network and recipe stubbed)
+- [x] Gate check passes: `python3 -m unittest discover -s packaging/tests -v`
+- [x] Test count: 9 tests pass (6 + 3)
 
 **Tests**: unit
 **Gate**: quick

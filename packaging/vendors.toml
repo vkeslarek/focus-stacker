@@ -1,0 +1,13 @@
+# Libraries built from source by vendor.py (MSYS2 has only OpenCV 5.0; the code needs 4.x).
+# sha256 of the GitHub release archive, computed on 2026-12-05 and equal to the value other
+# distributions publish for 4.10.0 (b2171af5...).
+
+[opencv]
+version = "4.10.0"
+url = "https://github.com/opencv/opencv/archive/4.10.0.tar.gz"
+archive = "opencv-4.10.0.tar.gz"
+sha256 = "b2171af5be6b26f7a06b1229948bbb2bdaa74fcf5cd097e0af6378fce50a6eb9"
+license = "Apache-2.0"
+license_files = ["LICENSE", "LICENSE-3RD-PARTY.txt"]
+recipe = "opencv"
+targets = ["x86_64-pc-windows-gnu"]
