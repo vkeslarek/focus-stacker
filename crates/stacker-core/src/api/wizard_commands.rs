@@ -2,49 +2,68 @@
 //! over `Session` and `Wizard` that refuses with an `ApiError` and changes
 //! nothing when it cannot go ahead.
 
-use super::present::wizard::{method_choice, transform_mode};
+use super::present::wizard::WizardPresenter;
 use super::*;
 use crate::session::SessionError;
-use crate::stack::settings::{DepthMapParams, PyramidParams, StackSettings};
+use crate::stack::settings::{DepthMapParameters, PyramidParameters, StackSettings};
 use crate::wizard::{Step, Wizard, WizardError};
 
-// Plain functions, not `From` impls: the worker error types stay out of the
-// facade's public signatures (API AC 2).
-fn session_error(e: SessionError) -> ApiError {
-    match e {
-        SessionError::NoGroupSelected => ApiError::NoGroupSelected,
-        SessionError::WizardOpen => ApiError::WizardOpen,
-        SessionError::NoWizard => ApiError::NoWizard,
-        SessionError::NoDirectory => ApiError::NoFolder,
-        SessionError::BatchRunning => ApiError::BatchRunning,
-        SessionError::GroupNotDone(_) => {
-            ApiError::Blocked("The group has not finished stacking".into())
+impl ApiError {
+    /// The facade's error for a failed session call. A method, not a `From` impl: the worker
+    /// error types stay out of the facade's public signatures (API AC 2).
+    pub(super) fn from_session(error: SessionError) -> ApiError {
+        match error {
+            SessionError::NoGroupSelected => ApiError::NoGroupSelected,
+            SessionError::WizardOpen => ApiError::WizardOpen,
+            SessionError::NoWizard => ApiError::NoWizard,
+            SessionError::NoDirectory => ApiError::NoFolder,
+            SessionError::BatchRunning => ApiError::BatchRunning,
+            SessionError::GroupNotDone(_) => {
+                ApiError::Blocked("The group has not finished stacking".into())
+            }
+            SessionError::CannotRefuse(message) => ApiError::Blocked(message),
+            SessionError::Wizard(error) => ApiError::from_wizard(error),
         }
-        SessionError::CannotRefuse(m) => ApiError::Blocked(m),
-        SessionError::Wizard(e) => wizard_error(e),
+    }
+
+    /// The facade's error for a failed wizard call; see `from_session`.
+    pub(super) fn from_wizard(error: WizardError) -> ApiError {
+        match error {
+            WizardError::Blocked(message) | WizardError::InvalidSettings(message) => {
+                ApiError::Blocked(message)
+            }
+            WizardError::WrongStep(_) => ApiError::WrongStep,
+        }
     }
 }
 
-fn wizard_error(e: WizardError) -> ApiError {
-    match e {
-        WizardError::Blocked(m) | WizardError::InvalidSettings(m) => ApiError::Blocked(m),
-        WizardError::WrongStep(_) => ApiError::WrongStep,
-    }
+/// The grid a slider snaps to: `minimum..=maximum` in multiples of `step`.
+struct SnapGrid {
+    /// The smallest value on the grid.
+    minimum: f64,
+    /// The largest value on the grid.
+    maximum: f64,
+    /// The distance between two neighbouring values.
+    step: f64,
 }
 
-/// `value` clamped to `min..=max` and rounded to a multiple of `step`.
-fn snap(value: f64, min: f64, max: f64, step: f64) -> f64 {
-    let steps = ((value.clamp(min, max) - min) / step).round();
-    (min + steps * step).clamp(min, max)
+impl SnapGrid {
+    /// `value` clamped to `minimum..=maximum` and rounded to a multiple of `step`.
+    fn snap(&self, value: f64) -> f64 {
+        let steps = ((value.clamp(self.minimum, self.maximum) - self.minimum) / self.step).round();
+        (self.minimum + steps * self.step).clamp(self.minimum, self.maximum)
+    }
 }
 
 impl Stacker {
-    fn wizard_ref(&self) -> Result<&Wizard, ApiError> {
+    /// The open wizard, or `NoWizard`.
+    fn wizard_reference(&self) -> Result<&Wizard, ApiError> {
         self.session.wizard().ok_or(ApiError::NoWizard)
     }
 
+    /// The open wizard when it is on `step`, else `WrongStep`.
     fn wizard_on(&mut self, step: Step) -> Result<&mut Wizard, ApiError> {
-        let wizard = self.session.wizard_mut().ok_or(ApiError::NoWizard)?;
+        let wizard = self.session.wizard_mutable().ok_or(ApiError::NoWizard)?;
         if wizard.step() != step {
             return Err(ApiError::WrongStep);
         }
@@ -57,26 +76,28 @@ impl Stacker {
         batch
             .groups
             .iter()
-            .find(|r| {
-                self.shell.refusing.contains(&r.group) && matches!(r.state, GroupRunState::Fusing)
+            .find(|run| {
+                self.shell.refusing.contains(&run.group)
+                    && matches!(run.state, GroupRunState::Fusing)
             })
-            .map(|r| r.group)
+            .map(|run| run.group)
     }
 
     /// A group stops re-fusing once it leaves the fusing state.
     pub(super) fn forget_finished_refuses(&mut self) {
-        let Some(batch) = self.session.wizard().and_then(|w| w.batch()) else {
+        let Some(batch) = self.session.wizard().and_then(|wizard| wizard.batch()) else {
             self.shell.refusing.clear();
             return;
         };
-        self.shell.refusing.retain(|g| {
+        self.shell.refusing.retain(|group| {
             batch
                 .groups
                 .iter()
-                .any(|r| r.group == *g && matches!(r.state, GroupRunState::Fusing))
+                .any(|run| run.group == *group && matches!(run.state, GroupRunState::Fusing))
         });
     }
 
+    /// Applies `edit` to the wizard's settings; only the Method step accepts it.
     fn settings_edit(
         &mut self,
         edit: impl FnOnce(&mut StackSettings),
@@ -88,194 +109,274 @@ impl Stacker {
         Ok(Outcome::Done)
     }
 
-    pub(super) fn run_wizard(&mut self, command: Command) -> Result<Outcome, ApiError> {
-        match command {
-            Command::OpenWizard => {
-                self.session.open_wizard().map_err(session_error)?;
-                self.shell.wizard_minimized = false;
-                self.shell.refusing.clear();
-                self.shell.left_out_expanded.clear();
-                Ok(Outcome::Done)
-            }
-            Command::CloseWizard => {
-                self.wizard_ref()?;
-                // While only a re-fuse runs, closing hides the wizard and the
-                // bar keeps showing it (Wizard AC 17).
-                if self.refusing_group().is_some() {
-                    self.shell.wizard_minimized = true;
-                    return Ok(Outcome::Done);
-                }
-                self.session.close_wizard().map_err(session_error)?;
-                self.shell.wizard_minimized = false;
-                self.shell.refusing.clear();
-                self.shell.left_out_expanded.clear();
-                Ok(Outcome::Done)
-            }
-            Command::MinimizeWizard => {
-                let running = self.wizard_ref()?.batch().is_some_and(|b| !b.finished());
-                if !running {
-                    return Err(ApiError::WrongStep);
-                }
-                self.shell.wizard_minimized = true;
-                Ok(Outcome::Done)
-            }
-            Command::RestoreWizard => {
-                self.wizard_ref()?;
-                self.shell.wizard_minimized = false;
-                Ok(Outcome::Done)
-            }
-            Command::SetFrameOn { group, item, on } => {
-                let wizard = self.wizard_on(Step::Frames)?;
-                let frames = &wizard
-                    .groups()
-                    .iter()
-                    .find(|g| g.id == group)
-                    .ok_or(ApiError::UnknownGroup(group))?
-                    .frames;
-                let frame = frames
-                    .iter()
-                    .find(|f| f.item == item)
-                    .ok_or(ApiError::UnknownItem(item))?;
-                if frame.decode_error.is_some() {
-                    return Err(ApiError::ItemNotDecodable(item));
-                }
-                wizard.toggle(group, item, on);
-                Ok(Outcome::Done)
-            }
-            Command::SetGroupFrames { group, op } => {
-                let wizard = self.wizard_on(Step::Frames)?;
-                if !wizard.groups().iter().any(|g| g.id == group) {
-                    return Err(ApiError::UnknownGroup(group));
-                }
-                wizard.set_group_frames(group, op);
-                Ok(Outcome::Done)
-            }
-            Command::Next => {
-                self.wizard_ref()?;
-                self.session
-                    .wizard_mut()
-                    .ok_or(ApiError::NoWizard)?
-                    .next()
-                    .map_err(wizard_error)?;
-                Ok(Outcome::Done)
-            }
-            Command::Back => {
-                self.session
-                    .wizard_mut()
-                    .ok_or(ApiError::NoWizard)?
-                    .back()
-                    .map_err(wizard_error)?;
-                Ok(Outcome::Done)
-            }
-            Command::SetTransform(choice) => {
-                self.settings_edit(|s| s.transform = transform_mode(choice))
-            }
-            Command::SetFusion(choice) => self.settings_edit(|s| s.method = method_choice(choice)),
-            Command::SetParam { key, value } if !value.is_finite() => Err(ApiError::Blocked(
-                format!("{key:?} needs a number, not {value}"),
-            )),
-            Command::SetParam { key, value } => self.settings_edit(|s| match key {
-                ParamKey::SmoothingRadius => {
-                    let r = DepthMapParams::RADIUS_RANGE;
-                    s.depth_map.smoothing_radius =
-                        snap(value, *r.start() as f64, *r.end() as f64, 1.0) as u32;
-                }
-                ParamKey::TransitionWidth => {
-                    let r = DepthMapParams::TRANSITION_RANGE;
-                    s.depth_map.transition_width =
-                        snap(value, *r.start() as f64, *r.end() as f64, 0.1) as f32;
-                }
-                ParamKey::PyramidLevels => {
-                    let r = PyramidParams::LEVELS_RANGE;
-                    s.pyramid.levels = snap(value, *r.start() as f64, *r.end() as f64, 1.0) as u32;
-                }
-                ParamKey::ActivityWindow => {
-                    s.pyramid.activity_window = PyramidParams::ACTIVITY_WINDOWS
-                        .into_iter()
-                        .min_by(|a, b| {
-                            (*a as f64 - value)
-                                .abs()
-                                .total_cmp(&(*b as f64 - value).abs())
-                        })
-                        .unwrap_or(3);
-                }
-            }),
-            Command::ResetParams => {
-                // The transform, the method and every parameter; the alignment
-                // tuning is not on this screen.
-                self.settings_edit(|s| {
-                    *s = StackSettings {
-                        align: s.align,
-                        ..StackSettings::default()
-                    }
-                })
-            }
-            Command::StartStacking => {
-                self.wizard_on(Step::Method)?;
-                self.session.start_processing().map_err(session_error)?;
-                self.shell.wizard_minimized = false;
-                self.shell.refusing.clear();
-                Ok(Outcome::Done)
-            }
-            Command::CancelBatch => {
-                let running = self.wizard_ref()?.batch().is_some_and(|b| !b.finished());
-                if !running {
-                    return Err(ApiError::WrongStep);
-                }
-                self.session.cancel_batch();
-                Ok(Outcome::Done)
-            }
-            Command::ToggleLeftOut(group) => {
-                if !self.wizard_ref()?.groups().iter().any(|g| g.id == group) {
-                    return Err(ApiError::UnknownGroup(group));
-                }
-                if !self.shell.left_out_expanded.remove(&group) {
-                    self.shell.left_out_expanded.insert(group);
-                }
-                Ok(Outcome::Done)
-            }
-            Command::SetFrameUsed { group, item, used } => {
-                let wizard = self.wizard_ref()?;
-                if !wizard.groups().iter().any(|g| g.id == group) {
-                    return Err(ApiError::UnknownGroup(group));
-                }
-                if !wizard
-                    .groups()
-                    .iter()
-                    .any(|g| g.frames.iter().any(|f| f.item == item))
-                {
-                    return Err(ApiError::UnknownItem(item));
-                }
-                // Only a frame the check excluded can change (AD-010), and only
-                // once its group is done.
-                let wizard = self.session.wizard_mut().ok_or(ApiError::NoWizard)?;
-                if wizard.set_reinclude(group, item, used) {
-                    Ok(Outcome::Done)
-                } else {
-                    Err(ApiError::Blocked(
-                        "Only frames left out of a finished group can be switched".into(),
-                    ))
-                }
-            }
-            Command::Refuse(group) => {
-                self.remember_outputs();
-                let wizard = self.wizard_ref()?;
-                if !wizard.groups().iter().any(|g| g.id == group) {
-                    return Err(ApiError::UnknownGroup(group));
-                }
-                let changed = wizard
-                    .groups()
-                    .iter()
-                    .find(|g| g.id == group)
-                    .is_some_and(|g| g.frames.iter().any(|f| f.reincluded));
-                if !changed {
-                    return Err(ApiError::NothingToRefuse(group));
-                }
-                self.session.refuse(group).map_err(session_error)?;
-                self.shell.refusing.insert(group);
-                Ok(Outcome::Done)
-            }
-            other => unreachable!("{other:?} is routed by `Stacker::run`"),
+    /// Opens the wizard on the selected groups.
+    pub(super) fn open_wizard(&mut self) -> Result<Outcome, ApiError> {
+        self.session.open_wizard().map_err(ApiError::from_session)?;
+        self.shell.wizard_minimized = false;
+        self.shell.refusing.clear();
+        self.shell.left_out_expanded.clear();
+        Ok(Outcome::Done)
+    }
+
+    /// Closes the wizard; while only a re-fuse runs it hides the wizard instead.
+    pub(super) fn close_wizard(&mut self) -> Result<Outcome, ApiError> {
+        self.wizard_reference()?;
+        // While only a re-fuse runs, closing hides the wizard and the
+        // bar keeps showing it (Wizard AC 17).
+        if self.refusing_group().is_some() {
+            self.shell.wizard_minimized = true;
+            return Ok(Outcome::Done);
         }
+        self.session
+            .close_wizard()
+            .map_err(ApiError::from_session)?;
+        self.shell.wizard_minimized = false;
+        self.shell.refusing.clear();
+        self.shell.left_out_expanded.clear();
+        Ok(Outcome::Done)
+    }
+
+    /// Minimizes the wizard to the batch bar; only while the batch runs.
+    pub(super) fn minimize_wizard(&mut self) -> Result<Outcome, ApiError> {
+        let running = self
+            .wizard_reference()?
+            .batch()
+            .is_some_and(|batch| !batch.finished());
+        if !running {
+            return Err(ApiError::WrongStep);
+        }
+        self.shell.wizard_minimized = true;
+        Ok(Outcome::Done)
+    }
+
+    /// Brings a minimized wizard back.
+    pub(super) fn restore_wizard(&mut self) -> Result<Outcome, ApiError> {
+        self.wizard_reference()?;
+        self.shell.wizard_minimized = false;
+        Ok(Outcome::Done)
+    }
+
+    /// Switches one frame on or off on the Frames step.
+    pub(super) fn set_frame_on(
+        &mut self,
+        group: GroupId,
+        item: ItemId,
+        on: bool,
+    ) -> Result<Outcome, ApiError> {
+        let wizard = self.wizard_on(Step::Frames)?;
+        let frames = &wizard
+            .groups()
+            .iter()
+            .find(|entry| entry.id == group)
+            .ok_or(ApiError::UnknownGroup(group))?
+            .frames;
+        let frame = frames
+            .iter()
+            .find(|frame| frame.item == item)
+            .ok_or(ApiError::UnknownItem(item))?;
+        if frame.decode_error.is_some() {
+            return Err(ApiError::ItemNotDecodable(item));
+        }
+        wizard.toggle(group, item, on);
+        Ok(Outcome::Done)
+    }
+
+    /// Applies a quick action to every frame of a group on the Frames step.
+    pub(super) fn set_group_frames(
+        &mut self,
+        group: GroupId,
+        operation: FramesOperation,
+    ) -> Result<Outcome, ApiError> {
+        let wizard = self.wizard_on(Step::Frames)?;
+        if !wizard.groups().iter().any(|entry| entry.id == group) {
+            return Err(ApiError::UnknownGroup(group));
+        }
+        wizard.set_group_frames(group, operation);
+        Ok(Outcome::Done)
+    }
+
+    /// Goes to the next wizard step.
+    pub(super) fn next_step(&mut self) -> Result<Outcome, ApiError> {
+        self.wizard_reference()?;
+        self.session
+            .wizard_mutable()
+            .ok_or(ApiError::NoWizard)?
+            .advance()
+            .map_err(ApiError::from_wizard)?;
+        Ok(Outcome::Done)
+    }
+
+    /// Goes back to the previous wizard step.
+    pub(super) fn previous_step(&mut self) -> Result<Outcome, ApiError> {
+        self.session
+            .wizard_mutable()
+            .ok_or(ApiError::NoWizard)?
+            .back()
+            .map_err(ApiError::from_wizard)?;
+        Ok(Outcome::Done)
+    }
+
+    /// Chooses the alignment transform on the Method step.
+    pub(super) fn set_transform(&mut self, choice: TransformChoice) -> Result<Outcome, ApiError> {
+        self.settings_edit(|settings| settings.transform = WizardPresenter::transform_mode(choice))
+    }
+
+    /// Chooses the fusion method on the Method step.
+    pub(super) fn set_fusion(&mut self, choice: FusionChoice) -> Result<Outcome, ApiError> {
+        self.settings_edit(|settings| settings.method = WizardPresenter::method_choice(choice))
+    }
+
+    /// Sets one fusion parameter, clamped to its range and snapped to its step.
+    pub(super) fn set_parameter(
+        &mut self,
+        key: ParameterKey,
+        value: f64,
+    ) -> Result<Outcome, ApiError> {
+        if !value.is_finite() {
+            return Err(ApiError::Blocked(format!(
+                "{key:?} needs a number, not {value}"
+            )));
+        }
+        self.settings_edit(|settings| match key {
+            ParameterKey::SmoothingRadius => {
+                let range = DepthMapParameters::RADIUS_RANGE;
+                settings.depth_map.smoothing_radius = SnapGrid {
+                    minimum: *range.start() as f64,
+                    maximum: *range.end() as f64,
+                    step: 1.0,
+                }
+                .snap(value) as u32;
+            }
+            ParameterKey::TransitionWidth => {
+                let range = DepthMapParameters::TRANSITION_RANGE;
+                settings.depth_map.transition_width = SnapGrid {
+                    minimum: *range.start() as f64,
+                    maximum: *range.end() as f64,
+                    step: 0.1,
+                }
+                .snap(value) as f32;
+            }
+            ParameterKey::PyramidLevels => {
+                let range = PyramidParameters::LEVELS_RANGE;
+                settings.pyramid.levels = SnapGrid {
+                    minimum: *range.start() as f64,
+                    maximum: *range.end() as f64,
+                    step: 1.0,
+                }
+                .snap(value) as u32;
+            }
+            ParameterKey::ActivityWindow => {
+                settings.pyramid.activity_window = PyramidParameters::ACTIVITY_WINDOWS
+                    .into_iter()
+                    .min_by(|first, second| {
+                        (*first as f64 - value)
+                            .abs()
+                            .total_cmp(&(*second as f64 - value).abs())
+                    })
+                    .unwrap_or_else(|| PyramidParameters::default().activity_window);
+            }
+        })
+    }
+
+    /// Puts the transform, the method and every parameter back to their defaults.
+    pub(super) fn reset_parameters(&mut self) -> Result<Outcome, ApiError> {
+        // The transform, the method and every parameter; the alignment
+        // tuning is not on this screen.
+        self.settings_edit(|settings| {
+            *settings = StackSettings {
+                align: settings.align,
+                ..StackSettings::default()
+            }
+        })
+    }
+
+    /// Starts the batch and moves the wizard to the Processing step.
+    pub(super) fn start_stacking(&mut self) -> Result<Outcome, ApiError> {
+        self.wizard_on(Step::Method)?;
+        self.session
+            .start_processing()
+            .map_err(ApiError::from_session)?;
+        self.shell.wizard_minimized = false;
+        self.shell.refusing.clear();
+        Ok(Outcome::Done)
+    }
+
+    /// Cancels the batch that is running.
+    pub(super) fn cancel_batch(&mut self) -> Result<Outcome, ApiError> {
+        let running = self
+            .wizard_reference()?
+            .batch()
+            .is_some_and(|batch| !batch.finished());
+        if !running {
+            return Err(ApiError::WrongStep);
+        }
+        self.session.cancel_batch();
+        Ok(Outcome::Done)
+    }
+
+    /// Flips the "Frames left out" disclosure of a group.
+    pub(super) fn toggle_left_out(&mut self, group: GroupId) -> Result<Outcome, ApiError> {
+        if !self
+            .wizard_reference()?
+            .groups()
+            .iter()
+            .any(|entry| entry.id == group)
+        {
+            return Err(ApiError::UnknownGroup(group));
+        }
+        if !self.shell.left_out_expanded.remove(&group) {
+            self.shell.left_out_expanded.insert(group);
+        }
+        Ok(Outcome::Done)
+    }
+
+    /// Puts a frame the check excluded back in (or out) for the next fuse.
+    pub(super) fn set_frame_used(
+        &mut self,
+        group: GroupId,
+        item: ItemId,
+        used: bool,
+    ) -> Result<Outcome, ApiError> {
+        let wizard = self.wizard_reference()?;
+        if !wizard.groups().iter().any(|entry| entry.id == group) {
+            return Err(ApiError::UnknownGroup(group));
+        }
+        if !wizard
+            .groups()
+            .iter()
+            .any(|entry| entry.frames.iter().any(|frame| frame.item == item))
+        {
+            return Err(ApiError::UnknownItem(item));
+        }
+        // Only a frame the check excluded can change (AD-010), and only
+        // once its group is done.
+        let wizard = self.session.wizard_mutable().ok_or(ApiError::NoWizard)?;
+        if wizard.set_reinclude(group, item, used) {
+            Ok(Outcome::Done)
+        } else {
+            Err(ApiError::Blocked(
+                "Only frames left out of a finished group can be switched".into(),
+            ))
+        }
+    }
+
+    /// Fuses a done group again with the saved alignment.
+    pub(super) fn refuse_group(&mut self, group: GroupId) -> Result<Outcome, ApiError> {
+        self.remember_outputs();
+        let wizard = self.wizard_reference()?;
+        if !wizard.groups().iter().any(|entry| entry.id == group) {
+            return Err(ApiError::UnknownGroup(group));
+        }
+        let changed = wizard
+            .groups()
+            .iter()
+            .find(|entry| entry.id == group)
+            .is_some_and(|entry| entry.frames.iter().any(|frame| frame.reincluded));
+        if !changed {
+            return Err(ApiError::NothingToRefuse(group));
+        }
+        self.session.refuse(group).map_err(ApiError::from_session)?;
+        self.shell.refusing.insert(group);
+        Ok(Outcome::Done)
     }
 }

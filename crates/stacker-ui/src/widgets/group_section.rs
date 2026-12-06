@@ -2,7 +2,7 @@
 //! for dragged tiles, and the locked and finished states of a group (SCRB-01
 //! to SCRB-03, Browser AC 7, 8, 12, 18, 23).
 
-use crate::dispatch::{Dispatch, Images, tone};
+use crate::dispatch::{Dispatch, Images, ToneMap};
 use gpui_kit::{
     App, AppContext as _, DragMoveEvent, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Point, Render, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -12,7 +12,7 @@ use stacker_core::api::{
     self, ActionView, Command, GroupId, ItemId, SectionKey, SectionView, SelectMode,
 };
 use std::rc::Rc;
-use ui_kit::components::layout::{TILE_GAP_X, TILE_GAP_Y, columns_for};
+use ui_kit::components::layout::{TILE_GAP_X, TILE_GAP_Y};
 use ui_kit::{
     Button, ButtonSize, ButtonVariant, ImageTile, SectionHeader, Text, TextStyle, TileGrid,
     TileGridState, Tooltip,
@@ -33,32 +33,8 @@ impl Render for NoGhost {
     }
 }
 
-/// The height of a thumbnail tile of `width`: the 3:2 image inside the padding
-/// and edge, then the gap, the caption line and the padding below (29 px).
-pub fn tile_height(width: f32) -> f32 {
-    (width - 10.0) / 1.5 + 29.0
-}
-
-/// The tiles a drag lifts: the selected ones, while a drag is on.
-pub fn drag_sources(view: &SectionView, drag: Option<&api::DragPreview>) -> Vec<ItemId> {
-    if drag.is_none() {
-        return Vec::new();
-    }
-    view.tiles
-        .iter()
-        .filter(|t| t.selected)
-        .map(|t| t.item)
-        .collect()
-}
-
-/// The element ID of a section.
-pub fn section_id(key: &SectionKey) -> gpui_kit::ElementId {
-    match key {
-        SectionKey::Group(group) => ("group", group.0).into(),
-        SectionKey::Ungrouped => "ungrouped".into(),
-    }
-}
-
+/// The callback of a drag over the section: it receives the dragged item, the group and the pointer
+/// position.
 type HoverHandler = Rc<dyn Fn(ItemId, GroupId, Point<Pixels>, &mut Window, &mut App)>;
 
 /// One section of the browser.
@@ -122,52 +98,98 @@ impl GroupSection {
     }
 }
 
-fn header_button(
-    id: gpui_kit::ElementId,
-    action: &ActionView,
-    on_click: impl Fn(&mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    let button = Button::new(id.clone(), action.label.clone())
-        .variant(ButtonVariant::Ghost)
-        .size(ButtonSize::Sm)
-        .disabled(!action.enabled)
-        .on_click(move |_, window, cx| on_click(window, cx));
-    // The tooltip sits on a wrapper, so a disabled button still explains itself.
-    let mut tip = div().id((id, "tip"));
-    if let Some(text) = action.tooltip.clone() {
-        tip = tip.tooltip(move |window, cx| Tooltip::text(text.clone()).build(window, cx));
+impl GroupSection {
+    /// The height of a thumbnail tile of `width`: the 3:2 image inside the padding
+    /// and edge, then the gap, the caption line and the padding below (29 px).
+    pub fn tile_height(width: f32) -> f32 {
+        (width - 10.0) / 1.5 + 29.0
     }
-    tip.child(button)
-}
 
-fn select_mode(event: &gpui_kit::ClickEvent, cx: &App) -> SelectMode {
-    let m = event.modifiers();
-    if m.shift {
-        SelectMode::Range
-    } else if m.secondary(cx) {
-        SelectMode::Toggle
-    } else {
-        SelectMode::Single
+    /// The tiles a drag lifts: the selected ones, while a drag is on.
+    pub fn drag_sources(view: &SectionView, drag: Option<&api::DragPreview>) -> Vec<ItemId> {
+        if drag.is_none() {
+            return Vec::new();
+        }
+        view.tiles
+            .iter()
+            .filter(|tile| tile.selected)
+            .map(|tile| tile.item)
+            .collect()
     }
-}
 
-impl RenderOnce for GroupSection {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let view = self.view;
-        let dispatch = self.dispatch;
-        let section = section_id(&view.key);
-        let group = match view.key {
+    /// The element ID of a section.
+    pub fn section_id(key: &SectionKey) -> gpui_kit::ElementId {
+        match key {
+            SectionKey::Group(group) => ("group", group.0).into(),
+            SectionKey::Ungrouped => "ungrouped".into(),
+        }
+    }
+
+    /// A ghost header button whose tooltip sits on a wrapper.
+    fn header_button(
+        id: gpui_kit::ElementId,
+        action: &ActionView,
+        on_click: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> impl IntoElement {
+        let button = Button::new(id.clone(), action.label.clone())
+            .variant(ButtonVariant::Ghost)
+            .size(ButtonSize::Small)
+            .disabled(!action.enabled)
+            .on_click(move |_, window, cx| on_click(window, cx));
+        // The tooltip sits on a wrapper, so a disabled button still explains itself.
+        let mut tip = div().id((id, "tip"));
+        if let Some(text) = action.tooltip.clone() {
+            tip = tip.tooltip(move |window, cx| Tooltip::text(text.clone()).build(window, cx));
+        }
+        tip.child(button)
+    }
+
+    /// How a click on a tile changes the selection: Shift ranges, Ctrl or Cmd toggles.
+    fn select_mode(event: &gpui_kit::ClickEvent, cx: &App) -> SelectMode {
+        let modifiers = event.modifiers();
+        if modifiers.shift {
+            SelectMode::Range
+        } else if modifiers.secondary(cx) {
+            SelectMode::Toggle
+        } else {
+            SelectMode::Single
+        }
+    }
+
+    /// The kit's tile state of the core's.
+    fn tile_state(state: &api::TileState) -> ui_kit::TileState {
+        match state {
+            api::TileState::Loading => ui_kit::TileState::Loading,
+            api::TileState::Ready => ui_kit::TileState::Ready,
+            api::TileState::Error {
+                badge,
+                title,
+                message,
+            } => ui_kit::TileState::Error {
+                badge: badge.clone().into(),
+                title: title.clone().into(),
+                message: message.clone().into(),
+            },
+        }
+    }
+
+    /// The group of the section, if it is one.
+    fn group(&self) -> Option<GroupId> {
+        match self.view.key {
             SectionKey::Group(group) => Some(group),
             SectionKey::Ungrouped => None,
-        };
+        }
+    }
+
+    /// The section header: title, counts, chip, check, drop hint and the header buttons.
+    fn header(&self, section: &gpui_kit::ElementId) -> SectionHeader {
+        let (view, dispatch, group) = (&self.view, &self.dispatch, self.group());
         let locked = view.lock_note.is_some();
-        let sources = drag_sources(&view, self.drag.as_ref());
         let hint = self
             .drag
             .as_ref()
-            .filter(|d| d.allowed && view.accepts_drop)
-            .map(|d| d.drop_hint.clone());
-
+            .filter(|drop_target| drop_target.allowed && view.accepts_drop)
+            .map(|drop_target| drop_target.drop_hint.clone());
         let mut header = SectionHeader::new(
             (section.clone(), "header"),
             view.title.clone(),
@@ -175,10 +197,10 @@ impl RenderOnce for GroupSection {
         )
         .locked(locked);
         if let Some(range) = &view.range_text {
-            header = header.meta(range.clone());
+            header = header.details(range.clone());
         }
         if let Some(chip) = &view.chip {
-            header = header.chip(chip.label.clone(), tone(chip.tone));
+            header = header.chip(chip.label.clone(), ToneMap::of(chip.tone));
         }
         if let Some(note) = &view.lock_note {
             header = header.note(note.clone());
@@ -195,6 +217,12 @@ impl RenderOnce for GroupSection {
                 dispatch(Command::SetGroupChecked { group, checked }, window, cx)
             });
         }
+        self.with_actions(header)
+    }
+
+    /// `header` with the loading progress, Show output and Delete group buttons.
+    fn with_actions(&self, mut header: SectionHeader) -> SectionHeader {
+        let (view, dispatch, group) = (&self.view, &self.dispatch, self.group());
         if let Some(loading) = &view.loading {
             header = header.action(
                 div()
@@ -211,7 +239,7 @@ impl RenderOnce for GroupSection {
         }
         if let (Some(reveal), Some(group)) = (&view.reveal, group) {
             let dispatch = dispatch.clone();
-            header = header.action(header_button(
+            header = header.action(Self::header_button(
                 ("reveal-output", group.0).into(),
                 reveal,
                 move |window, cx| dispatch(Command::RevealGroupOutput(group), window, cx),
@@ -219,35 +247,39 @@ impl RenderOnce for GroupSection {
         }
         if let (Some(delete), Some(group)) = (&view.delete, group) {
             let dispatch = dispatch.clone();
-            header = header.action(header_button(
+            header = header.action(Self::header_button(
                 ("delete-group", group.0).into(),
                 delete,
                 move |window, cx| dispatch(Command::DeleteGroup(group), window, cx),
             ));
         }
+        header
+    }
 
-        let columns = columns_for(self.width, px(self.tile_width), px(TILE_GAP_X));
-        let rows = view.tiles.len().div_ceil(columns);
+    /// The tile grid in a box as tall as its rows; `sources` are the tiles a drag lifts.
+    fn grid_box(&self, section: &gpui_kit::ElementId, sources: Vec<ItemId>) -> gpui_kit::Div {
+        let columns = TileGrid::columns_for(self.width, px(self.tile_width), px(TILE_GAP_X));
+        let rows = self.view.tiles.len().div_ceil(columns);
         // The grid shares the width out, so a tile is a little wider than the minimum.
         let actual_width =
             (f32::from(self.width) - TILE_GAP_X * (columns - 1) as f32) / columns as f32;
-        let tile_h = tile_height(actual_width);
-        let row_height = tile_h + TILE_GAP_Y;
-        let tiles = view.tiles.clone();
-        let images = self.images;
-        let tile_dispatch = dispatch.clone();
+        let tile_height = Self::tile_height(actual_width);
+        let row_height = tile_height + TILE_GAP_Y;
+        let tiles = self.view.tiles.clone();
+        let images = self.images.clone();
+        let tile_dispatch = self.dispatch.clone();
         let grid = TileGrid::new(
             (section.clone(), "grid"),
             &self.grid,
             tiles.len(),
             self.width,
             px(self.tile_width),
-            px(tile_h),
-            move |i, _, cx| {
-                let tile = &tiles[i];
+            px(tile_height),
+            move |index, _, cx| {
+                let tile = &tiles[index];
                 let item = tile.item;
                 let mut image_tile = ImageTile::new(("item", item.0), tile.name.clone())
-                    .state(tile_state(&tile.state))
+                    .state(Self::tile_state(&tile.state))
                     .selected(tile.selected)
                     .disabled(!tile.interactive)
                     .dragging(sources.contains(&item));
@@ -256,7 +288,7 @@ impl RenderOnce for GroupSection {
                 }
                 let click = tile_dispatch.clone();
                 image_tile = image_tile.on_click(move |event, window, cx| {
-                    let mode = select_mode(event, cx);
+                    let mode = Self::select_mode(event, cx);
                     click(Command::SelectItem { item, mode }, window, cx)
                 });
                 let mut wrap = div().id(("tile", item.0)).w_full().child(image_tile);
@@ -266,6 +298,19 @@ impl RenderOnce for GroupSection {
                 wrap.into_any_element()
             },
         );
+        div()
+            .w(self.width)
+            .h(px(row_height * rows as f32))
+            .child(grid)
+    }
+}
+
+impl RenderOnce for GroupSection {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let section = Self::section_id(&self.view.key);
+        let sources = Self::drag_sources(&self.view, self.drag.as_ref());
+        let header = self.header(&section);
+        let grid_box = self.grid_box(&section, sources);
 
         let mut root = div()
             .id(section.clone())
@@ -275,14 +320,9 @@ impl RenderOnce for GroupSection {
             .gap(px(12.0))
             .w_full()
             .child(header)
-            .child(
-                div()
-                    .w(self.width)
-                    .h(px(row_height * rows as f32))
-                    .child(grid),
-            );
-        if let (true, Some(group)) = (view.accepts_drop, group) {
-            let drop_dispatch = dispatch.clone();
+            .child(grid_box);
+        if let (true, Some(group)) = (self.view.accepts_drop, self.group()) {
+            let drop_dispatch = self.dispatch.clone();
             root = root.on_drop::<DraggedTile>(move |dragged, window, cx| {
                 drop_dispatch(
                     Command::DropOnGroup {
@@ -305,22 +345,6 @@ impl RenderOnce for GroupSection {
             }
         }
         root
-    }
-}
-
-fn tile_state(state: &api::TileState) -> ui_kit::TileState {
-    match state {
-        api::TileState::Loading => ui_kit::TileState::Loading,
-        api::TileState::Ready => ui_kit::TileState::Ready,
-        api::TileState::Error {
-            badge,
-            title,
-            message,
-        } => ui_kit::TileState::Error {
-            badge: badge.clone().into(),
-            title: title.clone().into(),
-            message: message.clone().into(),
-        },
     }
 }
 

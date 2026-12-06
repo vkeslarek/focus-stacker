@@ -1,0 +1,2 @@
+# panics_in_production - stacker-ui
+src/thumbnails.rs ThumbnailCache::bgra_image[expect]  # invariant: a facade Thumbnail holds width * height * 4 RGBA bytes

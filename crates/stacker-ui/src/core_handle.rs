@@ -2,9 +2,9 @@
 //! forwards `Command`s to it and pumps its worker events into view updates.
 //! It adds no rules of its own (AD-002). Views are cached per `revision()`.
 
-use crate::app::apply_theme;
-use crate::dispatch::run_effect;
-use crate::thumbnails::ThumbCache;
+use crate::application::ApplicationShell;
+use crate::dispatch::EffectRouter;
+use crate::thumbnails::ThumbnailCache;
 use gpui_kit::{Context, EventEmitter, RenderImage, Task};
 use stacker_core::api::{
     ApiError, BatchBarView, BrowserView, Command, Confirmation, DragPreview, GroupId, ItemId,
@@ -28,7 +28,7 @@ struct ViewCache {
 
 impl ViewCache {
     /// Drops every view unless it was built for `revision`.
-    fn sync(&mut self, revision: u64) {
+    fn synchronise(&mut self, revision: u64) {
         if self.revision != Some(revision) {
             *self = ViewCache {
                 revision: Some(revision),
@@ -38,9 +38,11 @@ impl ViewCache {
     }
 }
 
+/// The gpui entity that owns the core `Stacker`: it forwards commands, pumps the core's events and
+/// caches the views of the current revision.
 pub struct CoreHandle {
     stacker: Stacker,
-    thumbs: ThumbCache,
+    thumbnails: ThumbnailCache,
     cache: ViewCache,
     /// Awaits the core's waker; dropped with the handle.
     _pump: Task<()>,
@@ -49,6 +51,7 @@ pub struct CoreHandle {
 impl EventEmitter<CoreChanged> for CoreHandle {}
 
 impl CoreHandle {
+    /// Starts the core, with a waker that schedules a pump, and the task that awaits that waker.
     pub fn new(cx: &mut Context<Self>) -> Self {
         // One pending wake-up is enough: `pump` drains every queued event.
         let (wake, woken) = async_channel::bounded::<()>(1);
@@ -70,7 +73,7 @@ impl CoreHandle {
         });
         CoreHandle {
             stacker,
-            thumbs: ThumbCache::default(),
+            thumbnails: ThumbnailCache::default(),
             cache: ViewCache::default(),
             _pump: pump,
         }
@@ -97,7 +100,7 @@ impl CoreHandle {
         );
         let result = self.stacker.execute(command);
         if result.is_ok() && navigates {
-            self.thumbs.clear();
+            self.thumbnails.clear();
         }
         if result.is_err() {
             // A refused command leaves the revision alone, but a folder that
@@ -105,7 +108,7 @@ impl CoreHandle {
             self.cache = ViewCache::default();
         }
         if let (Ok(_), Some(choice)) = (&result, theme) {
-            apply_theme(choice, cx);
+            ApplicationShell::apply_theme(choice, cx);
         }
         cx.emit(CoreChanged);
         cx.notify();
@@ -120,21 +123,24 @@ impl CoreHandle {
     ) -> Result<Outcome, ApiError> {
         let outcome = self.execute(command, cx)?;
         if let Outcome::Effect(effect) = &outcome {
-            run_effect(effect, cx);
+            EffectRouter::run(effect, cx);
         }
         Ok(outcome)
     }
 
+    /// Drops the cached views when the core's revision has changed.
     fn fresh(&mut self) {
-        self.cache.sync(self.stacker.revision());
+        self.cache.synchronise(self.stacker.revision());
     }
 
+    /// The browser view of the current revision.
     pub fn browser(&mut self) -> &BrowserView {
         self.fresh();
         let stacker = &self.stacker;
         self.cache.browser.get_or_insert_with(|| stacker.browser())
     }
 
+    /// The wizard view of the current revision, or `None` when no wizard exists.
     pub fn wizard(&mut self) -> Option<&WizardView> {
         self.fresh();
         let stacker = &self.stacker;
@@ -144,6 +150,7 @@ impl CoreHandle {
             .as_ref()
     }
 
+    /// The batch bar view of the current revision, or `None` when no batch is shown.
     pub fn batch_bar(&mut self) -> Option<&BatchBarView> {
         self.fresh();
         let stacker = &self.stacker;
@@ -153,6 +160,7 @@ impl CoreHandle {
             .as_ref()
     }
 
+    /// The confirmation the core asks for in the current revision, or `None`.
     pub fn confirmation(&mut self) -> Option<&Confirmation> {
         self.fresh();
         let stacker = &self.stacker;
@@ -162,6 +170,7 @@ impl CoreHandle {
             .as_ref()
     }
 
+    /// The Preferences view of the current revision.
     pub fn preferences(&mut self) -> &PreferencesView {
         self.fresh();
         let stacker = &self.stacker;
@@ -170,6 +179,7 @@ impl CoreHandle {
             .get_or_insert_with(|| stacker.preferences())
     }
 
+    /// The core's preview of dropping `dragged` on the group `target`; it is not cached.
     pub fn drag_preview(&self, dragged: ItemId, target: GroupId) -> DragPreview {
         self.stacker.drag_preview(dragged, target)
     }
@@ -177,6 +187,7 @@ impl CoreHandle {
     /// The gpui image of a ready thumbnail, converted once per item.
     pub fn image(&mut self, item: ItemId) -> Option<Arc<RenderImage>> {
         let stacker = &self.stacker;
-        self.thumbs.get_or_load(item, || stacker.thumbnail(item))
+        self.thumbnails
+            .get_or_load(item, || stacker.thumbnail(item))
     }
 }

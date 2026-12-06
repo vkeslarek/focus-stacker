@@ -1,76 +1,219 @@
 //! The wizard presenters (Wizard AC 1-10, 14-17), read through `Stacker`.
 
-use super::tests::{bracket, temp_dir};
+use super::tests::FacadeFixtures;
 use super::*;
 use crate::outlier::classify::FrameClass;
-use crate::outlier::{FrameAnalysis, GroupAnalysis};
-use crate::stack::batch::BatchEvent;
-use crate::stack::settings::{MethodChoice, StackSettings};
+use crate::outlier::{FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue};
+use crate::stack::batch::{BatchEvent, GroupRunState};
+use crate::stack::settings::{MethodChoice, MethodChoice as Fusion, StackSettings};
 use std::path::Path;
 
-/// Group 1 holds frames 0-3 and Group 2 frames 4-5, both checked, wizard open.
-fn open_wizard(dir: &Path) -> Stacker {
-    bracket(dir, 6);
-    let mut stacker = Stacker::new(Arc::new(|| {}));
-    stacker
-        .execute(Command::OpenFolder(dir.to_path_buf()))
-        .unwrap();
-    for (first, last) in [(0, 3), (4, 5)] {
-        for (item, mode) in [(first, SelectMode::Single), (last, SelectMode::Range)] {
+/// The helpers of the wizard tests: open wizards, started batches, posted events and the view of each step.
+struct WizardFixtures;
+
+impl WizardFixtures {
+    /// Group 1 holds frames 0-3 and Group 2 frames 4-5, both checked, wizard open.
+    fn open_wizard(directory: &Path) -> Stacker {
+        FacadeFixtures::bracket(directory, 6);
+        let mut stacker = Stacker::new(Arc::new(|| {}));
+        stacker
+            .execute(Command::OpenFolder(directory.to_path_buf()))
+            .unwrap();
+        for (first, last) in [(0, 3), (4, 5)] {
+            for (item, mode) in [(first, SelectMode::Single), (last, SelectMode::Range)] {
+                stacker
+                    .execute(Command::SelectItem {
+                        item: ItemId(item),
+                        mode,
+                    })
+                    .unwrap();
+            }
+            stacker.execute(Command::NewGroupFromSelection).unwrap();
+        }
+        for group in 1..=2 {
             stacker
-                .execute(Command::SelectItem {
-                    item: ItemId(item),
-                    mode,
+                .execute(Command::SetGroupChecked {
+                    group: GroupId(group),
+                    checked: true,
                 })
                 .unwrap();
         }
-        stacker.execute(Command::NewGroupFromSelection).unwrap();
-    }
-    for g in 1..=2 {
+        stacker.session.open_wizard().unwrap();
         stacker
-            .execute(Command::SetGroupChecked {
-                group: GroupId(g),
-                checked: true,
-            })
-            .unwrap();
     }
-    stacker.session.open_wizard().unwrap();
-    stacker
+
+    /// Switches one frame of a group on or off in the open wizard.
+    fn toggle(stacker: &mut Stacker, group: u32, item: u32, on: bool) {
+        stacker
+            .session
+            .wizard_mutable()
+            .unwrap()
+            .toggle(GroupId(group), ItemId(item), on);
+    }
+
+    /// The wizard view and its Frames step body.
+    fn frames_view(stacker: &Stacker) -> (WizardView, FramesView) {
+        let view = stacker.wizard().expect("the wizard is open");
+        let WizardBody::Frames(frames) = view.body.clone() else {
+            panic!("the Frames step shows");
+        };
+        (view, frames)
+    }
+
+    /// The wizard view and its Method step body.
+    fn method_view(stacker: &Stacker) -> (WizardView, MethodView) {
+        let view = stacker.wizard().expect("the wizard is open");
+        let WizardBody::Method(method) = view.body.clone() else {
+            panic!("the Method step shows");
+        };
+        (view, method)
+    }
+
+    /// Moves the open wizard from the Frames step to the Method step.
+    fn to_method(stacker: &mut Stacker) {
+        stacker.session.wizard_mutable().unwrap().advance().unwrap();
+    }
+
+    /// The key and the modified flag of every parameter of the Method step.
+    fn modified_flags(method: &MethodView) -> Vec<(ParameterKey, bool)> {
+        method
+            .parameters
+            .iter()
+            .map(|parameter| match parameter {
+                ParameterView::Slider { key, modified, .. }
+                | ParameterView::Segmented { key, modified, .. } => (*key, *modified),
+            })
+            .collect()
+    }
+
+    /// Three four-frame groups, wizard on Processing. The worker's events stay
+    /// unread: the tests post the run states themselves.
+    fn started_batch(directory: &Path) -> Stacker {
+        FacadeFixtures::bracket(directory, 12);
+        let mut stacker = Stacker::new(Arc::new(|| {}));
+        stacker.home = None;
+        stacker
+            .execute(Command::OpenFolder(directory.to_path_buf()))
+            .unwrap();
+        for first in [0, 4, 8] {
+            for (item, mode) in [(first, SelectMode::Single), (first + 3, SelectMode::Range)] {
+                stacker
+                    .execute(Command::SelectItem {
+                        item: ItemId(item),
+                        mode,
+                    })
+                    .unwrap();
+            }
+            stacker.execute(Command::NewGroupFromSelection).unwrap();
+        }
+        for group in 1..=3 {
+            stacker
+                .execute(Command::SetGroupChecked {
+                    group: GroupId(group),
+                    checked: true,
+                })
+                .unwrap();
+        }
+        stacker.session.open_wizard().unwrap();
+        Self::to_method(&mut stacker);
+        stacker.session.start_processing().unwrap();
+        stacker
+    }
+
+    /// Applies a batch event to the wizard, as `pump` does for a worker event.
+    fn post(stacker: &mut Stacker, event: BatchEvent) {
+        stacker.session.wizard_mutable().unwrap().apply_batch(event);
+    }
+
+    /// The event that sets the run state of group `group`.
+    fn state(group: u32, state: GroupRunState) -> BatchEvent {
+        BatchEvent::State {
+            group: GroupId(group),
+            state,
+        }
+    }
+
+    /// The event that sets the progress of group `group`.
+    fn progress(group: u32, progress: f32) -> BatchEvent {
+        BatchEvent::Progress {
+            group: GroupId(group),
+            progress,
+        }
+    }
+
+    /// The Done state of group `group`, with its output in the `stacked` folder of `directory`.
+    fn done(directory: &Path, group: u32) -> GroupRunState {
+        GroupRunState::Done {
+            output: directory
+                .join("stacked")
+                .join(format!("f{}_stack.tif", (group - 1) * 4)),
+        }
+    }
+
+    /// A metric value with its level.
+    fn metric(metric: Metric, value: f32, level: Level) -> MetricValue {
+        MetricValue {
+            metric,
+            value,
+            level,
+        }
+    }
+
+    /// Four frames: #1 excluded (scene match), #3 suspect (a moved region).
+    fn flagged_analysis(group: u32) -> BatchEvent {
+        let frame = |class, deciding| FrameAnalysis {
+            class,
+            deciding,
+            decode_error: None,
+        };
+        BatchEvent::Classified {
+            group: GroupId(group),
+            analysis: GroupAnalysis {
+                frames: vec![
+                    frame(
+                        FrameClass::Excluded,
+                        vec![Self::metric(Metric::Zncc, 0.41, Level::Exclude)],
+                    ),
+                    frame(FrameClass::Included, vec![]),
+                    frame(
+                        FrameClass::Suspect,
+                        vec![Self::metric(
+                            Metric::TileCoherentCluster,
+                            0.072,
+                            Level::Suspect,
+                        )],
+                    ),
+                    frame(FrameClass::Included, vec![]),
+                ],
+                links: vec![],
+            },
+        }
+    }
+
+    /// The wizard view and its Processing step body.
+    fn processing_view(stacker: &Stacker) -> (WizardView, ProcessingView) {
+        let view = stacker.wizard().expect("the wizard is open");
+        let WizardBody::Processing(processing) = view.body.clone() else {
+            panic!("the Processing step shows");
+        };
+        (view, processing)
+    }
+
+    /// The label and state of each phase of a run row.
+    fn phase_states(row: &RunRowView) -> Vec<(&str, PhaseState)> {
+        row.phases
+            .iter()
+            .map(|phase| (phase.label.as_str(), phase.state))
+            .collect()
+    }
 }
 
-fn toggle(stacker: &mut Stacker, group: u32, item: u32, on: bool) {
-    stacker
-        .session
-        .wizard_mut()
-        .unwrap()
-        .toggle(GroupId(group), ItemId(item), on);
-}
-
-fn frames_view(stacker: &Stacker) -> (WizardView, FramesView) {
-    let view = stacker.wizard().expect("the wizard is open");
-    let WizardBody::Frames(frames) = view.body.clone() else {
-        panic!("the Frames step shows");
-    };
-    (view, frames)
-}
-
-fn method_view(stacker: &Stacker) -> (WizardView, MethodView) {
-    let view = stacker.wizard().expect("the wizard is open");
-    let WizardBody::Method(method) = view.body.clone() else {
-        panic!("the Method step shows");
-    };
-    (view, method)
-}
-
-fn to_method(stacker: &mut Stacker) {
-    stacker.session.wizard_mut().unwrap().next().unwrap();
-}
-
+/// The Frames step shows the stepper, the intro, a panel per group and a card per frame (Wizard AC 1, 2).
 #[test]
 fn api_frames_step_cards_and_copy() {
-    let dir = temp_dir("api_wiz_frames");
-    let mut stacker = open_wizard(&dir);
-    let (view, frames) = frames_view(&stacker);
+    let directory = FacadeFixtures::temporary_directory("api_wiz_frames");
+    let stacker = WizardFixtures::open_wizard(&directory);
+    let (view, frames) = WizardFixtures::frames_view(&stacker);
 
     // Wizard AC 1: header, subtitle and stepper.
     assert_eq!(view.title, "Focus stacking");
@@ -80,7 +223,7 @@ fn api_frames_step_cards_and_copy() {
     let steps: Vec<_> = view
         .steps
         .iter()
-        .map(|s| (s.number, s.label.as_str(), s.state))
+        .map(|step| (step.number, step.label.as_str(), step.state))
         .collect();
     assert_eq!(
         steps,
@@ -97,13 +240,13 @@ fn api_frames_step_cards_and_copy() {
 
     // Wizard AC 2: the intro and one panel per group, every frame on.
     assert_eq!(
-        frames.intro,
+        frames.introduction,
         "Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment."
     );
     let titles: Vec<_> = frames
         .groups
         .iter()
-        .map(|g| (g.title.as_str(), g.summary.as_str()))
+        .map(|group| (group.title.as_str(), group.summary.as_str()))
         .collect();
     assert_eq!(
         titles,
@@ -116,7 +259,7 @@ fn api_frames_step_cards_and_copy() {
     let actions: Vec<_> = first
         .quick_actions
         .iter()
-        .map(|a| (a.label.as_str(), a.enabled))
+        .map(|action| (action.label.as_str(), action.enabled))
         .collect();
     assert_eq!(
         actions,
@@ -126,7 +269,14 @@ fn api_frames_step_cards_and_copy() {
     let cards: Vec<_> = first
         .frames
         .iter()
-        .map(|c| (c.index_label.as_str(), c.name.as_str(), c.on, c.enabled))
+        .map(|card| {
+            (
+                card.index_label.as_str(),
+                card.name.as_str(),
+                card.on,
+                card.enabled,
+            )
+        })
         .collect();
     assert_eq!(
         cards,
@@ -137,8 +287,15 @@ fn api_frames_step_cards_and_copy() {
             ("#04", "f3.png", true, true),
         ]
     );
-    assert!(first.frames.iter().all(|c| c.broken.is_none()));
+    assert!(first.frames.iter().all(|card| card.broken.is_none()));
     assert_eq!(first.frames[1].accessible_label, "#02 f1.png, on");
+}
+
+/// A frame the check could not decode shows "Can't decode" and a disabled switch.
+#[test]
+fn api_frames_step_flags_a_frame_that_cannot_be_decoded() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_frames_broken");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
 
     // A frame that cannot be decoded: "Can't decode" and a disabled switch.
     let broken = BatchEvent::Classified {
@@ -159,8 +316,12 @@ fn api_frames_step_cards_and_copy() {
             links: vec![],
         },
     };
-    stacker.session.wizard_mut().unwrap().apply_batch(broken);
-    let (_, frames) = frames_view(&stacker);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .apply_batch(broken);
+    let (_, frames) = WizardFixtures::frames_view(&stacker);
     let card = &frames.groups[1].frames[1];
     assert_eq!(card.broken.as_deref(), Some("Can't decode"));
     assert!(!card.enabled);
@@ -168,14 +329,16 @@ fn api_frames_step_cards_and_copy() {
     assert!(frames.groups[1].frames[0].enabled);
 }
 
+/// The Frames footer counts the frames that will be stacked, enables Next, and follows a frame
+/// switched off (Wizard AC 6).
 #[test]
 fn api_frames_footer_count_and_next_enabled() {
-    let dir = temp_dir("api_wiz_footer");
-    let mut stacker = open_wizard(&dir);
-    let (view, _) = frames_view(&stacker);
+    let directory = FacadeFixtures::temporary_directory("api_wiz_footer");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    let (view, _) = WizardFixtures::frames_view(&stacker);
     let message = view.footer.message.expect("the footer counts the frames");
     assert_eq!(message.text, "6 frames will be stacked.");
-    assert_eq!(message.kind, MessageKind::Info);
+    assert_eq!(message.kind, MessageKind::Information);
     assert_eq!(view.footer.buttons.len(), 1);
     let next = &view.footer.buttons[0];
     assert_eq!(
@@ -189,8 +352,8 @@ fn api_frames_footer_count_and_next_enabled() {
     );
 
     // Wizard AC 6: switching a frame off updates the group and the footer.
-    toggle(&mut stacker, 1, 2, false);
-    let (view, frames) = frames_view(&stacker);
+    WizardFixtures::toggle(&mut stacker, 1, 2, false);
+    let (view, frames) = WizardFixtures::frames_view(&stacker);
     assert_eq!(frames.groups[0].summary, "4 frames · 3 on");
     assert!(!frames.groups[0].frames[2].on);
     assert_eq!(
@@ -200,12 +363,14 @@ fn api_frames_footer_count_and_next_enabled() {
     assert!(view.footer.buttons[0].enabled);
 }
 
+/// A group with fewer than two frames on shows its error in the panel and the footer and disables
+/// Next (Wizard AC 5).
 #[test]
 fn api_group_below_two_frames_blocks_next() {
-    let dir = temp_dir("api_wiz_error");
-    let mut stacker = open_wizard(&dir);
-    toggle(&mut stacker, 2, 4, false);
-    let (view, frames) = frames_view(&stacker);
+    let directory = FacadeFixtures::temporary_directory("api_wiz_error");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::toggle(&mut stacker, 2, 4, false);
+    let (view, frames) = WizardFixtures::frames_view(&stacker);
 
     // Wizard AC 5: the panel's header and the footer name the group.
     assert_eq!(frames.groups[0].error, None);
@@ -220,23 +385,25 @@ fn api_group_below_two_frames_blocks_next() {
         (Tone::Danger, MessageKind::Error)
     );
     assert!(!view.footer.buttons[0].enabled, "Next is disabled");
-    assert!(stacker.session.wizard_mut().unwrap().next().is_err());
+    assert!(stacker.session.wizard_mutable().unwrap().advance().is_err());
 }
 
+/// The Method step shows the stepper, the intro, a disabled Reset and the five alignment options,
+/// with Auto as the default and the selection (Wizard AC 7-9).
 #[test]
-fn api_method_step_copy_and_options() {
-    let dir = temp_dir("api_wiz_method");
-    let mut stacker = open_wizard(&dir);
-    to_method(&mut stacker);
-    let (view, method) = method_view(&stacker);
+fn api_method_step_stepper_reset_and_alignment_options() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_method_alignment");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
+    let (view, method) = WizardFixtures::method_view(&stacker);
 
-    let states: Vec<_> = view.steps.iter().map(|s| s.state).collect();
+    let states: Vec<_> = view.steps.iter().map(|step| step.state).collect();
     assert_eq!(
         states,
         [StepState::Done, StepState::Current, StepState::Upcoming]
     );
     assert_eq!(
-        method.intro,
+        method.introduction,
         "These settings apply to all 2 groups in this batch."
     );
     assert_eq!(
@@ -254,7 +421,13 @@ fn api_method_step_copy_and_options() {
         .alignment
         .options
         .iter()
-        .map(|o| (o.label.as_str(), o.default_label.as_deref(), o.selected))
+        .map(|option| {
+            (
+                option.label.as_str(),
+                option.default_label.as_deref(),
+                option.selected,
+            )
+        })
         .collect();
     assert_eq!(
         rows,
@@ -274,7 +447,12 @@ fn api_method_step_copy_and_options() {
         method.alignment.options[4].description,
         "Full perspective correction for tilted setups. Slowest, and can bend the edges."
     );
-    let keys: Vec<_> = method.alignment.options.iter().map(|o| o.key).collect();
+    let keys: Vec<_> = method
+        .alignment
+        .options
+        .iter()
+        .map(|option| option.key)
+        .collect();
     assert_eq!(
         keys,
         [
@@ -285,6 +463,16 @@ fn api_method_step_copy_and_options() {
             TransformChoice::Perspective
         ]
     );
+}
+
+/// The Method step shows the two fusion cards, with Depth map as the default and the selection
+/// (Wizard AC 7-9).
+#[test]
+fn api_method_step_fusion_options() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_method_fusion");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
+    let (_, method) = WizardFixtures::method_view(&stacker);
 
     // Fusion: two cards, Depth map is the default and selected.
     assert_eq!(method.fusion.title, "Fusion");
@@ -296,7 +484,13 @@ fn api_method_step_copy_and_options() {
         .fusion
         .options
         .iter()
-        .map(|o| (o.label.as_str(), o.default_label.as_deref(), o.selected))
+        .map(|option| {
+            (
+                option.label.as_str(),
+                option.default_label.as_deref(),
+                option.selected,
+            )
+        })
         .collect();
     assert_eq!(
         cards,
@@ -309,54 +503,72 @@ fn api_method_step_copy_and_options() {
         method.fusion.options[1].description,
         "Blends detail from all frames at several scales. Keeps hairs and bristles, may add halos."
     );
+}
+
+/// The depth map sliders carry the core's ranges and defaults (AD-013), and the footer offers the
+/// output note, Back and Start stacking (Wizard AC 7).
+#[test]
+fn api_method_step_sliders_and_footer() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_method_sliders");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
+    let (view, method) = WizardFixtures::method_view(&stacker);
 
     // Depth map parameters with the core's ranges and defaults (AD-013).
-    assert_eq!(method.params.len(), 2);
-    let ParamView::Slider {
+    assert_eq!(method.parameters.len(), 2);
+    let ParameterView::Slider {
         key,
         label,
         value,
-        min,
-        max,
+        minimum,
+        maximum,
         step,
         value_text,
-        min_text,
-        max_text,
+        minimum_text,
+        maximum_text,
         modified,
         ..
-    } = &method.params[0]
+    } = &method.parameters[0]
     else {
         panic!("a slider");
     };
-    assert_eq!(*key, ParamKey::SmoothingRadius);
+    assert_eq!(*key, ParameterKey::SmoothingRadius);
     assert_eq!(label, "Smoothing radius");
-    assert_eq!((*value, *min, *max, *step), (16.0, 2.0, 64.0, 1.0));
+    assert_eq!((*value, *minimum, *maximum, *step), (16.0, 2.0, 64.0, 1.0));
     assert_eq!(
-        (value_text.as_str(), min_text.as_str(), max_text.as_str()),
+        (
+            value_text.as_str(),
+            minimum_text.as_str(),
+            maximum_text.as_str()
+        ),
         ("16 px", "2 px", "64 px")
     );
     assert!(!modified);
-    let ParamView::Slider {
+    let ParameterView::Slider {
         key,
         label,
         value,
-        min,
-        max,
+        minimum,
+        maximum,
         step,
         value_text,
-        min_text,
-        max_text,
+        minimum_text,
+        maximum_text,
         ..
-    } = &method.params[1]
+    } = &method.parameters[1]
     else {
         panic!("a slider");
     };
-    assert_eq!(*key, ParamKey::TransitionWidth);
+    assert_eq!(*key, ParameterKey::TransitionWidth);
     assert_eq!(label, "Transition width");
-    assert_eq!((*value, *min, *max), (1.0, 1.0, 4.0));
+    assert_eq!((*value, *minimum, *maximum), (1.0, 1.0, 4.0));
     assert!((*step - 0.1).abs() < 1e-9);
     assert_eq!(
-        (value_text.as_str(), min_text.as_str(), max_text.as_str()),
+        (
+            value_text.as_str(),
+            minimum_text.as_str(),
+            maximum_text.as_str()
+        ),
         ("1.0 frame", "1.0 frame", "4.0 frames")
     );
 
@@ -369,7 +581,14 @@ fn api_method_step_copy_and_options() {
         .footer
         .buttons
         .iter()
-        .map(|b| (b.action, b.label.as_str(), b.enabled, b.emphasis))
+        .map(|button| {
+            (
+                button.action,
+                button.label.as_str(),
+                button.enabled,
+                button.emphasis,
+            )
+        })
         .collect();
     assert_eq!(
         buttons,
@@ -385,57 +604,72 @@ fn api_method_step_copy_and_options() {
     );
 }
 
+/// Choosing the pyramid method replaces the depth map sliders by Levels and the Activity window,
+/// with the core's ranges.
 #[test]
-fn api_pyramid_params_replace_depth_params() {
-    let dir = temp_dir("api_wiz_pyramid");
-    let mut stacker = open_wizard(&dir);
-    to_method(&mut stacker);
-    let wizard = stacker.session.wizard_mut().unwrap();
+fn api_pyramid_parameters_replace_depth_parameters() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_pyramid");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
+    let wizard = stacker.session.wizard_mutable().unwrap();
     wizard.set_settings(StackSettings {
         method: MethodChoice::Pyramid,
         ..StackSettings::default()
     });
-    let (_, method) = method_view(&stacker);
+    let (_, method) = WizardFixtures::method_view(&stacker);
 
-    let selected: Vec<_> = method.fusion.options.iter().map(|o| o.selected).collect();
+    let selected: Vec<_> = method
+        .fusion
+        .options
+        .iter()
+        .map(|option| option.selected)
+        .collect();
     assert_eq!(selected, [false, true]);
-    assert_eq!(method.params.len(), 2, "Levels and Activity window only");
-    let ParamView::Slider {
+    assert_eq!(
+        method.parameters.len(),
+        2,
+        "Levels and Activity window only"
+    );
+    let ParameterView::Slider {
         key,
         label,
         value,
-        min,
-        max,
+        minimum,
+        maximum,
         value_text,
-        min_text,
-        max_text,
+        minimum_text,
+        maximum_text,
         ..
-    } = &method.params[0]
+    } = &method.parameters[0]
     else {
         panic!("the Levels slider");
     };
-    assert_eq!(*key, ParamKey::PyramidLevels);
+    assert_eq!(*key, ParameterKey::PyramidLevels);
     assert_eq!(label, "Levels");
-    assert_eq!((*value, *min, *max), (6.0, 3.0, 8.0));
+    assert_eq!((*value, *minimum, *maximum), (6.0, 3.0, 8.0));
     assert_eq!(
-        (value_text.as_str(), min_text.as_str(), max_text.as_str()),
+        (
+            value_text.as_str(),
+            minimum_text.as_str(),
+            maximum_text.as_str()
+        ),
         ("6 levels", "3 levels", "8 levels")
     );
-    let ParamView::Segmented {
+    let ParameterView::Segmented {
         key,
         label,
         options,
         help,
         ..
-    } = &method.params[1]
+    } = &method.parameters[1]
     else {
         panic!("the Activity window control");
     };
-    assert_eq!(*key, ParamKey::ActivityWindow);
+    assert_eq!(*key, ParameterKey::ActivityWindow);
     assert_eq!(label, "Activity window");
     let segments: Vec<_> = options
         .iter()
-        .map(|o| (o.label.as_str(), o.value, o.selected))
+        .map(|option| (option.label.as_str(), option.value, option.selected))
         .collect();
     assert_eq!(
         segments,
@@ -451,36 +685,35 @@ fn api_pyramid_params_replace_depth_params() {
     );
 }
 
-fn modified_flags(method: &MethodView) -> Vec<(ParamKey, bool)> {
-    method
-        .params
-        .iter()
-        .map(|p| match p {
-            ParamView::Slider { key, modified, .. }
-            | ParamView::Segmented { key, modified, .. } => (*key, *modified),
-        })
-        .collect()
-}
-
+/// Only a changed parameter gets the dot (Wizard AC 9), and a changed parameter, method or
+/// transform enables Reset.
 #[test]
-fn api_modified_param_dot_and_reset_enabled() {
-    let dir = temp_dir("api_wiz_modified");
-    let mut stacker = open_wizard(&dir);
-    to_method(&mut stacker);
-    let (_, method) = method_view(&stacker);
-    assert!(modified_flags(&method).iter().all(|(_, m)| !m));
+fn api_modified_parameter_dot_and_reset_enabled() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_modified");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
+    let (_, method) = WizardFixtures::method_view(&stacker);
+    assert!(
+        WizardFixtures::modified_flags(&method)
+            .iter()
+            .all(|(_, modified)| !modified)
+    );
     assert!(!method.reset.enabled, "every setting is at its default");
 
     // Wizard AC 9: only the changed parameter gets the dot.
     let mut settings = StackSettings::default();
     settings.depth_map.smoothing_radius = 20;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
-    let (_, method) = method_view(&stacker);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
+    let (_, method) = WizardFixtures::method_view(&stacker);
     assert_eq!(
-        modified_flags(&method),
+        WizardFixtures::modified_flags(&method),
         [
-            (ParamKey::SmoothingRadius, true),
-            (ParamKey::TransitionWidth, false)
+            (ParameterKey::SmoothingRadius, true),
+            (ParameterKey::TransitionWidth, false)
         ]
     );
     assert!(method.reset.enabled);
@@ -491,13 +724,17 @@ fn api_modified_param_dot_and_reset_enabled() {
         ..StackSettings::default()
     };
     settings.pyramid.activity_window = 5;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
-    let (_, method) = method_view(&stacker);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
+    let (_, method) = WizardFixtures::method_view(&stacker);
     assert_eq!(
-        modified_flags(&method),
+        WizardFixtures::modified_flags(&method),
         [
-            (ParamKey::PyramidLevels, false),
-            (ParamKey::ActivityWindow, true)
+            (ParameterKey::PyramidLevels, false),
+            (ParameterKey::ActivityWindow, true)
         ]
     );
     assert!(method.reset.enabled);
@@ -506,38 +743,48 @@ fn api_modified_param_dot_and_reset_enabled() {
         transform: crate::align::model::TransformMode::Similarity,
         ..StackSettings::default()
     };
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
-    let (_, method) = method_view(&stacker);
-    assert!(modified_flags(&method).iter().all(|(_, m)| !m));
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
+    let (_, method) = WizardFixtures::method_view(&stacker);
+    assert!(
+        WizardFixtures::modified_flags(&method)
+            .iter()
+            .all(|(_, modified)| !modified)
+    );
     assert!(method.reset.enabled, "a non-default alignment is a change");
 }
 
+/// `ResetParameters` puts the transform, the method and every parameter back to their defaults, so the
+/// Method step reads as it opened (Wizard AC 10).
 #[test]
 fn api_reset_restores_defaults() {
-    let dir = temp_dir("api_wiz_reset");
-    let mut stacker = open_wizard(&dir);
-    to_method(&mut stacker);
-    let (_, fresh) = method_view(&stacker);
+    let directory = FacadeFixtures::temporary_directory("api_wiz_reset");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
+    let (_, fresh) = WizardFixtures::method_view(&stacker);
 
     // Change the transform, the method and every parameter through the commands.
     let defaults = StackSettings::default();
     for command in [
         Command::SetTransform(TransformChoice::Perspective),
         Command::SetFusion(FusionChoice::Pyramid),
-        Command::SetParam {
-            key: ParamKey::SmoothingRadius,
+        Command::SetParameter {
+            key: ParameterKey::SmoothingRadius,
             value: 30.0,
         },
-        Command::SetParam {
-            key: ParamKey::TransitionWidth,
+        Command::SetParameter {
+            key: ParameterKey::TransitionWidth,
             value: 2.5,
         },
-        Command::SetParam {
-            key: ParamKey::PyramidLevels,
+        Command::SetParameter {
+            key: ParameterKey::PyramidLevels,
             value: 4.0,
         },
-        Command::SetParam {
-            key: ParamKey::ActivityWindow,
+        Command::SetParameter {
+            key: ParameterKey::ActivityWindow,
             value: 7.0,
         },
     ] {
@@ -559,36 +806,38 @@ fn api_reset_restores_defaults() {
         changed_settings.pyramid.activity_window,
         defaults.pyramid.activity_window
     );
-    let (_, changed) = method_view(&stacker);
+    let (_, changed) = WizardFixtures::method_view(&stacker);
     assert_ne!(changed, fresh);
     assert!(changed.reset.enabled);
 
     // Reset (Wizard AC 10) is the command: the defaults of transform, method
     // and every parameter, so the Method step reads as it opened.
-    assert_eq!(stacker.execute(Command::ResetParams), Ok(Outcome::Done));
+    assert_eq!(stacker.execute(Command::ResetParameters), Ok(Outcome::Done));
     let reset_settings = *stacker.session.wizard().unwrap().settings();
     assert_eq!(reset_settings.transform, defaults.transform);
     assert_eq!(reset_settings.method, defaults.method);
     assert_eq!(reset_settings.depth_map, defaults.depth_map);
     assert_eq!(reset_settings.pyramid, defaults.pyramid);
-    let (_, reset) = method_view(&stacker);
+    let (_, reset) = WizardFixtures::method_view(&stacker);
     assert_eq!(reset, fresh);
     assert!(!reset.reset.enabled);
 }
 
+/// The sentences of the Method step are the spec's, character for character, and a single group
+/// reads singular (Wizard AC 7, 13).
 #[test]
-fn api_wizard_copy_matches_spec() {
-    let dir = temp_dir("api_wiz_copy");
-    let mut stacker = open_wizard(&dir);
-    to_method(&mut stacker);
-    let (_, method) = method_view(&stacker);
+fn api_wizard_copy_matches_the_written_text() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_copy");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
+    let (_, method) = WizardFixtures::method_view(&stacker);
 
     // Wizard AC 7 and 13: the sentences the spec writes, character for character.
     let labels: Vec<_> = method
         .alignment
         .options
         .iter()
-        .map(|o| o.description.as_str())
+        .map(|option| option.description.as_str())
         .collect();
     assert_eq!(
         labels,
@@ -604,14 +853,14 @@ fn api_wizard_copy_matches_spec() {
         method.fusion.options[0].description,
         "Takes each pixel from its sharpest frame. Clean, natural colour; best for solid subjects."
     );
-    let ParamView::Slider { help, .. } = &method.params[0] else {
+    let ParameterView::Slider { help, .. } = &method.parameters[0] else {
         panic!("a slider");
     };
     assert_eq!(
         help,
         "Evens out the depth map so stray pixels don’t jump between frames. Raise it if you see speckles; lower it to keep fine edges."
     );
-    let ParamView::Slider { help, .. } = &method.params[1] else {
+    let ParameterView::Slider { help, .. } = &method.parameters[1] else {
         panic!("a slider");
     };
     assert_eq!(
@@ -620,7 +869,8 @@ fn api_wizard_copy_matches_spec() {
     );
 
     // One group reads singular.
-    let mut one = open_wizard(&temp_dir("api_wiz_copy_one"));
+    let mut one =
+        WizardFixtures::open_wizard(&FacadeFixtures::temporary_directory("api_wiz_copy_one"));
     one.session.close_wizard().unwrap();
     one.execute(Command::SetGroupChecked {
         group: GroupId(2),
@@ -628,161 +878,54 @@ fn api_wizard_copy_matches_spec() {
     })
     .unwrap();
     one.session.open_wizard().unwrap();
-    to_method(&mut one);
-    let (view, method) = method_view(&one);
+    WizardFixtures::to_method(&mut one);
+    let (view, method) = WizardFixtures::method_view(&one);
     assert_eq!(view.subtitle, "1 group · 4 frames · 16-bit TIFF");
     assert_eq!(
-        method.intro,
+        method.introduction,
         "These settings apply to the group in this batch."
     );
 }
 
-// ---- Processing ----
-
-use crate::outlier::{Level, Metric, MetricValue};
-use crate::stack::batch::GroupRunState;
-use crate::stack::settings::MethodChoice as Fusion;
-
-/// Three four-frame groups, wizard on Processing. The worker's events stay
-/// unread: the tests post the run states themselves.
-fn started_batch(dir: &Path) -> Stacker {
-    bracket(dir, 12);
-    let mut stacker = Stacker::new(Arc::new(|| {}));
-    stacker.home = None;
-    stacker
-        .execute(Command::OpenFolder(dir.to_path_buf()))
-        .unwrap();
-    for first in [0, 4, 8] {
-        for (item, mode) in [(first, SelectMode::Single), (first + 3, SelectMode::Range)] {
-            stacker
-                .execute(Command::SelectItem {
-                    item: ItemId(item),
-                    mode,
-                })
-                .unwrap();
-        }
-        stacker.execute(Command::NewGroupFromSelection).unwrap();
-    }
-    for g in 1..=3 {
-        stacker
-            .execute(Command::SetGroupChecked {
-                group: GroupId(g),
-                checked: true,
-            })
-            .unwrap();
-    }
-    stacker.session.open_wizard().unwrap();
-    to_method(&mut stacker);
-    stacker.session.start_processing().unwrap();
-    stacker
-}
-
-fn post(stacker: &mut Stacker, event: BatchEvent) {
-    stacker.session.wizard_mut().unwrap().apply_batch(event);
-}
-
-fn state(group: u32, state: GroupRunState) -> BatchEvent {
-    BatchEvent::State {
-        group: GroupId(group),
-        state,
-    }
-}
-
-fn progress(group: u32, progress: f32) -> BatchEvent {
-    BatchEvent::Progress {
-        group: GroupId(group),
-        progress,
-    }
-}
-
-fn done(dir: &Path, group: u32) -> GroupRunState {
-    GroupRunState::Done {
-        output: dir
-            .join("stacked")
-            .join(format!("f{}_stack.tif", (group - 1) * 4)),
-    }
-}
-
-fn metric(metric: Metric, value: f32, level: Level) -> MetricValue {
-    MetricValue {
-        metric,
-        value,
-        level,
-    }
-}
-
-/// Four frames: #1 excluded (scene match), #3 suspect (a moved region).
-fn flagged_analysis(group: u32) -> BatchEvent {
-    let frame = |class, deciding| FrameAnalysis {
-        class,
-        deciding,
-        decode_error: None,
-    };
-    BatchEvent::Classified {
-        group: GroupId(group),
-        analysis: GroupAnalysis {
-            frames: vec![
-                frame(
-                    FrameClass::Excluded,
-                    vec![metric(Metric::Zncc, 0.41, Level::Exclude)],
-                ),
-                frame(FrameClass::Included, vec![]),
-                frame(
-                    FrameClass::Suspect,
-                    vec![metric(Metric::TileCoherentCluster, 0.072, Level::Suspect)],
-                ),
-                frame(FrameClass::Included, vec![]),
-            ],
-            links: vec![],
-        },
-    }
-}
-
-fn processing_view(stacker: &Stacker) -> (WizardView, ProcessingView) {
-    let view = stacker.wizard().expect("the wizard is open");
-    let WizardBody::Processing(p) = view.body.clone() else {
-        panic!("the Processing step shows");
-    };
-    (view, p)
-}
-
-fn phase_states(row: &RunRowView) -> Vec<(&str, PhaseState)> {
-    row.phases
-        .iter()
-        .map(|p| (p.label.as_str(), p.state))
-        .collect()
-}
-
+/// While the batch runs, the Processing step shows the summary, the footer and a row per group (Wizard AC 11).
 #[test]
 fn api_processing_running_summary_and_rows() {
-    use PhaseState::{Current, Done, Pending};
-    let dir = temp_dir("api_wiz_running");
-    let mut stacker = started_batch(&dir);
-    post(&mut stacker, flagged_analysis(1));
-    post(&mut stacker, state(1, done(&dir, 1)));
-    post(&mut stacker, state(2, GroupRunState::Checking));
-    post(
+    let directory = FacadeFixtures::temporary_directory("api_wiz_running");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(1));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, WizardFixtures::done(&directory, 1)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, GroupRunState::Checking),
+    );
+    WizardFixtures::post(
         &mut stacker,
         BatchEvent::Checked {
             group: GroupId(2),
             progress: crate::jobs::Progress::new(14, 31),
         },
     );
-    post(&mut stacker, progress(2, 0.45));
-    let (view, p) = processing_view(&stacker);
+    WizardFixtures::post(&mut stacker, WizardFixtures::progress(2, 0.45));
+    let (view, processing) = WizardFixtures::processing_view(&stacker);
 
     // Wizard AC 11: heading, summary, folder, bar, the header and the footer.
-    assert_eq!(p.heading, "Stacking 3 groups");
-    assert_eq!(p.summary, "1 of 3 done · Group 2 checking frames");
-    assert_eq!(p.output_dir, dir.join("stacked").display().to_string());
-    assert_eq!(p.tone, Tone::Accent);
-    assert!((p.fraction - (1.0 + 0.45) / 3.0).abs() < 1e-5);
+    assert_eq!(processing.heading, "Stacking 3 groups");
+    assert_eq!(processing.summary, "1 of 3 done · Group 2 checking frames");
+    assert_eq!(
+        processing.output_directory,
+        directory.join("stacked").display().to_string()
+    );
+    assert_eq!(processing.tone, Tone::Accent);
+    assert!((processing.fraction - (1.0 + 0.45) / 3.0).abs() < 1e-5);
     assert_eq!(view.step, WizardStep::Processing);
     let HeaderAction::Minimize(minimize) = &view.header_action else {
         panic!("Minimize shows while the batch runs");
     };
     assert_eq!(minimize.label, "Minimize to progress bar");
-    let states: Vec<_> = view.steps.iter().map(|s| s.state).collect();
+    let states: Vec<_> = view.steps.iter().map(|step| step.state).collect();
     assert_eq!(
         states,
         [StepState::Done, StepState::Done, StepState::Current]
@@ -796,7 +939,7 @@ fn api_processing_running_summary_and_rows() {
         .footer
         .buttons
         .iter()
-        .map(|b| (b.action, b.label.as_str(), b.emphasis))
+        .map(|button| (button.action, button.label.as_str(), button.emphasis))
         .collect();
     assert_eq!(
         buttons,
@@ -805,16 +948,46 @@ fn api_processing_running_summary_and_rows() {
             (FooterAction::Cancel, "Cancel", Emphasis::Destructive),
         ]
     );
+}
+
+/// Each row of a running batch shows its title, thumbnail, chip, phases and dimming (Wizard AC 11).
+#[test]
+fn api_processing_rows_show_chip_phases_and_dimmed_state() {
+    use PhaseState::{Current, Done, Pending};
+    let directory = FacadeFixtures::temporary_directory("api_wiz_running_rows");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(1));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, WizardFixtures::done(&directory, 1)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, GroupRunState::Checking),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        BatchEvent::Checked {
+            group: GroupId(2),
+            progress: crate::jobs::Progress::new(14, 31),
+        },
+    );
+    WizardFixtures::post(&mut stacker, WizardFixtures::progress(2, 0.45));
+    let (_, processing) = WizardFixtures::processing_view(&stacker);
 
     // One row per group, with the thumbnail of a middle frame.
-    let titles: Vec<_> = p.rows.iter().map(|r| r.title.as_str()).collect();
-    assert_eq!(titles, ["Group 1", "Group 2", "Group 3"]);
-    assert_eq!(p.rows[1].frames_text, "4 frames in");
-    assert_eq!(p.rows[1].thumbnail, Some(ItemId(6)));
-    let chips: Vec<_> = p
+    let titles: Vec<_> = processing
         .rows
         .iter()
-        .map(|r| (r.chip.label.as_str(), r.chip.tone))
+        .map(|row| row.title.as_str())
+        .collect();
+    assert_eq!(titles, ["Group 1", "Group 2", "Group 3"]);
+    assert_eq!(processing.rows[1].frames_text, "4 frames in");
+    assert_eq!(processing.rows[1].thumbnail, Some(ItemId(6)));
+    let chips: Vec<_> = processing
+        .rows
+        .iter()
+        .map(|row| (row.chip.label.as_str(), row.chip.tone))
         .collect();
     assert_eq!(
         chips,
@@ -825,11 +998,11 @@ fn api_processing_running_summary_and_rows() {
         ]
     );
     assert_eq!(
-        phase_states(&p.rows[0]),
+        WizardFixtures::phase_states(&processing.rows[0]),
         [("Align", Done), ("Check frames", Done), ("Fuse", Done)]
     );
     assert_eq!(
-        phase_states(&p.rows[1]),
+        WizardFixtures::phase_states(&processing.rows[1]),
         [
             ("Align", Done),
             ("Check frames", Current),
@@ -837,39 +1010,41 @@ fn api_processing_running_summary_and_rows() {
         ]
     );
     assert_eq!(
-        phase_states(&p.rows[2]),
+        WizardFixtures::phase_states(&processing.rows[2]),
         [
             ("Align", Pending),
             ("Check frames", Pending),
             ("Fuse", Pending)
         ]
     );
-    assert!(!p.rows[0].dimmed && !p.rows[1].dimmed && p.rows[2].dimmed);
+    assert!(!processing.rows[0].dimmed && !processing.rows[1].dimmed && processing.rows[2].dimmed);
 }
 
+/// A queued row waits for the start or for the previous group, an aligning row shows its frame
+/// count and a checking row shows the pair count the core reports.
 #[test]
-fn api_run_row_details_per_state() {
-    use PhaseState::{Current, Done, Failed, Pending};
-    let dir = temp_dir("api_wiz_details");
-    let mut stacker = started_batch(&dir);
-    let row0 = |s: &Stacker| processing_view(s).1.rows[0].clone();
-    let progress_of = |r: &RunRowView| match &r.detail {
-        RunDetail::Progress(p) => (p.label.clone(), p.value_text.clone(), p.fraction),
+fn api_run_row_details_waiting_aligning_and_checking() {
+    use PhaseState::{Current, Pending};
+    let directory = FacadeFixtures::temporary_directory("api_wiz_details_working");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    let row0 = |stacker: &Stacker| WizardFixtures::processing_view(stacker).1.rows[0].clone();
+    let progress_of = |row: &RunRowView| match &row.detail {
+        RunDetail::Progress(bar) => (bar.label.clone(), bar.value_text.clone(), bar.fraction),
         other => panic!("a bar, got {other:?}"),
     };
 
     // Queued: the first group waits for nothing but the start, the next for
     // the one before it.
-    let (_, p) = processing_view(&stacker);
+    let (_, processing) = WizardFixtures::processing_view(&stacker);
     assert_eq!(
-        p.rows[0].detail,
+        processing.rows[0].detail,
         RunDetail::Text {
             text: "Waiting to start".into(),
             tone: Tone::Muted
         }
     );
     assert_eq!(
-        p.rows[1].detail,
+        processing.rows[1].detail,
         RunDetail::Text {
             text: "Waiting for Group 1".into(),
             tone: Tone::Muted
@@ -877,19 +1052,22 @@ fn api_run_row_details_per_state() {
     );
 
     // Aligning: "<done> / <total>" frames from the alignment's share.
-    post(&mut stacker, state(1, GroupRunState::Aligning));
-    post(&mut stacker, progress(1, 0.3));
-    let r = row0(&stacker);
-    assert_eq!(r.chip.label, "Aligning");
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, GroupRunState::Aligning),
+    );
+    WizardFixtures::post(&mut stacker, WizardFixtures::progress(1, 0.3));
+    let row = row0(&stacker);
+    assert_eq!(row.chip.label, "Aligning");
     assert_eq!(
-        phase_states(&r),
+        WizardFixtures::phase_states(&row),
         [
             ("Align", Current),
             ("Check frames", Pending),
             ("Fuse", Pending)
         ]
     );
-    let (label, value, fraction) = progress_of(&r);
+    let (label, value, fraction) = progress_of(&row);
     assert_eq!(
         (label.as_str(), value.as_str()),
         ("Aligning frames", "2 / 4")
@@ -897,39 +1075,59 @@ fn api_run_row_details_per_state() {
     assert!((fraction - 0.5).abs() < 1e-5);
 
     // Checking: the pair count the core reports.
-    post(&mut stacker, state(1, GroupRunState::Checking));
-    post(
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, GroupRunState::Checking),
+    );
+    WizardFixtures::post(
         &mut stacker,
         BatchEvent::Checked {
             group: GroupId(1),
             progress: crate::jobs::Progress::new(1, 3),
         },
     );
-    post(&mut stacker, progress(1, 0.43));
+    WizardFixtures::post(&mut stacker, WizardFixtures::progress(1, 0.43));
     let (label, value, _) = progress_of(&row0(&stacker));
     assert_eq!(
         (label.as_str(), value.as_str()),
         ("Checking frames for outliers", "1 / 3")
     );
+}
+
+/// A fusing row shows the method, the percentage and the frame check summary, and lists no frames
+/// left out before the group is done.
+#[test]
+fn api_run_row_details_fusing() {
+    use PhaseState::{Current, Done};
+    let directory = FacadeFixtures::temporary_directory("api_wiz_details_fusing");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    let row0 = |stacker: &Stacker| WizardFixtures::processing_view(stacker).1.rows[0].clone();
+    let progress_of = |row: &RunRowView| match &row.detail {
+        RunDetail::Progress(bar) => (bar.label.clone(), bar.value_text.clone(), bar.fraction),
+        other => panic!("a bar, got {other:?}"),
+    };
 
     // Fusing: the method, the percentage and the frame check summary.
-    post(&mut stacker, flagged_analysis(1));
-    post(&mut stacker, state(1, GroupRunState::Fusing));
-    post(&mut stacker, progress(1, 0.75));
-    let r = row0(&stacker);
-    assert_eq!(r.chip.label, "Fusing");
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(1));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, GroupRunState::Fusing),
+    );
+    WizardFixtures::post(&mut stacker, WizardFixtures::progress(1, 0.75));
+    let row = row0(&stacker);
+    assert_eq!(row.chip.label, "Fusing");
     assert_eq!(
-        phase_states(&r),
+        WizardFixtures::phase_states(&row),
         [("Align", Done), ("Check frames", Done), ("Fuse", Current)]
     );
-    let (label, value, fraction) = progress_of(&r);
+    let (label, value, fraction) = progress_of(&row);
     assert_eq!(
         (label.as_str(), value.as_str()),
         ("Fusing with the depth map", "50%")
     );
     assert!((fraction - 0.5).abs() < 1e-5);
     assert_eq!(
-        r.check_summary,
+        row.check_summary,
         Some(CheckSummaryView {
             label: Some("Frame check:".into()),
             excluded_text: "1 excluded".into(),
@@ -937,48 +1135,65 @@ fn api_run_row_details_per_state() {
         })
     );
     assert!(
-        r.left_out.is_none(),
+        row.left_out.is_none(),
         "nothing is listed before the group is done"
     );
-    assert_eq!(r.frames_text, "4 frames in");
+    assert_eq!(row.frames_text, "4 frames in");
     let mut settings = *stacker.session.wizard().unwrap().settings();
     settings.method = Fusion::Pyramid;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
     assert_eq!(progress_of(&row0(&stacker)).0, "Fusing with the pyramid");
+}
+
+/// A done row shows its output path (AD-011) and Show in folder; a failed row shows its reason and
+/// crosses the phase it stopped in.
+#[test]
+fn api_run_row_details_done_and_failed() {
+    use PhaseState::{Failed, Pending};
+    let directory = FacadeFixtures::temporary_directory("api_wiz_details_final");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    let row0 = |stacker: &Stacker| WizardFixtures::processing_view(stacker).1.rows[0].clone();
 
     // Done: the output as the folder shows it (AD-011), and "Show in folder".
-    post(&mut stacker, state(1, done(&dir, 1)));
-    let r = row0(&stacker);
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, WizardFixtures::done(&directory, 1)),
+    );
+    let row = row0(&stacker);
     assert_eq!(
-        r.detail,
+        row.detail,
         RunDetail::Output {
             path_text: "stacked/f0_stack.tif".into()
         }
     );
     assert_eq!(
-        r.reveal.as_ref().map(|a| a.label.as_str()),
+        row.reveal.as_ref().map(|action| action.label.as_str()),
         Some("Show in folder")
     );
 
     // Failed: the reason, the phase the group stopped in crossed.
-    post(
+    WizardFixtures::post(
         &mut stacker,
-        state(
+        WizardFixtures::state(
             2,
             GroupRunState::Failed {
                 reason: "Could not be aligned".into(),
             },
         ),
     );
-    let (_, p) = processing_view(&stacker);
+    let (_, processing) = WizardFixtures::processing_view(&stacker);
     assert_eq!(
-        p.rows[1].detail,
+        processing.rows[1].detail,
         RunDetail::Failure {
             reason: "Could not be aligned".into()
         }
     );
     assert_eq!(
-        phase_states(&p.rows[1]),
+        WizardFixtures::phase_states(&processing.rows[1]),
         [
             ("Align", Failed),
             ("Check frames", Pending),
@@ -986,30 +1201,41 @@ fn api_run_row_details_per_state() {
         ]
     );
     assert_eq!(
-        p.rows[1].chip,
+        processing.rows[1].chip,
         ChipView {
             label: "Failed".into(),
             tone: Tone::Danger
         }
     );
-    assert!(p.rows[1].dimmed && p.rows[1].reveal.is_none());
+    assert!(processing.rows[1].dimmed && processing.rows[1].reveal.is_none());
 }
 
+/// A cancelled batch reads Batch cancelled with its counts, and its cancelled rows read Cancelled
+/// (Wizard AC 14).
 #[test]
 fn api_cancelled_batch_summary() {
-    let dir = temp_dir("api_wiz_cancelled");
-    let mut stacker = started_batch(&dir);
-    post(&mut stacker, state(1, done(&dir, 1)));
-    post(&mut stacker, state(2, GroupRunState::Cancelled));
-    post(&mut stacker, state(3, GroupRunState::Cancelled));
-    let (view, p) = processing_view(&stacker);
+    let directory = FacadeFixtures::temporary_directory("api_wiz_cancelled");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, WizardFixtures::done(&directory, 1)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, GroupRunState::Cancelled),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(3, GroupRunState::Cancelled),
+    );
+    let (view, processing) = WizardFixtures::processing_view(&stacker);
 
     // Wizard AC 14.
-    assert_eq!(p.heading, "Batch cancelled");
-    assert_eq!(p.summary, "1 stacked · 2 cancelled");
-    assert_eq!(p.tone, Tone::Muted);
-    assert!((p.fraction - 1.0 / 3.0).abs() < 1e-5);
-    for row in &p.rows[1..] {
+    assert_eq!(processing.heading, "Batch cancelled");
+    assert_eq!(processing.summary, "1 stacked · 2 cancelled");
+    assert_eq!(processing.tone, Tone::Muted);
+    assert!((processing.fraction - 1.0 / 3.0).abs() < 1e-5);
+    for row in &processing.rows[1..] {
         assert_eq!(
             row.detail,
             RunDetail::Text {
@@ -1026,23 +1252,31 @@ fn api_cancelled_batch_summary() {
         .footer
         .buttons
         .iter()
-        .map(|b| b.label.as_str())
+        .map(|button| button.label.as_str())
         .collect();
     assert_eq!(labels, ["Open output folder", "Close"]);
 }
 
+/// A finished batch with a failed group reads Batch finished with its counts, checks every step and
+/// offers Open output folder and Close (Wizard AC 15).
 #[test]
 fn api_finished_batch_with_failure() {
     use PhaseState::{Done, Failed, Pending};
-    let dir = temp_dir("api_wiz_finished");
-    let mut stacker = started_batch(&dir);
-    post(&mut stacker, flagged_analysis(1));
-    post(&mut stacker, state(1, done(&dir, 1)));
-    post(&mut stacker, state(2, done(&dir, 2)));
-    post(&mut stacker, progress(3, 0.1));
-    post(
+    let directory = FacadeFixtures::temporary_directory("api_wiz_finished");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(1));
+    WizardFixtures::post(
         &mut stacker,
-        state(
+        WizardFixtures::state(1, WizardFixtures::done(&directory, 1)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, WizardFixtures::done(&directory, 2)),
+    );
+    WizardFixtures::post(&mut stacker, WizardFixtures::progress(3, 0.1));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(
             3,
             GroupRunState::Failed {
                 reason: "Could not be aligned: frame #04 overlaps frame #03 by less than 60%."
@@ -1050,13 +1284,13 @@ fn api_finished_batch_with_failure() {
             },
         ),
     );
-    let (view, p) = processing_view(&stacker);
+    let (view, processing) = WizardFixtures::processing_view(&stacker);
 
     // Wizard AC 15.
-    assert_eq!(p.heading, "Batch finished");
-    assert_eq!(p.summary, "2 stacked · 1 failed");
-    assert_eq!((p.tone, p.fraction), (Tone::Success, 1.0));
-    let states: Vec<_> = view.steps.iter().map(|s| s.state).collect();
+    assert_eq!(processing.heading, "Batch finished");
+    assert_eq!(processing.summary, "2 stacked · 1 failed");
+    assert_eq!((processing.tone, processing.fraction), (Tone::Success, 1.0));
+    let states: Vec<_> = view.steps.iter().map(|step| step.state).collect();
     assert_eq!(states, [StepState::Done; 3], "every step is checked");
     assert!(matches!(view.header_action, HeaderAction::Close(_)));
     assert_eq!(view.footer.message, None);
@@ -1064,7 +1298,7 @@ fn api_finished_batch_with_failure() {
         .footer
         .buttons
         .iter()
-        .map(|b| (b.action, b.label.as_str(), b.emphasis))
+        .map(|button| (button.action, button.label.as_str(), button.emphasis))
         .collect();
     assert_eq!(
         buttons,
@@ -1078,19 +1312,19 @@ fn api_finished_batch_with_failure() {
         ]
     );
     // A done group: "<k> of <m> fused" (the excluded frame is out), chip, path.
-    assert_eq!(p.rows[0].frames_text, "3 of 4 fused");
-    assert_eq!(p.rows[1].frames_text, "4 of 4 fused");
-    assert_eq!(p.rows[0].chip.label, "Done");
+    assert_eq!(processing.rows[0].frames_text, "3 of 4 fused");
+    assert_eq!(processing.rows[1].frames_text, "4 of 4 fused");
+    assert_eq!(processing.rows[0].chip.label, "Done");
     assert_eq!(
-        p.rows[0].detail,
+        processing.rows[0].detail,
         RunDetail::Output {
             path_text: "stacked/f0_stack.tif".into()
         }
     );
     // The failed group: Align crossed, reason in the row.
-    assert_eq!(p.rows[2].chip.label, "Failed");
+    assert_eq!(processing.rows[2].chip.label, "Failed");
     assert_eq!(
-        phase_states(&p.rows[2]),
+        WizardFixtures::phase_states(&processing.rows[2]),
         [
             ("Align", Failed),
             ("Check frames", Pending),
@@ -1098,39 +1332,55 @@ fn api_finished_batch_with_failure() {
         ]
     );
     assert_eq!(
-        p.rows[2].detail,
+        processing.rows[2].detail,
         RunDetail::Failure {
             reason: "Could not be aligned: frame #04 overlaps frame #03 by less than 60%.".into()
         }
     );
     assert_eq!(
-        phase_states(&p.rows[0]),
+        WizardFixtures::phase_states(&processing.rows[0]),
         [("Align", Done), ("Check frames", Done), ("Fuse", Done)]
     );
 }
 
+/// The first done group that left frames out opens by itself and lists an excluded frame, which can
+/// be switched, and a suspect frame, which stays used, with their reasons and metrics (Wizard AC
+/// 16, AD-010).
 #[test]
-fn api_left_out_rows_excluded_only_switchable() {
-    let dir = temp_dir("api_wiz_left_out");
-    let mut stacker = started_batch(&dir);
-    post(&mut stacker, flagged_analysis(1));
-    post(&mut stacker, flagged_analysis(2));
-    post(&mut stacker, state(1, done(&dir, 1)));
-    post(&mut stacker, state(2, done(&dir, 2)));
-    post(&mut stacker, state(3, done(&dir, 3)));
-    let left = |s: &Stacker, row: usize| processing_view(s).1.rows[row].left_out.clone();
+fn api_left_out_rows_list_the_excluded_and_suspect_frames() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_left_out");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(1));
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(2));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, WizardFixtures::done(&directory, 1)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, WizardFixtures::done(&directory, 2)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(3, WizardFixtures::done(&directory, 3)),
+    );
+    let left = |stacker: &Stacker, row: usize| {
+        WizardFixtures::processing_view(stacker).1.rows[row]
+            .left_out
+            .clone()
+    };
 
-    let l = left(&stacker, 0).expect("Group 1 left frames out");
+    let panel = left(&stacker, 0).expect("Group 1 left frames out");
     // Wizard AC 16: the first done group opens by itself, the next stays closed.
-    assert_eq!(l.label, "Frames left out");
-    assert!(l.expanded);
+    assert_eq!(panel.label, "Frames left out");
+    assert!(panel.expanded);
     assert!(!left(&stacker, 1).unwrap().expanded);
-    assert_eq!(l.summary.label, None);
-    assert_eq!(l.summary.excluded_text, "1 excluded");
-    assert_eq!(l.summary.suspect_text, "1 suspect");
-    assert_eq!(l.rows.len(), 2);
+    assert_eq!(panel.summary.label, None);
+    assert_eq!(panel.summary.excluded_text, "1 excluded");
+    assert_eq!(panel.summary.suspect_text, "1 suspect");
+    assert_eq!(panel.rows.len(), 2);
 
-    let excluded = &l.rows[0];
+    let excluded = &panel.rows[0];
     assert_eq!(excluded.item, ItemId(0));
     assert_eq!(
         (excluded.name.as_str(), excluded.index_label.as_str()),
@@ -1150,7 +1400,7 @@ fn api_left_out_rows_excluded_only_switchable() {
     assert!(!excluded.used && !excluded.changed && excluded.enabled);
 
     // A suspect frame: used, its switch on and disabled (AD-010).
-    let suspect = &l.rows[1];
+    let suspect = &panel.rows[1];
     assert_eq!(suspect.item, ItemId(2));
     assert_eq!(suspect.index_label, "Frame #03");
     assert_eq!(
@@ -1171,30 +1421,58 @@ fn api_left_out_rows_excluded_only_switchable() {
 
     // Nothing differs yet: the note as it opens, the button disabled.
     assert_eq!(
-        l.note,
+        panel.note,
         "Re-fuse reuses this group’s alignment and only redoes the fusion. It’s quick and overwrites f0_stack.tif."
     );
     assert_eq!(
-        (l.refuse.label.as_str(), l.refuse.enabled),
+        (panel.refuse.label.as_str(), panel.refuse.enabled),
         ("Re-fuse group", false)
     );
+}
+
+/// Putting an excluded frame back is a change that enables Re-fuse, a flipped disclosure inverts
+/// how the group opens, and a done group with nothing flagged shows the frame check instead (Wizard
+/// AC 16).
+#[test]
+fn api_left_out_rows_reinclude_toggle_and_frame_check() {
+    let directory = FacadeFixtures::temporary_directory("api_wiz_left_out_changes");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(1));
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(2));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, WizardFixtures::done(&directory, 1)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, WizardFixtures::done(&directory, 2)),
+    );
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(3, WizardFixtures::done(&directory, 3)),
+    );
+    let left = |stacker: &Stacker, row: usize| {
+        WizardFixtures::processing_view(stacker).1.rows[row]
+            .left_out
+            .clone()
+    };
 
     // Putting the excluded frame back is a change; the suspect one cannot move.
     stacker
         .session
         .reinclude(GroupId(1), &[ItemId(0), ItemId(2)])
         .unwrap();
-    let (_, p) = processing_view(&stacker);
-    let l = p.rows[0].left_out.clone().unwrap();
-    assert_eq!(p.rows[0].frames_text, "4 of 4 fused");
-    assert!(l.rows[0].used && l.rows[0].changed && l.rows[0].enabled);
-    assert_eq!(l.rows[0].toggle_label, "Used");
-    assert!(l.rows[1].used && !l.rows[1].changed && !l.rows[1].enabled);
+    let (_, processing) = WizardFixtures::processing_view(&stacker);
+    let panel = processing.rows[0].left_out.clone().unwrap();
+    assert_eq!(processing.rows[0].frames_text, "4 of 4 fused");
+    assert!(panel.rows[0].used && panel.rows[0].changed && panel.rows[0].enabled);
+    assert_eq!(panel.rows[0].toggle_label, "Used");
+    assert!(panel.rows[1].used && !panel.rows[1].changed && !panel.rows[1].enabled);
     assert_eq!(
-        l.note,
+        panel.note,
         "Changes ready. Re-fuse reuses this group’s alignment and only redoes the fusion. It’s quick and overwrites f0_stack.tif."
     );
-    assert!(l.refuse.enabled);
+    assert!(panel.refuse.enabled);
 
     // The disclosure the user flipped.
     stacker.shell.left_out_expanded.insert(GroupId(1));
@@ -1203,10 +1481,10 @@ fn api_left_out_rows_excluded_only_switchable() {
     assert!(left(&stacker, 1).unwrap().expanded);
 
     // A done group with nothing flagged shows the frame check instead.
-    let (_, p) = processing_view(&stacker);
-    assert!(p.rows[2].left_out.is_none());
+    let (_, processing) = WizardFixtures::processing_view(&stacker);
+    assert!(processing.rows[2].left_out.is_none());
     assert_eq!(
-        p.rows[2].check_summary,
+        processing.rows[2].check_summary,
         Some(CheckSummaryView {
             label: Some("Frame check:".into()),
             excluded_text: "0 excluded".into(),
@@ -1215,30 +1493,43 @@ fn api_left_out_rows_excluded_only_switchable() {
     );
 }
 
+/// A group that fuses again shows Re-fusing, its reused alignment, disabled switches and the footer
+/// notice (Wizard AC 17).
 #[test]
 fn api_refusing_row_and_footer() {
     use PhaseState::{Current, Done};
-    let dir = temp_dir("api_wiz_refusing");
-    let mut stacker = started_batch(&dir);
-    post(&mut stacker, flagged_analysis(1));
-    for g in 1..=3 {
-        post(&mut stacker, state(g, done(&dir, g)));
+    let directory = FacadeFixtures::temporary_directory("api_wiz_refusing");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(1));
+    for group in 1..=3 {
+        WizardFixtures::post(
+            &mut stacker,
+            WizardFixtures::state(group, WizardFixtures::done(&directory, group)),
+        );
     }
     stacker.session.reinclude(GroupId(1), &[ItemId(0)]).unwrap();
-    stacker
-        .shell
-        .record_output(GroupId(1), dir.join("stacked").join("f0_stack.tif"), vec![]);
+    stacker.shell.record_output(
+        GroupId(1),
+        directory.join("stacked").join("f0_stack.tif"),
+        vec![],
+    );
 
     // What `Session::refuse` posts: the group leaves Done and fuses again.
     stacker.shell.refusing.insert(GroupId(1));
-    post(&mut stacker, state(1, GroupRunState::Fusing));
-    post(&mut stacker, progress(1, 0.4));
-    let (view, p) = processing_view(&stacker);
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(1, GroupRunState::Fusing),
+    );
+    WizardFixtures::post(&mut stacker, WizardFixtures::progress(1, 0.4));
+    let (view, processing) = WizardFixtures::processing_view(&stacker);
 
     // Wizard AC 17.
-    assert_eq!(p.heading, "Batch finished");
-    assert_eq!(p.summary, "2 stacked · 0 failed · re-fusing Group 1");
-    let row = &p.rows[0];
+    assert_eq!(processing.heading, "Batch finished");
+    assert_eq!(
+        processing.summary,
+        "2 stacked · 0 failed · re-fusing Group 1"
+    );
+    let row = &processing.rows[0];
     assert_eq!(
         row.chip,
         ChipView {
@@ -1247,7 +1538,7 @@ fn api_refusing_row_and_footer() {
         }
     );
     assert_eq!(
-        phase_states(row),
+        WizardFixtures::phase_states(row),
         [
             ("Align · reused", Done),
             ("Check frames", Done),
@@ -1264,17 +1555,17 @@ fn api_refusing_row_and_footer() {
     );
     assert_eq!(row.frames_text, "4 of 4 fused");
     assert!(row.reveal.is_none());
-    let l = row.left_out.as_ref().expect("the frames stay listed");
+    let left_out = row.left_out.as_ref().expect("the frames stay listed");
     assert!(
-        l.rows.iter().all(|r| !r.enabled),
+        left_out.rows.iter().all(|row| !row.enabled),
         "the switches are disabled"
     );
     assert_eq!(
-        l.note,
+        left_out.note,
         "Re-fusing with the saved alignment. f0_stack.tif is replaced when it finishes; the other groups are untouched."
     );
     assert_eq!(
-        (l.refuse.label.as_str(), l.refuse.enabled),
+        (left_out.refuse.label.as_str(), left_out.refuse.enabled),
         ("Re-fusing…", false)
     );
     let message = view.footer.message.unwrap();
@@ -1291,19 +1582,24 @@ fn api_refusing_row_and_footer() {
         .footer
         .buttons
         .iter()
-        .map(|b| b.label.as_str())
+        .map(|button| button.label.as_str())
         .collect();
     assert_eq!(labels, ["Open output folder", "Close"]);
     // The other rows are untouched.
-    assert_eq!(p.rows[1].chip.label, "Done");
+    assert_eq!(processing.rows[1].chip.label, "Done");
 }
 
+/// While only a re-fuse runs, Close hides the wizard and the bar keeps showing it; once the re-fuse
+/// ends, Close closes the wizard (Wizard AC 17).
 #[test]
 fn api_close_while_refusing_hides_the_wizard_and_keeps_the_bar() {
-    let dir = temp_dir("api_wiz_close_refusing");
-    let mut stacker = started_batch(&dir);
-    for g in 1..=3 {
-        post(&mut stacker, state(g, done(&dir, g)));
+    let directory = FacadeFixtures::temporary_directory("api_wiz_close_refusing");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    for group in 1..=3 {
+        WizardFixtures::post(
+            &mut stacker,
+            WizardFixtures::state(group, WizardFixtures::done(&directory, group)),
+        );
     }
     // Nothing runs: there is nothing to minimize.
     assert_eq!(
@@ -1317,7 +1613,10 @@ fn api_close_while_refusing_hides_the_wizard_and_keeps_the_bar() {
 
     // A re-fuse runs (what `Session::refuse` posts): Close hides the wizard.
     stacker.shell.refusing.insert(GroupId(2));
-    post(&mut stacker, state(2, GroupRunState::Fusing));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, GroupRunState::Fusing),
+    );
     assert_eq!(stacker.execute(Command::CloseWizard), Ok(Outcome::Done));
     let view = stacker.wizard().expect("the wizard keeps existing");
     assert!(view.minimized);
@@ -1326,7 +1625,10 @@ fn api_close_while_refusing_hides_the_wizard_and_keeps_the_bar() {
     assert_eq!(bar.detail, "Group 2 · Fusing…");
 
     // The re-fuse ends: the group is done again and Close really closes.
-    post(&mut stacker, state(2, done(&dir, 2)));
+    WizardFixtures::post(
+        &mut stacker,
+        WizardFixtures::state(2, WizardFixtures::done(&directory, 2)),
+    );
     assert_eq!(stacker.execute(Command::RestoreWizard), Ok(Outcome::Done));
     assert!(!stacker.wizard().unwrap().minimized);
     assert!(stacker.shell.refusing.is_empty());
@@ -1338,22 +1640,30 @@ fn api_close_while_refusing_hides_the_wizard_and_keeps_the_bar() {
     );
 }
 
+/// The first done group with frames left out opens by itself, `ToggleLeftOut` flips it, and an
+/// unknown group is refused.
 #[test]
 fn api_first_done_group_with_left_out_frames_opens() {
-    let dir = temp_dir("api_wiz_first_open");
-    let mut stacker = started_batch(&dir);
-    post(&mut stacker, flagged_analysis(2));
-    for g in 1..=3 {
-        post(&mut stacker, state(g, done(&dir, g)));
+    let directory = FacadeFixtures::temporary_directory("api_wiz_first_open");
+    let mut stacker = WizardFixtures::started_batch(&directory);
+    WizardFixtures::post(&mut stacker, WizardFixtures::flagged_analysis(2));
+    for group in 1..=3 {
+        WizardFixtures::post(
+            &mut stacker,
+            WizardFixtures::state(group, WizardFixtures::done(&directory, group)),
+        );
     }
-    let (_, p) = processing_view(&stacker);
-    assert!(p.rows[0].left_out.is_none(), "Group 1 left nothing out");
-    assert!(p.rows[1].left_out.as_ref().unwrap().expanded);
+    let (_, processing) = WizardFixtures::processing_view(&stacker);
+    assert!(
+        processing.rows[0].left_out.is_none(),
+        "Group 1 left nothing out"
+    );
+    assert!(processing.rows[1].left_out.as_ref().unwrap().expanded);
 
     // A flipped disclosure closes it, and flipping again opens it.
     stacker.execute(Command::ToggleLeftOut(GroupId(2))).unwrap();
     assert!(
-        !processing_view(&stacker).1.rows[1]
+        !WizardFixtures::processing_view(&stacker).1.rows[1]
             .left_out
             .as_ref()
             .unwrap()
@@ -1361,7 +1671,7 @@ fn api_first_done_group_with_left_out_frames_opens() {
     );
     stacker.execute(Command::ToggleLeftOut(GroupId(2))).unwrap();
     assert!(
-        processing_view(&stacker).1.rows[1]
+        WizardFixtures::processing_view(&stacker).1.rows[1]
             .left_out
             .as_ref()
             .unwrap()
@@ -1373,23 +1683,24 @@ fn api_first_done_group_with_left_out_frames_opens() {
     );
 }
 
+/// Starting the batch unchecks and locks its groups and hides the Focus stacking action (U13).
 #[test]
 fn api_start_stacking_unchecks_the_batch_groups() {
     // UI design system U13: `Main.dc.html` `minWiz` clears the checks.
-    let dir = temp_dir("api_start_unchecks");
-    let mut stacker = open_wizard(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_start_unchecks");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
     for section in stacker.browser().sections {
         if matches!(section.key, SectionKey::Group(_)) {
-            assert!(section.check.as_ref().is_some_and(|c| c.checked));
+            assert!(section.check.as_ref().is_some_and(|check| check.checked));
         }
     }
-    to_method(&mut stacker);
+    WizardFixtures::to_method(&mut stacker);
     assert_eq!(stacker.execute(Command::StartStacking), Ok(Outcome::Done));
     let view = stacker.browser();
     let groups: Vec<_> = view
         .sections
         .iter()
-        .filter(|s| matches!(s.key, SectionKey::Group(_)))
+        .filter(|section| matches!(section.key, SectionKey::Group(_)))
         .collect();
     assert_eq!(groups.len(), 2);
     for section in groups {
@@ -1402,20 +1713,23 @@ fn api_start_stacking_unchecks_the_batch_groups() {
     }
     assert_eq!(view.toolbar.stack_action, None);
 }
+/// `SetParameter` refuses NaN and infinite values for every parameter and leaves the settings
+/// unchanged.
 #[test]
-fn api_set_param_refuses_a_non_finite_value_and_changes_nothing() {
-    let dir = temp_dir("api_param_nan");
-    let mut stacker = open_wizard(&dir);
-    to_method(&mut stacker);
+fn api_set_parameter_refuses_a_value_that_is_not_finite_and_changes_nothing() {
+    let directory = FacadeFixtures::temporary_directory("api_param_nan");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    WizardFixtures::to_method(&mut stacker);
     let before = *stacker.session.wizard().unwrap().settings();
     for key in [
-        ParamKey::SmoothingRadius,
-        ParamKey::TransitionWidth,
-        ParamKey::PyramidLevels,
-        ParamKey::ActivityWindow,
+        ParameterKey::SmoothingRadius,
+        ParameterKey::TransitionWidth,
+        ParameterKey::PyramidLevels,
+        ParameterKey::ActivityWindow,
     ] {
         for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            let Err(ApiError::Blocked(message)) = stacker.execute(Command::SetParam { key, value })
+            let Err(ApiError::Blocked(message)) =
+                stacker.execute(Command::SetParameter { key, value })
             else {
                 panic!("{key:?} {value} must be refused");
             };
@@ -1425,8 +1739,9 @@ fn api_set_param_refuses_a_non_finite_value_and_changes_nothing() {
     assert_eq!(*stacker.session.wizard().unwrap().settings(), before);
 }
 
+/// A failed group crosses the phase its progress had reached: Align, Check frames or Fuse.
 #[test]
-fn api_failed_group_crosses_the_phase_it_stopped_in() {
+fn api_failed_group_crosses_the_phase_of_its_progress() {
     use PhaseState::{Done, Failed, Pending};
     // Progress inside Align, Check frames and Fuse: the crossed phase follows it.
     for (progress_at, want) in [
@@ -1434,20 +1749,24 @@ fn api_failed_group_crosses_the_phase_it_stopped_in() {
         (0.45, [Done, Failed, Pending]),
         (0.75, [Done, Done, Failed]),
     ] {
-        let dir = temp_dir("api_wiz_failed_phase");
-        let mut stacker = started_batch(&dir);
-        post(&mut stacker, progress(1, progress_at));
-        post(
+        let directory = FacadeFixtures::temporary_directory("api_wiz_failed_phase");
+        let mut stacker = WizardFixtures::started_batch(&directory);
+        WizardFixtures::post(&mut stacker, WizardFixtures::progress(1, progress_at));
+        WizardFixtures::post(
             &mut stacker,
-            state(
+            WizardFixtures::state(
                 1,
                 GroupRunState::Failed {
                     reason: "Ran out of memory".into(),
                 },
             ),
         );
-        let (_, p) = processing_view(&stacker);
-        let got: Vec<PhaseState> = p.rows[0].phases.iter().map(|ph| ph.state).collect();
+        let (_, processing) = WizardFixtures::processing_view(&stacker);
+        let got: Vec<PhaseState> = processing.rows[0]
+            .phases
+            .iter()
+            .map(|phase| phase.state)
+            .collect();
         assert_eq!(got, want, "failed at progress {progress_at}");
     }
 }

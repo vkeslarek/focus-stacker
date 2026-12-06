@@ -2,31 +2,42 @@
 //! answer, the theme and thumbnail size, the last output of each group and
 //! the alert of a failed navigation (design.md "Data Models").
 
+use super::present::text::BrowserText;
 use super::view::{AlertView, Confirmation, ThemeChoice};
 use super::{Effect, GroupId, ItemId};
-use crate::io::meta::kind_of;
+use crate::io::metadata::FileKind;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// Thumbnail width of the Thumbnails slider, in px (Browser AC 20).
-pub const THUMBNAIL_MIN: u32 = 96;
-pub const THUMBNAIL_MAX: u32 = 200;
+/// The smallest thumbnail width of the slider, in pixels (Browser AC 20).
+pub const THUMBNAIL_MINIMUM: u32 = 96;
+/// The largest thumbnail width of the slider, in pixels.
+pub const THUMBNAIL_MAXIMUM: u32 = 200;
+/// The step of the thumbnail slider, in pixels.
 pub const THUMBNAIL_STEP: u32 = 4;
+/// The thumbnail width a new session starts with, in pixels.
 const THUMBNAIL_DEFAULT: u32 = 132;
 
 /// A group's stacked file and the frames it was made from; it is forgotten
 /// when the group's members change (U12).
 pub(super) struct StackedOutput {
+    /// The stacked file.
     pub path: PathBuf,
+    /// The members of the group when the file was made.
     pub members: Vec<ItemId>,
 }
 
+/// What the facade keeps beside the session: the question waiting for an answer, the theme, the
+/// thumbnail size, the outputs and the alert.
 pub(super) struct Shell {
     /// The question the user has not answered yet; its kind says what
     /// `Confirm` and `Dismiss` resume.
     pub confirmation: Option<Confirmation>,
+    /// Whether the wizard is hidden behind the batch bar.
     pub wizard_minimized: bool,
+    /// The colour theme.
     pub theme: ThemeChoice,
+    /// The thumbnail width in pixels.
     pub thumbnail_size: u32,
     /// The last done output of each group, kept for the folder (U12).
     pub outputs: HashMap<GroupId, StackedOutput>,
@@ -43,6 +54,7 @@ pub(super) struct Shell {
 }
 
 impl Shell {
+    /// The state of a new session: dark theme, default thumbnail size, nothing pending.
     pub fn new() -> Shell {
         Shell {
             confirmation: None,
@@ -58,10 +70,10 @@ impl Shell {
     }
 
     /// A new folder: what belonged to the old one goes.
-    pub fn folder_opened(&mut self, dir: &Path, subdirs: &[String]) {
-        self.folder_photos = subdirs
+    pub fn folder_opened(&mut self, directory: &Path, subdirectories: &[String]) {
+        self.folder_photos = subdirectories
             .iter()
-            .map(|name| (name.clone(), count_photos(&dir.join(name))))
+            .map(|name| (name.clone(), Self::count_photos(&directory.join(name))))
             .collect();
         self.alert = None;
         self.outputs.clear();
@@ -70,37 +82,40 @@ impl Shell {
         self.wizard_minimized = false;
     }
 
+    /// Sets the alert for the folder `name` that could not be opened, with `message`.
     pub fn folder_failed(&mut self, name: &str, message: &str) {
         self.alert = Some(AlertView {
-            title: crate::api::present::text::couldnt_open(name),
+            title: BrowserText::could_not_open(name),
             message: message.to_owned(),
         });
     }
 
     /// Clamped to the slider's range and snapped to its step.
-    pub fn set_thumbnail_size(&mut self, px: u32) {
-        let px = px.clamp(THUMBNAIL_MIN, THUMBNAIL_MAX);
-        let steps = (px - THUMBNAIL_MIN + THUMBNAIL_STEP / 2) / THUMBNAIL_STEP;
-        self.thumbnail_size = (THUMBNAIL_MIN + steps * THUMBNAIL_STEP).min(THUMBNAIL_MAX);
+    pub fn set_thumbnail_size(&mut self, pixels: u32) {
+        let pixels = pixels.clamp(THUMBNAIL_MINIMUM, THUMBNAIL_MAXIMUM);
+        let steps = (pixels - THUMBNAIL_MINIMUM + THUMBNAIL_STEP / 2) / THUMBNAIL_STEP;
+        self.thumbnail_size = (THUMBNAIL_MINIMUM + steps * THUMBNAIL_STEP).min(THUMBNAIL_MAXIMUM);
     }
 
+    /// Remembers the stacked file of `group` and the members it was made from.
     pub fn record_output(&mut self, group: GroupId, path: PathBuf, members: Vec<ItemId>) {
         self.outputs.insert(group, StackedOutput { path, members });
     }
 
+    /// The effect that shows the stacked file of `group`, or `None` when it has none.
     pub fn reveal(&self, group: GroupId) -> Option<Effect> {
         self.outputs
             .get(&group)
-            .map(|o| Effect::RevealPath(o.path.clone()))
+            .map(|output| Effect::RevealPath(output.path.clone()))
     }
-}
 
-/// The supported images directly inside `dir`.
-fn count_photos(dir: &Path) -> usize {
-    std::fs::read_dir(dir).map_or(0, |entries| {
-        entries
-            .flatten()
-            .filter(|e| e.path().is_file() && kind_of(&e.path()).is_some())
-            .count()
-    })
+    /// The supported images directly inside `directory`.
+    fn count_photos(directory: &Path) -> usize {
+        std::fs::read_dir(directory).map_or(0, |entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.path().is_file() && FileKind::of(&entry.path()).is_some())
+                .count()
+        })
+    }
 }

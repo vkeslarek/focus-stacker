@@ -30,6 +30,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Code rules
+        run: cargo test -p code-rules
       - name: Core tests
         run: cargo test -p stacker-core
       - name: UI tests

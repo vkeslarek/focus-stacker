@@ -1,13 +1,14 @@
 //! `Stepper` and `PhaseTrack`: numbered steps and the compact phase track.
 
+use gpui_kit::base::ObservedElement;
 use gpui_kit::{
-    App, ElementId, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
-    Window, div, px,
+    AnyElement, App, Div, ElementId, FontWeight, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, TestSupportExt as _, Window, div, px,
 };
 
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Palette};
+use crate::theme::{Palette, Tokens};
 
 /// The three states of a [`Stepper`] step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,31 +36,31 @@ impl StepState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DotColors {
     /// The dot's fill.
-    pub bg: Hsla,
+    pub background: Hsla,
     /// The number, check, cross or inner dot.
-    pub fg: Hsla,
+    pub foreground: Hsla,
     /// The ring.
     pub line: Hsla,
 }
 
 impl StepState {
     /// The colours of a stepper dot in this state.
-    pub fn colors(self, p: &Palette) -> DotColors {
+    pub fn colors(self, palette: &Palette) -> DotColors {
         match self {
             StepState::Done => DotColors {
-                bg: p.accent_fill,
-                fg: p.on_fill,
-                line: p.accent_fill,
+                background: palette.accent_fill,
+                foreground: palette.on_fill,
+                line: palette.accent_fill,
             },
             StepState::Current => DotColors {
-                bg: p.accent_soft,
-                fg: p.accent,
-                line: p.accent,
+                background: palette.accent_soft,
+                foreground: palette.accent,
+                line: palette.accent,
             },
             StepState::Upcoming => DotColors {
-                bg: gpui_kit::transparent_black(),
-                fg: p.text_tertiary,
-                line: p.line,
+                background: gpui_kit::transparent_black(),
+                foreground: palette.text_tertiary,
+                line: palette.line,
             },
         }
     }
@@ -118,74 +119,100 @@ impl Stepper {
     }
 }
 
+impl Stepper {
+    /// The line between step `index - 1` and step `index`; it is filled once `index` is reached.
+    fn separator(&self, index: usize, palette: &Palette) -> Div {
+        let reached = index <= self.current;
+        div()
+            .w(px(44.0))
+            .h(px(2.0))
+            .rounded(px(1.0))
+            .bg(if reached {
+                palette.accent_fill
+            } else {
+                palette.line
+            })
+    }
+
+    /// The numbered circle of step `index`; a finished step shows a check instead.
+    fn dot(
+        &self,
+        index: usize,
+        state: StepState,
+        colors: &DotColors,
+    ) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id((self.id.clone(), format!("dot-{index}")))
+            .test_support()
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_shrink_0()
+            .size(px(24.0))
+            .rounded(px(12.0))
+            .border_1()
+            .bg(colors.background)
+            .border_color(colors.line)
+            .text_color(colors.foreground)
+            .text_size(px(12.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(match state {
+                StepState::Done => Icon::new(IconName::Check)
+                    .size(px(12.0))
+                    .color(colors.foreground)
+                    .into_any_element(),
+                _ => (index + 1).to_string().into_any_element(),
+            })
+    }
+
+    /// The cell of step `index`: its circle and its label.
+    fn step_cell(
+        &self,
+        index: usize,
+        label: &SharedString,
+        palette: &Palette,
+    ) -> ObservedElement<Stateful<Div>> {
+        let state = self.state_of(index);
+        let colors = state.colors(palette);
+        let label_color = if index <= self.current {
+            palette.text
+        } else {
+            palette.text_tertiary
+        };
+        div()
+            .id((self.id.clone(), format!("step-{index}")))
+            .test_support()
+            .aria_label(label.clone())
+            .aria_selected(state == StepState::Current)
+            .aria_value(state.name())
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .child(self.dot(index, state, &colors))
+            .child(
+                div()
+                    .text_size(px(13.0))
+                    .font_weight(if state == StepState::Current {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
+                    .text_color(label_color)
+                    .whitespace_nowrap()
+                    .child(label.clone()),
+            )
+    }
+}
+
 impl RenderOnce for Stepper {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let mut row = div().flex().items_center().gap(px(10.0));
-        for (i, label) in self.steps.iter().enumerate() {
-            let state = self.state_of(i);
-            let colors = state.colors(&p);
-            if i > 0 {
-                let reached = i <= self.current;
-                row = row.child(
-                    div()
-                        .w(px(44.0))
-                        .h(px(2.0))
-                        .rounded(px(1.0))
-                        .bg(if reached { p.accent_fill } else { p.line }),
-                );
+        for (index, label) in self.steps.iter().enumerate() {
+            if index > 0 {
+                row = row.child(self.separator(index, &palette));
             }
-            let dot = div()
-                .id((self.id.clone(), format!("dot-{i}")))
-                .test_support()
-                .flex()
-                .items_center()
-                .justify_center()
-                .flex_shrink_0()
-                .size(px(24.0))
-                .rounded(px(12.0))
-                .border_1()
-                .bg(colors.bg)
-                .border_color(colors.line)
-                .text_color(colors.fg)
-                .text_size(px(12.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(match state {
-                    StepState::Done => Icon::new(IconName::Check)
-                        .size(px(12.0))
-                        .color(colors.fg)
-                        .into_any_element(),
-                    _ => (i + 1).to_string().into_any_element(),
-                });
-            let label_color = if i <= self.current {
-                p.text
-            } else {
-                p.text_tertiary
-            };
-            row = row.child(
-                div()
-                    .id((self.id.clone(), format!("step-{i}")))
-                    .test_support()
-                    .aria_label(label.clone())
-                    .aria_selected(state == StepState::Current)
-                    .aria_value(state.name())
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(dot)
-                    .child(
-                        div()
-                            .text_size(px(13.0))
-                            .font_weight(if state == StepState::Current {
-                                FontWeight::SEMIBOLD
-                            } else {
-                                FontWeight::MEDIUM
-                            })
-                            .text_color(label_color)
-                            .whitespace_nowrap()
-                            .child(label.clone()),
-                    ),
-            );
+            row = row.child(self.step_cell(index, label, &palette));
         }
         row.id(self.id)
     }
@@ -216,38 +243,38 @@ impl PhaseState {
     }
 
     /// The colours of a track dot in this state.
-    pub fn colors(self, p: &Palette) -> DotColors {
+    pub fn colors(self, palette: &Palette) -> DotColors {
         match self {
             PhaseState::Pending => DotColors {
-                bg: gpui_kit::transparent_black(),
-                fg: p.text_tertiary,
-                line: p.line,
+                background: gpui_kit::transparent_black(),
+                foreground: palette.text_tertiary,
+                line: palette.line,
             },
             PhaseState::Current => DotColors {
-                bg: p.accent_soft,
-                fg: p.accent,
-                line: p.accent,
+                background: palette.accent_soft,
+                foreground: palette.accent,
+                line: palette.accent,
             },
             PhaseState::Done => DotColors {
-                bg: p.success_soft,
-                fg: p.success,
-                line: p.success,
+                background: palette.success_soft,
+                foreground: palette.success,
+                line: palette.success,
             },
             PhaseState::Failed => DotColors {
-                bg: p.danger_soft,
-                fg: p.danger,
-                line: p.danger,
+                background: palette.danger_soft,
+                foreground: palette.danger,
+                line: palette.danger,
             },
         }
     }
 
     /// The label's colour.
-    pub fn label_color(self, p: &Palette) -> Hsla {
+    pub fn label_color(self, palette: &Palette) -> Hsla {
         match self {
-            PhaseState::Pending => p.text_tertiary,
-            PhaseState::Current => p.text,
-            PhaseState::Done => p.text_secondary,
-            PhaseState::Failed => p.danger,
+            PhaseState::Pending => palette.text_tertiary,
+            PhaseState::Current => palette.text,
+            PhaseState::Done => palette.text_secondary,
+            PhaseState::Failed => palette.danger,
         }
     }
 }
@@ -256,7 +283,7 @@ impl PhaseState {
 ///
 /// Props: element ID and the phases, each a label and a state. Phase `i` has
 /// the ID `(id, "phase-i")` and reports its label and its state name as
-/// value; its dot has the ID `(id, "dot-i")`. A connector is drawn in the
+/// value; its dot has the ID `(id, "dot-i")`. A separator is drawn in the
 /// strong grey when the phase before it is done.
 #[derive(IntoElement)]
 pub struct PhaseTrack {
@@ -272,82 +299,116 @@ impl PhaseTrack {
     ) -> Self {
         Self {
             id: id.into(),
-            phases: phases.into_iter().map(|(l, s)| (l.into(), s)).collect(),
+            phases: phases
+                .into_iter()
+                .map(|(label, state)| (label.into(), state))
+                .collect(),
+        }
+    }
+}
+
+impl PhaseTrack {
+    /// The line before phase `index`; it is darker once the phase before it is done.
+    fn separator(&self, index: usize, palette: &Palette) -> Div {
+        let after_done = self.phases[index - 1].1 == PhaseState::Done;
+        div().w(px(14.0)).h(px(1.5)).bg(if after_done {
+            palette.text_tertiary
+        } else {
+            palette.line
+        })
+    }
+
+    /// The small circle of phase `index` with the mark of its state inside.
+    fn dot(
+        &self,
+        index: usize,
+        state: &PhaseState,
+        colors: &DotColors,
+    ) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id((self.id.clone(), format!("dot-{index}")))
+            .test_support()
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_shrink_0()
+            .size(px(14.0))
+            .rounded(px(7.0))
+            .border_1()
+            .bg(colors.background)
+            .border_color(colors.line)
+            .children(state.mark(colors))
+    }
+
+    /// The cell of phase `index`: its circle and its label.
+    fn phase_cell(
+        &self,
+        index: usize,
+        label: &SharedString,
+        state: &PhaseState,
+        palette: &Palette,
+    ) -> ObservedElement<Stateful<Div>> {
+        let colors = state.colors(palette);
+        div()
+            .id((self.id.clone(), format!("phase-{index}")))
+            .test_support()
+            .aria_label(label.clone())
+            .aria_value(state.name())
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .child(self.dot(index, state, &colors))
+            .child(
+                div()
+                    .text_size(px(11.5))
+                    .font_weight(match state {
+                        PhaseState::Current | PhaseState::Failed => FontWeight::SEMIBOLD,
+                        _ => FontWeight::MEDIUM,
+                    })
+                    .text_color(state.label_color(palette))
+                    .whitespace_nowrap()
+                    .child(label.clone()),
+            )
+    }
+}
+
+impl PhaseState {
+    /// The mark inside a phase's circle: a check, a cross, a dot, or nothing while pending.
+    fn mark(&self, colors: &DotColors) -> Option<AnyElement> {
+        match self {
+            PhaseState::Done => Some(
+                Icon::new(IconName::Check)
+                    .size(px(8.0))
+                    .color(colors.foreground)
+                    .into_any_element(),
+            ),
+            PhaseState::Failed => Some(
+                Icon::new(IconName::Close)
+                    .size(px(8.0))
+                    .color(colors.foreground)
+                    .into_any_element(),
+            ),
+            PhaseState::Current => Some(
+                div()
+                    .size(px(6.0))
+                    .rounded(px(3.0))
+                    .bg(colors.foreground)
+                    .into_any_element(),
+            ),
+            PhaseState::Pending => None,
         }
     }
 }
 
 impl RenderOnce for PhaseTrack {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let mut row = div().flex().items_center().gap(px(6.0));
-        for (i, (label, state)) in self.phases.iter().enumerate() {
-            if i > 0 {
-                let after_done = self.phases[i - 1].1 == PhaseState::Done;
-                row = row.child(div().w(px(14.0)).h(px(1.5)).bg(if after_done {
-                    p.text_tertiary
-                } else {
-                    p.line
-                }));
+        for (index, (label, state)) in self.phases.iter().enumerate() {
+            if index > 0 {
+                row = row.child(self.separator(index, &palette));
             }
-            let colors = state.colors(&p);
-            let mark = match state {
-                PhaseState::Done => Some(
-                    Icon::new(IconName::Check)
-                        .size(px(8.0))
-                        .color(colors.fg)
-                        .into_any_element(),
-                ),
-                PhaseState::Failed => Some(
-                    Icon::new(IconName::Close)
-                        .size(px(8.0))
-                        .color(colors.fg)
-                        .into_any_element(),
-                ),
-                PhaseState::Current => Some(
-                    div()
-                        .size(px(6.0))
-                        .rounded(px(3.0))
-                        .bg(colors.fg)
-                        .into_any_element(),
-                ),
-                PhaseState::Pending => None,
-            };
-            let dot = div()
-                .id((self.id.clone(), format!("dot-{i}")))
-                .test_support()
-                .flex()
-                .items_center()
-                .justify_center()
-                .flex_shrink_0()
-                .size(px(14.0))
-                .rounded(px(7.0))
-                .border_1()
-                .bg(colors.bg)
-                .border_color(colors.line)
-                .children(mark);
-            row = row.child(
-                div()
-                    .id((self.id.clone(), format!("phase-{i}")))
-                    .test_support()
-                    .aria_label(label.clone())
-                    .aria_value(state.name())
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .child(dot)
-                    .child(
-                        div()
-                            .text_size(px(11.5))
-                            .font_weight(match state {
-                                PhaseState::Current | PhaseState::Failed => FontWeight::SEMIBOLD,
-                                _ => FontWeight::MEDIUM,
-                            })
-                            .text_color(state.label_color(&p))
-                            .whitespace_nowrap()
-                            .child(label.clone()),
-                    ),
-            );
+            row = row.child(self.phase_cell(index, label, state, &palette));
         }
         row.id(self.id)
     }

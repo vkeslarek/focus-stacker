@@ -44,8 +44,11 @@ impl FramesStep {
                 }
             }
         }
-        self.strips
-            .retain(|(id, _)| view.groups.iter().any(|g| g.group == *id));
+        self.strips.retain(|(id, _)| {
+            view.groups
+                .iter()
+                .any(|frames_group| frames_group.group == *id)
+        });
         if self.view.as_ref() != Some(view) {
             self.view = Some(view.clone());
             cx.notify();
@@ -65,7 +68,7 @@ impl Render for FramesStep {
             return step;
         };
         step = step.child(
-            Text::new(TextStyle::Body, view.intro.clone())
+            Text::new(TextStyle::Body, view.introduction.clone())
                 .tone(Tone::Muted)
                 .id("frames-intro"),
         );

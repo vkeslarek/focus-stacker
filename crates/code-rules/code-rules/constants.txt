@@ -1,0 +1,2 @@
+# constants.txt
+[&str;4] ["stacker-core","ui-kit","stacker-ui","code-rules"]

@@ -10,14 +10,17 @@ use std::sync::{Arc, Mutex};
 pub struct CancelToken(Arc<AtomicBool>);
 
 impl CancelToken {
+    /// A token that is not cancelled.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Cancels the token for this handle and every clone.
     pub fn cancel(&self) {
         self.0.store(true, Ordering::SeqCst);
     }
 
+    /// Whether the token was cancelled.
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::SeqCst)
     }
@@ -34,40 +37,44 @@ impl CancelToken {
 
 /// Where a worker posts its events.
 pub trait EventSink<E>: Send + Sync {
-    fn send(&self, e: E);
+    /// Posts one event.
+    fn send(&self, event: E);
 }
 
 impl<E, F: Fn(E) + Send + Sync> EventSink<E> for F {
-    fn send(&self, e: E) {
-        self(e)
+    fn send(&self, event: E) {
+        self(event)
     }
 }
 
 /// Sending half of an event queue; calls the waker after every send so the
 /// consumer (the UI thread) knows to pump.
 pub struct Inbox<E> {
-    tx: Mutex<Sender<E>>,
+    sender: Mutex<Sender<E>>,
     waker: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl<E> Inbox<E> {
     /// A new queue: the sink for workers and the receiver for the consumer.
     pub fn channel(waker: Arc<dyn Fn() + Send + Sync>) -> (Self, Receiver<E>) {
-        let (tx, rx) = channel();
+        let (sender, receiver) = channel();
         (
             Self {
-                tx: Mutex::new(tx),
+                sender: Mutex::new(sender),
                 waker,
             },
-            rx,
+            receiver,
         )
     }
 }
 
 impl<E: Send> EventSink<E> for Inbox<E> {
-    fn send(&self, e: E) {
+    fn send(&self, event: E) {
         // A dropped receiver means the consumer left; the event is moot.
-        let sent = self.tx.lock().is_ok_and(|tx| tx.send(e).is_ok());
+        let sent = self
+            .sender
+            .lock()
+            .is_ok_and(|sender| sender.send(event).is_ok());
         if sent {
             (self.waker)();
         }
@@ -77,11 +84,14 @@ impl<E: Send> EventSink<E> for Inbox<E> {
 /// `done` of `total` steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Progress {
+    /// The steps finished.
     pub done: usize,
+    /// The steps in all.
     pub total: usize,
 }
 
 impl Progress {
+    /// `done` of `total` steps.
     pub fn new(done: usize, total: usize) -> Self {
         Self { done, total }
     }
@@ -101,37 +111,41 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
 
+    /// A clone sees the cancellation of the original and the reverse, and a new token is not
+    /// cancelled.
     #[test]
     fn cancel_token_is_shared_across_clones() {
-        let a = CancelToken::new();
-        let b = a.clone();
-        assert!(!a.is_cancelled() && !b.is_cancelled());
-        b.cancel();
-        assert!(a.is_cancelled());
-        assert!(b.is_cancelled());
+        let original = CancelToken::new();
+        let clone = original.clone();
+        assert!(!original.is_cancelled() && !clone.is_cancelled());
+        clone.cancel();
+        assert!(original.is_cancelled());
+        assert!(clone.is_cancelled());
         assert!(!CancelToken::new().is_cancelled());
     }
 
+    /// The inbox delivers events in order and calls the waker once per send.
     #[test]
     fn inbox_delivers_in_order_and_calls_waker() {
         let wakes = Arc::new(AtomicUsize::new(0));
-        let w = wakes.clone();
-        let (inbox, rx) = Inbox::channel(Arc::new(move || {
-            w.fetch_add(1, Ordering::SeqCst);
+        let waker = wakes.clone();
+        let (inbox, receiver) = Inbox::channel(Arc::new(move || {
+            waker.fetch_add(1, Ordering::SeqCst);
         }));
-        for i in 0..5 {
-            inbox.send(i);
+        for value in 0..5 {
+            inbox.send(value);
         }
         assert_eq!(wakes.load(Ordering::SeqCst), 5);
-        let got: Vec<i32> = rx.try_iter().collect();
+        let got: Vec<i32> = receiver.try_iter().collect();
         assert_eq!(got, vec![0, 1, 2, 3, 4]);
     }
 
+    /// `check` passes until the token is cancelled and then returns `Error::Cancelled`.
     #[test]
     fn check_returns_cancelled_error() {
-        let t = CancelToken::new();
-        assert!(t.check().is_ok());
-        t.cancel();
-        assert!(matches!(t.check(), Err(Error::Cancelled)));
+        let token = CancelToken::new();
+        assert!(token.check().is_ok());
+        token.cancel();
+        assert!(matches!(token.check(), Err(Error::Cancelled)));
     }
 }

@@ -16,13 +16,6 @@ pub const TILE_GAP_X: f32 = 14.0;
 /// The gap between the rows of a [`TileGrid`].
 pub const TILE_GAP_Y: f32 = 12.0;
 
-/// How many tiles of at least `min_tile` fit a row of `width` with `gap`
-/// between them: at least one.
-pub fn columns_for(width: Pixels, min_tile: Pixels, gap: Pixels) -> usize {
-    let n = ((f32::from(width) + f32::from(gap)) / (f32::from(min_tile) + f32::from(gap))).floor();
-    (n as usize).max(1)
-}
-
 /// The scroll and reflow memory of a [`TileGrid`]; the owner keeps one per
 /// grid and hands a clone to every render.
 #[derive(Clone, Default)]
@@ -54,13 +47,14 @@ impl TileGridState {
     }
 }
 
+/// Builds the tile at an index of a `TileGrid`.
 type ItemBuilder = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 
 /// A wrapping grid of equal tiles drawn as a virtual list of rows.
 ///
 /// Props: element ID, the state, the item count, the width available to the
 /// grid, the minimum tile width, the height of a tile and a builder of the
-/// tile at an index. A row holds `columns_for(width)` tiles of equal width
+/// tile at an index. A row holds `TileGrid::columns_for(width)` tiles of equal width
 /// with 14 px between them; rows are 12 px apart. When the width changes the
 /// number of columns is recomputed and the grid scrolls so that the first
 /// tile that was visible stays in the first visible row.
@@ -70,7 +64,7 @@ pub struct TileGrid {
     state: TileGridState,
     count: usize,
     width: Pixels,
-    min_tile: Pixels,
+    minimum_tile: Pixels,
     tile_height: Pixels,
     item: ItemBuilder,
 }
@@ -82,7 +76,7 @@ impl TileGrid {
         state: &TileGridState,
         count: usize,
         width: Pixels,
-        min_tile: Pixels,
+        minimum_tile: Pixels,
         tile_height: Pixels,
         item: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
@@ -91,17 +85,26 @@ impl TileGrid {
             state: state.clone(),
             count,
             width,
-            min_tile,
+            minimum_tile,
             tile_height,
             item: Rc::new(item),
         }
+    }
+
+    /// How many tiles of at least `minimum_tile` fit a row of `width` with `gap`
+    /// between them: at least one.
+    pub fn columns_for(width: Pixels, minimum_tile: Pixels, gap: Pixels) -> usize {
+        let columns = ((f32::from(width) + f32::from(gap))
+            / (f32::from(minimum_tile) + f32::from(gap)))
+        .floor();
+        (columns as usize).max(1)
     }
 }
 
 impl RenderOnce for TileGrid {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let gap = px(TILE_GAP_X);
-        let columns = columns_for(self.width, self.min_tile, gap);
+        let columns = TileGrid::columns_for(self.width, self.minimum_tile, gap);
         let previous = self.state.columns.replace(columns);
         if previous != 0 && previous != columns {
             let row = self.state.first_item.get() / columns;

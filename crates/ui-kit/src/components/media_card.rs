@@ -3,15 +3,17 @@
 
 use std::rc::Rc;
 
+use gpui_kit::base::ObservedElement;
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, ImageSource, InteractiveElement as _, IntoElement,
-    ObjectFit, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled as _, StyledImage as _, TestSupportExt as _, Window, div, hsla, img, px,
+    App, ClickEvent, Div, ElementId, FontWeight, ImageSource, InteractiveElement as _, IntoElement,
+    ObjectFit, ParentElement as _, RenderOnce, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, StyledImage as _, TestSupportExt as _, Window,
+    div, hsla, img, px,
 };
 
 use crate::components::{Skeleton, Switch};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, MONO_FAMILY};
+use crate::theme::{MONO_FAMILY, Palette, Tokens};
 
 /// How much of the image stays visible when the card is switched off by hand.
 pub const OFF_THUMBNAIL_OPACITY: f32 = 0.38;
@@ -20,17 +22,7 @@ pub const MEDIA_CARD_WIDTH: f32 = 124.0;
 /// The image area's height.
 pub const MEDIA_CARD_IMAGE_HEIGHT: f32 = 80.0;
 
-/// The opacity of the image area: dimmed when the card is off by hand, whole
-/// otherwise (a card that cannot be read shows a placeholder, not a dimmed
-/// image).
-pub fn thumbnail_opacity(on: bool, broken: bool) -> f32 {
-    if on || broken {
-        1.0
-    } else {
-        OFF_THUMBNAIL_OPACITY
-    }
-}
-
+/// The callback of the card switch: it receives the next on or off value.
 type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A card for one item of a strip.
@@ -39,9 +31,9 @@ type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 /// `#NN` over the image, an optional image, `on`, `broken` (dashed
 /// placeholder, a danger "Can't decode" line, the switch off and disabled)
 /// and a handler that receives the next value of the switch. With no image
-/// and not broken the card draws a skeleton. IDs: `(id, "thumb")`,
+/// and not broken the card draws a skeleton. IDs: `(id, "thumbnail")`,
 /// `(id, "index")`, `(id, "name")`, `(id, "note")`, `(id, "skeleton")` and the
-/// switch `(id, "switch")`, labelled "Use <name>".
+/// switch `(id, "switch")`, labelled "Use `<name>`".
 #[derive(IntoElement)]
 pub struct MediaCard {
     id: ElementId,
@@ -93,80 +85,108 @@ impl MediaCard {
         self.on_toggle = Some(Rc::new(handler));
         self
     }
+
+    /// The opacity of the image area: dimmed when the card is off by hand, whole
+    /// otherwise (a card that cannot be read shows a placeholder, not a dimmed
+    /// image).
+    pub fn thumbnail_opacity(on: bool, broken: bool) -> f32 {
+        if on || broken {
+            1.0
+        } else {
+            OFF_THUMBNAIL_OPACITY
+        }
+    }
 }
 
-impl RenderOnce for MediaCard {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let on = self.on && !self.broken;
+impl MediaCard {
+    /// The ID of the part `name` of this card.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
 
-        let mut thumb = div()
-            .id(part("thumb"))
+    /// The dashed placeholder that stands in for an image that cannot be read.
+    fn broken_placeholder(palette: &Palette, tokens: &Tokens) -> Div {
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .border_1()
+            .border_dashed()
+            .border_color(palette.line)
+            .rounded(tokens.radius.small)
+            .child(
+                Icon::new(IconName::ImageOff)
+                    .size(px(20.0))
+                    .color(palette.text_tertiary),
+            )
+    }
+
+    /// The `#NN` label over the corner of the image.
+    fn index_label(&self, palette: &Palette) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id(self.part("index"))
+            .test_support()
+            .aria_label(format!("#{:02}", self.index))
+            .absolute()
+            .left(px(5.0))
+            .bottom(px(5.0))
+            .px(px(5.0))
+            .py(px(2.0))
+            .rounded(px(4.0))
+            .bg(hsla(0.0, 0.0, 0.0, 0.6))
+            .text_color(palette.on_fill)
+            .font_family(MONO_FAMILY)
+            .text_size(px(10.5))
+            .child(format!("#{:02}", self.index))
+    }
+
+    /// The image area: the image, the skeleton or the placeholder, with the index over it.
+    fn thumbnail(
+        &self,
+        image: Option<ImageSource>,
+        palette: &Palette,
+        tokens: &Tokens,
+    ) -> ObservedElement<Stateful<Div>> {
+        let thumbnail = div()
+            .id(self.part("thumb"))
             .test_support()
             .relative()
             .w_full()
             .h(px(MEDIA_CARD_IMAGE_HEIGHT))
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .overflow_hidden()
-            .opacity(thumbnail_opacity(self.on, self.broken));
-        thumb = match (self.broken, self.image) {
-            (true, _) => thumb.bg(p.sunken).child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .border_1()
-                    .border_dashed()
-                    .border_color(p.line)
-                    .rounded(tokens.radius.sm)
-                    .child(
-                        Icon::new(IconName::ImageOff)
-                            .size(px(20.0))
-                            .color(p.text_tertiary),
-                    ),
-            ),
+            .opacity(MediaCard::thumbnail_opacity(self.on, self.broken));
+        let thumbnail = match (self.broken, image) {
+            (true, _) => thumbnail
+                .bg(palette.sunken)
+                .child(Self::broken_placeholder(palette, tokens)),
             (false, Some(source)) => {
-                thumb.child(img(source).size_full().object_fit(ObjectFit::Cover))
+                thumbnail.child(img(source).size_full().object_fit(ObjectFit::Cover))
             }
-            (false, None) => thumb.child(Skeleton::block(
-                part("skeleton"),
+            (false, None) => thumbnail.child(Skeleton::block(
+                self.part("skeleton"),
                 px(MEDIA_CARD_IMAGE_HEIGHT),
             )),
         };
-        thumb = thumb.child(
-            div()
-                .id(part("index"))
-                .test_support()
-                .aria_label(format!("#{:02}", self.index))
-                .absolute()
-                .left(px(5.0))
-                .bottom(px(5.0))
-                .px(px(5.0))
-                .py(px(2.0))
-                .rounded(px(4.0))
-                .bg(hsla(0.0, 0.0, 0.0, 0.6))
-                .text_color(p.on_fill)
-                .font_family(MONO_FAMILY)
-                .text_size(px(10.5))
-                .child(format!("#{:02}", self.index)),
-        );
+        thumbnail.child(self.index_label(palette))
+    }
 
+    /// The name, and under it the "Can't decode" note of a broken card.
+    fn labels(&self, on: bool, palette: &Palette) -> Div {
         let name = div()
-            .id(part("name"))
+            .id(self.part("name"))
             .test_support()
             .aria_label(self.name.clone())
             .font_family(MONO_FAMILY)
             .text_size(px(10.5))
             .text_color(if on {
-                p.text_secondary
+                palette.text_secondary
             } else {
-                p.text_tertiary
+                palette.text_tertiary
             })
             .whitespace_nowrap()
             .overflow_hidden()
@@ -176,24 +196,41 @@ impl RenderOnce for MediaCard {
         if self.broken {
             labels = labels.child(
                 div()
-                    .id(part("note"))
+                    .id(self.part("note"))
                     .test_support()
                     .aria_label("Can't decode")
                     .text_size(px(10.5))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(p.danger)
+                    .text_color(palette.danger)
                     .child("Can't decode"),
             );
         }
-        let mut switch = Switch::new(part("switch"))
+        labels
+    }
+
+    /// The use switch; it reports a change to `on_toggle` unless the card is broken.
+    fn use_switch(&self, on: bool, on_toggle: Option<ToggleHandler>) -> Switch {
+        let mut switch = Switch::new(self.part("switch"))
             .checked(on)
             .accessibility_label(format!("Use {}", self.name))
             .disabled(self.broken);
-        if let Some(handler) = self.on_toggle.filter(|_| !self.broken) {
+        if let Some(handler) = on_toggle.filter(|_| !self.broken) {
             switch =
                 switch.on_change(move |next, event, window, cx| handler(next, event, window, cx));
         }
+        switch
+    }
+}
 
+impl RenderOnce for MediaCard {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let on = self.on && !self.broken;
+        let image = self.image.take();
+        let thumbnail = self.thumbnail(image, &palette, tokens);
+        let on_toggle = self.on_toggle.take();
+        let switch = self.use_switch(on, on_toggle);
         div()
             .id(self.id.clone())
             .test_support()
@@ -204,18 +241,18 @@ impl RenderOnce for MediaCard {
             .px(px(6.0))
             .pt(px(6.0))
             .pb(px(8.0))
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
-            .border_color(p.line_soft)
-            .bg(p.raised)
-            .child(thumb)
+            .border_color(palette.line_soft)
+            .bg(palette.raised)
+            .child(thumbnail)
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_between()
                     .gap(px(6.0))
-                    .child(labels)
+                    .child(self.labels(on, &palette))
                     .child(switch),
             )
     }

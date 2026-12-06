@@ -6,7 +6,7 @@ use gpui_kit::{
     TestSupportExt as _, Window, div, px, relative,
 };
 
-use crate::theme::ActiveTokens;
+use crate::theme::Tokens;
 
 /// Element ID of a tooltip's title.
 pub const TOOLTIP_TITLE_ID: &str = "tooltip-title";
@@ -50,8 +50,8 @@ impl Tooltip {
 
 impl Render for Tooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
         let title = self.title.clone().map(|title| {
             div()
                 .id(TOOLTIP_TITLE_ID)
@@ -67,9 +67,9 @@ impl Render for Tooltip {
                 .max_w(px(320.0))
                 .px(px(12.0))
                 .py(px(10.0))
-                .rounded(tokens.radius.md)
-                .bg(p.tooltip)
-                .text_color(p.tooltip_text)
+                .rounded(tokens.radius.medium)
+                .bg(palette.tooltip)
+                .text_color(palette.tooltip_text)
                 .text_size(px(12.0))
                 .line_height(relative(1.45))
                 .shadow(tokens.elevation.floating.clone())

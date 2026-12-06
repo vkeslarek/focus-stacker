@@ -9,30 +9,39 @@ mod catalogue;
 use gpui_kit::{AppContext as _, Bounds, Point, WindowBounds, WindowOptions, px, size};
 use ui_kit::theme::Mode;
 
-/// The window size asked for with `--size WxH`.
-fn asked_size() -> Option<(f32, f32)> {
-    let args: Vec<String> = std::env::args().collect();
-    let at = args.iter().position(|a| a == "--size")?;
-    let (w, h) = args.get(at + 1)?.split_once('x')?;
-    Some((w.parse().ok()?, h.parse().ok()?))
+/// The window size asked for on the command line.
+struct AskedSize;
+
+impl AskedSize {
+    /// The `--size WxH` argument as a width and a height in pixels, if it is there and well formed.
+    fn from_arguments() -> Option<(f32, f32)> {
+        let arguments: Vec<String> = std::env::args().collect();
+        let position = arguments.iter().position(|argument| argument == "--size")?;
+        let (width, height) = arguments.get(position + 1)?.split_once('x')?;
+        Some((width.parse().ok()?, height.parse().ok()?))
+    }
 }
 
+/// Opens the gallery window in the dark theme.
 fn main() {
-    let options = match asked_size() {
-        Some((w, h)) => WindowOptions {
+    let options = match AskedSize::from_arguments() {
+        Some((width, height)) => WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
-                size: size(px(w), px(h)),
+                size: size(px(width), px(height)),
             })),
             ..Default::default()
         },
         None => Default::default(),
     };
     gpui_kit::application().run(|cx| {
-        ui_kit::init(cx, Mode::Dark);
-        gpui_kit::open_window(options, cx, |_, cx| {
+        ui_kit::Theme::install(cx, Mode::Dark);
+        let opened = gpui_kit::open_window(options, cx, |_, cx| {
             cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
-        })
-        .expect("open the gallery window");
+        });
+        if let Err(error) = opened {
+            eprintln!("cannot open the gallery window: {error}");
+            cx.quit();
+        }
     });
 }

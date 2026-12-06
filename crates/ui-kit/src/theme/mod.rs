@@ -7,7 +7,7 @@ mod typography;
 
 use gpui_kit::{App, Global};
 
-pub use gpui_map::{bundled_fonts, fonts_registered, init, set_mode};
+pub use gpui_map::{BundledFonts, Theme};
 pub use metrics::{Easing, Elevation, Motion, Radius, Space};
 pub use palette::Palette;
 pub use typography::{MONO_FAMILY, TEXT_FAMILY, TextToken, TypeScale};
@@ -72,18 +72,11 @@ impl Tokens {
             motion: Motion::standard(),
         }
     }
+
+    /// The tokens installed by `Theme::install` or `Theme::set_mode`.
+    pub fn active(cx: &App) -> &Tokens {
+        cx.global::<Tokens>()
+    }
 }
 
 impl Global for Tokens {}
-
-/// Reads the installed tokens.
-pub trait ActiveTokens {
-    /// The tokens installed by `init` or `set_mode`.
-    fn tokens(&self) -> &Tokens;
-}
-
-impl ActiveTokens for App {
-    fn tokens(&self) -> &Tokens {
-        self.global::<Tokens>()
-    }
-}

@@ -1,0 +1,569 @@
+# assertions.txt
+assert_eq|> && <|0.0 0.2 "#86A4FF" true
+assert_eq|>|
+assert_eq|>|
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||
+assert_eq||"#141518" "#1E2125" false
+assert_eq||"#1B1D21"
+assert_eq||"#1B1D22" "#F2F3F5"
+assert_eq||"#1E2125"
+assert_eq||"#23262B"
+assert_eq||"#23262B" "#A7ADB6"
+assert_eq||"#272A30"
+assert_eq||"#272A30"
+assert_eq||"#3A62DE"
+assert_eq||"#3A62DE" "#FFFFFF" "#3A62DE"
+assert_eq||"#52C98F"
+assert_eq||"#52C98F" "#52C98F"
+assert_eq||"#52C98F" 13
+assert_eq||"#7F8690"
+assert_eq||"#7F8690"
+assert_eq||"#7F8690" "#272A30"
+assert_eq||"#86A4FF"
+assert_eq||"#86A4FF"
+assert_eq||"#86A4FF"
+assert_eq||"#86A4FF" "#86A4FF"
+assert_eq||"#86A4FF" 13
+assert_eq||"#A7ADB6"
+assert_eq||"#A7ADB6"
+assert_eq||"#C43D36"
+assert_eq||"#E9EBEE"
+assert_eq||"#E9EBEE"
+assert_eq||"#EDEFF2" "#111317"
+assert_eq||"#F1B34D" 13 "#F1B34D"
+assert_eq||"#F47A73"
+assert_eq||"#F47A73"
+assert_eq||"#F47A73"
+assert_eq||"#F47A73" "#F47A73"
+assert_eq||"#F47A73" 13 "#F47A73"
+assert_eq||"#FFFFFF"
+assert_eq||"#FFFFFF"
+assert_eq||"12"
+assert_eq||"3"
+assert_eq||"7"
+assert_eq||"Cargo.toml"
+assert_eq||"Changed from default"
+assert_eq||"Checking frames"
+assert_eq||"Couldn't decode DSC04819.ARW"
+assert_eq||"Couldn't decode DSC04819.ARW"
+assert_eq||"Day 2"
+assert_eq||"Excluded"
+assert_eq||"Inter"
+assert_eq||"JetBrains Mono"
+assert_eq||"Loading"
+assert_eq||"Loading"
+assert_eq||"Loading"
+assert_eq||"Loading"
+assert_eq||"RAWFile" "RAW"
+assert_eq||"Smoothing radius"
+assert_eq||"TiffReader" "Tiff"
+assert_eq||"Unexpected end of data. The file may be truncated."
+assert_eq||"Unexpected end of data. The file may be truncated."
+assert_eq||"Up one folder"
+assert_eq||"Up one folder"
+assert_eq||"a Focus stacking RAW file" "Focus" "stacking" "RAW"
+assert_eq||"a" false "a busy row ignores clicks"
+assert_eq||"align {value}"
+assert_eq||"align" "auto" "default" "Default"
+assert_eq||"align" "scale" "description" "Corrects zoom between frames."
+assert_eq||"align:none" "fuse:depth"
+assert_eq||"aligning" "current" "pending" "pending"
+assert_eq||"aligning-bar" "label" "Aligning frames"
+assert_eq||"aligning-bar" "value" "14 / 32"
+assert_eq||"b-next" true
+assert_eq||"b-up" 32.0
+assert_eq||"bar" "label" "Progress"
+assert_eq||"bar" "track" 4.0
+assert_eq||"bar" "value" "62%"
+assert_eq||"bar" 52.0
+assert_eq||"batch" "detail" "Group 2 · Checking frames…"
+assert_eq||"batch" "state" "Finished"
+assert_eq||"batch" "state" "Running"
+assert_eq||"batch" "title" "Batch"
+assert_eq||"batch" "value" "1 of 3 done"
+assert_eq||"broken" "note" "Can't decode"
+assert_eq||"broken" "switch" false
+assert_eq||"broken" "switch" true
+assert_eq||"busy-go" "Re-fusing…"
+assert_eq||"busy-go" true
+assert_eq||"c-a" "badge" "Excluded"
+assert_eq||"c-a" "detail" "shift 14.2 px · overlap 61%"
+assert_eq||"c-a" "reason" "Too much movement between frames"
+assert_eq||"c-a" "subtitle" "#05"
+assert_eq||"c-a" "switch" "Use DSC04816.ARW"
+assert_eq||"c-a" "switch" true
+assert_eq||"c-a" "title" "DSC04816.ARW"
+assert_eq||"c-a" "toggle-label" "Use in fusion"
+assert_eq||"c-b" "badge" "Suspect"
+assert_eq||"c-b" "warning" "Used in the fusion. Check this area in the result."
+assert_eq||"c-off" 18.0
+assert_eq||"c-off" false
+assert_eq||"c-on" true
+assert_eq||"cancelled" "done" "pending" "pending"
+assert_eq||"cancelled-note" "Cancelled. Nothing was written."
+assert_eq||"card" 1usize 10.0
+assert_eq||"cb-off" false
+assert_eq||"cb-off" true "cb-on" false "sw-on" false "sw-off" true
+assert_eq||"cb-on" "Checked"
+assert_eq||"cb-on" true
+assert_eq||"changed" true
+assert_eq||"checking" "done" "current" "pending"
+assert_eq||"checking-bar" "value" "14 / 31"
+assert_eq||"clear" "Clear selection"
+assert_eq||"default" "checkbox" "Select Group 3"
+assert_eq||"default" "checkbox" false
+assert_eq||"default" "count" "4 frames"
+assert_eq||"default" "title" "Group 3"
+assert_eq||"default" true "a locked header ignores its checkbox"
+assert_eq||"domain words in {}"
+assert_eq||"done" "chip" "Stacked"
+assert_eq||"done" "done" "done" "done"
+assert_eq||"done" "meta" "stacked/Group 1.tif"
+assert_eq||"done" "subtitle" "31 of 32 fused"
+assert_eq||"done-left" "Frames left out"
+assert_eq||"done-path" "stacked/Group 2.tif"
+assert_eq||"done-show" "Show in folder"
+assert_eq||"drop" "count" "26 frames"
+assert_eq||"drop" "drop-hint" "Drop to add 3 frames"
+assert_eq||"empty" "title" "No images in this folder"
+assert_eq||"error" "Can't open folder"
+assert_eq||"error" "Permission denied."
+assert_eq||"error" "badge" "Can't decode"
+assert_eq||"failed" "failed" "pending" "pending"
+assert_eq||"failed-note" "Could not be aligned: frame #04 overlaps #03 by less than 60%."
+assert_eq||"fin" "step-2" "done"
+assert_eq||"fn load_raw_frame()" "raw"
+assert_eq||"focus_handle_of_stack" "focus" "stack"
+assert_eq||"folder"
+assert_eq||"folder" "meta" "93 photos"
+assert_eq||"folder" "title" "Day 2"
+assert_eq||"fuse" "depth" "default" "Default"
+assert_eq||"fuse" "fuse {value}"
+assert_eq||"fusing" "done" "done" "current"
+assert_eq||"fusing-bar" "value" "62%"
+assert_eq||"fusing-sum" "Frame check: 1 excluded · 2 suspect"
+assert_eq||"grouping" "body" "Comparing capture times and framing."
+assert_eq||"grouping" "title" "Grouping 93 photos…"
+assert_eq||"grouping" "value" "46%"
+assert_eq||"help" "Evens out the depth map."
+assert_eq||"hover" "hover does not move the tile"
+assert_eq||"icon-off" true
+assert_eq||"index"
+assert_eq||"label" "Smoothing radius"
+assert_eq||"layer {layer} dx"
+assert_eq||"layer {layer} dy"
+assert_eq||"layer {layer} has the same size"
+assert_eq||"legend" "2 excluded"
+assert_eq||"let stack_view = 1;" "stack"
+assert_eq||"loading" "skeleton" "Loading"
+assert_eq||"locked" true
+assert_eq||"many" "count" "25"
+assert_eq||"max" "64 px"
+assert_eq||"min" "2 px"
+assert_eq||"mono" "DSC04815.ARW"
+assert_eq||"name"
+assert_eq||"new" "clear" "show" "cancel"
+assert_eq||"next" true
+assert_eq||"normal" "Frames left out"
+assert_eq||"normal" false
+assert_eq||"off" "3" true
+assert_eq||"off" "switch" false
+assert_eq||"off" true
+assert_eq||"on" "switch" true
+assert_eq||"on" false "off" true
+assert_eq||"p" "track" 4.0
+assert_eq||"p" "value" "62%"
+assert_eq||"path" "current" "Group 1 originals"
+assert_eq||"pending" "name" "DSC04820"
+assert_eq||"pending" "switch" true
+assert_eq||"processing" "checkbox" true
+assert_eq||"processing" "chip" "Checking frames"
+assert_eq||"processing" "title" "Group 2"
+assert_eq||"queued" "pending" "pending" "pending"
+assert_eq||"queued" "subtitle" "32 frames in"
+assert_eq||"queued-note" "Waiting for Group 1"
+assert_eq||"ready" "caption" "DSC04815.ARW"
+assert_eq||"ready" "selected" "dragging"
+assert_eq||"refusing" "done" "done" "current"
+assert_eq||"refusing" 0 "Align · reused"
+assert_eq||"refusing-bar" "label" "Re-fusing with the saved alignment"
+assert_eq||"refusing-bar" "value" "40%"
+assert_eq||"regroup" "cancel" "Keep groups"
+assert_eq||"regroup" "cancel" true
+assert_eq||"regroup" "confirm" "Regroup"
+assert_eq||"remove" true
+assert_eq||"run-row" "{id}"
+assert_eq||"s-off" 18.0
+assert_eq||"s-off" false
+assert_eq||"s-on" true
+assert_eq||"segment {value}"
+assert_eq||"selected" "checkbox" true
+assert_eq||"selected" true
+assert_eq||"selection" "label" "3 selected"
+assert_eq||"short" "Short"
+assert_eq||"sk-block" 80.0
+assert_eq||"sl" "label" "Slider"
+assert_eq||"sl" "value" "16 px"
+assert_eq||"status" 28.0
+assert_eq||"struct FocusStackPanel;" "Focus" "Stack"
+assert_eq||"sw-off" false
+assert_eq||"sw-on" "Switch on"
+assert_eq||"sw-on" "only the enabled switch ran its handler"
+assert_eq||"sw-on" true
+assert_eq||"switch" "Use {name}"
+assert_eq||"switch" true "{id}"
+assert_eq||"the app starts dark"
+assert_eq||"the app starts dark"
+assert_eq||"the full text stays readable"
+assert_eq||"the set holds exactly the canvas icons"
+assert_eq||"thick" "fill" 0.0 "0% is empty"
+assert_eq||"thick" "track" 6.0
+assert_eq||"thin" "fill" 400.0 "100% fills the track"
+assert_eq||"thin" "track" 2.0
+assert_eq||"three" "caption" "Move 3 frames to Group 4"
+assert_eq||"three" "count" "3"
+assert_eq||"value" "16 px"
+assert_eq||"waiting" "checkbox" true
+assert_eq||"waiting" "chip" "Queued"
+assert_eq||"waiting" "note" "Locked while stacking"
+assert_eq||"wiz" "Focus stacking"
+assert_eq||"wiz" "footer" 68.0
+assert_eq||"wiz" "footer" 68.0
+assert_eq||"wiz" "header" 72.0
+assert_eq||"wiz" "header" 72.0
+assert_eq||"{id} height"
+assert_eq||"{id} label"
+assert_eq||"{id}"
+assert_eq||"{id}"
+assert_eq||"{id}"
+assert_eq||"{id}"
+assert_eq||"{id}"
+assert_eq||"{label}"
+assert_eq||"{label}"
+assert_eq||"{name} face"
+assert_eq||"{name} size"
+assert_eq||"{name} weight"
+assert_eq||"{row}"
+assert_eq||"{style:?} constructor"
+assert_eq||"{style:?}"
+assert_eq||-10.0
+assert_eq||0 "#10141C"
+assert_eq||0 "a disabled button never calls it"
+assert_eq||0 "a disabled icon button never calls it"
+assert_eq||0 0 18.0 48.0
+assert_eq||0 12 6 "six tiles on the first line"
+assert_eq||0 true "a disabled slider reports it"
+assert_eq||0.0
+assert_eq||0.0
+assert_eq||0.0
+assert_eq||0.0
+assert_eq||0.0 0.0 6.0 -4.0 12.0 -9.0
+assert_eq||0.0 12.0 32.0
+assert_eq||0.35 0.40
+assert_eq||0.38
+assert_eq||0.38 0.5
+assert_eq||0.45
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1
+assert_eq||1 "an enabled button calls its handler once"
+assert_eq||1 0
+assert_eq||1 1
+assert_eq||1 1
+assert_eq||1 1 2.0 6.0
+assert_eq||1 4
+assert_eq||1.0
+assert_eq||1.0 0.9 0.75
+assert_eq||100.0
+assert_eq||100.0 1 "never fewer than one"
+assert_eq||1000.0 44.0
+assert_eq||1000.0 6
+assert_eq||1024.0
+assert_eq||1040.0 720.0
+assert_eq||11.0 400.0 true
+assert_eq||11.5 400.0 false
+assert_eq||12.0 500.0 false
+assert_eq||124.0
+assert_eq||124.0 "{id} width"
+assert_eq||13.0 400.0 false
+assert_eq||130.0 "{id} image width"
+assert_eq||132.0 88.0
+assert_eq||14.0
+assert_eq||14.0 14.0 "track dot"
+assert_eq||14.0 600.0 false
+assert_eq||140
+assert_eq||1400.0 900.0
+assert_eq||1500.0 9
+assert_eq||16.0
+assert_eq||17.0 600.0 false
+assert_eq||18.0
+assert_eq||18.0 18.0
+assert_eq||2
+assert_eq||2 1
+assert_eq||2.0 8.0
+assert_eq||20.0 "Sm tag"
+assert_eq||20.0 20.0
+assert_eq||22.0 "Md tag"
+assert_eq||24.0
+assert_eq||24.0
+assert_eq||24.0 24.0
+assert_eq||24.0 24.0 "stepper dot {index}"
+assert_eq||24.0 24.0 "{name:?} size"
+assert_eq||24.0 64.0
+assert_eq||28.0
+assert_eq||3
+assert_eq||30
+assert_eq||30 "row 10 starts with item 30"
+assert_eq||30 3 3
+assert_eq||31 true
+assert_eq||31 true
+assert_eq||31 true
+assert_eq||32.0
+assert_eq||32.0
+assert_eq||32.0 18.0
+assert_eq||32.0 32.0
+assert_eq||36.0 36.0
+assert_eq||4
+assert_eq||4.0
+assert_eq||4.0 8.0 12.0 16.0 20.0 28.0 40.0
+assert_eq||40 true
+assert_eq||400.0
+assert_eq||42.0
+assert_eq||452.0
+assert_eq||5.0 6.0 8.0 10.0 12.0 14.0 16.0
+assert_eq||52.0
+assert_eq||6
+assert_eq||6.0
+assert_eq||6.0
+assert_eq||600.0 3
+assert_eq||64.0
+assert_eq||64.0 42.0
+assert_eq||64.0 64.0
+assert_eq||80.0
+assert_eq||80.0 "{id} image height"
+assert_eq||9
+assert_eq||9.0
+assert_eq||976.0 652.0
+assert_eq||false "#A7ADB6"
+assert_eq||false 1.0
+assert_eq||false false 0.38
+assert_eq||false false 1.0
+assert_eq||false true 0.5
+assert_eq||false true 1.0
+assert_eq||true
+assert_eq||true
+assert_eq||true
+assert_eq||true "#86A4FF"
+assert_eq||true "a click opens a collapsed section"
+assert_eq||true "{id}"
+assert_eq||true "{id}"
+assert_eq||true 0.45
+assert_eq||true false 0.38
+assert_eq||true false 1.0
+assert_colour_code||"dark accent" "#86A4FF"
+assert_colour_code||"dark accent_fill" "#3A62DE"
+assert_colour_code||"dark bg" "#0D0E10"
+assert_colour_code||"dark danger" "#F47A73"
+assert_colour_code||"dark danger_fill" "#C43D36"
+assert_colour_code||"dark hover" "#23262B"
+assert_colour_code||"dark line" "#272A30"
+assert_colour_code||"dark line_soft" "#1E2125"
+assert_colour_code||"dark on_fill" "#FFFFFF"
+assert_colour_code||"dark panel" "#141518"
+assert_colour_code||"dark raised" "#1B1D21"
+assert_colour_code||"dark skeleton" "#1F2226"
+assert_colour_code||"dark success" "#52C98F"
+assert_colour_code||"dark sunken" "#09090B"
+assert_colour_code||"dark text" "#E9EBEE"
+assert_colour_code||"dark text_secondary" "#A7ADB6"
+assert_colour_code||"dark text_tertiary" "#7F8690"
+assert_colour_code||"dark tooltip" "#EDEFF2"
+assert_colour_code||"dark tooltip_text" "#111317"
+assert_colour_code||"dark track_off" "#3A3E45"
+assert_colour_code||"dark warning" "#F1B34D"
+assert_colour_code||"light accent" "#2E5BD6"
+assert_colour_code||"light accent_fill" "#2E5BD6"
+assert_colour_code||"light bg" "#F3F4F6"
+assert_colour_code||"light danger" "#C2382F"
+assert_colour_code||"light danger_fill" "#C2382F"
+assert_colour_code||"light hover" "#ECEEF1"
+assert_colour_code||"light line" "#DCDFE4"
+assert_colour_code||"light line_soft" "#E6E8EC"
+assert_colour_code||"light on_fill" "#FFFFFF"
+assert_colour_code||"light panel" "#FFFFFF"
+assert_colour_code||"light raised" "#FFFFFF"
+assert_colour_code||"light skeleton" "#E1E4E8"
+assert_colour_code||"light success" "#16804D"
+assert_colour_code||"light sunken" "#E9EBEF"
+assert_colour_code||"light text" "#15171B"
+assert_colour_code||"light text_secondary" "#4B525C"
+assert_colour_code||"light text_tertiary" "#666E78"
+assert_colour_code||"light tooltip" "#1B1D22"
+assert_colour_code||"light tooltip_text" "#F2F3F5"
+assert_colour_code||"light track_off" "#C8CCD2"
+assert_colour_code||"light warning" "#955800"
+assert_ne||
+assert_ne||"done" "checkbox" true
+assert_ne||"go" true "Re-fuse is enabled"
+assert_ne||"off" "switch" true
+assert_ne||"on" true
+assert_ne||"primary" true
+assert_ne||"ready" true
+assert_ne||"ready" true
+assert_ne||"sw-on" true
+assert_ne||"{first_tone:?} vs {second_tone:?}"
+assert_ne||30 true
+assert_ne||true "{id}"
+assert_rgba||"dark accent_line" "#86A4FF" 0.6
+assert_rgba||"dark accent_soft" "#86A4FF" 0.13
+assert_rgba||"dark danger_line" "#F47A73" 0.6
+assert_rgba||"dark danger_soft" "#F47A73" 0.13
+assert_rgba||"dark scrim" "#030406" 0.66
+assert_rgba||"dark success_soft" "#52C98F" 0.13
+assert_rgba||"dark warning_line" "#F1B34D" 0.5
+assert_rgba||"dark warning_soft" "#F1B34D" 0.13
+assert_rgba||"light accent_line" "#2E5BD6" 0.55
+assert_rgba||"light accent_soft" "#2E5BD6" 0.10
+assert_rgba||"light danger_line" "#C2382F" 0.6
+assert_rgba||"light danger_soft" "#C2382F" 0.10
+assert_rgba||"light scrim" "#121418" 0.36
+assert_rgba||"light success_soft" "#16804D" 0.11
+assert_rgba||"light warning_line" "#D68C14" 0.55
+assert_rgba||"light warning_soft" "#D68C14" 0.15
+assert|! && !|"stacker-core" "stacker_core" "ui-kit must not depend on the core crate"
+assert|!|"a {role:?} has no element ID"
+assert|!|"progress bars update without easing"
+assert|!|"stacker_core" "{} imports the core crate"
+assert|!|"the design: no easing"
+assert|!|"the kit has sources to check"
+assert|!|"{role:?} {:?} has no accessibility label: {label:?}"
+assert|!|false
+assert|< && ==|-0.5 1e-4 0.0
+assert|<= && <|30 30 9 "the first visible row {first}.. holds item 30"
+assert|<=|
+assert|<=|"empty" "body" 380.0
+assert|<=|"nothing is clipped at 2400 px"
+assert|<=|"the centre never overlaps the controls"
+assert|<=|120.0 "the text is cut to its slot, not grown: {:?}"
+assert|<=|2400.0 14.0 0.5 "the right slot keeps 14 px of padding"
+assert|<|"bar" "fill" -0.62 0.5
+assert|<|"bar" "fill" -0.8 0.5 "the fill jumped to 80% in one frame, got {}" "bar" "fill"
+assert|<|"status" "left" "status" "right"
+assert|<|-0.13 0.001 "the wash is 13%"
+assert|<|-0.35 1e-4
+assert|<|-0.45 0.5 "45% filled"
+assert|<|-0.46 0.01
+assert|<|-0.55 1e-4
+assert|<|-0.6 0.001 "the dashed line is 60%"
+assert|<|-0.66 0.005 "scrim is 66% in dark"
+assert|<|-1.0 1e-4 "{label} must be opaque"
+assert|<|-1.5 0.01 "{id} image ratio {ratio}"
+assert|<|-440.0 1.0 "60 px above the bottom, got {:?}"
+assert|<|-500.0 1.0 "centred, got {centre:?}"
+assert|<|0.0 1e-3
+assert|<|0.005 "{label} alpha {} != {expected_alpha}"
+assert|<|0.25 0.75
+assert|<|1.0 -1.0 1e-3
+assert|> && >|0.0 0.0
+assert|>= && <=|0.0 "{id} is cut off: {control_bounds:?}"
+assert|>=|120.0 "the bar keeps 120 px at least"
+assert|>=|18.0 "min width 18"
+assert|>=|44.0 "{id}"
+assert|>|
+assert|>|
+assert|>|"done" "action" 0.0
+assert|>|"go" 100.0
+assert|>|"the last crumb is clipped at 1024 px"
+assert|>|"three" "caption"
+assert|>|0.0 "{mode}: {name} draws nothing"
+assert|>|0.5 0.6
+assert|>|16.0 "dragging toward the end raised the value from 16, got {}"
+assert|>|60.0
+assert||
+assert||
+assert||"</svg>" "{name:?} is closed"
+assert||"<svg" "{name:?} is an SVG"
+assert||"a text-only tooltip has no title"
+assert||"align" "scale" "default"
+assert||"broken" "skeleton"
+assert||"c-a" "warning" "only a suspect row warns"
+assert||"card" 100usize "a card far out of view is not drawn"
+assert||"card" 3usize
+assert||"changed" "body"
+assert||"changed" "footer"
+assert||"default" "{part}"
+assert||"done" "note"
+assert||"draw the text_align and focus_handle fields"
+assert||"failed"
+assert||"flat has a line and no shadow"
+assert||"hidden until hovered"
+assert||"info" "progress" "track"
+assert||"info" "value"
+assert||"loading" "caption"
+assert||"many" "layer-2"
+assert||"many" "layer-3"
+assert||"modified" "no dot while the value is the default"
+assert||"n-a" "title"
+assert||"no {kind} found in the gallery: {seen:?}"
+assert||"normal" "body"
+assert||"on" "note"
+assert||"one" "layer-1"
+assert||"path" "crumb-5"
+assert||"plain"
+assert||"queued" "action"
+assert||"rawness crawl drawn"
+assert||"ready" "badge"
+assert||"ready" "check"
+assert||"ready" "skeleton"
+assert||"stroke=\"currentColor\"" "{name:?} takes the text colour"
+assert||"the bundled fonts registered"
+assert||"title" "{row}"
+assert||"viewBox=\"0 0 24 24\"" "{name:?} is on the 24 grid"
+assert||"{id} is drawn"
+assert||"{id}"
+assert||"{mode}: icon {}"
+assert||"{mode}: no section for {name}"
+assert||"{mode}: state {id}"
+assert||"{name:?} is drawn"
+assert||0 "Inter regular"
+assert||0 1 0 0 "a TrueType file"
+assert||1 "Inter medium"
+assert||2 "Inter semibold"
+assert||3 "JetBrains Mono regular"
+assert_eq||
+assert_eq||"ui-kit-fixtures Cargo.toml"
+assert|! && !|"stacker-core" "stacker_core" "ui-kit-fixtures must not depend on the core crate"
+assert||

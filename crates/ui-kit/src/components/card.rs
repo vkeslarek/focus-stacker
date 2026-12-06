@@ -8,31 +8,7 @@ use gpui_kit::{
 
 use crate::components::{ProgressBar, Text, TextStyle};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Palette, Tone};
-
-/// The border of a [`Card`]: the soft line, or the tone's own line when the
-/// card is outlined.
-pub fn card_border(outline: Option<Tone>, p: &Palette) -> Hsla {
-    match outline {
-        None => p.line_soft,
-        Some(Tone::Danger) => p.danger_line,
-        Some(Tone::Warning) => p.warning_line,
-        Some(Tone::Accent) => p.accent_line,
-        Some(Tone::Success) => p.success,
-        Some(Tone::Neutral | Tone::Muted) => p.line,
-    }
-}
-
-/// The wash behind an icon tile of `tone`.
-fn soft(tone: Tone, p: &Palette) -> Hsla {
-    match tone {
-        Tone::Accent => p.accent_soft,
-        Tone::Success => p.success_soft,
-        Tone::Warning => p.warning_soft,
-        Tone::Danger => p.danger_soft,
-        Tone::Neutral | Tone::Muted => p.hover,
-    }
-}
+use crate::theme::{Palette, Tokens, Tone};
 
 /// A panel container.
 ///
@@ -47,6 +23,19 @@ pub struct Card {
 }
 
 impl Card {
+    /// The border of a card: the soft line, or the tone's own line when the
+    /// card is outlined.
+    pub fn border_color(outline: Option<Tone>, palette: &Palette) -> Hsla {
+        match outline {
+            None => palette.line_soft,
+            Some(Tone::Danger) => palette.danger_line,
+            Some(Tone::Warning) => palette.warning_line,
+            Some(Tone::Accent) => palette.accent_line,
+            Some(Tone::Success) => palette.success,
+            Some(Tone::Neutral | Tone::Muted) => palette.line,
+        }
+    }
+
     /// A card with 16 px padding.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
@@ -78,15 +67,15 @@ impl ParentElement for Card {
 
 impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
         div()
             .id(self.id)
             .test_support()
-            .rounded(tokens.radius.xl)
+            .rounded(tokens.radius.extra_large)
             .border_1()
-            .border_color(card_border(self.outline, &p))
-            .bg(p.panel)
+            .border_color(Card::border_color(self.outline, &palette))
+            .bg(palette.panel)
             .p(self.padding)
             .children(self.children)
     }
@@ -142,7 +131,7 @@ impl Callout {
 
 impl RenderOnce for Callout {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let title_row = div()
             .flex()
@@ -188,8 +177,8 @@ impl RenderOnce for Callout {
             .flex_shrink_0()
             .size(px(36.0))
             .rounded(px(10.0))
-            .bg(p.accent_soft)
-            .child(Icon::new(self.icon).size(px(18.0)).color(p.accent));
+            .bg(palette.accent_soft)
+            .child(Icon::new(self.icon).size(px(18.0)).color(palette.accent));
         Card::new(self.id).padding(px(14.0)).child(
             div()
                 .flex()
@@ -239,9 +228,9 @@ impl Alert {
 
 impl RenderOnce for Alert {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
-        let ink = p.tone(self.tone);
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let tone_colour = palette.tone(self.tone);
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let icon = if self.tone == Tone::Danger {
             IconName::AlertCircle
@@ -258,11 +247,11 @@ impl RenderOnce for Alert {
             .gap(px(10.0))
             .px(px(14.0))
             .py(px(12.0))
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
-            .border_color(card_border(Some(self.tone), &p))
-            .bg(soft(self.tone, &p))
-            .child(Icon::new(icon).size(px(16.0)).color(ink))
+            .border_color(Card::border_color(Some(self.tone), &palette))
+            .bg(palette.soft_tone(self.tone))
+            .child(Icon::new(icon).size(px(16.0)).color(tone_colour))
             .child(
                 div()
                     .flex()
@@ -274,7 +263,7 @@ impl RenderOnce for Alert {
                             .test_support()
                             .text_size(px(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(ink)
+                            .text_color(tone_colour)
                             .child(self.title),
                     )
                     .child(
@@ -326,7 +315,7 @@ impl EmptyState {
 
 impl RenderOnce for EmptyState {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         div()
             .id(self.id.clone())
@@ -347,10 +336,14 @@ impl RenderOnce for EmptyState {
                     .justify_center()
                     .size(px(64.0))
                     .rounded(px(32.0))
-                    .bg(p.panel)
+                    .bg(palette.panel)
                     .border_1()
-                    .border_color(p.line)
-                    .child(Icon::new(self.icon).size(px(28.0)).color(p.text_tertiary)),
+                    .border_color(palette.line)
+                    .child(
+                        Icon::new(self.icon)
+                            .size(px(28.0))
+                            .color(palette.text_tertiary),
+                    ),
             )
             .child(
                 div()
@@ -364,6 +357,6 @@ impl RenderOnce for EmptyState {
                         .id(part("body")),
                 ),
             )
-            .children(self.action.map(|a| div().mt(px(6.0)).child(a)))
+            .children(self.action.map(|action| div().mt(px(6.0)).child(action)))
     }
 }

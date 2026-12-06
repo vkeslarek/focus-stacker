@@ -1,0 +1,9 @@
+# targets.txt
+api
+decoding
+library
+real_data
+real_memory
+real_speed
+session
+stacking

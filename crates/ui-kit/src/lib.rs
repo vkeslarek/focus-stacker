@@ -1,7 +1,16 @@
-//! A design system for gpui desktop apps.
+//! # Purpose
+//! A design system for gpui desktop apps: design tokens, a theme, icons and generic components.
+//! It depends on `gpui-kit` only and knows nothing about any application's domain.
 //!
-//! Design tokens, a theme, icons and generic components. It depends on
-//! `gpui-kit` only and knows nothing about any application's domain.
+//! # Module map
+//! - `components`: the buttons, cards, bars, dialogs, sliders and the rest of the components.
+//! - `icon`: `IconName` and the `Icon` element, drawn from the embedded icon table.
+//! - `theme`: the palette, the metrics and the typography, and the gpui theme they map to.
+//!
+//! # Data path
+//! `Theme::install` registers the fonts and maps the tokens → `Tokens::active` hands them to a
+//! component → the component's builder methods → an element that gpui renders.
+
 #![deny(missing_docs)]
 
 pub mod components;
@@ -18,4 +27,4 @@ pub use components::{
     Text, TextStyle, TileGrid, TileGridState, TileState, Toolbar, Tooltip,
 };
 pub use icon::{Icon, IconName};
-pub use theme::{init, set_mode};
+pub use theme::Theme;

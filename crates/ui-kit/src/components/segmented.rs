@@ -8,8 +8,9 @@ use gpui_kit::{
     Styled as _, Window, px,
 };
 
-use crate::theme::{ActiveTokens, MONO_FAMILY};
+use crate::theme::{MONO_FAMILY, Tokens};
 
+/// The callback of a segmented control: it receives the value of the chosen segment.
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// One option of a [`SegmentedControl`].
@@ -102,8 +103,8 @@ impl SegmentedControl {
 
 impl RenderOnce for SegmentedControl {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
         let size = self.options.len();
         let id = self.id.clone();
         let segments = self.options.into_iter().enumerate().map(|(index, option)| {
@@ -118,13 +119,17 @@ impl RenderOnce for SegmentedControl {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(tokens.radius.sm)
+                .rounded(tokens.radius.small)
                 .bg(if on {
-                    p.hover
+                    palette.hover
                 } else {
                     gpui_kit::hsla(0.0, 0.0, 0.0, 0.0)
                 })
-                .text_color(if on { p.text } else { p.text_secondary })
+                .text_color(if on {
+                    palette.text
+                } else {
+                    palette.text_secondary
+                })
                 .text_size(px(12.0))
                 .font_weight(if on {
                     FontWeight::SEMIBOLD
@@ -146,10 +151,10 @@ impl RenderOnce for SegmentedControl {
             .flex()
             .gap(px(2.0))
             .p(px(2.0))
-            .rounded(tokens.radius.md)
-            .bg(p.sunken)
+            .rounded(tokens.radius.medium)
+            .bg(palette.sunken)
             .border_1()
-            .border_color(p.line_soft)
+            .border_color(palette.line_soft)
             .children(segments)
     }
 }

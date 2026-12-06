@@ -1,14 +1,14 @@
 //! `ProcessingStep`: the heading, the summary, the output folder, the batch
 //! bar and one row per group (SCRW-03, Wizard AC 11, 14, 15).
 
-use crate::dispatch::{Dispatch, Images, tone};
+use crate::dispatch::{Dispatch, Images, ToneMap};
 use crate::widgets::{LeftOutPanel, RunList};
 use gpui_kit::{
     App, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window,
     div, px,
 };
 use stacker_core::api::ProcessingView;
-use ui_kit::theme::{ActiveTokens as _, Tone};
+use ui_kit::theme::{Tokens, Tone};
 use ui_kit::{Icon, IconName, ProgressBar, Text, TextStyle};
 
 /// The Processing step. IDs: `processing-step`, `processing-heading`,
@@ -34,7 +34,7 @@ impl ProcessingStep {
 
 impl RenderOnce for ProcessingStep {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let view = self.view;
         div()
             .id("processing-step")
@@ -64,11 +64,13 @@ impl RenderOnce for ProcessingStep {
                     .child(
                         Icon::new(IconName::Folder)
                             .size(px(14.0))
-                            .color(p.text_tertiary),
+                            .color(palette.text_tertiary),
                     )
-                    .child(Text::mono(view.output_dir.clone()).id("processing-output")),
+                    .child(Text::mono(view.output_directory.clone()).id("processing-output")),
             )
-            .child(ProgressBar::new("processing-progress", view.fraction).tone(tone(view.tone)))
+            .child(
+                ProgressBar::new("processing-progress", view.fraction).tone(ToneMap::of(view.tone)),
+            )
             .child({
                 let (images, dispatch) = (self.images.clone(), self.dispatch.clone());
                 RunList::new(&view.rows, self.images, self.dispatch).below(move |row| {

@@ -9,9 +9,13 @@ use crate::jobs::{CancelToken, EventSink, Progress};
 /// what a filter needs to see to compute them exactly.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StripSpan {
+    /// The first row the strip produces.
     pub y0: u32,
+    /// The number of rows the strip produces.
     pub rows: u32,
+    /// The first row the strip needs to read.
     pub load_y0: u32,
+    /// The number of rows the strip needs to read.
     pub load_rows: u32,
 }
 
@@ -22,9 +26,12 @@ impl StripSpan {
     }
 }
 
+/// How an image is cut into strips.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StripPlan {
+    /// The rows each strip produces.
     pub strip_rows: u32,
+    /// The extra rows read above and below a strip.
     pub halo: u32,
 }
 
@@ -71,26 +78,28 @@ pub trait AlignedFrame: Send + Sync {
     /// The luminance of the same rows as one channel, for a pass that needs no
     /// colour. The default takes it from [`AlignedFrame::strip`].
     fn luma_strip(&self, span: StripSpan) -> StripF32 {
-        crate::fusion::focus::luma_strip(&self.strip(span))
+        crate::fusion::focus::FocusMeasure::luma_strip(&self.strip(span))
     }
 }
 
 /// The frames of a group in focus order, aligned to a common reference.
 pub trait AlignedFrames: Send + Sync {
-    fn len(&self) -> usize;
+    /// The number of frames.
+    fn frame_count(&self) -> usize;
 
+    /// Whether there are no frames.
     fn is_empty(&self) -> bool {
-        self.len() == 0
+        self.frame_count() == 0
     }
 
-    /// Decodes frame `k`.
-    fn open(&self, k: usize) -> Result<Box<dyn AlignedFrame>>;
+    /// Decodes frame `frame`.
+    fn open(&self, frame: usize) -> Result<Box<dyn AlignedFrame>>;
 
     /// [`AlignedFrames::open`] for a pass that reads colour strips. Where
     /// colour is decoded on demand, only this call decodes it; the default is
     /// `open`.
-    fn open_colour(&self, k: usize) -> Result<Box<dyn AlignedFrame>> {
-        self.open(k)
+    fn open_colour(&self, frame: usize) -> Result<Box<dyn AlignedFrame>> {
+        self.open(frame)
     }
 
     /// Hint: `open_colour(k)` is coming; colour that is decoded on demand may
@@ -98,6 +107,7 @@ pub trait AlignedFrames: Send + Sync {
     fn will_open(&self, _k: usize) {}
 }
 
+/// A way to fuse aligned frames into one image.
 pub trait FusionMethod: Send + Sync {
     /// Whether the method reads colour strips of the frame cache. A method
     /// that decodes colour itself (the depth map) says no, and the cache then
@@ -106,6 +116,8 @@ pub trait FusionMethod: Send + Sync {
         true
     }
 
+    /// Fuses `frames` into an image of `size`, posting progress to `sink` and stopping with
+    /// `Error::Cancelled` when `cancel` is cancelled.
     fn fuse(
         &self,
         frames: &dyn AlignedFrames,
@@ -119,6 +131,7 @@ pub trait FusionMethod: Send + Sync {
 mod tests {
     use super::*;
 
+    /// The core rows of the strips cover the image exactly once.
     #[test]
     fn strips_cover_image_exactly_once() {
         for (height, rows, align) in [
@@ -133,16 +146,16 @@ mod tests {
             assert!(plan.strip_rows >= rows);
             let mut seen = vec![0u32; height as usize];
             let mut last_end = 0;
-            for s in plan.strips(height) {
-                assert_eq!(s.y0, last_end, "strips follow each other");
-                assert!(s.rows >= 1 && s.rows <= plan.strip_rows);
-                for r in s.y0..s.y0 + s.rows {
-                    seen[r as usize] += 1;
+            for strip in plan.strips(height) {
+                assert_eq!(strip.y0, last_end, "strips follow each other");
+                assert!(strip.rows >= 1 && strip.rows <= plan.strip_rows);
+                for row in strip.y0..strip.y0 + strip.rows {
+                    seen[row as usize] += 1;
                 }
-                last_end = s.y0 + s.rows;
+                last_end = strip.y0 + strip.rows;
             }
             assert_eq!(last_end, height);
-            assert!(seen.iter().all(|&c| c == 1), "height {height}");
+            assert!(seen.iter().all(|&count| count == 1), "height {height}");
         }
         assert_eq!(StripPlan::new(512, 64, 0).strips(0).count(), 0);
         // Requested rows are rounded up to the alignment.
@@ -150,6 +163,7 @@ mod tests {
         assert_eq!(StripPlan::new(1, 64, 0).strip_rows, 64);
     }
 
+    /// The halo of the first and last strips is clamped at the image borders.
     #[test]
     fn halo_is_clamped_at_borders() {
         let plan = StripPlan::new(512, 64, 256);

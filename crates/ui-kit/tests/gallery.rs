@@ -2,16 +2,16 @@
 //! component of the catalogue in both themes, and every interactive component
 //! in it has an element ID and an accessibility label.
 
-mod common;
-
 #[path = "../examples/gallery/catalogue.rs"]
 mod catalogue;
+#[path = "../examples/gallery/component_list.rs"]
+mod component_list;
 
-use common::{hex, open_window};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{AppContext as _, ElementId, TestAppContext, px, size};
 use ui_kit::IconName;
 use ui_kit::theme::{Mode, Palette, Tokens};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// design.md "Component catalogue": every component the kit provides.
 const CATALOGUE: [&str; 42] = [
@@ -59,32 +59,41 @@ const CATALOGUE: [&str; 42] = [
     "Strip",
 ];
 
-fn section(name: &'static str) -> ElementId {
-    (ElementId::from("section"), name).into()
+/// The window that draws the gallery, and the ids of its sections.
+struct GalleryWindow;
+
+impl GalleryWindow {
+    /// The id of the section of the component `name`.
+    fn section(name: &'static str) -> ElementId {
+        (ElementId::from("section"), name).into()
+    }
+
+    /// Opens a tall window with the gallery in the dark theme.
+    fn open(cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
+        cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
+        let (window, _) = ProbeWindow::open_window(cx, size(px(1440.0), px(12000.0)), |_, cx| {
+            cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
+        });
+        window
+    }
 }
 
-fn open(cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
-    let (window, _) = open_window(cx, size(px(1440.0), px(12000.0)), |_, cx| {
-        cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
-    });
-    window
-}
-
+/// The gallery lists exactly the catalogue and draws a section for every component, every icon
+/// and every state of the sheet, in both themes.
 #[gpui_kit::test]
 fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     // The gallery's own list is the catalogue, no more and no less.
-    assert_eq!(catalogue::COMPONENTS, CATALOGUE.as_slice());
+    assert_eq!(component_list::COMPONENTS, CATALOGUE.as_slice());
 
-    let window = open(cx);
+    let window = GalleryWindow::open(cx);
     let check = |cx: &mut TestAppContext, mode: &str| {
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
             for name in CATALOGUE {
-                let s = window.try_find(section(name));
-                assert!(s.is_some(), "{mode}: no section for {name}");
+                let section_element = window.try_find(GalleryWindow::section(name));
+                assert!(section_element.is_some(), "{mode}: no section for {name}");
                 assert!(
-                    s.unwrap().bounds().size.height > px(0.0),
+                    section_element.unwrap().bounds().size.height > px(0.0),
                     "{mode}: {name} draws nothing"
                 );
             }
@@ -141,8 +150,8 @@ fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(
-            hex(cx.global::<Tokens>().palette.bg),
-            hex(Palette::dark().bg)
+            ColourCode::of(cx.global::<Tokens>().palette.background),
+            ColourCode::of(Palette::dark().background)
         );
         // The header switch turns the light theme on.
         window.click("theme-switch", cx);
@@ -151,8 +160,8 @@ fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     check(cx, "light");
     cx.update_window(window, |_, _, cx| {
         assert_eq!(
-            hex(cx.global::<Tokens>().palette.bg),
-            hex(Palette::light().bg)
+            ColourCode::of(cx.global::<Tokens>().palette.background),
+            ColourCode::of(Palette::light().background)
         );
     })
     .unwrap();
@@ -175,19 +184,19 @@ fn interactive_components_take_id_and_label(cx: &mut TestAppContext) {
         Role::Link,
         Role::MenuItem,
     ];
-    let window = open(cx);
+    let window = GalleryWindow::open(cx);
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         let mut seen = std::collections::BTreeMap::new();
         for element in window.elements() {
-            let Some(role) = element.role().filter(|r| roles.contains(r)) else {
+            let Some(role) = element.role().filter(|candidate| roles.contains(candidate)) else {
                 continue;
             };
             *seen.entry(format!("{role:?}")).or_insert(0usize) += 1;
             assert!(!element.path().is_empty(), "a {role:?} has no element ID");
             let label = element.label().map(str::to_string);
             assert!(
-                label.as_deref().is_some_and(|l| !l.trim().is_empty()),
+                label.as_deref().is_some_and(|text| !text.trim().is_empty()),
                 "{role:?} {:?} has no accessibility label: {label:?}",
                 element.path().last()
             );

@@ -7,36 +7,339 @@
     dead_code,
     unsafe_op_in_unsafe_fn,
     unnecessary_transmutes,
-    clippy::all
+    clippy::all,
+    missing_docs,
+    reason = "bindgen output"
 )]
-pub mod sys {
+pub mod bindings {
     include!(concat!(env!("OUT_DIR"), "/libraw_ffi.rs"));
 }
 
+#[cfg(windows)]
+use crate::ffi::memory::MappedFile;
+use crate::image::Rgb16;
+use crate::{Error, Result};
+#[cfg(unix)]
+use std::ffi::CString;
 use std::ffi::{CStr, c_char, c_int};
+use std::path::{Path, PathBuf};
 
-/// Version string reported by the linked library (`libraw_version()`).
-pub fn version() -> String {
-    // SAFETY: libraw_version returns a pointer to a static NUL-terminated string.
-    unsafe { cstr_to_string(sys::libraw_version()) }
-}
+/// Facts about the linked LibRaw library, and the text of its error codes.
+pub struct LibRaw;
 
-/// Version string of the headers the bindings were generated from.
-pub fn header_version() -> String {
-    String::from_utf8_lossy(sys::LIBRAW_HEADER_VERSION_STR)
-        .trim_end_matches('\0')
-        .to_owned()
-}
-
-/// Text for a LibRaw return code.
-pub fn strerror(code: c_int) -> String {
-    // SAFETY: libraw_strerror returns a pointer to a static NUL-terminated string.
-    unsafe { cstr_to_string(sys::libraw_strerror(code)) }
-}
-
-unsafe fn cstr_to_string(p: *const c_char) -> String {
-    if p.is_null() {
-        return String::new();
+impl LibRaw {
+    /// Version string reported by the linked library (`libraw_version()`).
+    pub fn version() -> String {
+        // SAFETY: libraw_version returns a pointer to a static NUL-terminated string.
+        unsafe { Self::text_from_pointer(bindings::libraw_version()) }
     }
-    unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+
+    /// Version string of the headers the bindings were generated from.
+    pub fn header_version() -> String {
+        String::from_utf8_lossy(bindings::LIBRAW_HEADER_VERSION_STR)
+            .trim_end_matches('\0')
+            .to_owned()
+    }
+
+    /// Text for a LibRaw return code.
+    pub fn error_message(code: c_int) -> String {
+        // SAFETY: libraw_strerror returns a pointer to a static NUL-terminated string.
+        unsafe { Self::text_from_pointer(bindings::libraw_strerror(code)) }
+    }
+
+    /// The text of a fixed-size C character array up to its first NUL, trimmed.
+    fn text_from_characters(characters: &[c_char]) -> String {
+        let bytes: Vec<u8> = characters
+            .iter()
+            .take_while(|&&character| character != 0)
+            .map(|&character| character as u8)
+            .collect();
+        String::from_utf8_lossy(&bytes).trim().to_owned()
+    }
+
+    /// The text of a C string, empty for a null pointer.
+    unsafe fn text_from_pointer(pointer: *const c_char) -> String {
+        if pointer.is_null() {
+            return String::new();
+        }
+        unsafe { CStr::from_ptr(pointer) }
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+/// The parameters LibRaw holds after our configuration, read back from its
+/// own `params` struct.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppliedParameters {
+    /// Bits per output sample.
+    pub output_bits_per_sample: i32,
+    /// Non-zero when LibRaw's automatic brightening is off.
+    pub no_auto_bright: i32,
+    /// Non-zero when the camera's white balance is used.
+    pub use_camera_white_balance: i32,
+    /// The output gamma curve: power and toe slope.
+    pub gamma: [f64; 2],
+    /// The output colour space code.
+    pub output_color: i32,
+    /// The demosaic quality code.
+    pub user_quality: i32,
+    /// Non-zero when the decode skips interpolation and halves both sides.
+    pub half_size: i32,
+}
+
+/// What LibRaw knows about a file after `open_file`, before any unpacking.
+pub(crate) struct RawFacts {
+    /// Camera make and model, joined by a space.
+    pub camera: String,
+    /// The lens name, empty when LibRaw has none.
+    pub lens: String,
+    /// Width of the decoded image before the orientation flip.
+    pub width: u32,
+    /// Height of the decoded image before the orientation flip.
+    pub height: u32,
+    /// The orientation code; 5 to 8 rotate by 90 degrees.
+    pub orientation: i32,
+    /// Capture time in seconds since the epoch, 0 or less when the file has none.
+    pub capture_time: i64,
+    /// Focal length in millimetres.
+    pub focal_length: f32,
+}
+
+/// Owns a `libraw_data_t` and closes it on drop; every unsafe call into LibRaw is made here.
+/// On Windows it also owns the file mapping the handle reads from; `libraw_open_file` takes an
+/// ANSI path there, so the file is opened from a buffer instead.
+pub(crate) struct LibRawHandle {
+    pointer: *mut bindings::libraw_data_t,
+    path: PathBuf,
+    #[cfg(windows)]
+    _map: MappedFile,
+}
+
+impl LibRawHandle {
+    /// A fresh LibRaw handle, or an error when LibRaw cannot make one.
+    fn initialise() -> Result<*mut bindings::libraw_data_t> {
+        // SAFETY: libraw_init returns a fresh handle or null.
+        let pointer = unsafe { bindings::libraw_init(0) };
+        if pointer.is_null() {
+            Err(Error::Raw("libraw_init failed".into()))
+        } else {
+            Ok(pointer)
+        }
+    }
+
+    /// The path as a C string, refused when it holds a NUL byte.
+    #[cfg(unix)]
+    fn path_to_cstring(path: &Path) -> Result<CString> {
+        use std::os::unix::ffi::OsStrExt;
+        CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| Error::Invalid(format!("path contains a NUL byte: {}", path.display())))
+    }
+
+    /// Ok for LibRaw's return code 0, otherwise the error that names this handle's file.
+    fn check(&self, code: i32) -> Result<()> {
+        Self::check_file(code, &self.path)
+    }
+
+    /// Ok for LibRaw's return code 0, otherwise the error that names `path`.
+    fn check_file(code: i32, path: &Path) -> Result<()> {
+        if code == 0 {
+            Ok(())
+        } else {
+            Err(Error::Raw(format!(
+                "{}: {}",
+                path.display(),
+                LibRaw::error_message(code)
+            )))
+        }
+    }
+
+    /// Opens `path` with LibRaw.
+    #[cfg(unix)]
+    pub(crate) fn open(path: &Path) -> Result<Self> {
+        let path_text = Self::path_to_cstring(path)?;
+        let handle = LibRawHandle {
+            pointer: Self::initialise()?,
+            path: path.to_path_buf(),
+        };
+        // SAFETY: the handle and the path string are valid.
+        let status = unsafe { bindings::libraw_open_file(handle.pointer, path_text.as_ptr()) };
+        Self::check_file(status, path)?;
+        Ok(handle)
+    }
+
+    /// Opens `path` with LibRaw from a memory map of the file.
+    #[cfg(windows)]
+    pub(crate) fn open(path: &Path) -> Result<Self> {
+        // The file is a camera original that is never modified while it is decoded.
+        let map = MappedFile::open(path)
+            .map_err(|error| Error::Raw(format!("{}: {e}", path.display(), e = error)))?;
+        // The mapping is a field of the handle, so it outlives LibRaw's use
+        // of the buffer; `Drop` closes LibRaw before the field is dropped.
+        let handle = LibRawHandle {
+            pointer: Self::initialise()?,
+            path: path.to_path_buf(),
+            _map: map,
+        };
+        // SAFETY: the handle is valid and the buffer holds `len` bytes.
+        let status = unsafe {
+            bindings::libraw_open_buffer(
+                handle.pointer,
+                handle._map.bytes().as_ptr().cast(),
+                handle._map.byte_count(),
+            )
+        };
+        Self::check_file(status, path)?;
+        Ok(handle)
+    }
+
+    /// Apply the AD-001 parameters (and `half_size`).
+    fn configure(&self, half_size: bool) {
+        // SAFETY: the handle is valid; `params` is plain data.
+        unsafe {
+            bindings::libraw_set_output_bps(self.pointer, 16);
+            bindings::libraw_set_no_auto_bright(self.pointer, 1);
+            (*self.pointer).params.use_camera_wb = 1;
+            (*self.pointer).params.half_size = half_size as i32;
+        }
+    }
+
+    /// Decode to 16-bit RGB in the working encoding. `half_size` skips the
+    /// interpolation and halves both sides.
+    pub(crate) fn decode(&self, half_size: bool) -> Result<Rgb16> {
+        let path = self.path.as_path();
+        // SAFETY: every call below receives the valid handle; the processed image
+        // pointer is checked for null and freed with libraw_dcraw_clear_mem.
+        unsafe {
+            self.check(bindings::libraw_unpack(self.pointer))?;
+            self.configure(half_size);
+            self.check(bindings::libraw_dcraw_process(self.pointer))?;
+            let mut error_code = 0;
+            let processed = bindings::libraw_dcraw_make_mem_image(self.pointer, &mut error_code);
+            if processed.is_null() {
+                return Err(Error::Raw(format!(
+                    "{}: {}",
+                    path.display(),
+                    LibRaw::error_message(error_code)
+                )));
+            }
+            let result = Self::copy_rgb16(&*processed, path);
+            bindings::libraw_dcraw_clear_mem(processed);
+            result
+        }
+    }
+
+    /// Copy a processed 16-bit, 3-colour image out of LibRaw's buffer.
+    unsafe fn copy_rgb16(
+        processed: &bindings::libraw_processed_image_t,
+        path: &Path,
+    ) -> Result<Rgb16> {
+        if processed.bits != 16 || processed.colors != 3 {
+            return Err(Error::Raw(format!(
+                "{}: expected 16-bit RGB, got {} bit x {} colours",
+                path.display(),
+                processed.bits,
+                processed.colors
+            )));
+        }
+        let samples = processed.width as usize * processed.height as usize * 3;
+        // SAFETY: LibRaw allocated data_size bytes after the header; the length
+        // check ties the slice to what was allocated.
+        let bytes = unsafe {
+            std::slice::from_raw_parts(processed.data.as_ptr(), processed.data_size as usize)
+        };
+        if bytes.len() < samples * 2 {
+            return Err(Error::Raw(format!(
+                "{}: short pixel buffer",
+                path.display()
+            )));
+        }
+        let data = bytes[..samples * 2]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_ne_bytes(*pair))
+            .collect();
+        Rgb16::new(processed.width as u32, processed.height as u32, data)
+    }
+
+    /// The parameters LibRaw holds after `configure(false)`.
+    pub(crate) fn applied_parameters(&self) -> AppliedParameters {
+        self.configure(false);
+        // SAFETY: the handle is valid; `params` is plain data.
+        let parameters = unsafe { &(*self.pointer).params };
+        AppliedParameters {
+            output_bits_per_sample: parameters.output_bps,
+            no_auto_bright: parameters.no_auto_bright,
+            use_camera_white_balance: parameters.use_camera_wb,
+            gamma: [parameters.gamm[0], parameters.gamm[1]],
+            output_color: parameters.output_color,
+            user_quality: parameters.user_qual,
+            half_size: parameters.half_size,
+        }
+    }
+
+    /// What LibRaw knows after `open_file`; no unpack.
+    pub(crate) fn facts(&self) -> RawFacts {
+        // SAFETY: the handle is valid after open_file.
+        let (identification, sizes, other, lens) = unsafe {
+            let data = &*self.pointer;
+            (&data.idata, &data.sizes, &data.other, &data.lens)
+        };
+        RawFacts {
+            camera: format!(
+                "{} {}",
+                LibRaw::text_from_characters(&identification.make),
+                LibRaw::text_from_characters(&identification.model)
+            )
+            .trim()
+            .to_owned(),
+            lens: LibRaw::text_from_characters(&lens.Lens),
+            width: sizes.iwidth as u32,
+            height: sizes.iheight as u32,
+            orientation: sizes.flip,
+            capture_time: other.timestamp,
+            focal_length: other.focal_len,
+        }
+    }
+
+    /// The embedded JPEG preview, as JPEG bytes.
+    pub(crate) fn embedded_preview(&self) -> Result<Vec<u8>> {
+        let path = self.path.as_path();
+        // SAFETY: the handle is valid; the thumbnail image is checked for null and
+        // freed with libraw_dcraw_clear_mem.
+        unsafe {
+            self.check(bindings::libraw_unpack_thumb(self.pointer))?;
+            let mut error_code = 0;
+            let processed = bindings::libraw_dcraw_make_mem_thumb(self.pointer, &mut error_code);
+            if processed.is_null() {
+                return Err(Error::Raw(format!(
+                    "{}: {}",
+                    path.display(),
+                    LibRaw::error_message(error_code)
+                )));
+            }
+            let image = &*processed;
+            let result = if image.type_ == bindings::LibRaw_image_formats_LIBRAW_IMAGE_JPEG {
+                Ok(
+                    std::slice::from_raw_parts(image.data.as_ptr(), image.data_size as usize)
+                        .to_vec(),
+                )
+            } else {
+                Err(Error::Raw(format!(
+                    "{}: embedded preview is not a JPEG",
+                    path.display()
+                )))
+            };
+            bindings::libraw_dcraw_clear_mem(processed);
+            result
+        }
+    }
+}
+
+impl Drop for LibRawHandle {
+    fn drop(&mut self) {
+        // SAFETY: closes the handle created in `open`.
+        unsafe { bindings::libraw_close(self.pointer) };
+    }
 }

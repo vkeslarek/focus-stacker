@@ -1,0 +1,3 @@
+# names - stacker-ui
+src/console.rs WindowsConsole::output::STD_OUTPUT_HANDLE  # language: Win32 API name, kept as the system declares it
+src/console.rs WindowsConsole::output::extern::GetStdHandle  # language: Win32 API name, kept as the system declares it

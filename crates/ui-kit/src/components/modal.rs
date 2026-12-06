@@ -2,15 +2,16 @@
 
 use std::rc::Rc;
 
+use gpui_kit::base::ObservedElement;
 use gpui_kit::{
-    AnyElement, App, ElementId, FocusHandle, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled as _, TestSupportExt as _, Window, div, px,
+    AnyElement, App, Div, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, RenderOnce, SharedString, Size, Stateful,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
 };
 
 use crate::components::{Button, ButtonVariant, Text};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Palette, Tone};
+use crate::theme::{Palette, Tokens, Tone};
 
 /// The gap a modal keeps to each window edge.
 pub const MODAL_MARGIN: f32 = 24.0;
@@ -18,12 +19,6 @@ pub const MODAL_MARGIN: f32 = 24.0;
 pub const MODAL_HEADER_HEIGHT: f32 = 72.0;
 /// The footer's height.
 pub const MODAL_FOOTER_HEIGHT: f32 = 68.0;
-
-/// The size a modal of `wanted` takes in a window of `available`: it shrinks
-/// to the window minus 24 px on each side and never grows past `wanted`.
-pub fn fit(wanted: Pixels, available: Pixels) -> Pixels {
-    wanted.min((available - px(2.0 * MODAL_MARGIN)).max(px(0.0)))
-}
 
 /// An overlay surface: a scrim over the whole window and a centred panel with
 /// an optional 72 px header, a body and an optional 68 px footer.
@@ -106,73 +101,127 @@ impl Modal {
         self.footer = Some(footer.into_any_element());
         self
     }
+
+    /// The size a modal of `wanted` takes in a window of `available`: it shrinks
+    /// to the window minus 24 px on each side and never grows past `wanted`.
+    pub fn fit(wanted: Pixels, available: Pixels) -> Pixels {
+        wanted.min((available - px(2.0 * MODAL_MARGIN)).max(px(0.0)))
+    }
 }
 
-impl RenderOnce for Modal {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
+impl Modal {
+    /// The ID of the part `name` of this modal.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
+
+    /// The panel with its surface, border and shadow, sized to fit the window.
+    fn panel_frame(
+        &self,
+        viewport: Size<Pixels>,
+        palette: &Palette,
+        tokens: &Tokens,
+    ) -> ObservedElement<Stateful<Div>> {
         let radius = self.radius.unwrap_or(tokens.radius.modal);
-        let viewport = window.viewport_size();
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let chrome = self.header.is_some() || self.footer.is_some();
         let panel = div()
-            .id(part("panel"))
+            .id(self.part("panel"))
             .test_support()
             .flex()
             .flex_col()
             .overflow_hidden()
-            .w(fit(self.width, viewport.width))
+            .w(Modal::fit(self.width, viewport.width))
             .rounded(radius)
             .border_1()
-            .border_color(p.line)
-            .bg(if self.raised { p.raised } else { p.panel })
+            .border_color(palette.line)
+            .bg(if self.raised {
+                palette.raised
+            } else {
+                palette.panel
+            })
             .shadow(tokens.elevation.modal.clone())
-            .text_color(p.text);
-        let panel = match self.height {
-            Some(h) => panel.h(fit(h, viewport.height)),
-            None => panel.max_h(fit(px(f32::MAX / 4.0), viewport.height)),
-        };
-        let panel = panel
-            .children(self.header.map(|h| {
-                div()
-                    .id(part("header"))
-                    .test_support()
-                    .flex()
-                    .items_center()
-                    .flex_shrink_0()
-                    .h(px(MODAL_HEADER_HEIGHT))
-                    .pl(px(24.0))
-                    .pr(px(16.0))
-                    .border_b_1()
-                    .border_color(p.line)
-                    .child(h)
-            }))
-            .children(self.body.map(|b| {
-                let body = div()
-                    .id(part("body"))
-                    .test_support()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_hidden()
-                    .child(b);
-                if chrome { body.bg(p.bg) } else { body }
-            }))
-            .children(self.footer.map(|f| {
-                div()
-                    .id(part("footer"))
-                    .test_support()
-                    .flex()
-                    .items_center()
-                    .flex_shrink_0()
-                    .h(px(MODAL_FOOTER_HEIGHT))
-                    .pl(px(24.0))
-                    .pr(px(20.0))
-                    .border_t_1()
-                    .border_color(p.line)
-                    .bg(p.panel)
-                    .child(f)
-            }));
+            .text_color(palette.text);
+        match self.height {
+            Some(height) => panel.h(Modal::fit(height, viewport.height)),
+            None => panel.max_h(Modal::fit(px(f32::MAX / 4.0), viewport.height)),
+        }
+    }
+
+    /// The header strip around `content`.
+    fn header_strip(
+        &self,
+        content: AnyElement,
+        palette: &Palette,
+    ) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id(self.part("header"))
+            .test_support()
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .h(px(MODAL_HEADER_HEIGHT))
+            .pl(px(24.0))
+            .pr(px(16.0))
+            .border_b_1()
+            .border_color(palette.line)
+            .child(content)
+    }
+
+    /// The body area around `content`; it takes the window colour when the modal has chrome.
+    fn body_area(
+        &self,
+        content: AnyElement,
+        chrome: bool,
+        palette: &Palette,
+    ) -> ObservedElement<Stateful<Div>> {
+        let body = div()
+            .id(self.part("body"))
+            .test_support()
+            .flex_1()
+            .min_h_0()
+            .overflow_hidden()
+            .child(content);
+        if chrome {
+            body.bg(palette.background)
+        } else {
+            body
+        }
+    }
+
+    /// The footer strip around `content`.
+    fn footer_strip(
+        &self,
+        content: AnyElement,
+        palette: &Palette,
+    ) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id(self.part("footer"))
+            .test_support()
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .h(px(MODAL_FOOTER_HEIGHT))
+            .pl(px(24.0))
+            .pr(px(20.0))
+            .border_t_1()
+            .border_color(palette.line)
+            .bg(palette.panel)
+            .child(content)
+    }
+}
+
+impl RenderOnce for Modal {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let chrome = self.header.is_some() || self.footer.is_some();
+        let header = self.header.take();
+        let body = self.body.take();
+        let footer = self.footer.take();
+        let panel = self
+            .panel_frame(window.viewport_size(), &palette, tokens)
+            .children(header.map(|content| self.header_strip(content, &palette)))
+            .children(body.map(|content| self.body_area(content, chrome, &palette)))
+            .children(footer.map(|content| self.footer_strip(content, &palette)));
         let scrim = div()
             .id(self.id.clone())
             .test_support()
@@ -184,7 +233,7 @@ impl RenderOnce for Modal {
             .items_center()
             .justify_center()
             .occlude()
-            .bg(p.scrim)
+            .bg(palette.scrim)
             .child(panel);
         match self.label {
             Some(label) => scrim.aria_label(label),
@@ -193,17 +242,7 @@ impl RenderOnce for Modal {
     }
 }
 
-/// The wash behind a tone's icon.
-fn soft_of(tone: Tone, p: &Palette) -> Hsla {
-    match tone {
-        Tone::Accent => p.accent_soft,
-        Tone::Success => p.success_soft,
-        Tone::Warning => p.warning_soft,
-        Tone::Danger => p.danger_soft,
-        Tone::Neutral | Tone::Muted => p.hover,
-    }
-}
-
+/// The callback of a modal button.
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// A two-choice confirmation on a small [`Modal`] (452 px, radius 14).
@@ -294,78 +333,96 @@ impl Dialog {
     }
 }
 
-impl RenderOnce for Dialog {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
-        let dialog_radius = cx.tokens().radius.dialog;
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let (soft, ink) = (soft_of(self.tone, &p), p.tone(self.tone));
-        let cancel = {
-            let on_cancel = self.on_cancel.clone();
-            let button = Button::new(part("cancel"), self.cancel_label.clone());
-            let button = match &self.cancel_handle {
-                Some(handle) => button.track_focus(handle),
-                None => button,
-            };
-            button.on_click(move |_, window, cx| {
-                if let Some(h) = &on_cancel {
-                    h(window, cx);
+impl Dialog {
+    /// The ID of the part `name` of this dialog.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
+
+    /// The Cancel button; it takes the owner's keyboard handle when there is one.
+    fn cancel_button(&self) -> Button {
+        let on_cancel = self.on_cancel.clone();
+        let button = Button::new(self.part("cancel"), self.cancel_label.clone());
+        let button = match &self.cancel_handle {
+            Some(handle) => button.track_focus(handle),
+            None => button,
+        };
+        button.on_click(move |_, window, cx| {
+            if let Some(handler) = &on_cancel {
+                handler(window, cx);
+            }
+        })
+    }
+
+    /// The Confirm button; it is a danger button when the dialog is destructive.
+    fn confirm_button(&self) -> Button {
+        let on_confirm = self.on_confirm.clone();
+        Button::new(self.part("confirm"), self.confirm_label.clone())
+            .variant(if self.destructive {
+                ButtonVariant::Danger
+            } else {
+                ButtonVariant::Primary
+            })
+            .on_click(move |_, window, cx| {
+                if let Some(handler) = &on_confirm {
+                    handler(window, cx);
                 }
             })
-        };
-        let confirm = {
-            let on_confirm = self.on_confirm.clone();
-            Button::new(part("confirm"), self.confirm_label.clone())
-                .variant(if self.destructive {
-                    ButtonVariant::Danger
-                } else {
-                    ButtonVariant::Primary
-                })
-                .on_click(move |_, window, cx| {
-                    if let Some(h) = &on_confirm {
-                        h(window, cx);
-                    }
-                })
-        };
-        let content = div()
+    }
+
+    /// The tone's icon tile beside the title and the body text.
+    fn message_row(&self, palette: &Palette) -> Div {
+        let (soft, icon_color) = (palette.soft_tone(self.tone), palette.tone(self.tone));
+        div()
+            .flex()
+            .items_start()
+            .gap(px(14.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0()
+                    .size(px(36.0))
+                    .rounded(px(18.0))
+                    .bg(soft)
+                    .child(Icon::new(self.icon).size(px(18.0)).color(icon_color)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .child(Text::dialog_title(self.title.clone()))
+                    .child(Text::body(self.body.clone()).tone(Tone::Muted)),
+            )
+    }
+
+    /// The modal's content: the message row over the two buttons.
+    fn content(&self, palette: &Palette) -> Div {
+        div()
             .flex()
             .flex_col()
             .gap(px(18.0))
             .p(px(22.0))
             .pb(px(18.0))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .gap(px(14.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .flex_shrink_0()
-                            .size(px(36.0))
-                            .rounded(px(18.0))
-                            .bg(soft)
-                            .child(Icon::new(self.icon).size(px(18.0)).color(ink)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(6.0))
-                            .child(Text::dialog_title(self.title.clone()))
-                            .child(Text::body(self.body.clone()).tone(Tone::Muted)),
-                    ),
-            )
+            .child(self.message_row(palette))
             .child(
                 div()
                     .flex()
                     .justify_end()
                     .gap(px(8.0))
-                    .child(cancel)
-                    .child(confirm),
-            );
+                    .child(self.cancel_button())
+                    .child(self.confirm_button()),
+            )
+    }
+}
+
+impl RenderOnce for Dialog {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let palette = Tokens::active(cx).palette;
+        let dialog_radius = Tokens::active(cx).radius.dialog;
+        let content = self.content(&palette);
         let on_cancel = self.on_cancel;
         div()
             .absolute()
@@ -374,9 +431,9 @@ impl RenderOnce for Dialog {
             .size_full()
             .on_key_down(move |event, window, cx| {
                 if event.keystroke.key == "escape"
-                    && let Some(h) = &on_cancel
+                    && let Some(handler) = &on_cancel
                 {
-                    h(window, cx);
+                    handler(window, cx);
                 }
             })
             .child(

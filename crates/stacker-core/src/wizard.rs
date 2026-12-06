@@ -3,17 +3,21 @@
 //! the frames the user re-includes - and never touches the library or the disk.
 
 use crate::align::model::TransformMode;
-use crate::api::view::FramesOp;
+use crate::api::view::FramesOperation;
 use crate::library::{GroupId, ItemId};
 use crate::outlier::MetricValue;
 use crate::outlier::classify::FrameClass;
 use crate::stack::batch::{BatchEvent, BatchState, GroupRunState};
 use crate::stack::settings::{MethodChoice, StackSettings};
 
+/// A step of the wizard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
+    /// Choosing which frames of each group to stack.
     Frames,
+    /// Choosing the transform mode, the fusion method and its parameters.
     Method,
+    /// The batch runs and its results are reviewed.
     Processing,
 }
 
@@ -21,6 +25,7 @@ impl Step {
     /// In display order.
     pub const ALL: [Step; 3] = [Step::Frames, Step::Method, Step::Processing];
 
+    /// The name of the step as the wizard shows it.
     pub fn title(&self) -> &'static str {
         match self {
             Step::Frames => "Frames",
@@ -33,13 +38,19 @@ impl Step {
 /// A group as the wizard is opened with it: members in capture order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WizardGroupInput {
+    /// The library group.
     pub id: GroupId,
+    /// The name of the group.
     pub name: String,
+    /// The members of the group, in capture order.
     pub items: Vec<ItemId>,
 }
 
+/// One frame of a group in the wizard: whether it is included and, after processing, how it was
+/// classified.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WizardFrame {
+    /// The library item of the frame.
     pub item: ItemId,
     /// `None` until processing has classified the group (and for frames that
     /// were toggled off).
@@ -54,41 +65,56 @@ pub struct WizardFrame {
     pub reincluded: bool,
 }
 
+/// One group in the wizard with its frames.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WizardGroup {
+    /// The library group.
     pub id: GroupId,
+    /// The name of the group.
     pub name: String,
+    /// The frames of the group, in capture order.
     pub frames: Vec<WizardFrame>,
 }
 
 /// What a group will blend: exactly the frames toggled on, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedGroup {
+    /// The library group.
     pub group: GroupId,
+    /// The name of the group.
     pub name: String,
+    /// The frames toggled on, in order.
     pub items: Vec<ItemId>,
 }
 
+/// Why a wizard action was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WizardError {
     /// "Next" is blocked; the message says why.
     Blocked(String),
     /// The action does not exist on this step.
     WrongStep(Step),
+    /// The settings are out of range; the message says which.
     InvalidSettings(String),
 }
 
 impl std::fmt::Display for WizardError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            WizardError::Blocked(m) | WizardError::InvalidSettings(m) => write!(f, "{m}"),
-            WizardError::WrongStep(s) => write!(f, "not possible on the {} step", s.title()),
+            WizardError::Blocked(message) | WizardError::InvalidSettings(message) => {
+                write!(formatter, "{m}", m = message)
+            }
+            WizardError::WrongStep(step) => {
+                write!(formatter, "not possible on the {} step", step.title())
+            }
         }
     }
 }
 
 impl std::error::Error for WizardError {}
 
+/// The stacking wizard: the step it is on, the groups with their frames, the settings and, after
+/// the start, the batch state.
 #[derive(Clone, Debug)]
 pub struct Wizard {
     step: Step,
@@ -113,10 +139,10 @@ impl Wizard {
     pub fn open(groups: Vec<WizardGroupInput>) -> Wizard {
         let groups = groups
             .into_iter()
-            .map(|g| WizardGroup {
-                id: g.id,
-                name: g.name,
-                frames: g
+            .map(|group| WizardGroup {
+                id: group.id,
+                name: group.name,
+                frames: group
                     .items
                     .into_iter()
                     .map(|item| WizardFrame {
@@ -138,10 +164,12 @@ impl Wizard {
         }
     }
 
+    /// The step the wizard is on.
     pub fn step(&self) -> Step {
         self.step
     }
 
+    /// The groups with their frames.
     pub fn groups(&self) -> &[WizardGroup] {
         &self.groups
     }
@@ -154,8 +182,13 @@ impl Wizard {
         let frame = self
             .groups
             .iter_mut()
-            .find(|g| g.id == group)
-            .and_then(|g| g.frames.iter_mut().find(|f| f.item == item));
+            .find(|wizard_group| wizard_group.id == group)
+            .and_then(|wizard_group| {
+                wizard_group
+                    .frames
+                    .iter_mut()
+                    .find(|wizard_frame| wizard_frame.item == item)
+            });
         if let Some(frame) = frame {
             frame.included = on;
         }
@@ -164,18 +197,26 @@ impl Wizard {
     /// A quick action on the frames of a group: all on, all off or invert.
     /// Frames that could not be decoded stay as they are; only on the Frames
     /// step (Wizard AC 3).
-    pub fn set_group_frames(&mut self, group: GroupId, op: FramesOp) {
+    pub fn set_group_frames(&mut self, group: GroupId, operation: FramesOperation) {
         if self.step != Step::Frames {
             return;
         }
-        let Some(g) = self.groups.iter_mut().find(|g| g.id == group) else {
+        let Some(wizard_group) = self
+            .groups
+            .iter_mut()
+            .find(|wizard_group| wizard_group.id == group)
+        else {
             return;
         };
-        for f in g.frames.iter_mut().filter(|f| f.decode_error.is_none()) {
-            f.included = match op {
-                FramesOp::AllOn => true,
-                FramesOp::AllOff => false,
-                FramesOp::Invert => !f.included,
+        for frame in wizard_group
+            .frames
+            .iter_mut()
+            .filter(|frame| frame.decode_error.is_none())
+        {
+            frame.included = match operation {
+                FramesOperation::AllOn => true,
+                FramesOperation::AllOff => false,
+                FramesOperation::Invert => !frame.included,
             };
         }
     }
@@ -187,12 +228,13 @@ impl Wizard {
         }
         self.groups
             .iter()
-            .find(|g| g.frames.iter().filter(|f| f.included).count() < 2)
-            .map(|g| format!("{} needs at least 2 frames", g.name))
+            .find(|group| group.frames.iter().filter(|frame| frame.included).count() < 2)
+            .map(|group| format!("{} needs at least 2 frames", group.name))
     }
 
-    #[allow(clippy::should_implement_trait)] // the step action of design.md, not an iterator
-    pub fn next(&mut self) -> Result<(), WizardError> {
+    /// Moves from the Frames step to the Method step (the step action of design.md); an
+    /// error when the wizard is on another step or a group has fewer than 2 frames.
+    pub fn advance(&mut self) -> Result<(), WizardError> {
         if self.step != Step::Frames {
             return Err(WizardError::WrongStep(self.step));
         }
@@ -212,12 +254,14 @@ impl Wizard {
         Ok(())
     }
 
+    /// The settings the batch will use.
     pub fn settings(&self) -> &StackSettings {
         &self.settings
     }
 
-    pub fn set_settings(&mut self, s: StackSettings) {
-        self.settings = s;
+    /// Replaces the settings; they are validated when the batch starts.
+    pub fn set_settings(&mut self, settings: StackSettings) {
+        self.settings = settings;
     }
 
     /// Only on the Method step: the plan is the toggled-on frames of every
@@ -228,27 +272,28 @@ impl Wizard {
         }
         self.settings
             .validate()
-            .map_err(|e| WizardError::InvalidSettings(e.to_string()))?;
+            .map_err(|error| WizardError::InvalidSettings(error.to_string()))?;
         let plan: Vec<PlannedGroup> = self
             .groups
             .iter()
-            .map(|g| PlannedGroup {
-                group: g.id,
-                name: g.name.clone(),
-                items: g
+            .map(|group| PlannedGroup {
+                group: group.id,
+                name: group.name.clone(),
+                items: group
                     .frames
                     .iter()
-                    .filter(|f| f.included)
-                    .map(|f| f.item)
+                    .filter(|frame| frame.included)
+                    .map(|frame| frame.item)
                     .collect(),
             })
             .collect();
-        let ids: Vec<GroupId> = plan.iter().map(|p| p.group).collect();
+        let ids: Vec<GroupId> = plan.iter().map(|planned| planned.group).collect();
         self.batch = Some(BatchState::new(&ids));
         self.step = Step::Processing;
         Ok(plan)
     }
 
+    /// The batch state, once the wizard has started.
     pub fn batch(&self) -> Option<&BatchState> {
         self.batch.as_ref()
     }
@@ -256,27 +301,35 @@ impl Wizard {
     /// A `Classified` event lists the frames of the group that were sent to
     /// processing (the toggled-on ones, in order): their classes, deciding
     /// metrics and decoder messages are copied onto them.
-    pub fn apply_batch(&mut self, e: BatchEvent) {
-        if let BatchEvent::Classified { group, analysis } = &e
-            && let Some(g) = self.groups.iter_mut().find(|g| g.id == *group)
+    pub fn apply_batch(&mut self, event: BatchEvent) {
+        if let BatchEvent::Classified { group, analysis } = &event
+            && let Some(wizard_group) = self
+                .groups
+                .iter_mut()
+                .find(|wizard_group| wizard_group.id == *group)
         {
-            let planned = g.frames.iter_mut().filter(|f| f.included);
-            for (frame, a) in planned.zip(&analysis.frames) {
-                frame.class = Some(a.class);
-                frame.deciding = a.deciding.clone();
-                frame.decode_error = a.decode_error.clone();
+            let planned = wizard_group
+                .frames
+                .iter_mut()
+                .filter(|frame_entry| frame_entry.included);
+            for (frame, verdict) in planned.zip(&analysis.frames) {
+                frame.class = Some(verdict.class);
+                frame.deciding = verdict.deciding.clone();
+                frame.decode_error = verdict.decode_error.clone();
             }
         }
-        if let Some(b) = &mut self.batch {
-            b.apply(e);
+        if let Some(batch) = &mut self.batch {
+            batch.apply(event);
         }
     }
 
+    /// Whether the batch finished `group` successfully.
     fn done(&self, group: GroupId) -> bool {
-        self.batch.as_ref().is_some_and(|b| {
-            b.groups
+        self.batch.as_ref().is_some_and(|batch| {
+            batch
+                .groups
                 .iter()
-                .any(|r| r.group == group && matches!(r.state, GroupRunState::Done { .. }))
+                .any(|run| run.group == group && matches!(run.state, GroupRunState::Done { .. }))
         })
     }
 
@@ -295,11 +348,17 @@ impl Wizard {
     pub fn flagged_frames(&self, group: GroupId) -> Vec<&WizardFrame> {
         self.groups
             .iter()
-            .find(|g| g.id == group)
-            .map(|g| {
-                g.frames
+            .find(|wizard_group| wizard_group.id == group)
+            .map(|wizard_group| {
+                wizard_group
+                    .frames
                     .iter()
-                    .filter(|f| matches!(f.class, Some(FrameClass::Excluded | FrameClass::Suspect)))
+                    .filter(|frame| {
+                        matches!(
+                            frame.class,
+                            Some(FrameClass::Excluded | FrameClass::Suspect)
+                        )
+                    })
                     .collect()
             })
             .unwrap_or_default()
@@ -308,16 +367,20 @@ impl Wizard {
     /// How many frames a fusion of `group` blends now: the rule of
     /// [`Wizard::refuse_indices`], whatever the group is doing.
     pub fn fused_count(&self, group: GroupId) -> usize {
-        self.groups.iter().find(|g| g.id == group).map_or(0, |g| {
-            g.frames
-                .iter()
-                .filter(|f| f.included)
-                .filter(|f| {
-                    f.decode_error.is_none()
-                        && (f.class != Some(FrameClass::Excluded) || f.reincluded)
-                })
-                .count()
-        })
+        self.groups
+            .iter()
+            .find(|wizard_group| wizard_group.id == group)
+            .map_or(0, |wizard_group| {
+                wizard_group
+                    .frames
+                    .iter()
+                    .filter(|frame| frame.included)
+                    .filter(|frame| {
+                        frame.decode_error.is_none()
+                            && (frame.class != Some(FrameClass::Excluded) || frame.reincluded)
+                    })
+                    .count()
+            })
     }
 
     /// Puts an excluded frame of a done group back (or takes it out again) for
@@ -330,11 +393,19 @@ impl Wizard {
         let frame = self
             .groups
             .iter_mut()
-            .find(|g| g.id == group)
-            .and_then(|g| g.frames.iter_mut().find(|f| f.item == item));
+            .find(|wizard_group| wizard_group.id == group)
+            .and_then(|wizard_group| {
+                wizard_group
+                    .frames
+                    .iter_mut()
+                    .find(|wizard_frame| wizard_frame.item == item)
+            });
         match frame {
-            Some(f) if f.class == Some(FrameClass::Excluded) && f.decode_error.is_none() => {
-                f.reincluded = on;
+            Some(wizard_frame)
+                if wizard_frame.class == Some(FrameClass::Excluded)
+                    && wizard_frame.decode_error.is_none() =>
+            {
+                wizard_frame.reincluded = on;
                 true
             }
             _ => false,
@@ -348,17 +419,21 @@ impl Wizard {
         if !self.done(group) {
             return None;
         }
-        let g = self.groups.iter().find(|g| g.id == group)?;
+        let wizard_group = self
+            .groups
+            .iter()
+            .find(|wizard_group| wizard_group.id == group)?;
         Some(
-            g.frames
+            wizard_group
+                .frames
                 .iter()
-                .filter(|f| f.included)
+                .filter(|frame| frame.included)
                 .enumerate()
-                .filter(|(_, f)| {
-                    f.decode_error.is_none()
-                        && (f.class != Some(FrameClass::Excluded) || f.reincluded)
+                .filter(|(_, frame)| {
+                    frame.decode_error.is_none()
+                        && (frame.class != Some(FrameClass::Excluded) || frame.reincluded)
                 })
-                .map(|(i, _)| i)
+                .map(|(index, _)| index)
                 .collect(),
         )
     }
@@ -367,12 +442,13 @@ impl Wizard {
     pub fn planned_items(&self, group: GroupId) -> Vec<ItemId> {
         self.groups
             .iter()
-            .find(|g| g.id == group)
-            .map(|g| {
-                g.frames
+            .find(|wizard_group| wizard_group.id == group)
+            .map(|wizard_group| {
+                wizard_group
+                    .frames
                     .iter()
-                    .filter(|f| f.included)
-                    .map(|f| f.item)
+                    .filter(|frame| frame.included)
+                    .map(|frame| frame.item)
                     .collect()
             })
             .unwrap_or_default()
@@ -394,18 +470,23 @@ mod tests {
     /// A frame that could not be decoded is untouched by the quick actions.
     #[test]
     fn set_group_frames_skips_undecodable_frames() {
-        let mut w = Wizard::open(vec![WizardGroupInput {
+        let mut wizard = Wizard::open(vec![WizardGroupInput {
             id: GroupId(1),
             name: "Group 1".to_owned(),
             items: (0..3).map(ItemId).collect(),
         }]);
-        w.groups[0].frames[1].decode_error = Some("bad header".to_owned());
-        w.groups[0].frames[1].included = false;
-        let state =
-            |w: &Wizard| -> Vec<bool> { w.groups()[0].frames.iter().map(|f| f.included).collect() };
-        w.set_group_frames(GroupId(1), FramesOp::AllOn);
-        assert_eq!(state(&w), [true, false, true]);
-        w.set_group_frames(GroupId(1), FramesOp::Invert);
-        assert_eq!(state(&w), [false, false, false]);
+        wizard.groups[0].frames[1].decode_error = Some("bad header".to_owned());
+        wizard.groups[0].frames[1].included = false;
+        let state = |wizard: &Wizard| -> Vec<bool> {
+            wizard.groups()[0]
+                .frames
+                .iter()
+                .map(|frame| frame.included)
+                .collect()
+        };
+        wizard.set_group_frames(GroupId(1), FramesOperation::AllOn);
+        assert_eq!(state(&wizard), [true, false, true]);
+        wizard.set_group_frames(GroupId(1), FramesOperation::Invert);
+        assert_eq!(state(&wizard), [false, false, false]);
     }
 }

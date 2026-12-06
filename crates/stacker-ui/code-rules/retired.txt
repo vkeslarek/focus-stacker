@@ -1,0 +1,12 @@
+# retired.txt - stacker-ui
+# One line per baseline test that was retired: <name>  # <reason>.
+nav_confirm_keep_and_leave  # renamed to navigation_confirm_keep_and_leave (whole words)
+method_step_shows_modes_methods_and_params  # renamed to method_step_shows_modes_methods_and_parameters (whole words)
+method_step_dispatches_choices_and_params  # renamed to method_step_dispatches_choices_and_parameters (whole words)
+other_args_fall_through_to_gui  # renamed to other_arguments_fall_through_to_the_window (whole words)
+app_opens_start_directory_and_lists_images  # renamed to application_opens_start_directory_and_lists_images (whole words)
+app_starts_in_dark_theme  # renamed to application_starts_in_dark_theme (whole words)
+app_view_mounts_toolbar_browser_and_groups  # renamed to application_view_mounts_toolbar_browser_and_groups (whole words)
+app_window_opens_headless  # renamed to application_window_opens_headless (whole words)
+version_prints_app_and_three_library_versions  # renamed to version_prints_application_and_three_library_versions (whole words)
+frame_switch_off_dims_and_updates_counts  # renamed to frame_switch_off_marks_the_card_dimmed_and_updates_counts (whole words)

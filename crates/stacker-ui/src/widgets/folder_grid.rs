@@ -7,11 +7,11 @@ use gpui_kit::{
     px,
 };
 use stacker_core::api::{Command, FolderTileView};
-use ui_kit::components::layout::{TILE_GAP_X, TILE_GAP_Y, columns_for};
+use ui_kit::components::layout::{TILE_GAP_X, TILE_GAP_Y};
 use ui_kit::{ActionTile, IconName, TileGrid, TileGridState};
 
 /// The narrowest folder tile, as the design's `minmax(208px, 1fr)` sets it.
-pub const FOLDER_TILE_MIN: f32 = 208.0;
+pub const FOLDER_TILE_MINIMUM: f32 = 208.0;
 /// The height of a folder tile.
 pub const FOLDER_TILE_HEIGHT: f32 = 52.0;
 
@@ -45,7 +45,7 @@ impl FolderGrid {
 
 impl RenderOnce for FolderGrid {
     fn render(self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> impl IntoElement {
-        let columns = columns_for(self.width, px(FOLDER_TILE_MIN), px(TILE_GAP_X));
+        let columns = TileGrid::columns_for(self.width, px(FOLDER_TILE_MINIMUM), px(TILE_GAP_X));
         let rows = self.folders.len().div_ceil(columns);
         let height = px((FOLDER_TILE_HEIGHT + TILE_GAP_Y) * rows as f32);
         let (folders, dispatch) = (self.folders, self.dispatch);
@@ -59,17 +59,17 @@ impl RenderOnce for FolderGrid {
                 &self.state,
                 count,
                 self.width,
-                px(FOLDER_TILE_MIN),
+                px(FOLDER_TILE_MINIMUM),
                 px(FOLDER_TILE_HEIGHT),
-                move |i, _, _| {
-                    let folder = &folders[i];
+                move |index, _, _| {
+                    let folder = &folders[index];
                     let name = folder.name.clone();
                     let dispatch = dispatch.clone();
                     ActionTile::new(
-                        ("folder", i),
+                        ("folder", index),
                         IconName::Folder,
                         folder.name.clone(),
-                        folder.meta.clone(),
+                        folder.details.clone(),
                     )
                     .on_click(move |_, window, cx| {
                         dispatch(Command::OpenSubfolder(name.clone()), window, cx)

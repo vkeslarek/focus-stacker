@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use crate::icon::{Icon, IconName};
-use crate::theme::ActiveTokens;
+use crate::theme::Tokens;
 
 /// A 1 px separator.
 ///
@@ -49,7 +49,7 @@ impl Divider {
 
 impl RenderOnce for Divider {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let line = cx.tokens().palette.line;
+        let line = Tokens::active(cx).palette.line;
         if self.vertical {
             div().flex_shrink_0().w(px(1.0)).h(self.length).bg(line)
         } else {
@@ -58,6 +58,7 @@ impl RenderOnce for Divider {
     }
 }
 
+/// The callback of a bar that navigates: it receives the index of the chosen step.
 type NavigateHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// The path of the current location.
@@ -95,12 +96,12 @@ impl Breadcrumb {
 
 impl RenderOnce for Breadcrumb {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
         let last = self.crumbs.len().saturating_sub(1);
         let mut row = div().flex().items_center().gap(px(2.0)).min_w_0();
-        for (i, label) in self.crumbs.iter().enumerate() {
-            if i == last {
+        for (position, label) in self.crumbs.iter().enumerate() {
+            if position == last {
                 row = row.child(
                     div()
                         .id((self.id.clone(), "current"))
@@ -109,32 +110,32 @@ impl RenderOnce for Breadcrumb {
                         .flex_shrink_0()
                         .px(px(6.0))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(p.text)
+                        .text_color(palette.text)
                         .whitespace_nowrap()
                         .child(label.clone()),
                 );
                 continue;
             }
-            let mut crumb = BaseButton::new((self.id.clone(), format!("crumb-{i}")))
+            let mut crumb = BaseButton::new((self.id.clone(), format!("crumb-{i}", i = position)))
                 .accessibility_label(label.clone())
                 .flex_shrink_0()
                 .h(px(28.0))
                 .px(px(6.0))
-                .rounded(tokens.radius.sm)
+                .rounded(tokens.radius.small)
                 .text_size(px(13.0))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(p.text_secondary)
+                .text_color(palette.text_secondary)
                 .whitespace_nowrap()
-                .hover(|s| s.bg(p.hover))
+                .hover(|style| style.bg(palette.hover))
                 .child(label.clone());
             if let Some(handler) = self.on_navigate.clone() {
-                crumb = crumb.on_click(move |_, window, cx| handler(i, window, cx));
+                crumb = crumb.on_click(move |_, window, cx| handler(position, window, cx));
             }
             row = row.child(crumb).child(
                 div().flex_shrink_0().child(
                     Icon::new(IconName::ChevronRight)
                         .size(px(14.0))
-                        .color(p.text_tertiary),
+                        .color(palette.text_tertiary),
                 ),
             );
         }
@@ -142,7 +143,7 @@ impl RenderOnce for Breadcrumb {
     }
 }
 
-/// The top app bar, 52 px high.
+/// The top application bar, 52 px high.
 ///
 /// Props: element ID and three slots: leading and trailing keep their size,
 /// the centre takes the rest and clips first when the window is narrow.
@@ -188,7 +189,7 @@ impl Toolbar {
 
 impl RenderOnce for Toolbar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let side = |name: &'static str, items: Vec<AnyElement>| {
             div()
@@ -210,9 +211,9 @@ impl RenderOnce for Toolbar {
             .w_full()
             .h(px(52.0))
             .px(px(12.0))
-            .bg(p.panel)
+            .bg(palette.panel)
             .border_b_1()
-            .border_color(p.line)
+            .border_color(palette.line)
             .child(side("leading", self.leading))
             .child(
                 div()
@@ -263,7 +264,7 @@ impl StatusBar {
 
 impl RenderOnce for StatusBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let side = |name: &'static str, items: Vec<AnyElement>| {
             div()
@@ -285,11 +286,11 @@ impl RenderOnce for StatusBar {
             .w_full()
             .h(px(28.0))
             .px(px(14.0))
-            .bg(p.panel)
+            .bg(palette.panel)
             .border_t_1()
-            .border_color(p.line)
+            .border_color(palette.line)
             .text_size(px(11.5))
-            .text_color(p.text_tertiary)
+            .text_color(palette.text_tertiary)
             .child(side("left", self.left))
             .child(side("right", self.right))
     }

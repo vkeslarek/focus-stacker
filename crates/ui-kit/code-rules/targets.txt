@@ -1,0 +1,5 @@
+# targets.txt
+components
+gallery
+purity
+theme

@@ -1,0 +1,6 @@
+# free_functions - stacker-ui
+build.rs main  # language: a binary, example or build script starts at main
+examples/screens.rs main  # language: a binary, example or build script starts at main
+src/console.rs WindowsConsole::output::extern::AttachConsole  # language: an extern declaration is a free function
+src/console.rs WindowsConsole::output::extern::GetStdHandle  # language: an extern declaration is a free function
+src/main.rs main  # language: a binary, example or build script starts at main

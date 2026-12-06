@@ -4,23 +4,20 @@
 use std::rc::Rc;
 
 use gpui_kit::base::Button as BaseButton;
+use gpui_kit::base::ObservedElement;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, ImageSource, InteractiveElement as _,
-    IntoElement, ObjectFit, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled as _, StyledImage as _, TestSupportExt as _, Window,
-    div, img, px,
+    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, ImageSource,
+    InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, RenderOnce, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, StyledImage as _, TestSupportExt as _,
+    Window, div, img, px,
 };
 
 use crate::components::{Switch, Tag, TagSize, Text, TextStyle};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, MONO_FAMILY, Palette, Tone};
+use crate::theme::{MONO_FAMILY, Palette, Tokens, Tone};
 
-/// The colour of a review row's toggle label: the accent when the user has
-/// changed the row from its starting value, the secondary text otherwise.
-pub fn toggle_label_color(changed: bool, p: &Palette) -> Hsla {
-    if changed { p.accent } else { p.text_secondary }
-}
-
+/// The callback of a review row switch: it receives the next on or off value.
 type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A list row of an item with a verdict and a toggle.
@@ -31,7 +28,7 @@ type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 /// value, `disabled` and an optional thumbnail. IDs: `(id, "title")`,
 /// `(id, "subtitle")`, `(id, "badge")`, `(id, "reason")`, `(id, "warning")`,
 /// `(id, "detail")`, `(id, "toggle-label")` and the switch `(id, "switch")`,
-/// labelled "Use <title>".
+/// labelled "Use `<title>`".
 #[derive(IntoElement)]
 pub struct ReviewRow {
     id: ElementId,
@@ -139,25 +136,39 @@ impl ReviewRow {
         self.on_toggle = Some(Rc::new(handler));
         self
     }
+
+    /// The colour of a review row's toggle label: the accent when the user has
+    /// changed the row from its starting value, the secondary text otherwise.
+    pub fn toggle_label_color(changed: bool, palette: &Palette) -> Hsla {
+        if changed {
+            palette.accent
+        } else {
+            palette.text_secondary
+        }
+    }
 }
 
-impl RenderOnce for ReviewRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let thumb = div()
+impl ReviewRow {
+    /// The ID of the part `name` of this row.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
+
+    /// The 56 x 37 well that holds the thumbnail, if there is one.
+    fn thumbnail_frame(thumbnail: Option<ImageSource>, palette: &Palette, tokens: &Tokens) -> Div {
+        div()
             .w(px(56.0))
             .h(px(37.0))
             .flex_shrink_0()
-            .rounded(tokens.radius.xs)
+            .rounded(tokens.radius.extra_small)
             .overflow_hidden()
-            .bg(p.sunken)
-            .children(
-                self.thumbnail
-                    .map(|source| img(source).size_full().object_fit(ObjectFit::Cover)),
-            );
-        let titles = div()
+            .bg(palette.sunken)
+            .children(thumbnail.map(|source| img(source).size_full().object_fit(ObjectFit::Cover)))
+    }
+
+    /// The title and subtitle column.
+    fn titles_column(&self, palette: &Palette) -> Div {
+        div()
             .flex()
             .flex_col()
             .w(px(116.0))
@@ -165,7 +176,7 @@ impl RenderOnce for ReviewRow {
             .gap(px(1.0))
             .child(
                 div()
-                    .id(part("title"))
+                    .id(self.part("title"))
                     .test_support()
                     .aria_label(self.title.clone())
                     .font_family(MONO_FAMILY)
@@ -174,80 +185,110 @@ impl RenderOnce for ReviewRow {
             )
             .child(
                 div()
-                    .id(part("subtitle"))
+                    .id(self.part("subtitle"))
                     .test_support()
                     .aria_label(self.subtitle.clone())
                     .text_size(px(11.0))
-                    .text_color(p.text_tertiary)
+                    .text_color(palette.text_tertiary)
                     .child(self.subtitle.clone()),
-            );
-        let badge = div().w(px(76.0)).flex_shrink_0().child(
+            )
+    }
+
+    /// The column that holds the verdict badge.
+    fn badge_column(&self) -> Div {
+        div().w(px(76.0)).flex_shrink_0().child(
             Tag::new(self.badge.0.clone())
                 .tone(self.badge.1)
-                .size(TagSize::Sm)
-                .id(part("badge")),
-        );
-        let mut why = div()
+                .size(TagSize::Small)
+                .id(self.part("badge")),
+        )
+    }
+
+    /// The warning line with its icon.
+    fn warning_line(&self, warning: SharedString, palette: &Palette) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(5.0))
+            .text_size(px(11.5))
+            .text_color(palette.warning)
+            .child(
+                Icon::new(IconName::AlertTriangle)
+                    .size(px(12.0))
+                    .color(palette.warning),
+            )
+            .child(
+                div()
+                    .id(self.part("warning"))
+                    .test_support()
+                    .aria_label(warning.clone())
+                    .child(warning),
+            )
+    }
+
+    /// The column with the reason, the optional warning and the mono detail line.
+    fn reason_column(&self, palette: &Palette) -> Div {
+        let mut column = div()
             .flex_1()
             .min_w_0()
             .flex()
             .flex_col()
             .gap(px(2.0))
-            .child(Text::new(TextStyle::Body, self.reason.clone()).id(part("reason")));
+            .child(Text::new(TextStyle::Body, self.reason.clone()).id(self.part("reason")));
         if let Some(warning) = self.warning.clone() {
-            why = why.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(5.0))
-                    .text_size(px(11.5))
-                    .text_color(p.warning)
-                    .child(
-                        Icon::new(IconName::AlertTriangle)
-                            .size(px(12.0))
-                            .color(p.warning),
-                    )
-                    .child(
-                        div()
-                            .id(part("warning"))
-                            .test_support()
-                            .aria_label(warning.clone())
-                            .child(warning),
-                    ),
-            );
+            column = column.child(self.warning_line(warning, palette));
         }
-        why = why.child(
+        column.child(
             div()
-                .id(part("detail"))
+                .id(self.part("detail"))
                 .test_support()
                 .aria_label(self.detail.clone())
                 .font_family(MONO_FAMILY)
                 .text_size(px(10.5))
-                .text_color(p.text_tertiary)
+                .text_color(palette.text_tertiary)
                 .child(self.detail.clone()),
-        );
-        let mut switch = Switch::new(part("switch"))
+        )
+    }
+
+    /// The use switch; it reports a change to `on_toggle` unless the row is disabled.
+    fn use_switch(&self, on_toggle: Option<ToggleHandler>) -> Switch {
+        let mut switch = Switch::new(self.part("switch"))
             .checked(self.on)
             .accessibility_label(format!("Use {}", self.title))
             .disabled(self.disabled);
-        if let Some(handler) = self.on_toggle.filter(|_| !self.disabled) {
+        if let Some(handler) = on_toggle.filter(|_| !self.disabled) {
             switch =
                 switch.on_change(move |next, event, window, cx| handler(next, event, window, cx));
         }
-        let toggle = div()
+        switch
+    }
+
+    /// The toggle label and the switch.
+    fn toggle_column(&self, switch: Switch, palette: &Palette) -> Div {
+        div()
             .flex()
             .items_center()
             .gap(px(8.0))
             .child(
                 div()
-                    .id(part("toggle-label"))
+                    .id(self.part("toggle-label"))
                     .test_support()
                     .aria_label(self.toggle_label.clone())
                     .text_size(px(12.0))
-                    .text_color(toggle_label_color(self.changed, &p))
+                    .text_color(ReviewRow::toggle_label_color(self.changed, palette))
                     .child(self.toggle_label.clone()),
             )
-            .child(switch);
+            .child(switch)
+    }
+}
+
+impl RenderOnce for ReviewRow {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let thumbnail = Self::thumbnail_frame(self.thumbnail.take(), &palette, tokens);
+        let on_toggle = self.on_toggle.take();
+        let switch = self.use_switch(on_toggle);
         let row = div()
             .id(self.id.clone())
             .test_support()
@@ -256,19 +297,20 @@ impl RenderOnce for ReviewRow {
             .gap(px(12.0))
             .px(px(12.0))
             .py(px(9.0))
-            .child(thumb)
-            .child(titles)
-            .child(badge)
-            .child(why)
-            .child(toggle);
+            .child(thumbnail)
+            .child(self.titles_column(&palette))
+            .child(self.badge_column())
+            .child(self.reason_column(&palette))
+            .child(self.toggle_column(switch, &palette));
         if self.first {
             row
         } else {
-            row.border_t_1().border_color(p.line_soft)
+            row.border_t_1().border_color(palette.line_soft)
         }
     }
 }
 
+/// The callback of a `Disclosure` header: it receives the next value of `expanded`.
 type OpenHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A collapsible section.
@@ -338,84 +380,89 @@ impl Disclosure {
     }
 }
 
-impl RenderOnce for Disclosure {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let p = tokens.palette;
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
+impl Disclosure {
+    /// The ID of the part `name` of this section.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
+
+    /// The header button: the chevron, the label and the trailing content.
+    fn header(&mut self, palette: &Palette, tokens: &Tokens) -> BaseButton {
         let quarter = if self.expanded {
             std::f32::consts::FRAC_PI_2
         } else {
             0.0
         };
+        let hover = palette.hover;
         let mut header = BaseButton::new(self.id.clone())
             .accessibility_label(self.label.clone())
             .aria_expanded(self.expanded)
             .h(px(24.0))
             .pl(px(4.0))
             .pr(px(8.0))
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .gap(px(6.0))
             .text_size(px(12.0))
             .font_weight(FontWeight::MEDIUM)
-            .when_expanded(self.expanded, p.hover)
+            .when(self.expanded, |header| header.bg(hover))
             .child(
                 Icon::new(IconName::ChevronRight)
                     .size(px(14.0))
-                    .color(p.text_secondary)
+                    .color(palette.text_secondary)
                     .rotate(quarter),
             )
             .child(self.label.clone())
-            .children(self.trailing);
-        if let Some(handler) = self.on_toggle {
+            .children(self.trailing.take());
+        if let Some(handler) = self.on_toggle.take() {
             let next = !self.expanded;
             header = header.on_click(move |event, window, cx| handler(next, event, window, cx));
         }
-        let panel = (self.expanded && self.body.is_some()).then(|| {
-            let mut panel = div()
-                .id(part("body"))
-                .test_support()
-                .rounded(tokens.radius.lg)
-                .border_1()
-                .border_color(p.line_soft)
-                .bg(p.raised)
-                .overflow_hidden()
-                .children(self.body);
-            if let Some(footer) = self.footer {
-                panel = panel.child(
-                    div()
-                        .id(part("footer"))
-                        .test_support()
-                        .flex()
-                        .items_center()
-                        .gap(px(12.0))
-                        .px(px(12.0))
-                        .py(px(10.0))
-                        .border_t_1()
-                        .border_color(p.line_soft)
-                        .bg(p.panel)
-                        .child(footer),
-                );
-            }
-            panel
-        });
+        header
+    }
+
+    /// The bordered panel that holds the body and, under it, the footer.
+    fn panel(&mut self, palette: &Palette, tokens: &Tokens) -> ObservedElement<Stateful<Div>> {
+        let mut panel = div()
+            .id(self.part("body"))
+            .test_support()
+            .rounded(tokens.radius.large)
+            .border_1()
+            .border_color(palette.line_soft)
+            .bg(palette.raised)
+            .overflow_hidden()
+            .children(self.body.take());
+        if let Some(footer) = self.footer.take() {
+            panel = panel.child(
+                div()
+                    .id(self.part("footer"))
+                    .test_support()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.0))
+                    .px(px(12.0))
+                    .py(px(10.0))
+                    .border_t_1()
+                    .border_color(palette.line_soft)
+                    .bg(palette.panel)
+                    .child(footer),
+            );
+        }
+        panel
+    }
+}
+
+impl RenderOnce for Disclosure {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let header = self.header(&palette, tokens);
+        let panel = (self.expanded && self.body.is_some()).then(|| self.panel(&palette, tokens));
         div()
             .flex()
             .flex_col()
             .items_start()
             .gap(px(8.0))
             .child(header)
-            .children(panel.map(|p| div().w_full().child(p)))
-    }
-}
-
-/// Fills an expanded header with the hover grey.
-trait WhenExpanded: Sized {
-    fn when_expanded(self, expanded: bool, bg: Hsla) -> Self;
-}
-
-impl WhenExpanded for BaseButton {
-    fn when_expanded(self, expanded: bool, bg: Hsla) -> Self {
-        if expanded { self.bg(bg) } else { self }
+            .children(panel.map(|panel| div().w_full().child(panel)))
     }
 }

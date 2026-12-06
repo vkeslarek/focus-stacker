@@ -4,13 +4,14 @@ use std::rc::Rc;
 
 use gpui_kit::base::{Radio, RadioGroup};
 use gpui_kit::{
-    App, Axis, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString,
-    Styled as _, Window, div, hsla, px,
+    App, Axis, Div, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce,
+    SharedString, Styled as _, Window, div, hsla, px,
 };
 
 use crate::components::{Text, TextStyle};
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Palette, Tokens, Tone};
 
+/// The callback of a choice of cards: it receives the value of the chosen card.
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// One option of a card group.
@@ -27,6 +28,44 @@ pub struct ChoiceOption {
 }
 
 impl ChoiceOption {
+    /// The ID of the part `name` of this option in the group `id`.
+    fn part(&self, id: &ElementId, name: &'static str) -> ElementId {
+        (ElementId::from((id.clone(), self.value.clone())), name).into()
+    }
+
+    /// The name line and the description of a card.
+    fn card_text(&self, id: &ElementId, weight: FontWeight, cx: &App) -> impl IntoElement {
+        let default = self.default_label.clone().map(|text| {
+            Text::new(TextStyle::Caption, text)
+                .tone(Tone::Muted)
+                .id(self.part(id, "default"))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.0))
+            .min_w_0()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .text_size(Tokens::active(cx).text.body.size)
+                            .font_weight(weight)
+                            .text_color(Tokens::active(cx).palette.text)
+                            .child(self.label.clone()),
+                    )
+                    .children(default),
+            )
+            .child(
+                Text::new(TextStyle::Label, self.description.clone())
+                    .tone(Tone::Muted)
+                    .id(self.part(id, "description")),
+            )
+    }
+
     /// An option with a value, a name and a description.
     pub fn new(
         value: impl Into<SharedString>,
@@ -48,49 +87,6 @@ impl ChoiceOption {
     }
 }
 
-/// The ID of the part `name` of the option `value` in the group `id`.
-fn part(id: &ElementId, value: &SharedString, name: &'static str) -> ElementId {
-    (ElementId::from((id.clone(), value.clone())), name).into()
-}
-
-/// The name line and the description of a card.
-fn card_text(
-    id: &ElementId,
-    option: &ChoiceOption,
-    weight: FontWeight,
-    cx: &App,
-) -> impl IntoElement {
-    let default = option.default_label.clone().map(|text| {
-        Text::new(TextStyle::Caption, text)
-            .tone(Tone::Muted)
-            .id(part(id, &option.value, "default"))
-    });
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(2.0))
-        .min_w_0()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .text_size(cx.tokens().text.body.size)
-                        .font_weight(weight)
-                        .text_color(cx.tokens().palette.text)
-                        .child(option.label.clone()),
-                )
-                .children(default),
-        )
-        .child(
-            Text::new(TextStyle::Label, option.description.clone())
-                .tone(Tone::Muted)
-                .id(part(id, &option.value, "description")),
-        )
-}
-
 /// Shared props of both groups.
 struct Cards {
     id: ElementId,
@@ -101,6 +97,7 @@ struct Cards {
 }
 
 impl Cards {
+    /// The props of a group with this element ID and nothing else yet.
     fn new(id: ElementId) -> Self {
         Self {
             id,
@@ -109,6 +106,39 @@ impl Cards {
             disabled: false,
             on_change: None,
         }
+    }
+
+    /// Adds an option.
+    fn option(mut self, option: ChoiceOption) -> Self {
+        self.options.push(option);
+        self
+    }
+
+    /// Adds options.
+    fn options(mut self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
+        self.options.extend(options);
+        self
+    }
+
+    /// Marks the option with this value as selected.
+    fn selected(mut self, value: impl Into<SharedString>) -> Self {
+        self.selected = Some(value.into());
+        self
+    }
+
+    /// Disables the group.
+    fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Calls `handler` with the value of a newly chosen option.
+    fn on_change(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_change = Some(Rc::new(handler));
+        self
     }
 
     /// One radio per option; `style` shapes the card.
@@ -139,44 +169,6 @@ impl Cards {
     }
 }
 
-macro_rules! card_props {
-    () => {
-        /// Adds an option.
-        pub fn option(mut self, option: ChoiceOption) -> Self {
-            self.cards.options.push(option);
-            self
-        }
-
-        /// Adds options.
-        pub fn options(mut self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
-            self.cards.options.extend(options);
-            self
-        }
-
-        /// Marks the option with this value as selected.
-        pub fn selected(mut self, value: impl Into<SharedString>) -> Self {
-            self.cards.selected = Some(value.into());
-            self
-        }
-
-        /// Disables the group.
-        pub fn disabled(mut self, disabled: bool) -> Self {
-            self.cards.disabled = disabled;
-            self
-        }
-
-        /// Calls `handler` with the value of a newly chosen option; choosing
-        /// the selected option emits nothing.
-        pub fn on_change(
-            mut self,
-            handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
-        ) -> Self {
-            self.cards.on_change = Some(Rc::new(handler));
-            self
-        }
-    };
-}
-
 /// Vertical option rows with a radio mark, a description and an optional
 /// "Default" word.
 ///
@@ -198,13 +190,76 @@ impl RadioCardGroup {
         }
     }
 
-    card_props!();
+    /// Adds an option.
+    pub fn option(self, option: ChoiceOption) -> Self {
+        Self {
+            cards: self.cards.option(option),
+        }
+    }
+
+    /// Adds options.
+    pub fn options(self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
+        Self {
+            cards: self.cards.options(options),
+        }
+    }
+
+    /// Marks the option with this value as selected.
+    pub fn selected(self, value: impl Into<SharedString>) -> Self {
+        Self {
+            cards: self.cards.selected(value),
+        }
+    }
+
+    /// Disables the group.
+    pub fn disabled(self, disabled: bool) -> Self {
+        Self {
+            cards: self.cards.disabled(disabled),
+        }
+    }
+
+    /// Calls `handler` with the value of a newly chosen option; choosing the selected option
+    /// emits nothing.
+    pub fn on_change(
+        self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            cards: self.cards.on_change(handler),
+        }
+    }
+}
+
+impl RadioCardGroup {
+    /// The round mark of a card: a ring, with a dot inside while the card is `on`.
+    fn mark(on: bool, palette: &Palette) -> Div {
+        let ring = if on {
+            palette.accent
+        } else {
+            palette.text_tertiary
+        };
+        div()
+            .flex_shrink_0()
+            .mt(px(1.0))
+            .size(px(16.0))
+            .rounded(px(8.0))
+            .border_2()
+            .border_color(ring)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(div().size(px(8.0)).rounded(px(4.0)).bg(if on {
+                palette.accent
+            } else {
+                hsla(0.0, 0.0, 0.0, 0.0)
+            }))
+    }
 }
 
 impl RenderOnce for RadioCardGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let (p, radius) = (tokens.palette, tokens.radius.lg);
+        let tokens = Tokens::active(cx);
+        let (palette, radius) = (tokens.palette, tokens.radius.large);
         let clear = hsla(0.0, 0.0, 0.0, 0.0);
         let id = self.cards.id.clone();
         let rows = self.cards.radios(
@@ -218,33 +273,20 @@ impl RenderOnce for RadioCardGroup {
                     .py(px(10.0))
                     .rounded(radius)
                     .border_1()
-                    .border_color(if on { p.accent_line } else { p.line_soft })
-                    .bg(if on { p.accent_soft } else { clear })
+                    .border_color(if on {
+                        palette.accent_line
+                    } else {
+                        palette.line_soft
+                    })
+                    .bg(if on { palette.accent_soft } else { clear })
             },
             |option, on| {
-                let ring = if on { p.accent } else { p.text_tertiary };
                 div()
                     .flex()
                     .items_start()
                     .gap(px(12.0))
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .mt(px(1.0))
-                            .size(px(16.0))
-                            .rounded(px(8.0))
-                            .border_2()
-                            .border_color(ring)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(div().size(px(8.0)).rounded(px(4.0)).bg(if on {
-                                p.accent
-                            } else {
-                                clear
-                            })),
-                    )
-                    .child(card_text(&id, option, FontWeight::MEDIUM, cx))
+                    .child(Self::mark(on, &palette))
+                    .child(option.card_text(&id, FontWeight::MEDIUM, cx))
                     .into_any_element()
             },
         );
@@ -285,13 +327,55 @@ impl ChoiceCardGroup {
         self
     }
 
-    card_props!();
+    /// Adds an option.
+    pub fn option(self, option: ChoiceOption) -> Self {
+        Self {
+            cards: self.cards.option(option),
+            ..self
+        }
+    }
+
+    /// Adds options.
+    pub fn options(self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
+        Self {
+            cards: self.cards.options(options),
+            ..self
+        }
+    }
+
+    /// Marks the option with this value as selected.
+    pub fn selected(self, value: impl Into<SharedString>) -> Self {
+        Self {
+            cards: self.cards.selected(value),
+            ..self
+        }
+    }
+
+    /// Disables the group.
+    pub fn disabled(self, disabled: bool) -> Self {
+        Self {
+            cards: self.cards.disabled(disabled),
+            ..self
+        }
+    }
+
+    /// Calls `handler` with the value of a newly chosen option; choosing the selected option
+    /// emits nothing.
+    pub fn on_change(
+        self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            cards: self.cards.on_change(handler),
+            ..self
+        }
+    }
 }
 
 impl RenderOnce for ChoiceCardGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
-        let (p, radius) = (tokens.palette, tokens.radius.lg);
+        let tokens = Tokens::active(cx);
+        let (palette, radius) = (tokens.palette, tokens.radius.large);
         let id = self.cards.id.clone();
         let cards = self.cards.radios(
             |radio, on| {
@@ -300,12 +384,22 @@ impl RenderOnce for ChoiceCardGroup {
                     .p(px(12.0))
                     .rounded(radius)
                     .border(px(1.5))
-                    .border_color(if on { p.accent } else { p.line_soft })
-                    .bg(if on { p.accent_soft } else { p.raised })
+                    .border_color(if on {
+                        palette.accent
+                    } else {
+                        palette.line_soft
+                    })
+                    .bg(if on {
+                        palette.accent_soft
+                    } else {
+                        palette.raised
+                    })
             },
             |option, _| {
                 // The name of a card is semibold, unlike a row's.
-                card_text(&id, option, FontWeight::SEMIBOLD, cx).into_any_element()
+                option
+                    .card_text(&id, FontWeight::SEMIBOLD, cx)
+                    .into_any_element()
             },
         );
         RadioGroup::new(self.cards.id)

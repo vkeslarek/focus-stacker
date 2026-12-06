@@ -13,27 +13,27 @@ use gpui_kit::{
 
 use crate::components::{Text, TextStyle};
 use crate::icon::IconName;
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 /// The three heights of a [`ProgressBar`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProgressSize {
     /// 2 px.
-    Sm,
+    Small,
     /// 4 px.
     #[default]
-    Md,
+    Medium,
     /// 6 px.
-    Lg,
+    Large,
 }
 
 impl ProgressSize {
     /// The track's height.
     pub fn height(self) -> Pixels {
         match self {
-            ProgressSize::Sm => px(2.0),
-            ProgressSize::Md => px(4.0),
-            ProgressSize::Lg => px(6.0),
+            ProgressSize::Small => px(2.0),
+            ProgressSize::Medium => px(4.0),
+            ProgressSize::Large => px(6.0),
         }
     }
 }
@@ -62,7 +62,7 @@ impl ProgressBar {
         Self {
             id: id.into(),
             fraction: fraction.clamp(0.0, 1.0),
-            size: ProgressSize::Md,
+            size: ProgressSize::Medium,
             tone: Tone::Accent,
             label: None,
             value_text: None,
@@ -95,7 +95,7 @@ impl ProgressBar {
 
 impl RenderOnce for ProgressBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let palette = Tokens::active(cx).palette;
         let height = self.size.height();
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let row = self
@@ -121,7 +121,7 @@ impl RenderOnce for ProgressBar {
                 .w_full()
                 .h(height)
                 .rounded(height / 2.0)
-                .bg(p.hover)
+                .bg(palette.hover)
                 .overflow_hidden()
                 .child(
                     div()
@@ -129,7 +129,7 @@ impl RenderOnce for ProgressBar {
                         .test_support()
                         .h_full()
                         .w(relative(self.fraction))
-                        .bg(p.tone(self.tone)),
+                        .bg(palette.tone(self.tone)),
                 ),
         )
     }
@@ -174,7 +174,7 @@ impl Default for Spinner {
 
 impl RenderOnce for Spinner {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let color = cx.tokens().palette.tone(self.tone);
+        let color = Tokens::active(cx).palette.tone(self.tone);
         BaseSpinner::new()
             .icon(SvgIcon::default().data(IconName::Arc.svg()))
             .color(color)
@@ -235,7 +235,7 @@ impl Skeleton {
 impl RenderOnce for Skeleton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let radius = match self.shape {
-            SkeletonShape::Block => cx.tokens().radius.sm,
+            SkeletonShape::Block => Tokens::active(cx).radius.small,
             SkeletonShape::Line => px(4.0),
         };
         let frame = div()
