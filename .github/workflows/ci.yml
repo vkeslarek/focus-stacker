@@ -33,7 +33,13 @@ jobs:
       - name: Code rules
         run: cargo test -p code-rules
       - name: Core tests
-        run: cargo test -p stacker-core
+        # The output fingerprints were taken on an AVX2 machine. OpenCV picks its SIFT and warp
+        # code by CPU, so the AVX-512 paths stay off here to hash the same numbers.
+        env:
+          OPENCV_CPU_DISABLE: AVX512_SKX,AVX512_COMMON,AVX512_KNL,AVX512_KNM,AVX512_CNL,AVX512_CLX,AVX512_ICL
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          cargo test -p stacker-core
       - name: UI tests
         run: cargo test -p stacker-ui --features fixtures
       - name: Packaging script tests
