@@ -4,7 +4,7 @@
 //! The scene is an unbounded field built from 64 px cells. Each cell holds two
 //! Gaussian blobs and one soft-edged disc at hash-derived positions, so the
 //! content has detail at every scale from 1.5 px to about 40 px and is the
-//! same whatever image size is rendered. A low-texture_colour texture of three
+//! same whatever image size is rendered. A low-amplitude texture of three
 //! sinusoids (periods 6 to 40 px) adds fine detail for focus measures.
 
 use crate::align::model::{Point, Transform};
