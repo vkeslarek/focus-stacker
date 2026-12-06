@@ -2,10 +2,11 @@
 
 use std::rc::Rc;
 
+use gpui_kit::base::ObservedElement;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Window, div, px,
+    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement as _,
+    IntoElement, ParentElement as _, RenderOnce, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
 };
 
 use crate::components::{Checkbox, Tag, TagSize};
@@ -148,28 +149,83 @@ impl SectionHeader {
     }
 }
 
-impl RenderOnce for SectionHeader {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = Tokens::active(cx);
-        let p = tokens.palette;
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let surface = HeaderSurface::of(self.drop_hint.is_some(), &p);
-        let mut checkbox = Checkbox::new(part("checkbox"))
+impl SectionHeader {
+    /// The ID of the part `name` of this header.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
+
+    /// A one-line text cell with the ID `(id, name)`; its text is its accessibility label.
+    fn text(&self, name: &'static str, value: SharedString) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id(self.part(name))
+            .test_support()
+            .aria_label(value.clone())
+            .whitespace_nowrap()
+            .child(value)
+    }
+
+    /// The select checkbox; it reports a change to the check handler.
+    fn select_checkbox(&mut self) -> Checkbox {
+        let mut checkbox = Checkbox::new(self.part("checkbox"))
             .checked(self.checked)
             .accessibility_label(format!("Select {}", self.title))
             .disabled(self.locked);
-        if let Some(handler) = self.on_check {
+        if let Some(handler) = self.on_check.take() {
             checkbox =
                 checkbox.on_change(move |next, event, window, cx| handler(next, event, window, cx));
         }
-        let text = |name: &'static str, value: SharedString| {
-            div()
-                .id(part(name))
-                .test_support()
-                .aria_label(value.clone())
-                .whitespace_nowrap()
-                .child(value)
-        };
+        checkbox
+    }
+
+    /// Adds the meta text, the chip and the lock note, each only when it is set.
+    fn with_details(
+        &mut self,
+        mut row: ObservedElement<Stateful<Div>>,
+        palette: &Palette,
+    ) -> ObservedElement<Stateful<Div>> {
+        if let Some(detail_text) = self.meta.take() {
+            row = row.child(
+                self.text("meta", detail_text)
+                    .font_family(MONO_FAMILY)
+                    .text_size(px(11.0))
+                    .text_color(palette.text_tertiary),
+            );
+        }
+        if let Some((label, tone)) = self.chip.take() {
+            row = row.child(
+                Tag::new(label)
+                    .tone(tone)
+                    .dot(true)
+                    .size(TagSize::Md)
+                    .id(self.part("chip")),
+            );
+        }
+        if let Some(note) = self.note.take() {
+            row = row.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .text_color(palette.text_secondary)
+                    .child(
+                        Icon::new(IconName::Lock)
+                            .size(px(14.0))
+                            .color(palette.text_secondary),
+                    )
+                    .child(self.text("note", note).text_size(px(12.0))),
+            );
+        }
+        row
+    }
+}
+
+impl RenderOnce for SectionHeader {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let surface = HeaderSurface::of(self.drop_hint.is_some(), &palette);
+        let checkbox = self.select_checkbox();
         let mut row = div()
             .id(self.id.clone())
             .test_support()
@@ -184,57 +240,26 @@ impl RenderOnce for SectionHeader {
             .bg(surface.bg)
             .child(checkbox)
             .child(
-                text("title", self.title.clone())
+                self.text("title", self.title.clone())
                     .text_size(px(14.0))
                     .font_weight(FontWeight::SEMIBOLD),
             )
             .child(
-                text("count", self.count.clone())
+                self.text("count", self.count.clone())
                     .text_size(px(12.0))
-                    .text_color(p.text_secondary),
+                    .text_color(palette.text_secondary),
             );
-        if let Some(meta) = self.meta {
-            row = row.child(
-                text("meta", meta)
-                    .font_family(MONO_FAMILY)
-                    .text_size(px(11.0))
-                    .text_color(p.text_tertiary),
-            );
-        }
-        if let Some((label, tone)) = self.chip {
-            row = row.child(
-                Tag::new(label)
-                    .tone(tone)
-                    .dot(true)
-                    .size(TagSize::Md)
-                    .id(part("chip")),
-            );
-        }
-        if let Some(note) = self.note {
-            row = row.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .text_color(p.text_secondary)
-                    .child(
-                        Icon::new(IconName::Lock)
-                            .size(px(14.0))
-                            .color(p.text_secondary),
-                    )
-                    .child(text("note", note).text_size(px(12.0))),
-            );
-        }
+        row = self.with_details(row, &palette);
         row = row.child(div().flex_1());
         if surface.dashed {
             row = row.border_dashed();
         }
-        if let Some(hint) = self.drop_hint {
+        if let Some(hint) = self.drop_hint.take() {
             row = row.child(
-                text("drop-hint", hint)
+                self.text("drop-hint", hint)
                     .text_size(px(12.5))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(p.accent),
+                    .text_color(palette.accent),
             );
         }
         let actions = div()

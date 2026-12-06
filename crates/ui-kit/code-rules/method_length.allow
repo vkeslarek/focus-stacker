@@ -6,14 +6,6 @@ examples/gallery/catalogue.rs Gallery::rows
 examples/gallery/catalogue.rs Gallery::surfaces
 examples/gallery/catalogue.rs Gallery::tiles_and_cards
 src/components/floating.rs DragPreview::render
-src/components/image_tile.rs ImageTile::render
-src/components/list_row.rs ListRow::render
-src/components/media_card.rs MediaCard::render
-src/components/modal.rs Dialog::render
-src/components/modal.rs Modal::render
-src/components/review.rs Disclosure::render
-src/components/review.rs ReviewRow::render
-src/components/section_header.rs SectionHeader::render
 src/components/slider.rs SliderField::render
 src/components/stepper.rs PhaseTrack::render
 src/components/stepper.rs Stepper::render

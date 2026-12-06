@@ -1,13 +1,15 @@
 //! `ListRow`: a row with media, a title, a status and a body slot.
 
+use gpui_kit::base::ObservedElement;
 use gpui_kit::{
-    AnyElement, App, ElementId, FontWeight, ImageSource, InteractiveElement as _, IntoElement,
-    ObjectFit, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled as _, StyledImage as _, TestSupportExt as _, Window, div, img, px,
+    AnyElement, App, Div, ElementId, FontWeight, ImageSource, InteractiveElement as _, IntoElement,
+    ObjectFit, ParentElement as _, RenderOnce, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, StyledImage as _, TestSupportExt as _, Window,
+    div, img, px,
 };
 
 use crate::components::{Tag, TagSize};
-use crate::theme::{Tokens, Tone};
+use crate::theme::{Palette, Tokens, Tone};
 
 /// How much of a row's media stays visible when the row is dimmed.
 pub const DIMMED_MEDIA_OPACITY: f32 = 0.45;
@@ -103,39 +105,51 @@ impl ListRow {
     }
 }
 
-impl RenderOnce for ListRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = Tokens::active(cx);
-        let p = tokens.palette;
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let media = div()
-            .id(part("media"))
+impl ListRow {
+    /// The ID of the part `name` of this row.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
+
+    /// The 64 x 42 well with the image, or the skeleton while there is none.
+    fn media(
+        &self,
+        image: Option<ImageSource>,
+        palette: &Palette,
+        tokens: &Tokens,
+    ) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id(self.part("media"))
             .test_support()
             .w(px(64.0))
             .h(px(42.0))
             .flex_shrink_0()
             .rounded(tokens.radius.xs)
             .overflow_hidden()
-            .bg(if self.image.is_some() {
-                p.sunken
+            .bg(if image.is_some() {
+                palette.sunken
             } else {
-                p.skeleton
+                palette.skeleton
             })
             .opacity(ListRow::media_opacity(self.dimmed))
-            .child(match self.image {
+            .child(match image {
                 Some(source) => img(source)
                     .size_full()
                     .object_fit(ObjectFit::Cover)
                     .into_any_element(),
                 // A missing thumbnail is the skeleton, never an empty box (edge case 1).
                 None => div()
-                    .id(part("skeleton"))
+                    .id(self.part("skeleton"))
                     .test_support()
                     .aria_label("Loading")
                     .size_full()
                     .into_any_element(),
-            });
-        let titles = div()
+            })
+    }
+
+    /// The title and subtitle column.
+    fn titles(&self, palette: &Palette) -> Div {
+        div()
             .flex()
             .flex_col()
             .w(px(128.0))
@@ -143,7 +157,7 @@ impl RenderOnce for ListRow {
             .gap(px(1.0))
             .child(
                 div()
-                    .id(part("title"))
+                    .id(self.part("title"))
                     .test_support()
                     .aria_label(self.title.clone())
                     .font_weight(FontWeight::SEMIBOLD)
@@ -151,35 +165,36 @@ impl RenderOnce for ListRow {
             )
             .child(
                 div()
-                    .id(part("subtitle"))
+                    .id(self.part("subtitle"))
                     .test_support()
                     .aria_label(self.subtitle.clone())
                     .text_size(px(11.5))
-                    .text_color(p.text_tertiary)
+                    .text_color(palette.text_tertiary)
                     .child(self.subtitle.clone()),
-            );
-        let status = div().w(px(132.0)).flex_shrink_0().flex().child(
-            Tag::new(self.status.0)
+            )
+    }
+
+    /// The column that holds the status chip.
+    fn status_column(&self) -> Div {
+        div().w(px(132.0)).flex_shrink_0().flex().child(
+            Tag::new(self.status.0.clone())
                 .tone(self.status.1)
                 .dot(true)
                 .size(TagSize::Md)
-                .id(part("status")),
-        );
-        let mut row = div()
-            .id(self.id.clone())
-            .test_support()
-            .flex()
-            .items_center()
-            .gap(px(18.0))
-            .px(px(16.0))
-            .py(px(12.0))
-            .child(media)
-            .child(titles)
-            .child(status);
-        if let Some(track) = self.track {
+                .id(self.part("status")),
+        )
+    }
+
+    /// Adds the track slot, the body slot and the action slot after the status; a slot
+    /// that is not set draws nothing, except the body, which is always there.
+    fn with_track_body_and_action(
+        &mut self,
+        mut row: ObservedElement<Stateful<Div>>,
+    ) -> ObservedElement<Stateful<Div>> {
+        if let Some(track) = self.track.take() {
             row = row.child(
                 div()
-                    .id(part("track"))
+                    .id(self.part("track"))
                     .test_support()
                     .w(px(300.0))
                     .flex_shrink_0()
@@ -188,28 +203,50 @@ impl RenderOnce for ListRow {
         }
         row = row.child(
             div()
-                .id(part("body"))
+                .id(self.part("body"))
                 .test_support()
                 .flex_1()
                 .min_w_0()
                 .flex()
                 .flex_col()
                 .gap(px(5.0))
-                .children(self.body),
+                .children(self.body.take()),
         );
-        if let Some(action) = self.action {
+        if let Some(action) = self.action.take() {
             row = row.child(
                 div()
-                    .id(part("action"))
+                    .id(self.part("action"))
                     .test_support()
                     .flex_shrink_0()
                     .child(action),
             );
         }
+        row
+    }
+}
+
+impl RenderOnce for ListRow {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let image = self.image.take();
+        let media = self.media(image, &palette, tokens);
+        let row = div()
+            .id(self.id.clone())
+            .test_support()
+            .flex()
+            .items_center()
+            .gap(px(18.0))
+            .px(px(16.0))
+            .py(px(12.0))
+            .child(media)
+            .child(self.titles(&palette))
+            .child(self.status_column());
+        let row = self.with_track_body_and_action(row);
         if self.first {
             row
         } else {
-            row.border_t_1().border_color(p.line_soft)
+            row.border_t_1().border_color(palette.line_soft)
         }
     }
 }

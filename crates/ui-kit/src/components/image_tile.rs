@@ -4,16 +4,17 @@
 use std::rc::Rc;
 
 use gpui_kit::base::Button as BaseButton;
+use gpui_kit::base::ObservedElement;
 use gpui_kit::{
-    App, BoxShadow, ClickEvent, ElementId, FontWeight, ImageSource, InteractiveElement as _,
-    IntoElement, ObjectFit, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled as _, StyledImage as _, TestSupportExt as _, Window,
-    div, img, point, px,
+    AnyElement, App, BoxShadow, ClickEvent, Div, ElementId, FontWeight, ImageSource,
+    InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, RenderOnce, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, StyledImage as _, TestSupportExt as _,
+    Window, div, img, point, px,
 };
 
 use crate::components::{Skeleton, Tag, Text, Tooltip};
 use crate::icon::{Icon, IconName};
-use crate::theme::{Tokens, Tone};
+use crate::theme::{Palette, Tokens, Tone};
 
 /// How much of a tile being dragged stays visible: the source dims while the
 /// ghost follows the pointer.
@@ -229,102 +230,110 @@ impl ImageTile {
     }
 }
 
-impl RenderOnce for ImageTile {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = Tokens::active(cx);
-        let p = tokens.palette;
-        let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let ring = BoxShadow {
-            color: p.accent,
-            offset: point(px(0.0), px(0.0)),
-            blur_radius: px(0.0),
-            spread_radius: px(2.0),
-            inset: false,
-        };
+impl ImageTile {
+    /// The ID of the part `name` of this tile.
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
 
-        let mut area = div()
-            .id(part("image"))
+    /// The image area with the content its state draws: the thumbnail, or the
+    /// skeleton or sunken well that stands in for it.
+    fn image_area(
+        &self,
+        image: Option<ImageSource>,
+        palette: &Palette,
+        tokens: &Tokens,
+    ) -> ObservedElement<Stateful<Div>> {
+        let area = div()
+            .id(self.part("image"))
             .test_support()
             .relative()
             .w_full()
             .aspect_ratio(1.5)
             .rounded(tokens.radius.sm)
             .overflow_hidden();
-        area = match (&self.state, self.image) {
-            (TileState::Loading, _) => area.bg(p.skeleton),
-            (TileState::Error { .. }, _) => area.bg(p.sunken),
+        match (&self.state, image) {
+            (TileState::Loading, _) => area.bg(palette.skeleton),
+            (TileState::Error { .. }, _) => area.bg(palette.sunken),
             (TileState::Ready, Some(source)) => {
                 area.child(img(source).size_full().object_fit(ObjectFit::Cover))
             }
             // A missing thumbnail is the skeleton, never an empty box (edge case 1).
-            (TileState::Ready, None) => area.bg(p.skeleton).child(
+            (TileState::Ready, None) => area.bg(palette.skeleton).child(
                 div()
-                    .id(part("image-skeleton"))
+                    .id(self.part("image-skeleton"))
                     .test_support()
                     .aria_label("Loading")
                     .size_full(),
             ),
-        };
-        let mut tooltip = None;
-        if let TileState::Error {
-            badge,
-            title,
-            message,
-        } = &self.state
-        {
-            tooltip = Some((title.clone(), message.clone()));
-            area = area
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .border_1()
-                        .border_dashed()
-                        .border_color(p.line)
-                        .rounded(tokens.radius.sm)
-                        .child(
-                            Icon::new(IconName::ImageOff)
-                                .size(px(22.0))
-                                .color(p.text_tertiary),
-                        ),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(6.0))
-                        .left(px(6.0))
-                        .child(Tag::new(badge.clone()).tone(Tone::Danger).id(part("badge"))),
-                );
         }
-        if self.selected {
-            area = area.child(
-                div()
-                    .id(part("check"))
-                    .test_support()
-                    .absolute()
-                    .top(px(6.0))
-                    .right(px(6.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(20.0))
-                    .rounded(px(10.0))
-                    .bg(p.accent_fill)
-                    .child(Icon::new(IconName::Check).size(px(12.0)).color(p.on_fill)),
-            );
-        }
+    }
 
-        let caption = if self.state == TileState::Loading {
+    /// Adds the dashed placeholder and the badge of a tile that could not be read.
+    fn with_error_placeholder(
+        &self,
+        area: ObservedElement<Stateful<Div>>,
+        badge: &SharedString,
+        palette: &Palette,
+        tokens: &Tokens,
+    ) -> ObservedElement<Stateful<Div>> {
+        area.child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .border_1()
+                .border_dashed()
+                .border_color(palette.line)
+                .rounded(tokens.radius.sm)
+                .child(
+                    Icon::new(IconName::ImageOff)
+                        .size(px(22.0))
+                        .color(palette.text_tertiary),
+                ),
+        )
+        .child(
+            div().absolute().top(px(6.0)).left(px(6.0)).child(
+                Tag::new(badge.clone())
+                    .tone(Tone::Danger)
+                    .id(self.part("badge")),
+            ),
+        )
+    }
+
+    /// The round check mark over the corner of a selected tile.
+    fn selection_check(&self, palette: &Palette) -> ObservedElement<Stateful<Div>> {
+        div()
+            .id(self.part("check"))
+            .test_support()
+            .absolute()
+            .top(px(6.0))
+            .right(px(6.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(20.0))
+            .rounded(px(10.0))
+            .bg(palette.accent_fill)
+            .child(
+                Icon::new(IconName::Check)
+                    .size(px(12.0))
+                    .color(palette.on_fill),
+            )
+    }
+
+    /// The line under the image: a skeleton while loading, the caption otherwise.
+    fn caption_line(&self) -> AnyElement {
+        if self.state == TileState::Loading {
             div()
                 .w(gpui_kit::relative(0.62))
                 .mx(px(2.0))
                 .my(px(3.0))
-                .child(Skeleton::line(part("skeleton")))
+                .child(Skeleton::line(self.part("skeleton")))
                 .into_any_element()
         } else {
             div()
@@ -339,12 +348,15 @@ impl RenderOnce for ImageTile {
                             Tone::Muted
                         })
                         .truncate()
-                        .id(part("caption")),
+                        .id(self.part("caption")),
                 )
                 .into_any_element()
-        };
+        }
+    }
 
-        let mut tile = BaseButton::new(self.id.clone())
+    /// The tile's button with its geometry, opacity and the image area and caption inside.
+    fn button(&self, area: ObservedElement<Stateful<Div>>, tokens: &Tokens) -> BaseButton {
+        BaseButton::new(self.id.clone())
             .accessibility_label(self.caption.clone())
             .selected(self.selected)
             .aria_selected(self.selected)
@@ -359,15 +371,53 @@ impl RenderOnce for ImageTile {
             .opacity(ImageTile::opacity(self.dragging, self.disabled))
             .font_weight(FontWeight::NORMAL)
             .child(area)
-            .child(caption);
+            .child(self.caption_line())
+    }
+
+    /// Adds the selection, hover and drag looks of the tile's button.
+    fn with_state_style(&self, mut tile: BaseButton, palette: &Palette) -> BaseButton {
+        let ring = BoxShadow {
+            color: palette.accent,
+            offset: point(px(0.0), px(0.0)),
+            blur_radius: px(0.0),
+            spread_radius: px(2.0),
+            inset: false,
+        };
         if self.selected {
-            tile = tile.bg(p.accent_soft).shadow(vec![ring]);
+            tile = tile.bg(palette.accent_soft).shadow(vec![ring]);
         } else if !self.disabled {
-            tile = tile.hover(|s| s.bg(p.hover));
+            let hover = palette.hover;
+            tile = tile.hover(move |style| style.bg(hover));
         }
         if self.dragging {
-            tile = tile.border_dashed().border_color(p.accent_line);
+            tile = tile.border_dashed().border_color(palette.accent_line);
         }
+        tile
+    }
+}
+
+impl RenderOnce for ImageTile {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let tokens = Tokens::active(cx);
+        let palette = tokens.palette;
+        let image = self.image.take();
+        let mut area = self.image_area(image, &palette, tokens);
+        let mut tooltip = None;
+        if let TileState::Error {
+            badge,
+            title,
+            message,
+        } = &self.state
+        {
+            tooltip = Some((title.clone(), message.clone()));
+            area = self.with_error_placeholder(area, badge, &palette, tokens);
+        }
+        if self.selected {
+            area = area.child(self.selection_check(&palette));
+        }
+
+        let button = self.button(area, tokens);
+        let mut tile = self.with_state_style(button, &palette);
         if let Some((title, message)) = tooltip {
             tile = tile.tooltip(move |window, cx| {
                 Tooltip::titled(title.clone(), message.clone()).build(window, cx)
