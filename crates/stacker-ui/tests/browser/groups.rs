@@ -6,7 +6,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, Modifiers, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, SelectMode};
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_ui::app::AppShell;
 use stacker_ui_fixtures::{ShellHarness, SyntheticFolder, TemporaryFolder};
 
@@ -51,8 +51,12 @@ impl GroupedShell {
         for group in 0..6u32 {
             for frame in 0..4u32 {
                 let path = folder.join(format!("g{group}_{frame}.png"));
-                files::write_scene(&path, 7, 480, 320).unwrap();
-                files::set_mtime(&path, 1_000 * (i64::from(group) + 1) + i64::from(frame)).unwrap();
+                TestFiles::write_scene(&path, 7, 480, 320).unwrap();
+                TestFiles::set_modified_time(
+                    &path,
+                    1_000 * (i64::from(group) + 1) + i64::from(frame),
+                )
+                .unwrap();
             }
         }
         let (window, shell) = ShellHarness::open(cx, &folder);

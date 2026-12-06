@@ -7,14 +7,14 @@ use stacker_core::fusion::dmap::guided::GuidedRegulariser;
 use stacker_core::fusion::dmap::{DepthMap, DepthMapParams, DepthRenderer};
 use stacker_core::image::Rgb16;
 use stacker_core::jobs::{CancelToken, Progress};
-use stacker_core::testkit::synth::{build_stack, psnr};
+use stacker_core::testkit::synth::{ImageMetrics, SynthStack};
 use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
 use std::sync::Mutex;
 
 /// The depth map fusion of the shared depth-band stack matches the ground truth with a PSNR of at least 35 dB (STK-03).
 #[test]
 fn depth_map_fusion_psnr_at_least_35_decibels() {
-    let peak_ratio = psnr(
+    let peak_ratio = ImageMetrics::peak_signal_to_noise(
         FusionRun::fused_depth_map(),
         &SyntheticBracket::stack().ground_truth,
     );
@@ -105,7 +105,7 @@ fn depth_map_is_strip_size_invariant() {
         width: 301,
         height: 203,
     };
-    let small = build_stack(&SyntheticBracket::spec(size, 4));
+    let small = SynthStack::build(&SyntheticBracket::spec(size, 4));
     let frames = StackFrames::of(&small);
     let reference = FusionRun::fuse(&DepthMap::default(), &frames, size);
     for rows in [2u32, 16, 50, 128] {

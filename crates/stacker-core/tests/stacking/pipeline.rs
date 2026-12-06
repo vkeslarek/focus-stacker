@@ -14,8 +14,8 @@ use stacker_core::jobs::{CancelToken, EventSink, Progress};
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::stack::pipeline::{AlignedGroup, GroupEvent, GroupJob, GroupPipeline};
 use stacker_core::stack::settings::StackSettings;
-use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack, corner_error};
-use stacker_core::testkit::tiffcheck::read_tags;
+use stacker_core::testkit::synth::{BandLayout, ImageMetrics, StackDescription, SynthStack};
+use stacker_core::testkit::tiffcheck::TiffTags;
 use stacker_core_fixtures::{GroupJobBuilder, TemporaryFolder};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -40,7 +40,7 @@ impl PipelineStack {
 
     /// A stack of four frames of `SIZE` with the given true `transforms` and `seed`.
     fn stack_with(transforms: Vec<Transform>, seed: u64) -> SynthStack {
-        build_stack(&StackSpec {
+        SynthStack::build(&StackDescription {
             size: Self::SIZE,
             frames: 4,
             bands: BandLayout::Diagonal,
@@ -157,7 +157,7 @@ fn group_output_is_written_at_a4_path_with_crop_dimensions() {
         crop.width < PipelineStack::SIZE.width && crop.height < PipelineStack::SIZE.height,
         "drifting frames need a crop smaller than the frame: {crop:?}"
     );
-    let tags = read_tags(&out).unwrap();
+    let tags = TiffTags::read(&out).unwrap();
     assert_eq!((tags.width, tags.height), (crop.width, crop.height));
     assert_eq!(tags.bits_per_sample, vec![16, 16, 16]);
     assert_eq!(tags.samples_per_pixel, 3);
@@ -527,7 +527,7 @@ fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     for (position, &frame_index) in record.fused.iter().enumerate() {
         let got = record.fused_transforms[position].compose(&record.fused_transforms[0].inverse());
         let want = truth[frame_index].compose(&truth[first].inverse());
-        let error = corner_error(&got, &want, SynthStack::SMALL_SIZE);
+        let error = ImageMetrics::corner_error(&got, &want, SynthStack::SMALL_SIZE);
         assert!(
             error <= 0.5,
             "frame {frame_index}: {error} px from the truth"

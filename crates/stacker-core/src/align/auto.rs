@@ -49,7 +49,7 @@ mod tests {
     use crate::align::features::{FeatureDetector, FeatureMatcher};
     use crate::align::model::Transform;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
+    use crate::testkit::scene::Scene;
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it
@@ -72,8 +72,9 @@ mod tests {
         /// The model Auto chooses for the scene seen under `t`.
         fn chosen(t: &Transform) -> Model {
             let scene = Scene::new(33);
-            let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()));
-            let b = FeatureDetector::luminance(&render(&scene, SIZE, t));
+            let a =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()));
+            let b = FeatureDetector::luminance(&Scene::render(&scene, SIZE, t));
             let m = FeatureMatcher::match_features(&a, &b).unwrap();
             AutoModelChoice::choose(&m).unwrap().0
         }

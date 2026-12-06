@@ -139,8 +139,9 @@ fn show_in_folder_runs_effect(cx: &mut TestAppContext) {
     let folder = TemporaryFolder::create("run_list_reveal");
     for frame in 0..4 {
         let path = folder.join(format!("f{frame}.png"));
-        stacker_core::testkit::files::write_scene(&path, 7, 480, 320).unwrap();
-        stacker_core::testkit::files::set_mtime(&path, 1_000 + i64::from(frame)).unwrap();
+        stacker_core::testkit::files::TestFiles::write_scene(&path, 7, 480, 320).unwrap();
+        stacker_core::testkit::files::TestFiles::set_modified_time(&path, 1_000 + i64::from(frame))
+            .unwrap();
     }
     let core = Core::open(&folder);
     core.settle_thumbnails();

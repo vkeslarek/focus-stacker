@@ -345,8 +345,8 @@ impl RobustEstimator {
 mod tests {
     use super::*;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
-    use crate::testkit::synth::corner_error;
+    use crate::testkit::scene::Scene;
+    use crate::testkit::synth::ImageMetrics;
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 1000 x 667 instead of 2000 x 1333; translations scale with
@@ -364,8 +364,9 @@ mod tests {
         /// The matches between the test scene and the same scene seen under `t`.
         fn matches_under(t: &Transform) -> Matches {
             let scene = Scene::new(21);
-            let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()));
-            let b = FeatureDetector::luminance(&render(&scene, SIZE, t));
+            let a =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()));
+            let b = FeatureDetector::luminance(&Scene::render(&scene, SIZE, t));
             FeatureMatcher::match_features(&a, &b).unwrap()
         }
 
@@ -386,7 +387,7 @@ mod tests {
         let m = FeatureScenes::matches_under(&truth);
         assert!(m.pairs.len() > 100, "only {} matches", m.pairs.len());
         let e = RobustEstimator::estimate(Model::Similarity, &m).unwrap();
-        let err = corner_error(&e.transform, &truth, SIZE);
+        let err = ImageMetrics::corner_error(&e.transform, &truth, SIZE);
         assert!(err < 1.0, "corner error {err}");
     }
 
@@ -424,9 +425,16 @@ mod tests {
         assert!(e.rmse < 1.0, "rmse {}", e.rmse);
         assert!(e.coverage >= 12, "coverage {}", e.coverage);
         // Unrelated data has few inliers.
-        let other =
-            FeatureDetector::luminance(&render(&Scene::new(99), SIZE, &Transform::identity()));
-        let a = FeatureDetector::luminance(&render(&Scene::new(21), SIZE, &Transform::identity()));
+        let other = FeatureDetector::luminance(&Scene::render(
+            &Scene::new(99),
+            SIZE,
+            &Transform::identity(),
+        ));
+        let a = FeatureDetector::luminance(&Scene::render(
+            &Scene::new(21),
+            SIZE,
+            &Transform::identity(),
+        ));
         let junk = FeatureMatcher::match_features(&a, &other).unwrap();
         if let Ok(j) = RobustEstimator::estimate(Model::Similarity, &junk) {
             assert!(j.inliers < 20, "{} inliers on unrelated scenes", j.inliers);

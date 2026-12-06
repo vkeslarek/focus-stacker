@@ -3,41 +3,59 @@
 
 use crate::image::Rgb16;
 
-/// A copy of `img` in which a centred rectangle of at least `area_fraction`
-/// of the image area, with the aspect ratio of the image, shows the content of
-/// the block `(dx, dy)` away: for every pixel `p` of the rectangle,
-/// `out[p] = img[p - (dx, dy)]`. Pixels outside the rectangle are unchanged.
-/// The rectangle is moved if needed so that it and its source both lie inside
-/// the image. Panics when that is impossible.
-pub fn displace_region(img: &Rgb16, area_fraction: f32, dx: i32, dy: i32) -> Rgb16 {
-    let (w, h) = (img.width as i64, img.height as i64);
-    let side = (area_fraction.clamp(0.0, 1.0) as f64).sqrt();
-    let (rw, rh) = (
-        ((w as f64 * side).ceil() as i64).clamp(1, w),
-        ((h as f64 * side).ceil() as i64).clamp(1, h),
-    );
-    let (dx, dy) = (dx as i64, dy as i64);
-    // The rectangle at x0 and its source at x0 - dx must both fit.
-    let place = |centred: i64, len: i64, total: i64, d: i64| {
-        let lo = d.max(0);
-        let hi = (total - len).min(total - len + d);
-        assert!(
-            lo <= hi,
-            "a {len} px block cannot move {d} px inside {total} px"
+/// The fabricated edits of a frame; every function is an associated function.
+pub struct Displacement;
+
+impl Displacement {
+    /// A copy of `image` in which a centred rectangle of at least `area_fraction`
+    /// of the image area, with the aspect ratio of the image, shows the content of
+    /// the block `(shift_x, shift_y)` away: for every pixel `p` of the rectangle,
+    /// `out[p] = image[p - (shift_x, shift_y)]`. Pixels outside the rectangle are
+    /// unchanged. The rectangle is moved if needed so that it and its source both
+    /// lie inside the image. Panics when that is impossible.
+    pub fn region(image: &Rgb16, area_fraction: f32, shift_x: i32, shift_y: i32) -> Rgb16 {
+        let (width, height) = (image.width as i64, image.height as i64);
+        let side = (area_fraction.clamp(0.0, 1.0) as f64).sqrt();
+        let (rectangle_width, rectangle_height) = (
+            ((width as f64 * side).ceil() as i64).clamp(1, width),
+            ((height as f64 * side).ceil() as i64).clamp(1, height),
         );
-        centred.clamp(lo, hi)
-    };
-    let x0 = place((w - rw) / 2, rw, w, dx);
-    let y0 = place((h - rh) / 2, rh, h, dy);
-    let mut out = img.clone();
-    for y in y0..y0 + rh {
-        for x in x0..x0 + rw {
-            let dst = ((y * w + x) * 3) as usize;
-            let src = (((y - dy) * w + (x - dx)) * 3) as usize;
-            out.data[dst..dst + 3].copy_from_slice(&img.data[src..src + 3]);
+        let (shift_x, shift_y) = (shift_x as i64, shift_y as i64);
+        // The rectangle at its start and its source at start - shift must both fit.
+        let place = |centred: i64, length: i64, total: i64, shift: i64| {
+            let minimum = shift.max(0);
+            let maximum = (total - length).min(total - length + shift);
+            assert!(
+                minimum <= maximum,
+                "a {len} px block cannot move {d} px inside {total} px",
+                len = length,
+                d = shift
+            );
+            centred.clamp(minimum, maximum)
+        };
+        let start_x = place(
+            (width - rectangle_width) / 2,
+            rectangle_width,
+            width,
+            shift_x,
+        );
+        let start_y = place(
+            (height - rectangle_height) / 2,
+            rectangle_height,
+            height,
+            shift_y,
+        );
+        let mut out = image.clone();
+        for y in start_y..start_y + rectangle_height {
+            for x in start_x..start_x + rectangle_width {
+                let destination = ((y * width + x) * 3) as usize;
+                let source = (((y - shift_y) * width + (x - shift_x)) * 3) as usize;
+                out.data[destination..destination + 3]
+                    .copy_from_slice(&image.data[source..source + 3]);
+            }
         }
+        out
     }
-    out
 }
 
 #[cfg(test)]
@@ -45,45 +63,59 @@ mod tests {
     use super::*;
     use crate::align::model::Transform;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
+    use crate::testkit::scene::Scene;
 
+    /// A displaced region covers at least the requested area and copies the block that
+    /// lies the shift away, and the input stays unchanged.
     #[test]
     fn displace_region_moves_at_least_requested_area() {
         let size = Size {
             width: 400,
             height: 300,
         };
-        let img = render(&Scene::new(3), size, &Transform::identity());
-        let original = img.clone();
-        for (dx, dy) in [(40, 0), (0, -40), (-40, 40)] {
-            let out = displace_region(&img, 0.10, dx, dy);
-            assert_eq!(img, original, "the input must not be modified");
+        let image = Scene::new(3).render(size, &Transform::identity());
+        let original = image.clone();
+        for (shift_x, shift_y) in [(40, 0), (0, -40), (-40, 40)] {
+            let out = Displacement::region(&image, 0.10, shift_x, shift_y);
+            assert_eq!(image, original, "the input must not be modified");
             assert_eq!(out.size(), size);
-            let (w, h) = (400usize, 300usize);
+            let (width, height) = (400usize, 300usize);
             let differs = |x: usize, y: usize| {
-                let at = (y * w + x) * 3;
-                out.data[at..at + 3] != img.data[at..at + 3]
+                let at = (y * width + x) * 3;
+                out.data[at..at + 3] != image.data[at..at + 3]
             };
-            let (mut count, mut bbox) = (0usize, (w, h, 0usize, 0usize));
-            for y in 0..h {
-                for x in 0..w {
+            let (mut count, mut bounds) = (0usize, (width, height, 0usize, 0usize));
+            for y in 0..height {
+                for x in 0..width {
                     if differs(x, y) {
                         count += 1;
-                        bbox = (bbox.0.min(x), bbox.1.min(y), bbox.2.max(x), bbox.3.max(y));
+                        bounds = (
+                            bounds.0.min(x),
+                            bounds.1.min(y),
+                            bounds.2.max(x),
+                            bounds.3.max(y),
+                        );
                     }
                 }
             }
             assert!(
-                count * 10 >= w * h,
-                "({dx}, {dy}): only {count} pixels differ"
+                count * 10 >= width * height,
+                "({dx}, {dy}): only {count} pixels differ",
+                dx = shift_x,
+                dy = shift_y
             );
-            // Inside the changed block every pixel equals the source block (dx, dy) away.
-            for y in bbox.1..=bbox.3 {
-                for x in bbox.0..=bbox.2 {
-                    let at = (y * w + x) * 3;
-                    let src =
-                        ((y as i64 - dy as i64) as usize * w + (x as i64 - dx as i64) as usize) * 3;
-                    assert_eq!(out.data[at..at + 3], img.data[src..src + 3], "({x}, {y})");
+            // Inside the changed block every pixel equals the source block (shift_x, shift_y) away.
+            for y in bounds.1..=bounds.3 {
+                for x in bounds.0..=bounds.2 {
+                    let at = (y * width + x) * 3;
+                    let source = ((y as i64 - shift_y as i64) as usize * width
+                        + (x as i64 - shift_x as i64) as usize)
+                        * 3;
+                    assert_eq!(
+                        out.data[at..at + 3],
+                        image.data[source..source + 3],
+                        "({x}, {y})"
+                    );
                 }
             }
         }

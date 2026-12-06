@@ -4,7 +4,7 @@
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_ui_fixtures::{
     OutputFiles, ProbeWindow, ShellHarness, SyntheticFolder, TemporaryFolder, WizardHarness,
 };
@@ -25,8 +25,9 @@ impl BatchShell {
         for group in 0..groups {
             for frame in 0..4 {
                 let path = folder.join(format!("g{group}_{frame}.png"));
-                files::write_scene(&path, 7, 480, 320).unwrap();
-                files::set_mtime(&path, 1_000 * (i64::from(group) + 1) + frame).unwrap();
+                TestFiles::write_scene(&path, 7, 480, 320).unwrap();
+                TestFiles::set_modified_time(&path, 1_000 * (i64::from(group) + 1) + frame)
+                    .unwrap();
             }
         }
         std::fs::create_dir_all(folder.join("other")).unwrap();
@@ -191,8 +192,8 @@ async fn full_flow_from_folder_to_tiffs(cx: &mut TestAppContext) {
     for (prefix, base) in [("a", 1_000), ("b", 100_000)] {
         for frame in 0..3 {
             let path = folder.join(format!("{prefix}{frame}.png"));
-            files::write_scene(&path, 7, 480, 320).unwrap();
-            files::set_mtime(&path, base + frame).unwrap();
+            TestFiles::write_scene(&path, 7, 480, 320).unwrap();
+            TestFiles::set_modified_time(&path, base + frame).unwrap();
         }
     }
     let (window, shell) = ShellHarness::open(cx, &folder);

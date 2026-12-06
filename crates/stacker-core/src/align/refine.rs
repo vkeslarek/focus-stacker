@@ -287,8 +287,8 @@ mod tests {
     use super::*;
     use crate::align::features::FeatureDetector;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
-    use crate::testkit::synth::corner_error;
+    use crate::testkit::scene::Scene;
+    use crate::testkit::synth::ImageMetrics;
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
@@ -313,9 +313,11 @@ mod tests {
         /// Reference sharp-ish, frame blurred more: frames of different defocus.
         fn pair(truth: &Transform) -> (Plane, Plane) {
             let scene = Scene::new(8);
-            let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()))
-                .gaussian_blur(0.8);
-            let b = FeatureDetector::luminance(&render(&scene, SIZE, truth)).gaussian_blur(2.2);
+            let a =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()))
+                    .gaussian_blur(0.8);
+            let b =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, truth)).gaussian_blur(2.2);
             (a, b)
         }
     }
@@ -327,10 +329,10 @@ mod tests {
         let (a, b) = RefineScenes::pair(&truth);
         // Two pixels off in x and one in y.
         let init = Transform::translation(2.0, -1.0).compose(&truth);
-        let before = corner_error(&init, &truth, SIZE);
+        let before = ImageMetrics::corner_error(&init, &truth, SIZE);
         assert!(before > 2.0);
         let t = EccRefiner::refine(&a, &b, &init, Model::Similarity).unwrap();
-        let after = corner_error(&t, &truth, SIZE);
+        let after = ImageMetrics::corner_error(&t, &truth, SIZE);
         assert!(after <= 0.3, "corner error {after} (was {before})");
     }
 
@@ -346,7 +348,7 @@ mod tests {
         assert_eq!(t.0[1][0], 0.0);
         assert_eq!(t.0[0][0], t.0[1][1]);
         assert_eq!(t.0[2], [0.0, 0.0, 1.0]);
-        assert!(corner_error(&t, &truth, SIZE) <= 0.3);
+        assert!(ImageMetrics::corner_error(&t, &truth, SIZE) <= 0.3);
         let t = EccRefiner::refine(&a, &b, &init, Model::Similarity).unwrap();
         // Similarity: the 2x2 block is scale * rotation.
         assert!((t.0[0][0] - t.0[1][1]).abs() < 1e-12);
@@ -360,8 +362,16 @@ mod tests {
     #[test]
     fn refine_reports_non_convergence_on_unrelated_images() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
-        let a = FeatureDetector::luminance(&render(&Scene::new(1), SIZE, &Transform::identity()));
-        let b = FeatureDetector::luminance(&render(&Scene::new(2), SIZE, &Transform::identity()));
+        let a = FeatureDetector::luminance(&Scene::render(
+            &Scene::new(1),
+            SIZE,
+            &Transform::identity(),
+        ));
+        let b = FeatureDetector::luminance(&Scene::render(
+            &Scene::new(2),
+            SIZE,
+            &Transform::identity(),
+        ));
         for model in [Model::Translation, Model::Similarity, Model::Perspective] {
             let r = EccRefiner::refine(&a, &b, &Transform::identity(), model);
             assert!(r.is_err(), "{model:?} claimed to converge");
@@ -388,8 +398,8 @@ mod tests {
         let t_few = EccRefiner::refine_with(&a, &b, &init, Model::Similarity, &few).unwrap();
         let t_many = EccRefiner::refine_with(&a, &b, &init, Model::Similarity, &many).unwrap();
         let (e_few, e_many) = (
-            corner_error(&t_few, &truth, SIZE),
-            corner_error(&t_many, &truth, SIZE),
+            ImageMetrics::corner_error(&t_few, &truth, SIZE),
+            ImageMetrics::corner_error(&t_many, &truth, SIZE),
         );
         assert!(
             (e_few - e_many).abs() > 0.01,

@@ -3,7 +3,7 @@
 
 use stacker_core::library::{EditOp, ItemId, ItemState, SelectMode};
 use stacker_core::session::{GroupOutcome, NavOutcome, Session};
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::{SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::sync::Arc;
 use std::time::Duration;
@@ -112,8 +112,8 @@ fn undecodable_file_keeps_error_and_is_never_grouped() {
     let directory = TemporaryFolder::create("sess_corrupt");
     SyntheticBracket::write_identical_frames(&directory, "f", 3, 1_000_000);
     let bad = directory.join("broken.cr3");
-    files::corrupt_file(&bad).unwrap();
-    files::set_mtime(&bad, 1_000_001).unwrap(); // sorts inside the bracket
+    TestFiles::corrupt_file(&bad).unwrap();
+    TestFiles::set_modified_time(&bad, 1_000_001).unwrap(); // sorts inside the bracket
     let mut session = SessionProbe::new_session();
     session.open_dir(&directory);
     SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);

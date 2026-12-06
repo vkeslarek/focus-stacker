@@ -8,9 +8,9 @@ use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::stack::settings::AlignParams;
-use stacker_core::testkit::scene::{Scene, render};
+use stacker_core::testkit::scene::Scene;
 use stacker_core::testkit::synth::{
-    BandLayout, StackSpec, SynthStack, build_stack, corner_error, random_similarities,
+    BandLayout, ImageMetrics, RandomTransforms, StackDescription, SynthStack,
 };
 use std::sync::Arc;
 
@@ -46,12 +46,12 @@ fn similarity_recovery_within_half_pixel() {
     // rotation keep their STK-02 AC 7 ranges. The half-pixel bound is kept.
     let size = SynthStack::SMALL_SIZE;
     let frame_count = 6;
-    let stack = build_stack(&StackSpec {
+    let stack = SynthStack::build(&StackDescription {
         size,
         frames: frame_count,
         bands: BandLayout::Diagonal,
         blur_sigma_per_step: 0.8,
-        transforms: random_similarities(frame_count, 2024, 1.0..=1.05, 1.0, 12.0, size),
+        transforms: RandomTransforms::similarities(frame_count, 2024, 1.0..=1.05, 1.0, 12.0, size),
         seed: 77,
     });
     let alignment = StackAligner::align(
@@ -65,7 +65,7 @@ fn similarity_recovery_within_half_pixel() {
     assert_eq!(alignment.transforms.len(), frame_count);
     for (frame_index, transform) in alignment.transforms.iter().enumerate() {
         let want = AlignedStack::relative(&stack.true_transforms, frame_index, alignment.reference);
-        let error = corner_error(transform, &want, size);
+        let error = ImageMetrics::corner_error(transform, &want, size);
         assert!(error <= 0.5, "frame {frame_index}: corner error {error} px");
     }
     // The reference has the narrowest field of view: the largest true scale.
@@ -89,12 +89,12 @@ fn each_frame_gets_transform_of_chosen_mode() {
         height: 320,
     };
     let frame_count = 4;
-    let stack = build_stack(&StackSpec {
+    let stack = SynthStack::build(&StackDescription {
         size,
         frames: frame_count,
         bands: BandLayout::Vertical,
         blur_sigma_per_step: 0.6,
-        transforms: random_similarities(frame_count, 9, 1.0..=1.01, 0.2, 5.0, size),
+        transforms: RandomTransforms::similarities(frame_count, 9, 1.0..=1.01, 0.2, 5.0, size),
         seed: 5,
     });
     for mode in [
@@ -177,7 +177,7 @@ fn frames_of_different_pixel_dimensions_align() {
         width: 384,
         height: 256,
     };
-    let similarities = random_similarities(4, 4, 1.0..=1.04, 0.8, 10.0, big);
+    let similarities = RandomTransforms::similarities(4, 4, 1.0..=1.04, 0.8, 10.0, big);
     let shrink = Transform::similarity(0.8, 0.0, 0.0, 0.0);
     let (mut sources, mut truth, mut sizes) = (Vec::new(), Vec::new(), Vec::new());
     for (frame_index, similarity) in similarities.iter().enumerate() {
@@ -198,7 +198,7 @@ fn frames_of_different_pixel_dimensions_align() {
                 width: size.width,
                 height: size.height,
             },
-            image: Arc::new(render(&scene, size, &transform)),
+            image: Arc::new(Scene::render(&scene, size, &transform)),
         });
         truth.push(transform);
         sizes.push(size);
@@ -214,7 +214,7 @@ fn frames_of_different_pixel_dimensions_align() {
     assert_eq!(alignment.sizes, sizes);
     for frame_index in 0..4 {
         let want = AlignedStack::relative(&truth, frame_index, alignment.reference);
-        let error = corner_error(
+        let error = ImageMetrics::corner_error(
             &alignment.transforms[frame_index],
             &want,
             sizes[alignment.reference],
@@ -231,12 +231,12 @@ fn align_stack_stops_on_cancel() {
         width: 400,
         height: 300,
     };
-    let stack = build_stack(&StackSpec {
+    let stack = SynthStack::build(&StackDescription {
         size,
         frames: 5,
         bands: BandLayout::Horizontal,
         blur_sigma_per_step: 0.5,
-        transforms: random_similarities(5, 1, 1.0..=1.02, 0.3, 5.0, size),
+        transforms: RandomTransforms::similarities(5, 1, 1.0..=1.02, 0.3, 5.0, size),
         seed: 2,
     });
     // Cancelled before the first frame.
@@ -282,12 +282,12 @@ fn parallel_links_match_serial_links() {
         height: 320,
     };
     let frame_count = 4;
-    let stack = build_stack(&StackSpec {
+    let stack = SynthStack::build(&StackDescription {
         size,
         frames: frame_count,
         bands: BandLayout::Diagonal,
         blur_sigma_per_step: 0.8,
-        transforms: random_similarities(frame_count, 31, 1.0..=1.03, 0.5, 10.0, size),
+        transforms: RandomTransforms::similarities(frame_count, 31, 1.0..=1.03, 0.5, 10.0, size),
         seed: 5,
     });
     let run = |parameters: &AlignParams| {

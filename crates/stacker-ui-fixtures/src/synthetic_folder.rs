@@ -1,6 +1,6 @@
 //! Folders of synthetic frames the shell tests open.
 
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use std::path::{Path, PathBuf};
 
 /// Writes the synthetic frames a test opens.
@@ -17,8 +17,8 @@ impl SyntheticFolder {
         (0..count)
             .map(|index| {
                 let path = folder.join(format!("{prefix}{index}.png"));
-                files::write_scene(&path, 7, 96, 64).unwrap();
-                files::set_mtime(&path, base_time + index as i64).unwrap();
+                TestFiles::write_scene(&path, 7, 96, 64).unwrap();
+                TestFiles::set_modified_time(&path, base_time + index as i64).unwrap();
                 path
             })
             .collect()
@@ -30,8 +30,9 @@ impl SyntheticFolder {
         for group in 0..groups {
             for frame in 0..4 {
                 let path = folder.join(format!("g{group}_{frame}.png"));
-                files::write_scene(&path, 7, 480, 320).unwrap();
-                files::set_mtime(&path, 1_000 * (group as i64 + 1) + frame as i64).unwrap();
+                TestFiles::write_scene(&path, 7, 480, 320).unwrap();
+                TestFiles::set_modified_time(&path, 1_000 * (group as i64 + 1) + frame as i64)
+                    .unwrap();
             }
         }
     }

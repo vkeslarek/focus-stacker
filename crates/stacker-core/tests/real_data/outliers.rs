@@ -10,7 +10,7 @@ use stacker_core::outlier::GroupAnalysis;
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::stack::pipeline::{GroupJob, GroupPipeline};
 use stacker_core::stack::settings::StackSettings;
-use stacker_core::testkit::fabricate::displace_region;
+use stacker_core::testkit::fabricate::Displacement;
 use stacker_core_fixtures::RealImageSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -126,7 +126,7 @@ impl RealOutliers {
 
         // The cache decodes at full size and the map runs after decoding, so the
         // 40 px here are those OUT-01 AC 7 asks for.
-        let displace = |image: Rgb16| displace_region(&image, 0.10, 40, 0);
+        let displace = |image: Rgb16| Displacement::region(&image, 0.10, 40, 0);
         let foreign_file = &groups[other].1[0];
         let mut frames: Vec<Arc<dyn FrameSource>> = Vec::new();
         let mut names: Vec<String> = Vec::new();

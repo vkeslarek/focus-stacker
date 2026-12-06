@@ -289,8 +289,8 @@ mod tests {
     use super::*;
     use crate::align::features::FeatureDetector;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
-    use crate::testkit::synth::corner_error;
+    use crate::testkit::scene::Scene;
+    use crate::testkit::synth::ImageMetrics;
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
@@ -315,8 +315,9 @@ mod tests {
         /// The luminance planes of the scene, the second under `truth` and blurred by `blur_b`.
         fn planes(truth: &Transform, blur_b: f32) -> (Plane, Plane) {
             let scene = Scene::new(14);
-            let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()));
-            let b = FeatureDetector::luminance(&render(&scene, SIZE, truth));
+            let a =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()));
+            let b = FeatureDetector::luminance(&Scene::render(&scene, SIZE, truth));
             (a, b.gaussian_blur(blur_b))
         }
     }
@@ -327,7 +328,7 @@ mod tests {
         let truth = PairScenes::truth();
         let (a, b) = PairScenes::planes(&truth, 1.0);
         let r = PairAligner::align(&a, &b, Model::Similarity).unwrap();
-        assert!(corner_error(&r.transform, &truth, SIZE) <= 0.3);
+        assert!(ImageMetrics::corner_error(&r.transform, &truth, SIZE) <= 0.3);
         assert!(!r.ecc_only && r.ecc_converged && r.ecc_correlation > 0.9);
         assert_eq!(r.model, Model::Similarity);
         assert!(r.inliers >= MIN_INLIERS && r.inliers <= r.matches);
@@ -354,7 +355,7 @@ mod tests {
         let r = PairAligner::align(&a, &b, Model::Similarity).unwrap();
         assert!(r.ecc_only, "{} inliers", r.inliers);
         assert!(r.inliers < MIN_INLIERS);
-        let err = corner_error(&r.transform, &truth, SIZE);
+        let err = ImageMetrics::corner_error(&r.transform, &truth, SIZE);
         assert!(err <= 1.0, "corner error {err}");
     }
 }

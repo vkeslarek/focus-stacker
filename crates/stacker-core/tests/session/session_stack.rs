@@ -8,7 +8,7 @@ use stacker_core::library::{EditError, EditOp, GroupId, ItemId, ItemState};
 use stacker_core::session::{NavOutcome, Session, SessionError};
 use stacker_core::stack::batch::GroupRunState;
 use stacker_core::testkit::synth::SynthStack;
-use stacker_core::testkit::tiffcheck::read_tags;
+use stacker_core::testkit::tiffcheck::TiffTags;
 use stacker_core::wizard::Step;
 use stacker_core_fixtures::{FusionRun, SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::collections::hash_map::DefaultHasher;
@@ -382,7 +382,7 @@ fn two_selected_groups_produce_two_tiffs_end_to_end() {
         let GroupRunState::Done { output } = &run.state else {
             panic!("group {:?} is {:?}", run.group, run.state);
         };
-        let tags = read_tags(output).unwrap();
+        let tags = TiffTags::read(output).unwrap();
         assert_eq!(tags.bits_per_sample, vec![16, 16, 16]);
         assert_eq!(tags.samples_per_pixel, 3);
         // Identity-geometry frames: the crop loses at most a couple of pixels.

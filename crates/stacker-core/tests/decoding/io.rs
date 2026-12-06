@@ -2,7 +2,7 @@
 
 use stacker_core::ffi::vips::{Arg, VipsOperation};
 use stacker_core::image::Rgb16;
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::TemporaryFolder;
 use std::path::Path;
 
@@ -50,7 +50,7 @@ fn testkit_writes_tiff_png_jpeg() {
         ("a.jpg", "jpegload", ImageFiles::BYTE_FORMAT),
     ] {
         let path = directory.join(file);
-        files::write_image(&path, &image).unwrap();
+        TestFiles::write_image(&path, &image).unwrap();
         assert_eq!(
             ImageFiles::reopen(loader, &path),
             (13, 7, 3, format),
@@ -97,8 +97,8 @@ fn raster_without_exif_uses_modification_time() {
     use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
     let directory = TemporaryFolder::create("t10");
     let path = directory.join("plain.png");
-    files::write_image(&path, &ImageFiles::ramp(9, 5)).unwrap();
-    files::set_mtime(&path, 1_600_000_000).unwrap();
+    TestFiles::write_image(&path, &ImageFiles::ramp(9, 5)).unwrap();
+    TestFiles::set_modified_time(&path, 1_600_000_000).unwrap();
     let metadata = FrameMeta::read(&path).unwrap();
     assert_eq!(metadata.time_source, TimeSource::FileModified);
     assert_eq!(metadata.capture_time, 1_600_000_000);
@@ -147,7 +147,7 @@ fn raster_is_converted_to_bt709_curve_16bit() {
         .flat_map(|&code| [code, code, code])
         .collect();
     let tiff_path = directory.join("patches.tif");
-    files::write_image(&tiff_path, &Rgb16::new(5, 1, data).unwrap()).unwrap();
+    TestFiles::write_image(&tiff_path, &Rgb16::new(5, 1, data).unwrap()).unwrap();
     let out = RasterDecoder::decode(&tiff_path).unwrap();
     assert_eq!((out.width, out.height), (5, 1));
     for (index, &code) in codes16.iter().enumerate() {
@@ -168,7 +168,7 @@ fn raster_is_converted_to_bt709_curve_16bit() {
         .collect();
     let data8: Vec<u8> = codes8.iter().flat_map(|&code| [code, code, code]).collect();
     let png = directory.join("patches.png");
-    files::write_png8(&png, &data8, 5, 1, 3).unwrap();
+    TestFiles::write_png8(&png, &data8, 5, 1, 3).unwrap();
     let out = RasterDecoder::decode(&png).unwrap();
     for (index, &code) in codes8.iter().enumerate() {
         let want = ToneCurve::bt709(ToneCurve::srgb_to_linear(code as f64 / 255.0));
@@ -213,7 +213,7 @@ fn raster_grey_and_alpha_inputs_become_rgb() {
     ];
     for (name, data, bands) in cases {
         let path = directory.join(name);
-        files::write_png8(&path, &data, 5, 1, bands).unwrap();
+        TestFiles::write_png8(&path, &data, 5, 1, bands).unwrap();
         let out = RasterDecoder::decode(&path).unwrap();
         assert_eq!(out.data.len(), 5 * 3, "{name}: 3 channels per pixel");
         for (index, &grey_level) in grey.iter().enumerate() {
@@ -240,7 +240,7 @@ fn file_source_decodes_raster_by_extension() {
     let image = ImageFiles::ramp(6, 4);
     for extension in ["tif", "png", "TIF"] {
         let path = directory.join(format!("f.{extension}"));
-        files::write_image(&path, &image).unwrap();
+        TestFiles::write_image(&path, &image).unwrap();
         let source = FileSource::new(&path);
         assert_eq!(source.name(), format!("f.{extension}"));
         let out = source.decode(false).unwrap();
@@ -253,7 +253,7 @@ fn file_source_decodes_raster_by_extension() {
         assert_eq!((half.width, half.height), (3, 2), "{extension} half");
     }
     let jpg = directory.join("f.jpg");
-    files::write_image(&jpg, &image).unwrap();
+    TestFiles::write_image(&jpg, &image).unwrap();
     assert_eq!(FileSource::new(&jpg).decode(false).unwrap().width, 6);
 
     let text_file = directory.join("f.txt");
@@ -336,7 +336,7 @@ fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
     let directory = TemporaryFolder::create("t13_fit");
     for extension in ["jpg", "png", "tif"] {
         let landscape = directory.join(format!("l.{extension}"));
-        files::write_image(&landscape, &ImageFiles::ramp(40, 20)).unwrap();
+        TestFiles::write_image(&landscape, &ImageFiles::ramp(40, 20)).unwrap();
         let thumbnail = ThumbnailLoader::load(&landscape, 16).unwrap();
         assert_eq!(
             (thumbnail.width, thumbnail.height),
@@ -346,7 +346,7 @@ fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
         assert_eq!(thumbnail.data.len(), 16 * 8 * 4);
 
         let portrait = directory.join(format!("p.{extension}"));
-        files::write_image(&portrait, &ImageFiles::ramp(20, 40)).unwrap();
+        TestFiles::write_image(&portrait, &ImageFiles::ramp(20, 40)).unwrap();
         let thumbnail = ThumbnailLoader::load(&portrait, 16).unwrap();
         assert_eq!(
             (thumbnail.width, thumbnail.height),
@@ -376,8 +376,8 @@ fn corrupt_file_yields_decoder_message() {
     let directory = TemporaryFolder::create("t13_corrupt");
     let jpg = directory.join("bad.jpg");
     let cr3 = directory.join("bad.cr3");
-    files::corrupt_file(&jpg).unwrap();
-    files::corrupt_file(&cr3).unwrap();
+    TestFiles::corrupt_file(&jpg).unwrap();
+    TestFiles::corrupt_file(&cr3).unwrap();
     match ThumbnailLoader::load(&jpg, 64) {
         Err(Error::Vips(message)) => assert!(!message.is_empty()),
         other => panic!("jpg: expected a libvips error, got ok={}", other.is_ok()),
@@ -391,14 +391,14 @@ fn corrupt_file_yields_decoder_message() {
 /// The test kit's TIFF checker reads the tags of plain, compressed and ICC-tagged files written by the exporter, and of a hand-built big-endian file.
 #[test]
 fn tiff_check_reads_tags_of_known_files() {
-    use stacker_core::testkit::tiffcheck::read_tags;
+    use stacker_core::testkit::tiffcheck::TiffTags;
     let directory = TemporaryFolder::create("t15");
     let image = ImageFiles::ramp(11, 6);
     let icc = stacker_core::io::icc::IccProfile::srgb_primaries_bt709_curve();
 
     let plain = directory.join("plain.tif");
-    files::write_tiff(&plain, &image, false, None).unwrap();
-    let tags = read_tags(&plain).unwrap();
+    TestFiles::write_tiff(&plain, &image, false, None).unwrap();
+    let tags = TiffTags::read(&plain).unwrap();
     assert_eq!((tags.width, tags.height), (11, 6));
     assert_eq!(tags.bits_per_sample, vec![16, 16, 16]);
     assert_eq!(tags.samples_per_pixel, 3);
@@ -408,8 +408,8 @@ fn tiff_check_reads_tags_of_known_files() {
     assert_eq!(tags.icc, None);
 
     let packed = directory.join("packed.tif");
-    files::write_tiff(&packed, &image, true, Some(&icc)).unwrap();
-    let tags = read_tags(&packed).unwrap();
+    TestFiles::write_tiff(&packed, &image, true, Some(&icc)).unwrap();
+    let tags = TiffTags::read(&packed).unwrap();
     assert_eq!((tags.width, tags.height), (11, 6));
     assert_eq!(tags.bits_per_sample, vec![16, 16, 16]);
     assert_eq!(tags.compression, 8);
@@ -428,7 +428,7 @@ fn tiff_check_reads_tags_of_known_files() {
     be.extend_from_slice(&[0; 4]);
     let path = directory.join("be.tif");
     std::fs::write(&path, be).unwrap();
-    let tags = read_tags(&path).unwrap();
+    let tags = TiffTags::read(&path).unwrap();
     assert_eq!((tags.width, tags.height, tags.compression), (5, 4, 8));
 }
 
@@ -437,7 +437,7 @@ fn tiff_check_reads_tags_of_known_files() {
 fn tiff_is_rgb16_deflate_with_icc() {
     use stacker_core::io::icc::IccProfile;
     use stacker_core::io::tiff::TiffWriter;
-    use stacker_core::testkit::tiffcheck::read_tags;
+    use stacker_core::testkit::tiffcheck::TiffTags;
     let directory = TemporaryFolder::create("t16_tags");
     let path = directory.join("out.tif");
     TiffWriter::write(
@@ -446,7 +446,7 @@ fn tiff_is_rgb16_deflate_with_icc() {
         &IccProfile::srgb_primaries_bt709_curve(),
     )
     .unwrap();
-    let tags = read_tags(&path).unwrap();
+    let tags = TiffTags::read(&path).unwrap();
     assert_eq!(tags.bits_per_sample, vec![16, 16, 16]);
     assert_eq!(tags.samples_per_pixel, 3);
     assert_eq!(tags.compression, 8);

@@ -120,7 +120,7 @@ mod tests {
     use crate::align::model::Transform;
     use crate::fusion::strips::StripPlan;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
+    use crate::testkit::scene::Scene;
 
     /// Builders of the strips the focus tests measure.
     struct Strips;
@@ -128,7 +128,7 @@ mod tests {
     impl Strips {
         /// The luma of the test scene at `width` by `height`.
         fn scene_luma(width: u32, height: u32) -> StripF32 {
-            let img = render(
+            let img = Scene::render(
                 &Scene::new(3),
                 Size { width, height },
                 &Transform::identity(),

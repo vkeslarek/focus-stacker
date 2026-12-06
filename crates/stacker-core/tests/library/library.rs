@@ -2,7 +2,7 @@
 
 use stacker_core::image::{Rgb16, Rgba8};
 use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, Listing, SelectMode};
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::TemporaryFolder;
 use std::path::{Path, PathBuf};
 
@@ -20,8 +20,8 @@ impl LibraryFolder {
     /// without EXIF).
     fn raster(directory: &Path, name: &str, modification_time: i64) -> PathBuf {
         let path = directory.join(name);
-        files::write_image(&path, &Self::tiny()).unwrap();
-        files::set_mtime(&path, modification_time).unwrap();
+        TestFiles::write_image(&path, &Self::tiny()).unwrap();
+        TestFiles::set_modified_time(&path, modification_time).unwrap();
         path
     }
 
@@ -46,8 +46,8 @@ impl LibraryFolder {
             );
         }
         let bad = directory.join("bad.cr3");
-        files::corrupt_file(&bad).unwrap();
-        files::set_mtime(&bad, 2_000_000).unwrap();
+        TestFiles::corrupt_file(&bad).unwrap();
+        TestFiles::set_modified_time(&bad, 2_000_000).unwrap();
         (Library::open(Listing::scan(&directory).unwrap()), directory)
     }
 
@@ -88,8 +88,8 @@ fn listing_filters_supported_extensions_and_sorts_by_capture_time() {
     LibraryFolder::raster(&directory, "C_UPPER.TIF", 1_000_000);
     LibraryFolder::raster(&directory, "b_mid.png", 2_000_000);
     let corrupt = directory.join("broken.cr3");
-    files::corrupt_file(&corrupt).unwrap();
-    files::set_mtime(&corrupt, 2_500_000).unwrap();
+    TestFiles::corrupt_file(&corrupt).unwrap();
+    TestFiles::set_modified_time(&corrupt, 2_500_000).unwrap();
     std::fs::write(directory.join("notes.txt"), "x").unwrap();
     std::fs::create_dir(directory.join("sub")).unwrap();
 
@@ -124,7 +124,7 @@ fn undecodable_file_keeps_error_state_with_message() {
     use stacker_core::library::ItemState;
     let directory = TemporaryFolder::create("lib_error");
     LibraryFolder::raster(&directory, "ok.jpg", 1_000_000);
-    files::corrupt_file(&directory.join("bad.cr3")).unwrap();
+    TestFiles::corrupt_file(&directory.join("bad.cr3")).unwrap();
     let mut library = Library::open(Listing::scan(&directory).unwrap());
     let bad = library
         .items()

@@ -8,8 +8,8 @@ use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::thumb::ThumbnailLoader;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::ItemId;
-use stacker_core::testkit::files;
-use stacker_core::testkit::scene::{Scene, render};
+use stacker_core::testkit::files::TestFiles;
+use stacker_core::testkit::scene::Scene;
 use stacker_core_fixtures::{GroupingRun, SyntheticBracket, TemporaryFolder};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -34,8 +34,12 @@ impl SceneFiles {
         time: i64,
     ) -> PathBuf {
         let path = directory.join(name);
-        files::write_image(&path, &render(&Scene::new(scene), Self::SIZE, transform)).unwrap();
-        files::set_mtime(&path, time).unwrap();
+        TestFiles::write_image(
+            &path,
+            &Scene::render(&Scene::new(scene), Self::SIZE, transform),
+        )
+        .unwrap();
+        TestFiles::set_modified_time(&path, time).unwrap();
         path
     }
 

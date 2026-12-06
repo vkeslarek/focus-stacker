@@ -48,7 +48,7 @@ impl CommonCrop {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::synth::random_similarities;
+    use crate::testkit::synth::RandomTransforms;
 
     const SIZE: Size = Size {
         width: 2000,
@@ -58,7 +58,7 @@ mod tests {
     #[test]
     fn crop_is_inside_every_warped_frame() {
         for seed in 1..=5 {
-            let mut ts = random_similarities(8, seed, 1.0..=1.05, 1.0, 50.0, SIZE);
+            let mut ts = RandomTransforms::similarities(8, seed, 1.0..=1.05, 1.0, 50.0, SIZE);
             ts[0] = Transform::identity();
             let frames: Vec<(Size, Transform)> = ts.iter().map(|t| (SIZE, *t)).collect();
             let crop = CommonCrop::of(&frames, SIZE).unwrap();

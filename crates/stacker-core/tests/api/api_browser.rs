@@ -2,7 +2,7 @@
 //! status bar (Browser AC 3, 4, 6, 19).
 
 use stacker_core::api::*;
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::{SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::sync::Arc;
 
@@ -279,8 +279,8 @@ fn api_group_header_copy() {
     let directory = TemporaryFolder::create("apib_header");
     SyntheticBracket::write_identical_frames(&directory, "f", 5, 1_000_000);
     let broken = directory.join("broken.cr3");
-    files::corrupt_file(&broken).unwrap();
-    files::set_mtime(&broken, 2_000_000).unwrap();
+    TestFiles::corrupt_file(&broken).unwrap();
+    TestFiles::set_modified_time(&broken, 2_000_000).unwrap();
     let mut stacker = BrowserFacade::open_stacker();
     stacker.execute(Command::OpenFolder(directory)).unwrap();
     for (item, mode) in [(0, SelectMode::Single), (2, SelectMode::Range)] {

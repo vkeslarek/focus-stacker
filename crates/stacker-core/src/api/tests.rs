@@ -5,8 +5,8 @@ use crate::align::model::Transform;
 use crate::image::Size;
 use crate::library::ItemState;
 use crate::stack::batch::GroupRunState;
-use crate::testkit::files;
-use crate::testkit::scene::{Scene, render};
+use crate::testkit::files::TestFiles;
+use crate::testkit::scene::Scene;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -27,7 +27,7 @@ impl FacadeFixtures {
 
     /// `n` identical frames one second apart.
     pub(super) fn bracket(directory: &Path, count: usize) {
-        let image = render(
+        let image = Scene::render(
             &Scene::new(7),
             Size {
                 width: 96,
@@ -37,8 +37,8 @@ impl FacadeFixtures {
         );
         for index in 0..count {
             let path = directory.join(format!("f{index}.png"));
-            files::write_image(&path, &image).unwrap();
-            files::set_mtime(&path, 1_000_000 + index as i64).unwrap();
+            TestFiles::write_image(&path, &image).unwrap();
+            TestFiles::set_modified_time(&path, 1_000_000 + index as i64).unwrap();
         }
     }
 

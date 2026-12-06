@@ -5,14 +5,14 @@ use stacker_core::fusion::FusionMethod;
 use stacker_core::fusion::pmax::{Pyramid, PyramidParams};
 use stacker_core::image::Size;
 use stacker_core::jobs::{CancelToken, Progress};
-use stacker_core::testkit::synth::{build_stack, psnr};
+use stacker_core::testkit::synth::{ImageMetrics, SynthStack};
 use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
 use std::sync::Mutex;
 
 /// The pyramid fusion of the shared depth-band stack matches the ground truth with a PSNR of at least 35 dB (STK-03).
 #[test]
 fn pyramid_fusion_psnr_at_least_35_decibels() {
-    let peak_ratio = psnr(
+    let peak_ratio = ImageMetrics::peak_signal_to_noise(
         FusionRun::fused_pyramid(),
         &SyntheticBracket::stack().ground_truth,
     );
@@ -36,7 +36,7 @@ fn pyramid_is_strip_size_invariant() {
         width: 301,
         height: 203,
     };
-    let small = build_stack(&SyntheticBracket::spec(size, 4));
+    let small = SynthStack::build(&SyntheticBracket::spec(size, 4));
     let frames = StackFrames::of(&small);
     for parameters in [
         PyramidParams::default(),

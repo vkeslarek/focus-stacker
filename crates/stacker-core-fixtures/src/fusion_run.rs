@@ -6,7 +6,7 @@ use stacker_core::fusion::dmap::DepthMap;
 use stacker_core::fusion::pmax::Pyramid;
 use stacker_core::image::{Rgb16, Size};
 use stacker_core::jobs::{CancelToken, Progress};
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -83,7 +83,7 @@ impl FusionRun {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let path = dir.join(format!("truth_probe_{n}.tif"));
-        files::write_tiff(&path, truth, true, None).unwrap();
+        TestFiles::write_tiff(&path, truth, true, None).unwrap();
         let decoded = stacker_core::io::raster::RasterDecoder::decode(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         decoded
@@ -104,7 +104,9 @@ impl FusionRun {
                     data.extend_from_slice(&truth.data[from..from + ow * 3]);
                 }
                 let cut = Rgb16::new(ow as u32, oh as u32, data).unwrap();
-                best = best.max(stacker_core::testkit::synth::psnr(out, &cut));
+                best = best.max(
+                    stacker_core::testkit::synth::ImageMetrics::peak_signal_to_noise(out, &cut),
+                );
             }
         }
         best

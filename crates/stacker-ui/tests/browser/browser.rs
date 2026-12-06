@@ -5,7 +5,7 @@
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 use stacker_core::api::{Command, GroupId, ItemId, SectionKey, TileState};
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_ui_fixtures::{
     CommandRecorder, ProbeWindow, ShellHarness, SyntheticFolder, TemporaryFolder, WidgetProbe,
 };
@@ -97,7 +97,7 @@ async fn pending_tiles_show_placeholder_and_window_handles_clicks(cx: &mut TestA
 async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
     let folder = TemporaryFolder::create("browser_error");
     SyntheticFolder::write_bracket(&folder, "ok", 2, 1_000);
-    files::corrupt_file(&folder.join("zz_bad.png")).unwrap();
+    TestFiles::corrupt_file(&folder.join("zz_bad.png")).unwrap();
     let (window, shell) = ShellHarness::open(cx, &folder);
     ShellHarness::settle(cx, "thumbnails", |cx| {
         ShellHarness::thumbnails_ready(cx, &shell)
@@ -128,7 +128,7 @@ async fn error_tile_shows_badge_with_decoder_message(cx: &mut TestAppContext) {
 async fn decode_error_tile_shows_tooltip(cx: &mut TestAppContext) {
     let folder = TemporaryFolder::create("browser_tooltip");
     SyntheticFolder::write_bracket(&folder, "ok", 2, 1_000);
-    files::corrupt_file(&folder.join("zz_bad.png")).unwrap();
+    TestFiles::corrupt_file(&folder.join("zz_bad.png")).unwrap();
     let (window, shell) = ShellHarness::open(cx, &folder);
     ShellHarness::settle(cx, "thumbnails", |cx| {
         ShellHarness::thumbnails_ready(cx, &shell)

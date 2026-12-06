@@ -1,7 +1,7 @@
 //! Synthetic focus stacks with a known ground truth and known geometry.
 
-use super::files;
-use super::scene::{Rng, Scene, render};
+use super::files::TestFiles;
+use super::scene::{RandomStream, Scene};
 use crate::Result;
 use crate::align::model::{Point, Transform};
 use crate::image::{Plane, Rgb16, Size};
@@ -23,193 +23,122 @@ pub enum BandLayout {
 }
 
 impl BandLayout {
-    /// The band of the reference point `(x, y)` among `n` bands.
-    pub fn band_of(&self, x: f64, y: f64, size: Size, n: usize) -> usize {
-        let (w, h) = (size.width as f64, size.height as f64);
-        let u = match self {
-            BandLayout::Vertical => x / w,
-            BandLayout::Horizontal => y / h,
-            BandLayout::Diagonal => (x + y) / (w + h),
+    /// The band of the reference point `(x, y)` among `count` bands.
+    pub fn band_of(&self, x: f64, y: f64, size: Size, count: usize) -> usize {
+        let (width, height) = (size.width as f64, size.height as f64);
+        let position = match self {
+            BandLayout::Vertical => x / width,
+            BandLayout::Horizontal => y / height,
+            BandLayout::Diagonal => (x + y) / (width + height),
         };
-        ((u * n as f64).floor().max(0.0) as usize).min(n.saturating_sub(1))
+        ((position * count as f64).floor().max(0.0) as usize).min(count.saturating_sub(1))
     }
 }
 
+/// What a synthetic stack is made of.
 #[derive(Clone, Debug)]
-pub struct StackSpec {
+pub struct StackDescription {
+    /// The size of every frame.
     pub size: Size,
+    /// How many frames the stack has.
     pub frames: usize,
+    /// How the depth bands cut the reference image.
     pub bands: BandLayout,
     /// Frame k is blurred by `blur_sigma_per_step * |band - k|` in band `band`.
     pub blur_sigma_per_step: f32,
     /// Reference to frame transform per frame; empty means identity for all.
     pub transforms: Vec<Transform>,
+    /// The seed of the scene.
     pub seed: u64,
 }
 
+/// A synthetic stack with its ground truth.
 pub struct SynthStack {
+    /// The frames, in focus order.
     pub frames: Vec<MemorySource>,
     /// The scene rendered sharp in reference geometry.
     pub ground_truth: Rgb16,
+    /// The reference to frame transform of every frame.
     pub true_transforms: Vec<Transform>,
 }
 
-fn blur_rgb(img: &Rgb16, sigma: f32) -> Rgb16 {
-    let n = img.width as usize * img.height as usize;
-    let mut out = vec![0u16; n * 3];
-    for c in 0..3 {
-        let plane = Plane {
-            width: img.width,
-            height: img.height,
-            data: (0..n).map(|i| img.data[i * 3 + c] as f32).collect(),
-        };
-        let blurred = plane.gaussian_blur(sigma);
-        for (i, v) in blurred.data.iter().enumerate() {
-            out[i * 3 + c] = v.round().clamp(0.0, 65535.0) as u16;
-        }
-    }
-    Rgb16 {
-        width: img.width,
-        height: img.height,
-        data: out,
-    }
-}
+/// Measures of how far an image or a transform is from the truth.
+pub struct ImageMetrics;
 
-/// Frame k shows the scene through `transforms[k]`; it is bit-identical to the
-/// sharp rendering where the reference point lies in band k and blurred by
-/// `blur_sigma_per_step * |band - k|` elsewhere.
-pub fn build_stack(spec: &StackSpec) -> SynthStack {
-    let scene = Scene::new(spec.seed);
-    let n = spec.frames;
-    let transforms = if spec.transforms.is_empty() {
-        vec![Transform::identity(); n]
-    } else {
-        assert_eq!(spec.transforms.len(), n, "one transform per frame");
-        spec.transforms.clone()
-    };
-    let size = spec.size;
-    let w = size.width as usize;
-    let ground_truth = render(&scene, size, &Transform::identity());
-    let mut frames = Vec::with_capacity(n);
-    for (k, t) in transforms.iter().enumerate() {
-        let sharp = render(&scene, size, t);
-        let inv = t.inverse();
-        // Distance of each frame pixel's band from band k.
-        let dist: Vec<u8> = (0..w * size.height as usize)
-            .map(|i| {
-                let p = inv.apply(Point::new((i % w) as f64 + 0.5, (i / w) as f64 + 0.5));
-                spec.bands.band_of(p.x, p.y, size, n).abs_diff(k) as u8
+impl ImageMetrics {
+    /// Peak signal-to-noise ratio in dB over all 16-bit samples; infinite for
+    /// identical images.
+    pub fn peak_signal_to_noise(first: &Rgb16, second: &Rgb16) -> f64 {
+        assert_eq!(
+            first.size(),
+            second.size(),
+            "psnr needs images of equal size"
+        );
+        let sum: f64 = first
+            .data
+            .iter()
+            .zip(&second.data)
+            .map(|(&x, &y)| (x as f64 - y as f64).powi(2))
+            .sum();
+        if sum == 0.0 {
+            return f64::INFINITY;
+        }
+        let mean_square = sum / first.data.len() as f64;
+        10.0 * (65535.0f64 * 65535.0 / mean_square).log10()
+    }
+
+    /// The largest gap, over the four corners of a `size` image, between
+    /// where `estimate` and where `truth` send the corner.
+    pub fn corner_error(estimate: &Transform, truth: &Transform, size: Size) -> f64 {
+        let (width, height) = (size.width as f64, size.height as f64);
+        [(0.0, 0.0), (width, 0.0), (width, height), (0.0, height)]
+            .iter()
+            .map(|&(x, y)| {
+                let (from_estimate, from_truth) = (
+                    estimate.apply(Point::new(x, y)),
+                    truth.apply(Point::new(x, y)),
+                );
+                (from_estimate.x - from_truth.x).hypot(from_estimate.y - from_truth.y)
             })
-            .collect();
-        let mut levels: Vec<Option<Rgb16>> = vec![None; n];
-        let mut data = sharp.data.clone();
-        for (i, &d) in dist.iter().enumerate() {
-            if d == 0 {
-                continue;
-            }
-            let level = levels[d as usize]
-                .get_or_insert_with(|| blur_rgb(&sharp, spec.blur_sigma_per_step * d as f32));
-            data[i * 3..i * 3 + 3].copy_from_slice(&level.data[i * 3..i * 3 + 3]);
-        }
-        let image = Rgb16 {
-            width: size.width,
-            height: size.height,
-            data,
-        };
-        frames.push(MemorySource {
-            name: format!("synth_{k:02}.tif"),
-            meta: FrameMeta {
-                kind: FileKind::Raster,
-                capture_time: 1_000_000 + k as i64,
-                time_source: TimeSource::Exif,
-                camera: "Synthetic camera".into(),
-                lens: "Synthetic lens".into(),
-                focal_length_mm: 50.0,
-                width: size.width,
-                height: size.height,
-            },
-            image: Arc::new(image),
-        });
-    }
-    SynthStack {
-        frames,
-        ground_truth,
-        true_transforms: transforms,
+            .fold(0.0, f64::max)
     }
 }
 
-/// `n` similarities about the centre of `size`: scale in `scale`, rotation up
-/// to `max_rot_deg` either way and a shift up to `max_shift_px` along each axis.
-pub fn random_similarities(
-    n: usize,
-    seed: u64,
-    scale: RangeInclusive<f64>,
-    max_rot_deg: f64,
-    max_shift_px: f64,
-    size: Size,
-) -> Vec<Transform> {
-    let mut rng = Rng::new(seed);
-    let centre = Transform::translation(size.width as f64 / 2.0, size.height as f64 / 2.0);
-    let uncentre = centre.inverse();
-    (0..n)
-        .map(|_| {
-            let s = rng.range(*scale.start(), *scale.end());
-            let r = rng.range(-max_rot_deg, max_rot_deg).to_radians();
-            let (dx, dy) = (
-                rng.range(-max_shift_px, max_shift_px),
-                rng.range(-max_shift_px, max_shift_px),
-            );
-            Transform::translation(dx, dy)
-                .compose(&centre)
-                .compose(&Transform::similarity(s, r, 0.0, 0.0))
-                .compose(&uncentre)
-        })
-        .collect()
-}
+/// Random transforms for alignment tests.
+pub struct RandomTransforms;
 
-/// Peak signal-to-noise ratio in dB over all 16-bit samples; infinite for
-/// identical images.
-pub fn psnr(a: &Rgb16, b: &Rgb16) -> f64 {
-    assert_eq!(a.size(), b.size(), "psnr needs images of equal size");
-    let sum: f64 = a
-        .data
-        .iter()
-        .zip(&b.data)
-        .map(|(&x, &y)| (x as f64 - y as f64).powi(2))
-        .sum();
-    if sum == 0.0 {
-        return f64::INFINITY;
+impl RandomTransforms {
+    /// `count` similarities about the centre of `size`: scale in `scale`, rotation up
+    /// to `largest_rotation_degrees` either way and a shift up to `largest_shift` pixels along
+    /// each axis.
+    pub fn similarities(
+        count: usize,
+        seed: u64,
+        scale: RangeInclusive<f64>,
+        largest_rotation_degrees: f64,
+        largest_shift: f64,
+        size: Size,
+    ) -> Vec<Transform> {
+        let mut stream = RandomStream::new(seed);
+        let centre = Transform::translation(size.width as f64 / 2.0, size.height as f64 / 2.0);
+        let uncentre = centre.inverse();
+        (0..count)
+            .map(|_| {
+                let factor = stream.range(*scale.start(), *scale.end());
+                let rotation = stream
+                    .range(-largest_rotation_degrees, largest_rotation_degrees)
+                    .to_radians();
+                let (shift_x, shift_y) = (
+                    stream.range(-largest_shift, largest_shift),
+                    stream.range(-largest_shift, largest_shift),
+                );
+                Transform::translation(shift_x, shift_y)
+                    .compose(&centre)
+                    .compose(&Transform::similarity(factor, rotation, 0.0, 0.0))
+                    .compose(&uncentre)
+            })
+            .collect()
     }
-    let mse = sum / a.data.len() as f64;
-    10.0 * (65535.0f64 * 65535.0 / mse).log10()
-}
-
-/// The largest distance, over the four corners of a `size` image, between
-/// where `est` and where `truth` send the corner.
-pub fn corner_error(est: &Transform, truth: &Transform, size: Size) -> f64 {
-    let (w, h) = (size.width as f64, size.height as f64);
-    [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]
-        .iter()
-        .map(|&(x, y)| {
-            let (a, b) = (est.apply(Point::new(x, y)), truth.apply(Point::new(x, y)));
-            (a.x - b.x).hypot(a.y - b.y)
-        })
-        .fold(0.0, f64::max)
-}
-
-/// Writes each frame as a 16-bit TIFF `synth_NN.tif` whose modification time
-/// is the frame's capture time. Returns the paths in frame order.
-pub fn write_stack_as_tiffs(stack: &SynthStack, dir: &Path) -> Result<Vec<PathBuf>> {
-    stack
-        .frames
-        .iter()
-        .map(|f| {
-            let path = dir.join(&f.name);
-            files::write_tiff(&path, &f.image, true, None)?;
-            files::set_mtime(&path, f.meta.capture_time)?;
-            Ok(path)
-        })
-        .collect()
 }
 
 /// How the frames of a drifting stack move from the first to the last, and the stack they make.
@@ -270,6 +199,130 @@ impl Drift {
 }
 
 impl SynthStack {
+    /// `image` blurred with a Gaussian of `sigma` pixels, channel by channel.
+    fn blurred(image: &Rgb16, sigma: f32) -> Rgb16 {
+        let count = image.width as usize * image.height as usize;
+        let mut out = vec![0u16; count * 3];
+        for channel in 0..3 {
+            let plane = Plane {
+                width: image.width,
+                height: image.height,
+                data: (0..count)
+                    .map(|index| image.data[index * 3 + channel] as f32)
+                    .collect(),
+            };
+            let blurred = plane.gaussian_blur(sigma);
+            for (index, value) in blurred.data.iter().enumerate() {
+                out[index * 3 + channel] = value.round().clamp(0.0, 65535.0) as u16;
+            }
+        }
+        Rgb16 {
+            width: image.width,
+            height: image.height,
+            data: out,
+        }
+    }
+
+    /// Frame `frame` of the stack: the scene through `transform`, sharp in the band of the
+    /// frame and blurred by the gap from that band elsewhere.
+    fn frame_image(
+        description: &StackDescription,
+        scene: &Scene,
+        frame: usize,
+        transform: &Transform,
+    ) -> Rgb16 {
+        let (size, count) = (description.size, description.frames);
+        let width = size.width as usize;
+        let sharp = scene.render(size, transform);
+        let inverse = transform.inverse();
+        // The band gap of each frame pixel from the band of this frame.
+        let gaps: Vec<u8> = (0..width * size.height as usize)
+            .map(|index| {
+                let point = inverse.apply(Point::new(
+                    (index % width) as f64 + 0.5,
+                    (index / width) as f64 + 0.5,
+                ));
+                description
+                    .bands
+                    .band_of(point.x, point.y, size, count)
+                    .abs_diff(frame) as u8
+            })
+            .collect();
+        let mut levels: Vec<Option<Rgb16>> = vec![None; count];
+        let mut data = sharp.data.clone();
+        for (index, &gap) in gaps.iter().enumerate() {
+            if gap == 0 {
+                continue;
+            }
+            let level = levels[gap as usize].get_or_insert_with(|| {
+                Self::blurred(&sharp, description.blur_sigma_per_step * gap as f32)
+            });
+            data[index * 3..index * 3 + 3].copy_from_slice(&level.data[index * 3..index * 3 + 3]);
+        }
+        Rgb16 {
+            width: size.width,
+            height: size.height,
+            data,
+        }
+    }
+
+    /// Frame k shows the scene through `transforms[k]`; it is bit-identical to the
+    /// sharp rendering where the reference point lies in band k and blurred by
+    /// `blur_sigma_per_step * |band - k|` elsewhere.
+    pub fn build(description: &StackDescription) -> SynthStack {
+        let scene = Scene::new(description.seed);
+        let count = description.frames;
+        let transforms = if description.transforms.is_empty() {
+            vec![Transform::identity(); count]
+        } else {
+            assert_eq!(
+                description.transforms.len(),
+                count,
+                "one transform per frame"
+            );
+            description.transforms.clone()
+        };
+        let size = description.size;
+        let ground_truth = scene.render(size, &Transform::identity());
+        let frames = transforms
+            .iter()
+            .enumerate()
+            .map(|(frame, transform)| MemorySource {
+                name: format!("synth_{frame:02}.tif"),
+                meta: FrameMeta {
+                    kind: FileKind::Raster,
+                    capture_time: 1_000_000 + frame as i64,
+                    time_source: TimeSource::Exif,
+                    camera: "Synthetic camera".into(),
+                    lens: "Synthetic lens".into(),
+                    focal_length_mm: 50.0,
+                    width: size.width,
+                    height: size.height,
+                },
+                image: Arc::new(Self::frame_image(description, &scene, frame, transform)),
+            })
+            .collect();
+        SynthStack {
+            frames,
+            ground_truth,
+            true_transforms: transforms,
+        }
+    }
+
+    /// Writes each frame as a 16-bit TIFF `synth_NN.tif` whose modification time
+    /// is the frame's capture time. Returns the paths in frame order.
+    pub fn write_as_tiffs(&self, directory: &Path) -> Result<Vec<PathBuf>> {
+        self.frames
+            .iter()
+            .map(|frame| {
+                let path = directory.join(&frame.name);
+                TestFiles::write_tiff(&path, &frame.image, true, None)?;
+                TestFiles::set_modified_time(&path, frame.meta.capture_time)?;
+                Ok(path)
+            })
+            .collect()
+    }
+
     /// The size of the small stacks that the always-run tests share. The user
     /// ordered light tests that validate the algorithm only, not scale or
     /// memory (those live in the `real_*` targets): at this size SIFT still
@@ -282,24 +335,27 @@ impl SynthStack {
     /// The frames of `drift`: each one has moved a step further from the first, about the
     /// centre of the frame.
     pub fn drifting(drift: &Drift) -> Self {
-        let (w, h) = (drift.size.width as f64, drift.size.height as f64);
-        let centre = Transform::translation(w / 2.0, h / 2.0);
+        let (width, height) = (drift.size.width as f64, drift.size.height as f64);
+        let centre = Transform::translation(width / 2.0, height / 2.0);
         let full_steps = drift.full_steps.unwrap_or((drift.frames - 1).max(1)) as f64;
         let transforms = (0..drift.frames)
-            .map(|k| {
-                let f = k as f64 / full_steps;
-                Transform::translation(drift.shift_x * w * f, drift.shift_y * h * f)
-                    .compose(&centre)
-                    .compose(&Transform::similarity(
-                        1.0 + drift.zoom * f,
-                        (drift.rotation_degrees * f).to_radians(),
-                        0.0,
-                        0.0,
-                    ))
-                    .compose(&centre.inverse())
+            .map(|frame| {
+                let fraction = frame as f64 / full_steps;
+                Transform::translation(
+                    drift.shift_x * width * fraction,
+                    drift.shift_y * height * fraction,
+                )
+                .compose(&centre)
+                .compose(&Transform::similarity(
+                    1.0 + drift.zoom * fraction,
+                    (drift.rotation_degrees * fraction).to_radians(),
+                    0.0,
+                    0.0,
+                ))
+                .compose(&centre.inverse())
             })
             .collect();
-        build_stack(&StackSpec {
+        Self::build(&StackDescription {
             size: drift.size,
             frames: drift.frames,
             bands: BandLayout::Diagonal,
@@ -319,7 +375,7 @@ impl SynthStack {
     /// align at all and would fail the group.
     pub fn drifting_with_foreign_frame() -> Self {
         let mut stack = Self::drifting(&Drift::standard(Self::SMALL_SIZE, 6, 5));
-        let foreign = render(&Scene::new(404), Self::SMALL_SIZE, &Transform::identity());
+        let foreign = Scene::new(404).render(Self::SMALL_SIZE, &Transform::identity());
         let mut image = (*stack.frames[3].image).clone();
         let width = image.width as usize;
         let first = width * 55 / 100;
@@ -331,13 +387,13 @@ impl SynthStack {
         stack
     }
 
-    /// Writes the stack as `a_00.tif`.. into `dir`, one second apart. Lets a
+    /// Writes the stack as `a_00.tif`.. into `directory`, one second apart. Lets a
     /// UI test, which may name only `stacker_core::testkit`, build the stack.
-    pub fn write_as_numbered_tiffs(&self, dir: &Path) -> Result<()> {
-        for (k, f) in self.frames.iter().enumerate() {
-            let path = dir.join(format!("a_{k:02}.tif"));
-            files::write_tiff(&path, &f.image, true, None)?;
-            files::set_mtime(&path, 1_000 + k as i64)?;
+    pub fn write_as_numbered_tiffs(&self, directory: &Path) -> Result<()> {
+        for (index, frame) in self.frames.iter().enumerate() {
+            let path = directory.join(format!("a_{index:02}.tif"));
+            TestFiles::write_tiff(&path, &frame.image, true, None)?;
+            TestFiles::set_modified_time(&path, 1_000 + index as i64)?;
         }
         Ok(())
     }
@@ -348,161 +404,215 @@ mod tests {
     use super::*;
     use crate::io::source::FrameSource;
 
-    const SIZE: Size = Size {
-        width: 192,
-        height: 128,
-    };
+    /// The checks that the synthetic stack tests share.
+    struct StackChecks;
 
-    fn band_stats(img: &Rgb16, truth: &Rgb16, band: usize, n: usize) -> (f64, f64, usize) {
-        // (mean abs error vs truth, mean horizontal gradient, pixel count) in one band.
-        let w = img.width as usize;
-        let (mut err, mut grad, mut count, mut gcount) = (0.0, 0.0, 0usize, 0usize);
-        for y in 0..img.height as usize {
-            for x in 0..w {
-                let b = |x: usize| {
-                    BandLayout::Diagonal.band_of(x as f64 + 0.5, y as f64 + 0.5, SIZE, n)
-                };
-                if b(x) != band {
-                    continue;
-                }
-                let at = (y * w + x) * 3;
-                err += (0..3)
-                    .map(|c| (img.data[at + c] as f64 - truth.data[at + c] as f64).abs())
-                    .sum::<f64>();
-                count += 1;
-                if x + 1 < w && b(x + 1) == band {
-                    grad += (img.data[at + 3] as f64 - img.data[at] as f64).abs();
-                    gcount += 1;
+    impl StackChecks {
+        /// The size of the frames of these tests.
+        const SIZE: Size = Size {
+            width: 192,
+            height: 128,
+        };
+
+        /// The mean absolute error against the truth, the mean horizontal gradient and the
+        /// pixel count inside one band of `count` bands.
+        fn band_statistics(
+            image: &Rgb16,
+            truth: &Rgb16,
+            band: usize,
+            count: usize,
+        ) -> (f64, f64, usize) {
+            let width = image.width as usize;
+            let (mut error, mut gradient, mut pixel_count, mut gradient_count) =
+                (0.0, 0.0, 0usize, 0usize);
+            for y in 0..image.height as usize {
+                for x in 0..width {
+                    let band_at = |x: usize| {
+                        BandLayout::Diagonal.band_of(
+                            x as f64 + 0.5,
+                            y as f64 + 0.5,
+                            Self::SIZE,
+                            count,
+                        )
+                    };
+                    if band_at(x) != band {
+                        continue;
+                    }
+                    let at = (y * width + x) * 3;
+                    error += (0..3)
+                        .map(|channel| {
+                            (image.data[at + channel] as f64 - truth.data[at + channel] as f64)
+                                .abs()
+                        })
+                        .sum::<f64>();
+                    pixel_count += 1;
+                    if x + 1 < width && band_at(x + 1) == band {
+                        gradient += (image.data[at + 3] as f64 - image.data[at] as f64).abs();
+                        gradient_count += 1;
+                    }
                 }
             }
+            (
+                error / (3 * pixel_count) as f64,
+                gradient / gradient_count as f64,
+                pixel_count,
+            )
         }
-        (err / (3 * count) as f64, grad / gcount as f64, count)
     }
 
+    /// A frame is sharp only inside its own band, and the error grows with the gap from it.
     #[test]
     fn stack_frame_is_sharp_only_in_its_band() {
-        let n = 4;
-        let stack = build_stack(&StackSpec {
-            size: SIZE,
-            frames: n,
+        let count = 4;
+        let stack = SynthStack::build(&StackDescription {
+            size: StackChecks::SIZE,
+            frames: count,
             bands: BandLayout::Diagonal,
             blur_sigma_per_step: 1.5,
             transforms: vec![],
             seed: 9,
         });
-        assert_eq!(stack.frames.len(), n);
-        for (k, frame) in stack.frames.iter().enumerate() {
-            let img = frame.decode(false).unwrap();
-            assert_eq!(img.size(), SIZE);
-            let mut previous_err = 0.0;
-            for band in 0..n {
-                let (err, grad, count) = band_stats(&img, &stack.ground_truth, band, n);
-                let (_, truth_grad, _) =
-                    band_stats(&stack.ground_truth, &stack.ground_truth, band, n);
-                assert!(count > 0);
-                if band == k {
+        assert_eq!(stack.frames.len(), count);
+        for (frame_index, frame) in stack.frames.iter().enumerate() {
+            let image = frame.decode(false).unwrap();
+            assert_eq!(image.size(), StackChecks::SIZE);
+            let mut previous_error = 0.0;
+            for band in 0..count {
+                let (error, gradient, pixel_count) =
+                    StackChecks::band_statistics(&image, &stack.ground_truth, band, count);
+                let (_, truth_gradient, _) = StackChecks::band_statistics(
+                    &stack.ground_truth,
+                    &stack.ground_truth,
+                    band,
+                    count,
+                );
+                assert!(pixel_count > 0);
+                if band == frame_index {
                     // Bit-identical to the ground truth inside its own band.
-                    assert_eq!(err, 0.0, "frame {k} band {band}");
-                    assert_eq!(grad, truth_grad);
+                    assert_eq!(error, 0.0, "frame {k} band {band}", k = frame_index);
+                    assert_eq!(gradient, truth_gradient);
                 } else {
-                    assert!(err > 20.0, "frame {k} band {band}: error {err}");
                     assert!(
-                        grad < 0.9 * truth_grad,
-                        "frame {k} band {band}: gradient {grad} vs {truth_grad}"
+                        error > 20.0,
+                        "frame {k} band {band}: error {err}",
+                        k = frame_index,
+                        err = error
+                    );
+                    assert!(
+                        gradient < 0.9 * truth_gradient,
+                        "frame {k} band {band}: gradient {grad} vs {truth_grad}",
+                        k = frame_index,
+                        grad = gradient,
+                        truth_grad = truth_gradient
                     );
                 }
-                // The error grows with the distance from band k.
-                if band > k {
+                // The error grows with the gap from the band of this frame.
+                if band > frame_index {
                     assert!(
-                        err > previous_err,
-                        "frame {k}: band {band} error {err} <= {previous_err}"
+                        error > previous_error,
+                        "frame {k}: band {band} error {err} <= {previous_err}",
+                        k = frame_index,
+                        err = error,
+                        previous_err = previous_error
                     );
                 }
-                previous_err = err;
+                previous_error = error;
             }
         }
         // Frames carry an increasing capture time and identity transforms.
         let times: Vec<i64> = stack
             .frames
             .iter()
-            .map(|f| f.meta().unwrap().capture_time)
+            .map(|frame| frame.meta().unwrap().capture_time)
             .collect();
-        assert!(times.windows(2).all(|p| p[0] < p[1]));
+        assert!(times.windows(2).all(|pair| pair[0] < pair[1]));
         assert!(
             stack
                 .true_transforms
                 .iter()
-                .all(|t| *t == Transform::identity())
+                .all(|transform| *transform == Transform::identity())
         );
         // The same stack can be written as TIFFs for end-to-end tests.
-        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../target/tmp/synth_tiffs");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let paths = write_stack_as_tiffs(&stack, &dir).unwrap();
-        assert_eq!(paths.len(), n);
-        let meta = crate::io::meta::FrameMeta::read(&paths[2]).unwrap();
-        assert_eq!((meta.width, meta.height), (192, 128));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let paths = stack.write_as_tiffs(&directory).unwrap();
+        assert_eq!(paths.len(), count);
+        let metadata = crate::io::meta::FrameMeta::read(&paths[2]).unwrap();
+        assert_eq!((metadata.width, metadata.height), (192, 128));
     }
 
+    /// The random similarities stay inside the requested ranges and use them.
     #[test]
     fn random_similarities_respect_requested_ranges() {
         let size = Size {
             width: 2000,
             height: 1333,
         };
-        let ts = random_similarities(200, 42, 1.0..=1.05, 1.0, 50.0, size);
-        assert_eq!(ts.len(), 200);
+        let transforms = RandomTransforms::similarities(200, 42, 1.0..=1.05, 1.0, 50.0, size);
+        assert_eq!(transforms.len(), 200);
         assert_eq!(
-            ts,
-            random_similarities(200, 42, 1.0..=1.05, 1.0, 50.0, size)
+            transforms,
+            RandomTransforms::similarities(200, 42, 1.0..=1.05, 1.0, 50.0, size)
         );
         assert_ne!(
-            ts,
-            random_similarities(200, 43, 1.0..=1.05, 1.0, 50.0, size)
+            transforms,
+            RandomTransforms::similarities(200, 43, 1.0..=1.05, 1.0, 50.0, size)
         );
         let centre = Point::new(1000.0, 666.5);
-        let (mut max_scale, mut min_scale, mut max_rot, mut max_shift) =
+        let (mut largest_scale, mut least_scale, mut largest_rotation, mut largest_shift) =
             (0.0f64, 9.0f64, 0.0f64, 0.0f64);
-        for t in &ts {
-            let (s, r, _, _) = t.decompose();
-            assert!((1.0..=1.05 + 1e-12).contains(&s), "scale {s}");
+        for transform in &transforms {
+            let (scale, rotation, _, _) = transform.decompose();
             assert!(
-                r.to_degrees().abs() <= 1.0 + 1e-9,
+                (1.0..=1.05 + 1e-12).contains(&scale),
+                "scale {s}",
+                s = scale
+            );
+            assert!(
+                rotation.to_degrees().abs() <= 1.0 + 1e-9,
                 "rotation {}",
-                r.to_degrees()
+                rotation.to_degrees()
             );
             // Rotation and scale are about the centre, so the centre only shifts.
-            let c = t.apply(centre);
-            let (dx, dy) = (c.x - centre.x, c.y - centre.y);
+            let moved = transform.apply(centre);
+            let (shift_x, shift_y) = (moved.x - centre.x, moved.y - centre.y);
             assert!(
-                dx.abs() <= 50.0 + 1e-9 && dy.abs() <= 50.0 + 1e-9,
-                "shift {dx} {dy}"
+                shift_x.abs() <= 50.0 + 1e-9 && shift_y.abs() <= 50.0 + 1e-9,
+                "shift {dx} {dy}",
+                dx = shift_x,
+                dy = shift_y
             );
-            max_scale = max_scale.max(s);
-            min_scale = min_scale.min(s);
-            max_rot = max_rot.max(r.to_degrees().abs());
-            max_shift = max_shift.max(dx.abs()).max(dy.abs());
+            largest_scale = largest_scale.max(scale);
+            least_scale = least_scale.min(scale);
+            largest_rotation = largest_rotation.max(rotation.to_degrees().abs());
+            largest_shift = largest_shift.max(shift_x.abs()).max(shift_y.abs());
         }
         // The ranges are actually used, not just respected.
-        assert!(min_scale < 1.01 && max_scale > 1.04);
-        assert!(max_rot > 0.8 && max_shift > 40.0);
+        assert!(least_scale < 1.01 && largest_scale > 1.04);
+        assert!(largest_rotation > 0.8 && largest_shift > 40.0);
     }
 
+    /// Identical images have an infinite ratio, and known noise gives the known ratio.
     #[test]
-    fn psnr_of_identical_images_is_infinite_and_known_noise_matches() {
-        let a = Rgb16::new(8, 8, vec![30_000; 192]).unwrap();
-        assert_eq!(psnr(&a, &a.clone()), f64::INFINITY);
+    fn peak_signal_to_noise_of_identical_images_is_infinite_and_known_noise_matches() {
+        let first = Rgb16::new(8, 8, vec![30_000; 192]).unwrap();
+        assert_eq!(
+            ImageMetrics::peak_signal_to_noise(&first, &first.clone()),
+            f64::INFINITY
+        );
         // Alternating +-655 on every sample: MSE = 655^2, PSNR = 20 log10(65535 / 655).
         let noisy: Vec<u16> = (0..192)
-            .map(|i| if i % 2 == 0 { 30_655 } else { 29_345 })
+            .map(|index| if index % 2 == 0 { 30_655 } else { 29_345 })
             .collect();
-        let b = Rgb16::new(8, 8, noisy).unwrap();
+        let second = Rgb16::new(8, 8, noisy).unwrap();
         let want = 20.0 * (65535.0f64 / 655.0).log10();
-        assert!((psnr(&a, &b) - want).abs() < 1e-9);
+        assert!((ImageMetrics::peak_signal_to_noise(&first, &second) - want).abs() < 1e-9);
         assert!((want - 40.0).abs() < 0.01);
     }
 
+    /// The corner error is zero for equal transforms and matches known offsets.
     #[test]
     fn corner_error_of_known_offset() {
         let size = Size {
@@ -510,12 +620,12 @@ mod tests {
             height: 500,
         };
         let truth = Transform::similarity(1.02, 0.01, 10.0, 20.0);
-        assert_eq!(corner_error(&truth, &truth, size), 0.0);
+        assert_eq!(ImageMetrics::corner_error(&truth, &truth, size), 0.0);
         let shifted = Transform::translation(0.3, 0.4).compose(&truth);
-        assert!((corner_error(&shifted, &truth, size) - 0.5).abs() < 1e-9);
+        assert!((ImageMetrics::corner_error(&shifted, &truth, size) - 0.5).abs() < 1e-9);
         // A 0.1% scale error moves the far corner by (1.0, 0.5).
         let scaled = Transform::similarity(1.001, 0.0, 0.0, 0.0);
-        let err = corner_error(&scaled, &Transform::identity(), size);
-        assert!((err - 1.0f64.hypot(0.5)).abs() < 1e-9);
+        let error = ImageMetrics::corner_error(&scaled, &Transform::identity(), size);
+        assert!((error - 1.0f64.hypot(0.5)).abs() < 1e-9);
     }
 }

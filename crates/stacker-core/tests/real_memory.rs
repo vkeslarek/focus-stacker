@@ -10,7 +10,7 @@ use stacker_core::library::{EditOp, ItemState};
 use stacker_core::session::{NavOutcome, Session};
 use stacker_core::stack::batch::GroupRunState;
 use stacker_core::stack::settings::MethodChoice;
-use stacker_core::testkit::tiffcheck::read_tags;
+use stacker_core::testkit::tiffcheck::TiffTags;
 use stacker_core_fixtures::{PeakMemory, RealImageSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -164,7 +164,7 @@ impl RealMemory {
                 .zip(began)
                 .map(|(ended, began)| ended.duration_since(began).as_secs())
                 .unwrap_or_else(|| panic!("{method:?} group {index} has no start or end time"));
-            let tags = read_tags(output).unwrap();
+            let tags = TiffTags::read(output).unwrap();
             assert_eq!(
                 tags.bits_per_sample,
                 vec![16, 16, 16],

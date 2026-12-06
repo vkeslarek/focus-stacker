@@ -728,8 +728,8 @@ mod tests {
     use crate::align::features::FeatureDetector;
     use crate::align::refine::EccRefiner;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
-    use crate::testkit::synth::corner_error;
+    use crate::testkit::scene::Scene;
+    use crate::testkit::synth::ImageMetrics;
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
@@ -754,9 +754,11 @@ mod tests {
         /// The reference plane, sharper, and the frame plane under `truth`, more defocused.
         fn pair(truth: &Transform) -> (Plane, Plane) {
             let scene = Scene::new(8);
-            let a = FeatureDetector::luminance(&render(&scene, SIZE, &Transform::identity()))
-                .gaussian_blur(0.8);
-            let b = FeatureDetector::luminance(&render(&scene, SIZE, truth)).gaussian_blur(2.2);
+            let a =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()))
+                    .gaussian_blur(0.8);
+            let b =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, truth)).gaussian_blur(2.2);
             (a, b)
         }
     }
@@ -795,9 +797,9 @@ mod tests {
             let init = Transform::translation(1.5, -1.0).compose(&truth);
             let want = EccRefiner::refine_with(&a, &b, &init, model, &dense).unwrap();
             let got = EccRefiner::refine_with(&a, &b, &init, model, &sparse).unwrap();
-            let apart = corner_error(&got, &want, SIZE);
+            let apart = ImageMetrics::corner_error(&got, &want, SIZE);
             assert!(apart <= 0.05, "{model:?}: sparse is {apart} px from dense");
-            let off_truth = corner_error(&got, &truth, SIZE);
+            let off_truth = ImageMetrics::corner_error(&got, &truth, SIZE);
             assert!(off_truth <= 0.3, "{model:?}: {off_truth} px from the truth");
         }
     }

@@ -1,7 +1,7 @@
 //! Folders and files that tests write under the target temp directory.
 
 use stacker_core::io::source::{FileSource, FrameSource};
-use stacker_core::testkit::files;
+use stacker_core::testkit::files::TestFiles;
 use stacker_core::testkit::synth::SynthStack;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -54,8 +54,8 @@ impl TemporaryFolder {
             .enumerate()
             .map(|(k, f)| {
                 let path = dir.join(format!("{prefix}{k:02}.tif"));
-                files::write_tiff(&path, &f.image, true, None).unwrap();
-                files::set_mtime(&path, base_time + k as i64).unwrap();
+                TestFiles::write_tiff(&path, &f.image, true, None).unwrap();
+                TestFiles::set_modified_time(&path, base_time + k as i64).unwrap();
                 path
             })
             .collect()

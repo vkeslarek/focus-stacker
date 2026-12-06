@@ -50,13 +50,17 @@ impl ConfirmationDialogs {
     /// `groups` brackets of four 480 x 320 frames, one group each, and a folder
     /// `other` to leave for.
     fn start_batch(name: &str, groups: u32) -> (Core, std::path::PathBuf) {
-        use stacker_core::testkit::files;
+        use stacker_core::testkit::files::TestFiles;
         let folder = TemporaryFolder::create(name);
         for group in 0..groups {
             for frame in 0..4 {
                 let path = folder.join(format!("g{group}_{frame}.png"));
-                files::write_scene(&path, 7, 480, 320).unwrap();
-                files::set_mtime(&path, 1_000 * (i64::from(group) + 1) + i64::from(frame)).unwrap();
+                TestFiles::write_scene(&path, 7, 480, 320).unwrap();
+                TestFiles::set_modified_time(
+                    &path,
+                    1_000 * (i64::from(group) + 1) + i64::from(frame),
+                )
+                .unwrap();
             }
         }
         std::fs::create_dir_all(folder.join("other")).unwrap();

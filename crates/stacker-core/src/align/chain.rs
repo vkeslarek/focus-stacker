@@ -349,7 +349,7 @@ impl LinearSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::synth::{corner_error, random_similarities};
+    use crate::testkit::synth::{ImageMetrics, RandomTransforms};
 
     /// Size of the test frames.
     const SIZE: Size = Size {
@@ -383,7 +383,7 @@ mod tests {
             let r = &truth[sol.reference];
             for (k, t) in sol.transforms.iter().enumerate() {
                 let want = truth[k].compose(&r.inverse());
-                let err = corner_error(t.as_ref().unwrap(), &want, SIZE);
+                let err = ImageMetrics::corner_error(t.as_ref().unwrap(), &want, SIZE);
                 assert!(err < tol, "frame {k}: corner error {err}");
             }
         }
@@ -408,7 +408,7 @@ mod tests {
 
     #[test]
     fn chain_composes_links_to_reference() {
-        let truth = random_similarities(6, 5, 1.0..=1.05, 1.0, 50.0, SIZE);
+        let truth = RandomTransforms::similarities(6, 5, 1.0..=1.05, 1.0, 50.0, SIZE);
         // Neighbour links only, in mixed directions.
         let links: Vec<Link> = (0..5)
             .map(|i| {
@@ -446,7 +446,7 @@ mod tests {
         let r = sol.reference;
         for (k, t) in sol.transforms.iter().enumerate() {
             let want = persp[k].compose(&persp[r].inverse());
-            let err = corner_error(t.as_ref().unwrap(), &want, SIZE);
+            let err = ImageMetrics::corner_error(t.as_ref().unwrap(), &want, SIZE);
             assert!(err < 1e-6, "frame {k}: {err}");
         }
     }
@@ -500,7 +500,7 @@ mod tests {
     #[test]
     fn skip_links_reduce_accumulated_drift() {
         let n = 30;
-        let truth = random_similarities(n, 77, 1.0..=1.05, 1.0, 50.0, SIZE);
+        let truth = RandomTransforms::similarities(n, 77, 1.0..=1.05, 1.0, 50.0, SIZE);
         let mut noise = Noise(12345);
         let neighbours: Vec<Link> = (0..n - 1)
             .map(|i| ChainScenes::noisy_link(&truth, i, i + 1, &mut noise))
@@ -518,7 +518,7 @@ mod tests {
                 .enumerate()
                 .map(|(k, t)| {
                     let want = truth[k].compose(&r.inverse());
-                    corner_error(t.as_ref().unwrap(), &want, SIZE)
+                    ImageMetrics::corner_error(t.as_ref().unwrap(), &want, SIZE)
                 })
                 .sum();
             total / n as f64
@@ -534,7 +534,7 @@ mod tests {
 
     #[test]
     fn chain_relinks_across_missing_frame() {
-        let truth = random_similarities(6, 3, 1.0..=1.05, 1.0, 50.0, SIZE);
+        let truth = RandomTransforms::similarities(6, 3, 1.0..=1.05, 1.0, 50.0, SIZE);
         // Frame 2 has no links at all: its neighbours are joined by a skip link.
         let links = vec![
             ChainScenes::exact_link(&truth, 0, 1),
@@ -549,7 +549,7 @@ mod tests {
         let r = &truth[sol.reference];
         for k in [0usize, 1, 3, 4, 5] {
             let want = truth[k].compose(&r.inverse());
-            let err = corner_error(sol.transforms[k].as_ref().unwrap(), &want, SIZE);
+            let err = ImageMetrics::corner_error(sol.transforms[k].as_ref().unwrap(), &want, SIZE);
             assert!(err < 1e-6, "frame {k}: {err}");
         }
         // Two separate groups: the larger one is solved.

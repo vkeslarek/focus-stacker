@@ -82,7 +82,7 @@ mod tests {
     use super::*;
     use crate::align::model::Transform;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
+    use crate::testkit::scene::Scene;
 
     /// Size of the test thumbnails.
     const SIZE: Size = Size {
@@ -96,7 +96,7 @@ mod tests {
     impl Thumbnails {
         /// The thumbnail of scene `seed`, blurred by `blur` and scaled by `gain`.
         fn of(seed: u64, blur: f32, gain: f32) -> Rgba8 {
-            let img = render(&Scene::new(seed), SIZE, &Transform::identity());
+            let img = Scene::render(&Scene::new(seed), SIZE, &Transform::identity());
             let n = (SIZE.width * SIZE.height) as usize;
             let mut planes: Vec<Plane> = (0..3)
                 .map(|c| Plane {

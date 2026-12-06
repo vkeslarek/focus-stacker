@@ -11,8 +11,8 @@ use stacker_core::jobs::CancelToken;
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::outlier::tiles::TileResiduals;
 use stacker_core::outlier::{GroupAnalysis, Level, Metric, MetricValue};
-use stacker_core::testkit::fabricate::displace_region;
-use stacker_core::testkit::scene::{Scene, render};
+use stacker_core::testkit::fabricate::Displacement;
+use stacker_core::testkit::scene::Scene;
 use stacker_core::testkit::synth::{Drift, SynthStack};
 use stacker_core_fixtures::ClassificationRun;
 use std::sync::Arc;
@@ -82,7 +82,7 @@ impl OutlierStack {
 /// The tile residuals of a frame and a blurred copy of it, which are aligned, are all Ok and the median residual stays under 0.1 (OUT-01).
 #[test]
 fn tile_residuals_are_ok_for_aligned_pair() {
-    let image = render(
+    let image = Scene::render(
         &Scene::new(8),
         OutlierStack::DISPLACED_SIZE,
         &Transform::identity(),
@@ -100,13 +100,13 @@ fn tile_residuals_are_ok_for_aligned_pair() {
 /// A region displaced by 10 px makes the coherent-cluster metric exclude the frame (OUT-01).
 #[test]
 fn tile_residuals_flag_displaced_region() {
-    let image = render(
+    let image = Scene::render(
         &Scene::new(8),
         OutlierStack::DISPLACED_SIZE,
         &Transform::identity(),
     );
     let first = FeatureDetector::luminance(&image);
-    let second = FeatureDetector::luminance(&displace_region(
+    let second = FeatureDetector::luminance(&Displacement::region(
         &image,
         0.10,
         OutlierStack::DISPLACEMENT_PIXELS,
@@ -121,7 +121,7 @@ fn tile_residuals_flag_displaced_region() {
 /// Tiles without texture are not measured: noise on a flat half gives an outlier fraction of 0, and two flat planes give no metric at all (OUT-01).
 #[test]
 fn textureless_tiles_are_not_counted() {
-    let image = render(
+    let image = Scene::render(
         &Scene::new(8),
         OutlierStack::DISPLACED_SIZE,
         &Transform::identity(),
@@ -213,7 +213,7 @@ fn displaced_region_frame_is_excluded() {
     // Four frames instead of six (light tests); the displaced one has a good
     // neighbour on each side, and the skip link between those attributes it.
     let mut frames = SynthStack::drifting(&Drift::widest(OutlierStack::DISPLACED_SIZE, 4)).frames;
-    let moved = displace_region(&frames[2].image, 0.10, OutlierStack::DISPLACEMENT_PIXELS, 0);
+    let moved = Displacement::region(&frames[2].image, 0.10, OutlierStack::DISPLACEMENT_PIXELS, 0);
     OutlierStack::replace_frame(&mut frames, 2, moved);
     OutlierStack::only_bad_excluded(&ClassificationRun::analyze(&frames), 2);
 }
@@ -223,7 +223,7 @@ fn displaced_region_frame_is_excluded() {
 fn different_scene_frame_is_excluded() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let mut frames = OutlierStack::clean_stack();
-    let other = render(&Scene::new(404), OutlierStack::SIZE, &Transform::identity());
+    let other = Scene::render(&Scene::new(404), OutlierStack::SIZE, &Transform::identity());
     OutlierStack::replace_frame(&mut frames, OutlierStack::BAD, other);
     OutlierStack::only_bad_excluded(&ClassificationRun::analyze(&frames), OutlierStack::BAD);
 }

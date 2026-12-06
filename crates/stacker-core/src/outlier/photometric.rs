@@ -124,7 +124,7 @@ mod tests {
     use crate::align::features::FeatureDetector;
     use crate::align::model::Transform;
     use crate::image::Size;
-    use crate::testkit::scene::{Scene, render};
+    use crate::testkit::scene::Scene;
 
     const SIZE: Size = Size {
         width: 1000,
@@ -137,7 +137,11 @@ mod tests {
     impl Samples {
         /// The luminance of the scene `seed`, rendered without a transform.
         fn plane(seed: u64) -> Plane {
-            FeatureDetector::luminance(&render(&Scene::new(seed), SIZE, &Transform::identity()))
+            FeatureDetector::luminance(&Scene::render(
+                &Scene::new(seed),
+                SIZE,
+                &Transform::identity(),
+            ))
         }
 
         /// The row of `metric`; the test fails when the rows lack it.

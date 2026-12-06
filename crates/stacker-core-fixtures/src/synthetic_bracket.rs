@@ -2,11 +2,9 @@
 
 use stacker_core::align::model::Transform;
 use stacker_core::image::{Rgb16, Size};
-use stacker_core::testkit::files;
-use stacker_core::testkit::scene::{Scene, render};
-use stacker_core::testkit::synth::{
-    BandLayout, StackSpec, SynthStack, build_stack, write_stack_as_tiffs,
-};
+use stacker_core::testkit::files::TestFiles;
+use stacker_core::testkit::scene::Scene;
+use stacker_core::testkit::synth::{BandLayout, StackDescription, SynthStack};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -25,8 +23,8 @@ impl SyntheticBracket {
     pub const BANDS: usize = 6;
 
     /// The spec of a stack of `frames` frames of `size` with diagonal depth bands.
-    pub fn spec(size: Size, frames: usize) -> StackSpec {
-        StackSpec {
+    pub fn spec(size: Size, frames: usize) -> StackDescription {
+        StackDescription {
             size,
             frames,
             bands: BandLayout::Diagonal,
@@ -39,7 +37,7 @@ impl SyntheticBracket {
     /// The 640 x 427 stack with 6 diagonal depth bands (identity geometry).
     pub fn stack() -> &'static SynthStack {
         static STACK: OnceLock<SynthStack> = OnceLock::new();
-        STACK.get_or_init(|| build_stack(&Self::spec(Self::SIZE, Self::BANDS)))
+        STACK.get_or_init(|| SynthStack::build(&Self::spec(Self::SIZE, Self::BANDS)))
     }
 
     /// The size of the stacks of `from_seed`. Light tests: 480 x 360 instead of 800 x 600.
@@ -56,7 +54,7 @@ impl SyntheticBracket {
 
     /// A stack of 4 frames of `GROUP_SIZE` with diagonal depth bands, built from `seed`.
     pub fn from_seed(seed: u64) -> SynthStack {
-        build_stack(&StackSpec {
+        SynthStack::build(&StackDescription {
             size: Self::GROUP_SIZE,
             frames: 4,
             bands: BandLayout::Diagonal,
@@ -74,7 +72,7 @@ impl SyntheticBracket {
 
     /// A frame of scene `seed`, 96 x 64 px.
     fn scene_frame(seed: u64) -> Rgb16 {
-        render(
+        Scene::render(
             &Scene::new(seed),
             Size {
                 width: 96,
@@ -95,8 +93,8 @@ impl SyntheticBracket {
         (0..count)
             .map(|index| {
                 let path = folder.join(format!("{prefix}{index}.png"));
-                files::write_image(&path, &Self::scene_frame(7)).unwrap();
-                files::set_mtime(&path, base_time + index as i64).unwrap();
+                TestFiles::write_image(&path, &Self::scene_frame(7)).unwrap();
+                TestFiles::set_modified_time(&path, base_time + index as i64).unwrap();
                 path
             })
             .collect()
@@ -112,7 +110,7 @@ impl SyntheticBracket {
         transforms: Vec<Transform>,
     ) -> Vec<PathBuf> {
         std::fs::create_dir_all(folder).unwrap();
-        let stack = build_stack(&StackSpec {
+        let stack = SynthStack::build(&StackDescription {
             size: Self::FOCUS_BRACKET_SIZE,
             frames,
             bands: BandLayout::Vertical,
@@ -120,9 +118,9 @@ impl SyntheticBracket {
             transforms,
             seed,
         });
-        let paths = write_stack_as_tiffs(&stack, folder).unwrap();
+        let paths = stack.write_as_tiffs(folder).unwrap();
         for (index, path) in paths.iter().enumerate() {
-            files::set_mtime(path, start + 2 * index as i64).unwrap();
+            TestFiles::set_modified_time(path, start + 2 * index as i64).unwrap();
         }
         paths
     }

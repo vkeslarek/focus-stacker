@@ -605,7 +605,7 @@ mod tests {
     use super::*;
     use crate::io::meta::{FileKind, FrameMeta, TimeSource};
     use crate::io::source::MemorySource;
-    use crate::testkit::files;
+    use crate::testkit::files::TestFiles;
     use std::sync::atomic::AtomicUsize;
 
     struct Counting {
@@ -1206,7 +1206,8 @@ mod tests {
         let paths: Vec<PathBuf> = (0..2)
             .map(|i| {
                 let p = src.join(format!("f{i}.tif"));
-                files::write_tiff(&p, &CacheFixture::textured(i + 1, 40, 30), false, None).unwrap();
+                TestFiles::write_tiff(&p, &CacheFixture::textured(i + 1, 40, 30), false, None)
+                    .unwrap();
                 p
             })
             .collect();
