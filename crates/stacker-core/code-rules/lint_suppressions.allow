@@ -1,6 +1,6 @@
 # lint_suppressions - stacker-core
-src/api/present/text.rs check_summary[dead_code]
-src/api/present/text.rs frame_check[dead_code]
-src/api/present/text.rs group_name[dead_code]
+src/api/present/text/browser.rs group_name[dead_code]
+src/api/present/text/processing.rs check_summary[dead_code]
+src/api/present/text/processing.rs frame_check[dead_code]
 src/ffi/libraw.rs sys[non_camel_case_types,non_snake_case,non_upper_case_globals,dead_code,unsafe_op_in_unsafe_fn,unnecessary_transmutes,clippy::all]  # bindgen output: the generated bindings cannot satisfy these lints (D8)
 src/ffi/vips.rs sys[non_camel_case_types,non_snake_case,non_upper_case_globals,dead_code,unsafe_op_in_unsafe_fn,unnecessary_transmutes,clippy::all]  # bindgen output: the generated bindings cannot satisfy these lints (D8)
