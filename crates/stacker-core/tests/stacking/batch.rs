@@ -3,11 +3,11 @@
 use stacker_core::io::raster::RasterDecoder;
 use stacker_core::jobs::{CancelToken, EventSink};
 use stacker_core::library::GroupId;
-use stacker_core::stack::batch::{Batch, BatchEvent, BatchState, GroupRunState};
+use stacker_core::stack::batch::{Batch, BatchEvent, BatchState, GroupRunState, Records};
 use stacker_core::stack::pipeline::GroupJob;
 use stacker_core::stack::settings::StackSettings;
 use stacker_core_fixtures::{FusionRun, GroupJobBuilder, SyntheticBracket, TemporaryFolder};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Collects every event; `on_event` runs after each, for tests that react.
 struct Recorder {
@@ -303,4 +303,31 @@ fn failed_group_records_reason_and_batch_continues() {
         TemporaryFolder::stacked_outputs(&second_directory),
         vec!["b_00_stack.tif".to_string()]
     );
+}
+
+/// A re-fuse record is kept even when the records lock was poisoned by a panic elsewhere.
+#[test]
+fn batch_keeps_the_record_after_a_panic_held_the_records_lock() {
+    let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
+    let directory = TemporaryFolder::create("batch_poisoned_records");
+    let jobs = vec![GroupJobBuilder::for_stack(
+        1,
+        &directory,
+        "a_",
+        &SyntheticBracket::from_seed(3),
+    )];
+    let records = Records::default();
+    let records_clone = records.clone();
+    let _ = std::thread::spawn(move || {
+        let _guard = records_clone.lock().unwrap();
+        panic!("a panic while the records are locked");
+    })
+    .join();
+    assert!(records.is_poisoned());
+    let recorder = Recorder::new(|_| {});
+    Batch::new(jobs, StackSettings::default(), recorder, CancelToken::new())
+        .recording(records.clone())
+        .run();
+    let kept = records.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(kept.contains_key(&GroupId(1)), "the record is lost");
 }

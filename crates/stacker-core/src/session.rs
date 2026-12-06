@@ -17,8 +17,8 @@ use crate::stack::settings::StackSettings;
 use crate::wizard::{Wizard, WizardError, WizardGroupInput};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, PoisonError};
 
 /// Longest side of a listing thumbnail; grouping computes its descriptors from
 /// the same image.
@@ -488,11 +488,13 @@ impl Session {
             ));
         }
         let settings = *wizard.settings();
+        // A poisoned map is still a valid map: the record is there.
         let record = self
             .records
             .lock()
-            .ok()
-            .and_then(|records| records.get(&group).cloned())
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&group)
+            .cloned()
             .ok_or_else(|| SessionError::CannotRefuse("the group's alignment is gone".into()))?;
         Ok((include, settings, record))
     }
@@ -529,9 +531,8 @@ impl Session {
                 GroupEvent::Fusing(progress) => 0.2 + 0.8 * progress.fraction(),
                 _ => return,
             };
-            if let Ok(mut last_fraction) = last.lock()
-                && fraction > *last_fraction
-            {
+            let mut last_fraction = last.lock().unwrap_or_else(PoisonError::into_inner);
+            if fraction > *last_fraction {
                 *last_fraction = fraction;
                 post(BatchEvent::Progress {
                     group,
