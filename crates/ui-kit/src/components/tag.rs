@@ -1,6 +1,7 @@
 //! `Badge`, `Tag` and `Indicator`: counts, labelled pills and status dots.
 
 use gpui_kit::StatefulInteractiveElement as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, ElementId, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, RenderOnce, SharedString, Styled as _, TestSupportExt as _, Window, div, hsla, px,
@@ -113,15 +114,6 @@ impl Tag {
     }
 }
 
-/// A 6 px round dot.
-fn dot(color: Hsla) -> impl IntoElement {
-    div()
-        .flex_shrink_0()
-        .size(px(6.0))
-        .rounded(px(3.0))
-        .bg(color)
-}
-
 impl RenderOnce for Tag {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = TagColors::of(self.tone, &Tokens::active(cx).palette);
@@ -143,8 +135,8 @@ impl RenderOnce for Tag {
             .text_size(size)
             .font_weight(FontWeight::SEMIBOLD)
             .whitespace_nowrap()
-            .when_mono(self.mono)
-            .children(self.dot.then(|| dot(colors.fg)))
+            .when(self.mono, |pill| pill.font_family(MONO_FAMILY))
+            .children(self.dot.then(|| Indicator::dot(colors.fg)))
             .child(self.label.clone());
         match self.id {
             Some(id) => pill
@@ -153,21 +145,6 @@ impl RenderOnce for Tag {
                 .aria_label(self.label)
                 .into_any_element(),
             None => pill.into_any_element(),
-        }
-    }
-}
-
-/// Switches a pill to the mono face.
-trait WhenMono: Sized {
-    fn when_mono(self, mono: bool) -> Self;
-}
-
-impl WhenMono for gpui_kit::Div {
-    fn when_mono(self, mono: bool) -> Self {
-        if mono {
-            self.font_family(MONO_FAMILY)
-        } else {
-            self
         }
     }
 }
@@ -310,6 +287,15 @@ impl Indicator {
         self.id = Some(id.into());
         self
     }
+
+    /// A 6 px round dot.
+    fn dot(color: Hsla) -> impl IntoElement {
+        div()
+            .flex_shrink_0()
+            .size(px(6.0))
+            .rounded(px(3.0))
+            .bg(color)
+    }
 }
 
 impl RenderOnce for Indicator {
@@ -319,7 +305,7 @@ impl RenderOnce for Indicator {
             .flex()
             .items_center()
             .gap(px(6.0))
-            .child(dot(color))
+            .child(Indicator::dot(color))
             .child(Text::new(TextStyle::Caption, self.label.clone()).tone(Tone::Muted));
         match self.id {
             Some(id) => row

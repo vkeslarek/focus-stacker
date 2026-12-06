@@ -12,11 +12,6 @@ use crate::theme::{Tokens, Tone};
 /// How much of a row's media stays visible when the row is dimmed.
 pub const DIMMED_MEDIA_OPACITY: f32 = 0.45;
 
-/// The opacity of a row's media.
-pub fn media_opacity(dimmed: bool) -> f32 {
-    if dimmed { DIMMED_MEDIA_OPACITY } else { 1.0 }
-}
-
 /// A list row with media, a status and a body.
 ///
 /// Props: element ID, title, subtitle, a status chip (label and tone), an
@@ -101,6 +96,11 @@ impl ListRow {
         self.action = Some(action.into_any_element());
         self
     }
+
+    /// The opacity of a row's media.
+    pub fn media_opacity(dimmed: bool) -> f32 {
+        if dimmed { DIMMED_MEDIA_OPACITY } else { 1.0 }
+    }
 }
 
 impl RenderOnce for ListRow {
@@ -121,7 +121,7 @@ impl RenderOnce for ListRow {
             } else {
                 p.skeleton
             })
-            .opacity(media_opacity(self.dimmed))
+            .opacity(ListRow::media_opacity(self.dimmed))
             .child(match self.image {
                 Some(source) => img(source)
                     .size_full()

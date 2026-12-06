@@ -9,7 +9,6 @@ use gpui_kit::{
     AppContext as _, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     ScrollStrategy, Styled as _, TestAppContext, TestSupportExt as _, div, px, size,
 };
-use ui_kit::components::columns_for;
 use ui_kit::theme::Mode;
 use ui_kit::{ImageTile, Strip, TileGrid, TileGridState};
 use ui_kit_fixtures::ProbeWindow;
@@ -29,11 +28,11 @@ impl GridTiles {
 #[test]
 fn columns_follow_the_width() {
     let (minimum, gap) = (px(140.0), px(14.0));
-    assert_eq!(columns_for(px(1000.0), minimum, gap), 6);
-    assert_eq!(columns_for(px(600.0), minimum, gap), 3);
-    assert_eq!(columns_for(px(1500.0), minimum, gap), 9);
+    assert_eq!(TileGrid::columns_for(px(1000.0), minimum, gap), 6);
+    assert_eq!(TileGrid::columns_for(px(600.0), minimum, gap), 3);
+    assert_eq!(TileGrid::columns_for(px(1500.0), minimum, gap), 9);
     assert_eq!(
-        columns_for(px(100.0), minimum, gap),
+        TileGrid::columns_for(px(100.0), minimum, gap),
         1,
         "never fewer than one"
     );

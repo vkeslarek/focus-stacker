@@ -144,17 +144,6 @@ pub enum TileState {
     },
 }
 
-/// The opacity of a tile: dimmed while it is dragged, dimmer while locked.
-pub fn tile_opacity(dragging: bool, locked: bool) -> f32 {
-    if locked {
-        LOCKED_OPACITY
-    } else if dragging {
-        DRAGGING_OPACITY
-    } else {
-        1.0
-    }
-}
-
 /// An image with a caption.
 ///
 /// Props: element ID, caption (mono), the state, an optional image, `selected`
@@ -226,6 +215,17 @@ impl ImageTile {
     ) -> Self {
         self.on_click = Some(Rc::new(handler));
         self
+    }
+
+    /// The opacity of a tile: dimmed while it is dragged, dimmer while locked.
+    pub fn opacity(dragging: bool, locked: bool) -> f32 {
+        if locked {
+            LOCKED_OPACITY
+        } else if dragging {
+            DRAGGING_OPACITY
+        } else {
+            1.0
+        }
     }
 }
 
@@ -356,7 +356,7 @@ impl RenderOnce for ImageTile {
             .rounded(tokens.radius.lg)
             .border_1()
             .border_color(gpui_kit::transparent_black())
-            .opacity(tile_opacity(self.dragging, self.disabled))
+            .opacity(ImageTile::opacity(self.dragging, self.disabled))
             .font_weight(FontWeight::NORMAL)
             .child(area)
             .child(caption);

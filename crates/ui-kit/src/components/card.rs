@@ -10,30 +10,6 @@ use crate::components::{ProgressBar, Text, TextStyle};
 use crate::icon::{Icon, IconName};
 use crate::theme::{Palette, Tokens, Tone};
 
-/// The border of a [`Card`]: the soft line, or the tone's own line when the
-/// card is outlined.
-pub fn card_border(outline: Option<Tone>, p: &Palette) -> Hsla {
-    match outline {
-        None => p.line_soft,
-        Some(Tone::Danger) => p.danger_line,
-        Some(Tone::Warning) => p.warning_line,
-        Some(Tone::Accent) => p.accent_line,
-        Some(Tone::Success) => p.success,
-        Some(Tone::Neutral | Tone::Muted) => p.line,
-    }
-}
-
-/// The wash behind an icon tile of `tone`.
-fn soft(tone: Tone, p: &Palette) -> Hsla {
-    match tone {
-        Tone::Accent => p.accent_soft,
-        Tone::Success => p.success_soft,
-        Tone::Warning => p.warning_soft,
-        Tone::Danger => p.danger_soft,
-        Tone::Neutral | Tone::Muted => p.hover,
-    }
-}
-
 /// A panel container.
 ///
 /// Props: element ID, padding (16 px by default) and an optional outline
@@ -47,6 +23,19 @@ pub struct Card {
 }
 
 impl Card {
+    /// The border of a card: the soft line, or the tone's own line when the
+    /// card is outlined.
+    pub fn border_color(outline: Option<Tone>, palette: &Palette) -> Hsla {
+        match outline {
+            None => palette.line_soft,
+            Some(Tone::Danger) => palette.danger_line,
+            Some(Tone::Warning) => palette.warning_line,
+            Some(Tone::Accent) => palette.accent_line,
+            Some(Tone::Success) => palette.success,
+            Some(Tone::Neutral | Tone::Muted) => palette.line,
+        }
+    }
+
     /// A card with 16 px padding.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
@@ -85,7 +74,7 @@ impl RenderOnce for Card {
             .test_support()
             .rounded(tokens.radius.xl)
             .border_1()
-            .border_color(card_border(self.outline, &p))
+            .border_color(Card::border_color(self.outline, &p))
             .bg(p.panel)
             .p(self.padding)
             .children(self.children)
@@ -260,8 +249,8 @@ impl RenderOnce for Alert {
             .py(px(12.0))
             .rounded(tokens.radius.lg)
             .border_1()
-            .border_color(card_border(Some(self.tone), &p))
-            .bg(soft(self.tone, &p))
+            .border_color(Card::border_color(Some(self.tone), &p))
+            .bg(p.soft_tone(self.tone))
             .child(Icon::new(icon).size(px(16.0)).color(ink))
             .child(
                 div()

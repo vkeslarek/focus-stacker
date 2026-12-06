@@ -4,6 +4,7 @@
 use std::rc::Rc;
 
 use gpui_kit::base::Button as BaseButton;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, ImageSource, InteractiveElement as _,
     IntoElement, ObjectFit, ParentElement as _, RenderOnce, SharedString,
@@ -14,12 +15,6 @@ use gpui_kit::{
 use crate::components::{Switch, Tag, TagSize, Text, TextStyle};
 use crate::icon::{Icon, IconName};
 use crate::theme::{MONO_FAMILY, Palette, Tokens, Tone};
-
-/// The colour of a review row's toggle label: the accent when the user has
-/// changed the row from its starting value, the secondary text otherwise.
-pub fn toggle_label_color(changed: bool, p: &Palette) -> Hsla {
-    if changed { p.accent } else { p.text_secondary }
-}
 
 type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
@@ -139,6 +134,16 @@ impl ReviewRow {
         self.on_toggle = Some(Rc::new(handler));
         self
     }
+
+    /// The colour of a review row's toggle label: the accent when the user has
+    /// changed the row from its starting value, the secondary text otherwise.
+    pub fn toggle_label_color(changed: bool, palette: &Palette) -> Hsla {
+        if changed {
+            palette.accent
+        } else {
+            palette.text_secondary
+        }
+    }
 }
 
 impl RenderOnce for ReviewRow {
@@ -244,7 +249,7 @@ impl RenderOnce for ReviewRow {
                     .test_support()
                     .aria_label(self.toggle_label.clone())
                     .text_size(px(12.0))
-                    .text_color(toggle_label_color(self.changed, &p))
+                    .text_color(ReviewRow::toggle_label_color(self.changed, &p))
                     .child(self.toggle_label.clone()),
             )
             .child(switch);
@@ -358,7 +363,7 @@ impl RenderOnce for Disclosure {
             .gap(px(6.0))
             .text_size(px(12.0))
             .font_weight(FontWeight::MEDIUM)
-            .when_expanded(self.expanded, p.hover)
+            .when(self.expanded, |header| header.bg(p.hover))
             .child(
                 Icon::new(IconName::ChevronRight)
                     .size(px(14.0))
@@ -406,16 +411,5 @@ impl RenderOnce for Disclosure {
             .gap(px(8.0))
             .child(header)
             .children(panel.map(|p| div().w_full().child(p)))
-    }
-}
-
-/// Fills an expanded header with the hover grey.
-trait WhenExpanded: Sized {
-    fn when_expanded(self, expanded: bool, bg: Hsla) -> Self;
-}
-
-impl WhenExpanded for BaseButton {
-    fn when_expanded(self, expanded: bool, bg: Hsla) -> Self {
-        if expanded { self.bg(bg) } else { self }
     }
 }

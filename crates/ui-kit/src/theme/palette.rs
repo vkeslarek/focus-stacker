@@ -169,6 +169,17 @@ impl Palette {
         }
     }
 
+    /// The wash behind an icon of `tone`.
+    pub fn soft_tone(&self, tone: Tone) -> Hsla {
+        match tone {
+            Tone::Accent => self.accent_soft,
+            Tone::Success => self.success_soft,
+            Tone::Warning => self.warning_soft,
+            Tone::Danger => self.danger_soft,
+            Tone::Neutral | Tone::Muted => self.hover,
+        }
+    }
+
     /// The palette of a mode.
     pub fn of(mode: Mode) -> Self {
         match mode {

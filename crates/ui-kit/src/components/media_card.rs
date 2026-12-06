@@ -20,17 +20,6 @@ pub const MEDIA_CARD_WIDTH: f32 = 124.0;
 /// The image area's height.
 pub const MEDIA_CARD_IMAGE_HEIGHT: f32 = 80.0;
 
-/// The opacity of the image area: dimmed when the card is off by hand, whole
-/// otherwise (a card that cannot be read shows a placeholder, not a dimmed
-/// image).
-pub fn thumbnail_opacity(on: bool, broken: bool) -> f32 {
-    if on || broken {
-        1.0
-    } else {
-        OFF_THUMBNAIL_OPACITY
-    }
-}
-
 type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A card for one item of a strip.
@@ -93,6 +82,17 @@ impl MediaCard {
         self.on_toggle = Some(Rc::new(handler));
         self
     }
+
+    /// The opacity of the image area: dimmed when the card is off by hand, whole
+    /// otherwise (a card that cannot be read shows a placeholder, not a dimmed
+    /// image).
+    pub fn thumbnail_opacity(on: bool, broken: bool) -> f32 {
+        if on || broken {
+            1.0
+        } else {
+            OFF_THUMBNAIL_OPACITY
+        }
+    }
 }
 
 impl RenderOnce for MediaCard {
@@ -110,7 +110,7 @@ impl RenderOnce for MediaCard {
             .h(px(MEDIA_CARD_IMAGE_HEIGHT))
             .rounded(tokens.radius.sm)
             .overflow_hidden()
-            .opacity(thumbnail_opacity(self.on, self.broken));
+            .opacity(MediaCard::thumbnail_opacity(self.on, self.broken));
         thumb = match (self.broken, self.image) {
             (true, _) => thumb.bg(p.sunken).child(
                 div()

@@ -27,6 +27,44 @@ pub struct ChoiceOption {
 }
 
 impl ChoiceOption {
+    /// The ID of the part `name` of this option in the group `id`.
+    fn part(&self, id: &ElementId, name: &'static str) -> ElementId {
+        (ElementId::from((id.clone(), self.value.clone())), name).into()
+    }
+
+    /// The name line and the description of a card.
+    fn card_text(&self, id: &ElementId, weight: FontWeight, cx: &App) -> impl IntoElement {
+        let default = self.default_label.clone().map(|text| {
+            Text::new(TextStyle::Caption, text)
+                .tone(Tone::Muted)
+                .id(self.part(id, "default"))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.0))
+            .min_w_0()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .text_size(Tokens::active(cx).text.body.size)
+                            .font_weight(weight)
+                            .text_color(Tokens::active(cx).palette.text)
+                            .child(self.label.clone()),
+                    )
+                    .children(default),
+            )
+            .child(
+                Text::new(TextStyle::Label, self.description.clone())
+                    .tone(Tone::Muted)
+                    .id(self.part(id, "description")),
+            )
+    }
+
     /// An option with a value, a name and a description.
     pub fn new(
         value: impl Into<SharedString>,
@@ -46,49 +84,6 @@ impl ChoiceOption {
         self.default_label = Some(text.into());
         self
     }
-}
-
-/// The ID of the part `name` of the option `value` in the group `id`.
-fn part(id: &ElementId, value: &SharedString, name: &'static str) -> ElementId {
-    (ElementId::from((id.clone(), value.clone())), name).into()
-}
-
-/// The name line and the description of a card.
-fn card_text(
-    id: &ElementId,
-    option: &ChoiceOption,
-    weight: FontWeight,
-    cx: &App,
-) -> impl IntoElement {
-    let default = option.default_label.clone().map(|text| {
-        Text::new(TextStyle::Caption, text)
-            .tone(Tone::Muted)
-            .id(part(id, &option.value, "default"))
-    });
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(2.0))
-        .min_w_0()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .text_size(Tokens::active(cx).text.body.size)
-                        .font_weight(weight)
-                        .text_color(Tokens::active(cx).palette.text)
-                        .child(option.label.clone()),
-                )
-                .children(default),
-        )
-        .child(
-            Text::new(TextStyle::Label, option.description.clone())
-                .tone(Tone::Muted)
-                .id(part(id, &option.value, "description")),
-        )
 }
 
 /// Shared props of both groups.
@@ -251,7 +246,7 @@ impl RenderOnce for RadioCardGroup {
                                 clear
                             })),
                     )
-                    .child(card_text(&id, option, FontWeight::MEDIUM, cx))
+                    .child(option.card_text(&id, FontWeight::MEDIUM, cx))
                     .into_any_element()
             },
         );
@@ -316,7 +311,9 @@ impl RenderOnce for ChoiceCardGroup {
             },
             |option, _| {
                 // The name of a card is semibold, unlike a row's.
-                card_text(&id, option, FontWeight::SEMIBOLD, cx).into_any_element()
+                option
+                    .card_text(&id, FontWeight::SEMIBOLD, cx)
+                    .into_any_element()
             },
         );
         RadioGroup::new(self.cards.id)

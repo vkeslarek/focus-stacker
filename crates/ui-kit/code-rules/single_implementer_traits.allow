@@ -1,4 +1,1 @@
 # single_implementer_traits - ui-kit
-src/components/button.rs LeadingIcon
-src/components/review.rs WhenExpanded
-src/components/tag.rs WhenMono

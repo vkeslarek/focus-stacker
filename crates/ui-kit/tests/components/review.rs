@@ -10,7 +10,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
-use ui_kit::components::toggle_label_color;
+
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Button, ButtonSize, ButtonVariant, Disclosure, ReviewRow};
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
@@ -149,11 +149,11 @@ impl SectionLog {
 fn disclosure_review_row_content(cx: &mut TestAppContext) {
     let palette = Palette::dark();
     assert_eq!(
-        ColourHex::hex(toggle_label_color(true, &palette)),
+        ColourHex::hex(ReviewRow::toggle_label_color(true, &palette)),
         "#86A4FF"
     );
     assert_eq!(
-        ColourHex::hex(toggle_label_color(false, &palette)),
+        ColourHex::hex(ReviewRow::toggle_label_color(false, &palette)),
         "#A7ADB6"
     );
 

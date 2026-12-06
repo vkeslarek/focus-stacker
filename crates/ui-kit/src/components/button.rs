@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::Button as BaseButton;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, ClickEvent, ElementId, FocusHandle, FontWeight, Hsla, IntoElement, ParentElement as _,
     Pixels, RenderOnce, SharedString, Styled as _, Window, div, hsla, px, relative,
@@ -224,57 +225,57 @@ impl Button {
         self.on_click = Some(Rc::new(handler));
         self
     }
-}
 
-/// The badge pill of a button: 18 px, translucent white on a filled button.
-fn count_pill(count: usize, fg: Hsla, filled: bool, p: &Palette) -> impl IntoElement {
-    let bg = if filled {
-        hsla(0.0, 0.0, 1.0, 0.22)
-    } else {
-        p.hover
-    };
-    div()
-        .min_w(px(18.0))
-        .h(px(18.0))
-        .px(px(5.0))
-        .rounded(px(9.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(bg)
-        .text_color(fg)
-        .text_size(px(11.0))
-        .font_weight(if filled {
-            FontWeight::BOLD
+    /// The badge pill of a button: 18 px, translucent white on a filled button.
+    fn count_pill(count: usize, text: Hsla, filled: bool, palette: &Palette) -> impl IntoElement {
+        let fill = if filled {
+            hsla(0.0, 0.0, 1.0, 0.22)
         } else {
-            FontWeight::SEMIBOLD
-        })
-        .child(count.to_string())
-}
+            palette.hover
+        };
+        div()
+            .min_w(px(18.0))
+            .h(px(18.0))
+            .px(px(5.0))
+            .rounded(px(9.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(fill)
+            .text_color(text)
+            .text_size(px(11.0))
+            .font_weight(if filled {
+                FontWeight::BOLD
+            } else {
+                FontWeight::SEMIBOLD
+            })
+            .child(count.to_string())
+    }
 
-/// Builds the themed base button with the shared geometry and colours.
-fn styled_base(
-    id: ElementId,
-    variant: ButtonVariant,
-    size: ButtonSize,
-    disabled: bool,
-    cx: &App,
-) -> BaseButton {
-    let tokens = Tokens::active(cx);
-    let colors = variant.colors(&tokens.palette, disabled);
-    let radius = if size == ButtonSize::Sm {
-        px(7.0)
-    } else {
-        tokens.radius.md
-    };
-    // The default variant carries the 1 px border the design draws.
-    BaseButton::new(id)
-        .disabled(disabled)
-        .h(size.height())
-        .rounded(radius)
-        .bg(colors.bg)
-        .border_color(colors.border)
-        .text_color(colors.fg)
+    /// Builds the themed base button with the shared geometry and colours.
+    fn styled_base(
+        id: ElementId,
+        variant: ButtonVariant,
+        size: ButtonSize,
+        disabled: bool,
+        cx: &App,
+    ) -> BaseButton {
+        let tokens = Tokens::active(cx);
+        let colors = variant.colors(&tokens.palette, disabled);
+        let radius = if size == ButtonSize::Sm {
+            px(7.0)
+        } else {
+            tokens.radius.md
+        };
+        // The default variant carries the 1 px border the design draws.
+        BaseButton::new(id)
+            .disabled(disabled)
+            .h(size.height())
+            .rounded(radius)
+            .bg(colors.bg)
+            .border_color(colors.border)
+            .text_color(colors.fg)
+    }
 }
 
 impl RenderOnce for Button {
@@ -286,7 +287,7 @@ impl RenderOnce for Button {
         let filled = matches!(self.variant, ButtonVariant::Primary | ButtonVariant::Danger);
         let label = self.label.clone();
 
-        let mut button = styled_base(self.id, self.variant, self.size, disabled, cx)
+        let mut button = Button::styled_base(self.id, self.variant, self.size, disabled, cx)
             .px(self.variant.padding(self.size))
             .accessibility_label(label.clone());
         if let Some(text) = self.tooltip {
@@ -307,7 +308,9 @@ impl RenderOnce for Button {
             tokens.text.body.size
         };
         button
-            .when_some_icon(self.icon, colors.fg)
+            .when_some(self.icon, |button, name| {
+                button.child(Icon::new(name).color(colors.fg))
+            })
             .child(
                 div()
                     .text_size(text_size)
@@ -315,8 +318,9 @@ impl RenderOnce for Button {
                     .child(label),
             )
             .children(
-                self.badge
-                    .map(|count| count_pill(count, colors.fg, filled && !disabled, &palette)),
+                self.badge.map(|count| {
+                    Button::count_pill(count, colors.fg, filled && !disabled, &palette)
+                }),
             )
             .children(self.progress.map(|fraction| {
                 div()
@@ -327,20 +331,6 @@ impl RenderOnce for Button {
                     .w(relative(fraction))
                     .bg(palette.accent)
             }))
-    }
-}
-
-/// Adds the optional leading icon to the base button.
-trait LeadingIcon: Sized {
-    fn when_some_icon(self, icon: Option<IconName>, color: Hsla) -> Self;
-}
-
-impl LeadingIcon for BaseButton {
-    fn when_some_icon(self, icon: Option<IconName>, color: Hsla) -> Self {
-        match icon {
-            Some(name) => self.child(Icon::new(name).color(color)),
-            None => self,
-        }
     }
 }
 
@@ -381,30 +371,30 @@ impl IconButton {
         self.on_click = Some(Rc::new(handler));
         self
     }
-}
 
-/// The colours of an icon button: a hover-grey well and secondary ink.
-pub fn icon_button_colors(p: &Palette, disabled: bool) -> ButtonColors {
-    ButtonColors {
-        bg: p.hover,
-        border: if disabled {
-            p.line
-        } else {
-            hsla(0.0, 0.0, 0.0, 0.0)
-        },
-        fg: if disabled {
-            p.text_tertiary
-        } else {
-            p.text_secondary
-        },
+    /// The colours of an icon button: a hover-grey well and secondary ink.
+    pub fn colors(palette: &Palette, disabled: bool) -> ButtonColors {
+        ButtonColors {
+            bg: palette.hover,
+            border: if disabled {
+                palette.line
+            } else {
+                hsla(0.0, 0.0, 0.0, 0.0)
+            },
+            fg: if disabled {
+                palette.text_tertiary
+            } else {
+                palette.text_secondary
+            },
+        }
     }
 }
 
 impl RenderOnce for IconButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let colors = icon_button_colors(&tokens.palette, self.disabled);
-        let mut button = styled_base(
+        let colors = IconButton::colors(&tokens.palette, self.disabled);
+        let mut button = Button::styled_base(
             self.id,
             ButtonVariant::Secondary,
             ButtonSize::Md,

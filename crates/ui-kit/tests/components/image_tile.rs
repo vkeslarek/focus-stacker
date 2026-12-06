@@ -11,7 +11,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
-use ui_kit::components::image_tile::{DRAGGING_OPACITY, LOCKED_OPACITY, tile_opacity};
+use ui_kit::components::image_tile::{DRAGGING_OPACITY, LOCKED_OPACITY};
 use ui_kit::components::tooltip::{TOOLTIP_BODY_ID, TOOLTIP_TITLE_ID};
 use ui_kit::theme::Mode;
 use ui_kit::{ActionTile, IconName, ImageTile, TileState};
@@ -53,9 +53,9 @@ impl TileRow {
 fn image_tile_states(cx: &mut TestAppContext) {
     // Dimming: the source of a drag at 38%, a locked tile at 50%.
     assert_eq!((DRAGGING_OPACITY, LOCKED_OPACITY), (0.38, 0.5));
-    assert_eq!(tile_opacity(false, false), 1.0);
-    assert_eq!(tile_opacity(true, false), 0.38);
-    assert_eq!(tile_opacity(false, true), 0.5);
+    assert_eq!(ImageTile::opacity(false, false), 1.0);
+    assert_eq!(ImageTile::opacity(true, false), 0.38);
+    assert_eq!(ImageTile::opacity(false, true), 0.5);
 
     cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let clicks: Rc<RefCell<Vec<&'static str>>> = Rc::default();

@@ -8,7 +8,7 @@ use gpui_kit::{
     px, size,
 };
 use ui_kit::PhaseState::{Current, Done, Failed, Pending};
-use ui_kit::components::list_row::{DIMMED_MEDIA_OPACITY, media_opacity};
+use ui_kit::components::list_row::DIMMED_MEDIA_OPACITY;
 use ui_kit::theme::{Mode, Tone};
 use ui_kit::{
     Button, ButtonSize, Disclosure, ListRow, PhaseState, PhaseTrack, ProgressBar, Text, TextStyle,
@@ -196,8 +196,8 @@ impl ProcessingRows {
 #[gpui_kit::test]
 fn list_row_states_name_each_group_and_follow_the_phase_track(cx: &mut TestAppContext) {
     assert_eq!(DIMMED_MEDIA_OPACITY, 0.45);
-    assert_eq!(media_opacity(true), 0.45);
-    assert_eq!(media_opacity(false), 1.0);
+    assert_eq!(ListRow::media_opacity(true), 0.45);
+    assert_eq!(ListRow::media_opacity(false), 1.0);
 
     let window = ProcessingRows::open(cx);
     cx.update_window(window, |_, window, cx| {

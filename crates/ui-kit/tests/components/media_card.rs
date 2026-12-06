@@ -10,7 +10,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
-use ui_kit::components::media_card::{OFF_THUMBNAIL_OPACITY, thumbnail_opacity};
+use ui_kit::components::media_card::OFF_THUMBNAIL_OPACITY;
 use ui_kit::theme::Mode;
 use ui_kit::theme::Tone;
 use ui_kit::{ImageTile, ListRow, MediaCard};
@@ -21,9 +21,9 @@ use ui_kit_fixtures::ProbeWindow;
 #[gpui_kit::test]
 fn media_card_states(cx: &mut TestAppContext) {
     assert_eq!(OFF_THUMBNAIL_OPACITY, 0.38);
-    assert_eq!(thumbnail_opacity(true, false), 1.0);
-    assert_eq!(thumbnail_opacity(false, false), 0.38);
-    assert_eq!(thumbnail_opacity(false, true), 1.0);
+    assert_eq!(MediaCard::thumbnail_opacity(true, false), 1.0);
+    assert_eq!(MediaCard::thumbnail_opacity(false, false), 0.38);
+    assert_eq!(MediaCard::thumbnail_opacity(false, true), 1.0);
 
     cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let toggles: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();

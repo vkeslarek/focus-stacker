@@ -12,7 +12,7 @@ use stacker_core::api::{
     self, ActionView, Command, GroupId, ItemId, SectionKey, SectionView, SelectMode,
 };
 use std::rc::Rc;
-use ui_kit::components::layout::{TILE_GAP_X, TILE_GAP_Y, columns_for};
+use ui_kit::components::layout::{TILE_GAP_X, TILE_GAP_Y};
 use ui_kit::{
     Button, ButtonSize, ButtonVariant, ImageTile, SectionHeader, Text, TextStyle, TileGrid,
     TileGridState, Tooltip,
@@ -226,7 +226,7 @@ impl RenderOnce for GroupSection {
             ));
         }
 
-        let columns = columns_for(self.width, px(self.tile_width), px(TILE_GAP_X));
+        let columns = TileGrid::columns_for(self.width, px(self.tile_width), px(TILE_GAP_X));
         let rows = view.tiles.len().div_ceil(columns);
         // The grid shares the width out, so a tile is a little wider than the minimum.
         let actual_width =

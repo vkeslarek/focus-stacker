@@ -3,14 +3,14 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, ElementId, FocusHandle, Hsla, InteractiveElement as _, IntoElement,
+    AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _,
     Styled as _, TestSupportExt as _, Window, div, px,
 };
 
 use crate::components::{Button, ButtonVariant, Text};
 use crate::icon::{Icon, IconName};
-use crate::theme::{Palette, Tokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 /// The gap a modal keeps to each window edge.
 pub const MODAL_MARGIN: f32 = 24.0;
@@ -18,12 +18,6 @@ pub const MODAL_MARGIN: f32 = 24.0;
 pub const MODAL_HEADER_HEIGHT: f32 = 72.0;
 /// The footer's height.
 pub const MODAL_FOOTER_HEIGHT: f32 = 68.0;
-
-/// The size a modal of `wanted` takes in a window of `available`: it shrinks
-/// to the window minus 24 px on each side and never grows past `wanted`.
-pub fn fit(wanted: Pixels, available: Pixels) -> Pixels {
-    wanted.min((available - px(2.0 * MODAL_MARGIN)).max(px(0.0)))
-}
 
 /// An overlay surface: a scrim over the whole window and a centred panel with
 /// an optional 72 px header, a body and an optional 68 px footer.
@@ -106,6 +100,12 @@ impl Modal {
         self.footer = Some(footer.into_any_element());
         self
     }
+
+    /// The size a modal of `wanted` takes in a window of `available`: it shrinks
+    /// to the window minus 24 px on each side and never grows past `wanted`.
+    pub fn fit(wanted: Pixels, available: Pixels) -> Pixels {
+        wanted.min((available - px(2.0 * MODAL_MARGIN)).max(px(0.0)))
+    }
 }
 
 impl RenderOnce for Modal {
@@ -122,7 +122,7 @@ impl RenderOnce for Modal {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .w(fit(self.width, viewport.width))
+            .w(Modal::fit(self.width, viewport.width))
             .rounded(radius)
             .border_1()
             .border_color(p.line)
@@ -130,8 +130,8 @@ impl RenderOnce for Modal {
             .shadow(tokens.elevation.modal.clone())
             .text_color(p.text);
         let panel = match self.height {
-            Some(h) => panel.h(fit(h, viewport.height)),
-            None => panel.max_h(fit(px(f32::MAX / 4.0), viewport.height)),
+            Some(h) => panel.h(Modal::fit(h, viewport.height)),
+            None => panel.max_h(Modal::fit(px(f32::MAX / 4.0), viewport.height)),
         };
         let panel = panel
             .children(self.header.map(|h| {
@@ -190,17 +190,6 @@ impl RenderOnce for Modal {
             Some(label) => scrim.aria_label(label),
             None => scrim,
         }
-    }
-}
-
-/// The wash behind a tone's icon.
-fn soft_of(tone: Tone, p: &Palette) -> Hsla {
-    match tone {
-        Tone::Accent => p.accent_soft,
-        Tone::Success => p.success_soft,
-        Tone::Warning => p.warning_soft,
-        Tone::Danger => p.danger_soft,
-        Tone::Neutral | Tone::Muted => p.hover,
     }
 }
 
@@ -299,7 +288,7 @@ impl RenderOnce for Dialog {
         let p = Tokens::active(cx).palette;
         let dialog_radius = Tokens::active(cx).radius.dialog;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
-        let (soft, ink) = (soft_of(self.tone, &p), p.tone(self.tone));
+        let (soft, ink) = (p.soft_tone(self.tone), p.tone(self.tone));
         let cancel = {
             let on_cancel = self.on_cancel.clone();
             let button = Button::new(part("cancel"), self.cancel_label.clone());

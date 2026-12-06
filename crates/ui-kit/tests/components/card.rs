@@ -9,7 +9,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, IntoElement, ParentElement as _, Styled as _, TestAppContext, div, px, size,
 };
-use ui_kit::components::card_border;
+
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Alert, Button, ButtonVariant, Callout, Card, EmptyState, IconName};
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
@@ -67,14 +67,17 @@ impl CardColumn {
 fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
     // Card borders: the soft line, and the danger line for a failed panel.
     let palette = Palette::dark();
-    assert_eq!(ColourHex::hex(card_border(None, &palette)), "#1E2125");
     assert_eq!(
-        ColourHex::hex(card_border(Some(Tone::Danger), &palette)),
+        ColourHex::hex(Card::border_color(None, &palette)),
+        "#1E2125"
+    );
+    assert_eq!(
+        ColourHex::hex(Card::border_color(Some(Tone::Danger), &palette)),
         "#F47A73"
     );
     assert_ne!(
-        card_border(Some(Tone::Danger), &palette),
-        card_border(None, &palette)
+        Card::border_color(Some(Tone::Danger), &palette),
+        Card::border_color(None, &palette)
     );
 
     cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
