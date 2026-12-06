@@ -26,7 +26,7 @@ pub enum FunctionParent {
 /// A function, method or foreign declaration.
 #[derive(Clone, Debug)]
 pub struct FunctionFact {
-    /// The owner path, for example `align::chain::ChainSolver` or `Session::pump`.
+    /// The owner path, for example `ChainSolver::solve` or `Session::pump`.
     pub path: String,
     /// Where it is declared.
     pub parent: FunctionParent,
