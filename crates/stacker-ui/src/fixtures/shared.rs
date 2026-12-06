@@ -2,64 +2,75 @@
 
 use stacker_core::api::*;
 
-pub(super) fn act(label: &str, enabled: bool) -> ActionView {
-    ActionView {
-        label: label.into(),
-        enabled,
-        tooltip: None,
+/// Small view-data builders every screen's fixtures share.
+pub(super) struct ViewParts;
+
+impl ViewParts {
+    /// A plain action.
+    pub(super) fn action(label: &str, enabled: bool) -> ActionView {
+        ActionView {
+            label: label.into(),
+            enabled,
+            tooltip: None,
+        }
     }
-}
 
-pub(super) fn chip(label: &str, tone: Tone) -> ChipView {
-    ChipView {
-        label: label.into(),
-        tone,
+    /// A chip.
+    pub(super) fn chip(label: &str, tone: Tone) -> ChipView {
+        ChipView {
+            label: label.into(),
+            tone,
+        }
     }
-}
 
-pub(super) fn frames_text(n: usize) -> String {
-    if n == 1 {
-        "1 frame".into()
-    } else {
-        format!("{n} frames")
+    /// "1 frame" or "N frames".
+    pub(super) fn frames_text(count: usize) -> String {
+        if count == 1 {
+            "1 frame".into()
+        } else {
+            format!("{count} frames")
+        }
     }
-}
 
-pub(super) fn file(n: u32) -> String {
-    format!("IMG_{n:04}.CR3")
-}
+    /// The file name of frame `number`.
+    pub(super) fn file_name(number: u32) -> String {
+        format!("IMG_{number:04}.CR3")
+    }
 
-pub(super) fn steps(current: u8) -> Vec<StepView> {
-    ["Frames", "Method", "Processing"]
-        .iter()
-        .enumerate()
-        .map(|(i, label)| {
-            let number = i as u8 + 1;
-            StepView {
-                number,
-                label: (*label).into(),
-                state: if number < current {
-                    StepState::Done
-                } else if number == current {
-                    StepState::Current
-                } else {
-                    StepState::Upcoming
-                },
-            }
-        })
-        .collect()
-}
+    /// The three wizard steps with `current` as the one in progress.
+    pub(super) fn steps(current: u8) -> Vec<StepView> {
+        ["Frames", "Method", "Processing"]
+            .iter()
+            .enumerate()
+            .map(|(index, label)| {
+                let number = index as u8 + 1;
+                StepView {
+                    number,
+                    label: (*label).into(),
+                    state: if number < current {
+                        StepState::Done
+                    } else if number == current {
+                        StepState::Current
+                    } else {
+                        StepState::Upcoming
+                    },
+                }
+            })
+            .collect()
+    }
 
-pub(super) fn button(
-    action: FooterAction,
-    label: &str,
-    enabled: bool,
-    emphasis: Emphasis,
-) -> FooterButton {
-    FooterButton {
-        action,
-        label: label.into(),
-        enabled,
-        emphasis,
+    /// A wizard footer button.
+    pub(super) fn footer_button(
+        action: FooterAction,
+        label: &str,
+        enabled: bool,
+        emphasis: Emphasis,
+    ) -> FooterButton {
+        FooterButton {
+            action,
+            label: label.into(),
+            enabled,
+            emphasis,
+        }
     }
 }

@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement as _, TestAppContext};
 use stacker_core::api::{ProcessingView, WizardBody};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::screens::ProcessingStep;
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::rc::Rc;
@@ -15,7 +15,7 @@ struct ProcessingStepProbe;
 impl ProcessingStepProbe {
     /// The Processing step view-data of `artboard`.
     fn view_of(artboard: Artboard) -> ProcessingView {
-        let WizardBody::Processing(processing) = fixture(artboard).wizard.expect("a wizard").body
+        let WizardBody::Processing(processing) = artboard.fixture().wizard.expect("a wizard").body
         else {
             panic!("the Processing step");
         };

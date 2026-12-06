@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use stacker_core::api::{ApiError, Command, Stacker, StatusView};
 use stacker_ui::dispatch::Dispatch;
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::{AppStatusBar, GroupSection};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -33,7 +33,7 @@ impl Render for Host {
         self.status
             .update(cx, |bar, cx| bar.set_view(&browser.status, window, cx));
         // Twenty-one ungrouped frames, as the Loading fixture lists them.
-        let section = fixture(Artboard::Loading).browser.sections.remove(0);
+        let section = Artboard::Loading.fixture().browser.sections.remove(0);
         div()
             .size_full()
             .child(GroupSection::new(

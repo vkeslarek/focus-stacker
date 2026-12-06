@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, IntoElement as _, TestAppContext};
 use stacker_core::api::{Command, FramesOp, GroupId, ItemId};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::FrameStrip;
 use stacker_ui_fixtures::{CommandRecorder, Core, SyntheticFolder, TemporaryFolder, WidgetProbe};
 use std::cell::RefCell;
@@ -16,7 +16,7 @@ struct FrameStripFixture;
 impl FrameStripFixture {
     /// The first frame group of the Frames step of `artboard`.
     fn group(artboard: Artboard) -> stacker_core::api::FrameGroupView {
-        let wizard = fixture(artboard).wizard.expect("a wizard");
+        let wizard = artboard.fixture().wizard.expect("a wizard");
         let stacker_core::api::WizardBody::Frames(frames) = wizard.body else {
             panic!("the Frames step");
         };

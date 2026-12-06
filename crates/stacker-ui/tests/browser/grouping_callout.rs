@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement, TestAppContext};
 use stacker_core::api::{CalloutView, Command};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::GroupingCallout;
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 
@@ -12,7 +12,7 @@ use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 #[gpui_kit::test]
 fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     // The loading card has no Stop: grouping has not started.
-    let loading = fixture(Artboard::Loading).browser.callout.expect("a card");
+    let loading = Artboard::Loading.fixture().browser.callout.expect("a card");
     assert!(matches!(loading, CalloutView::Info { .. }));
     let (dispatch, log) = CommandRecorder::recording();
     let (window, _) = WidgetProbe::open(cx, 1280.0, 160.0, move |_, _| {
@@ -29,7 +29,11 @@ fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     .unwrap();
 
     // The grouping card shows its progress and Stop sends StopGrouping.
-    let grouping = fixture(Artboard::Grouping).browser.callout.expect("a card");
+    let grouping = Artboard::Grouping
+        .fixture()
+        .browser
+        .callout
+        .expect("a card");
     let (dispatch, log2) = CommandRecorder::recording();
     let (window, _) = WidgetProbe::open(cx, 1280.0, 160.0, move |_, _| {
         GroupingCallout::new(&grouping, dispatch.clone()).into_any_element()

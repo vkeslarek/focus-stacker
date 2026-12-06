@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext};
 use stacker_core::api::{Command, ConfirmKind, GroupId, ItemId, Outcome, SectionKey};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::screens::ConfirmDialog;
 use stacker_ui_fixtures::{
     CommandRecorder, Core, ProbeWindow, SyntheticFolder, TemporaryFolder, WidgetProbe,
@@ -106,7 +106,7 @@ impl ConfirmationDialogs {
 #[gpui_kit::test]
 fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContext) {
     for artboard in [Artboard::Regroup, Artboard::NavConfirm] {
-        let view = fixture(artboard).confirmation.expect("a confirmation");
+        let view = artboard.fixture().confirmation.expect("a confirmation");
         let (dispatch, log) = CommandRecorder::recording();
         let shown = view.clone();
         let (window, _) = WidgetProbe::open(cx, 1280.0, 800.0, move |_, _| {

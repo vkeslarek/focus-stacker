@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement, ParentElement as _, TestAppContext, div, px};
 use stacker_core::api::{Command, ToolbarView};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::{AppToolbar, FolderGrid};
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ struct ArtboardToolbar;
 impl ArtboardToolbar {
     /// The toolbar `artboard` shows.
     fn of(artboard: Artboard) -> ToolbarView {
-        fixture(artboard).browser.toolbar
+        artboard.fixture().browser.toolbar
     }
 }
 
@@ -25,7 +25,7 @@ impl ArtboardToolbar {
 fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
     let (dispatch, log) = CommandRecorder::recording();
     let view = ArtboardToolbar::of(Artboard::Main);
-    let folders = fixture(Artboard::Main).browser.folders;
+    let folders = Artboard::Main.fixture().browser.folders;
     let state = TileGridState::new();
     let (window, _) = WidgetProbe::open(cx, 1440.0, 200.0, move |_, _| {
         div()

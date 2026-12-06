@@ -5,7 +5,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement, TestAppContext, Window};
 use stacker_core::api::{Command, ItemId, SelectMode, Stacker};
 use stacker_ui::dispatch::Dispatch;
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::SelectionBar;
 use stacker_ui_fixtures::{
     CommandRecorder, ProbeWindow, SyntheticFolder, TemporaryFolder, WidgetProbe,
@@ -17,7 +17,8 @@ use std::rc::Rc;
 #[gpui_kit::test]
 fn selection_bar_actions(cx: &mut TestAppContext) {
     // Main: two frames selected, none of them grouped.
-    let mut view = fixture(Artboard::Main)
+    let mut view = Artboard::Main
+        .fixture()
         .browser
         .selection
         .expect("a selection");

@@ -12,7 +12,7 @@ use gpui_kit::{
 use stacker_core::api::{GroupId, ThemeChoice};
 use stacker_ui::app::AppShell;
 use stacker_ui::dispatch::{Dispatch, Images};
-use stacker_ui::fixtures::{Artboard, Fixture, fixture};
+use stacker_ui::fixtures::{Artboard, Fixture};
 use stacker_ui::screens::{BrowserScreen, BrowserState, ConfirmDialog, DragState, StackingWizard};
 use std::rc::Rc;
 
@@ -93,7 +93,7 @@ fn main() {
             .unwrap_or_else(|| usage(&format!("bad size {s}"))),
         None => artboard.size(),
     };
-    let fixture = fixture(artboard);
+    let fixture = artboard.fixture();
     let theme = match arg("--theme").as_deref() {
         Some("dark") => ThemeChoice::Dark,
         Some("light") => ThemeChoice::Light,

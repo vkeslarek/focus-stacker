@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement as _, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, LeftOutView, WizardBody};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::LeftOutPanel;
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::cell::RefCell;
@@ -16,7 +16,7 @@ struct LeftOutFixture;
 impl LeftOutFixture {
     /// The left-out panel of the first run of `artboard` that has one.
     fn panel_of(artboard: Artboard) -> LeftOutView {
-        let WizardBody::Processing(processing) = fixture(artboard).wizard.expect("a wizard").body
+        let WizardBody::Processing(processing) = artboard.fixture().wizard.expect("a wizard").body
         else {
             panic!("the Processing step");
         };

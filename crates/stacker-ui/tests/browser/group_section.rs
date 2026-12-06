@@ -9,7 +9,7 @@ use stacker_core::api::{
     ActionView, ChipView, Command, GroupId, ItemId, SectionKey, SectionView, Tone,
 };
 use stacker_ui::dispatch::Images;
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::{DragGhost, GroupSection, drag_sources, tile_height};
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::cell::RefCell;
@@ -32,7 +32,8 @@ impl SectionFixture {
 
     /// The section `key` of the fixture of `artboard`.
     fn of(artboard: Artboard, key: SectionKey) -> SectionView {
-        fixture(artboard)
+        artboard
+            .fixture()
             .browser
             .sections
             .into_iter()
@@ -45,7 +46,7 @@ impl SectionFixture {
 #[gpui_kit::test]
 fn drag_shows_ghost_and_drop_hint(cx: &mut TestAppContext) {
     let at = |root: gpui_kit::ElementId, name: &'static str| ProbeWindow::at_element(root, name);
-    let drag_fixture = fixture(Artboard::Drag);
+    let drag_fixture = Artboard::Drag.fixture();
     let preview = drag_fixture.drag.expect("a drag ghost");
     let target = SectionFixture::of(Artboard::Drag, SectionKey::Group(GroupId(2)));
     let other = SectionFixture::of(Artboard::Drag, SectionKey::Group(GroupId(1)));

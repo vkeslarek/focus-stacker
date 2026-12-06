@@ -295,13 +295,13 @@ async fn folder_error_alert_shown(cx: &mut TestAppContext) {
 fn browser_screen_draws_drag_ghost_and_drop_hint(cx: &mut TestAppContext) {
     use gpui_kit::{AppContext as _, IntoElement as _, point, px};
     use stacker_core::api::GroupId as G;
-    use stacker_ui::fixtures::{Artboard, fixture};
+    use stacker_ui::fixtures::Artboard;
     use stacker_ui::screens::{BrowserScreen, BrowserState, DragState};
     use std::cell::RefCell;
     use std::rc::Rc;
 
     // The Drag artboard: two frames dragged over Group 2.
-    let drag_fixture = fixture(Artboard::Drag);
+    let drag_fixture = Artboard::Drag.fixture();
     let preview = drag_fixture.drag.clone().expect("a drag preview");
     let state: Rc<RefCell<Option<BrowserState>>> = Rc::default();
     let (dispatch, _log) = CommandRecorder::recording();

@@ -2,7 +2,7 @@
 #![cfg(feature = "fixtures")]
 
 use stacker_core::api::*;
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use std::path::Path;
 
 /// The artboard states, by name, that the fixtures must cover.
@@ -61,7 +61,7 @@ fn fixtures_cover_every_artboard_state() {
         if captures.exists() {
             assert!(captures.join(format!("{name}.dc.html")).exists(), "{name}");
         }
-        let fixture = fixture(artboard);
+        let fixture = artboard.fixture();
         assert_eq!(fixture.artboard, artboard);
         assert!(
             !fixture.browser.toolbar.crumbs.is_empty(),
@@ -73,7 +73,7 @@ fn fixtures_cover_every_artboard_state() {
 /// The fixtures of the main window states hold the view-data of their state.
 #[test]
 fn main_window_fixtures_show_state_data() {
-    let main = fixture(Artboard::Main);
+    let main = Artboard::Main.fixture();
     assert_eq!(main.theme, ThemeChoice::Dark);
     assert!(main.wizard.is_none() && main.confirmation.is_none() && main.batch_bar.is_none());
     assert!(main.browser.toolbar.stack_action.is_some());
@@ -86,7 +86,7 @@ fn main_window_fixtures_show_state_data() {
             .any(|tile| matches!(tile.state, TileState::Error { .. }))
     );
 
-    let loading = fixture(Artboard::Loading);
+    let loading = Artboard::Loading.fixture();
     assert!(matches!(
         loading.browser.callout,
         Some(CalloutView::Info { .. })
@@ -99,7 +99,7 @@ fn main_window_fixtures_show_state_data() {
             .any(|tile| tile.state == TileState::Loading)
     );
 
-    let grouping = fixture(Artboard::Grouping);
+    let grouping = Artboard::Grouping.fixture();
     match grouping.browser.callout {
         Some(CalloutView::Progress { value_text, .. }) => assert_eq!(value_text, "46%"),
         other => panic!("no progress callout: {other:?}"),
@@ -109,20 +109,23 @@ fn main_window_fixtures_show_state_data() {
         GroupButtonView::Running { .. }
     ));
 
-    let empty = fixture(Artboard::Empty);
+    let empty = Artboard::Empty.fixture();
     assert_eq!(
         empty.browser.empty.unwrap().title,
         "No images in this folder"
     );
     assert!(empty.browser.sections.is_empty());
 
-    let drag = fixture(Artboard::Drag).drag.expect("a drag ghost");
+    let drag = Artboard::Drag.fixture().drag.expect("a drag ghost");
     assert!(drag.allowed && drag.count == 2 && drag.images.len() == 2);
 
-    let regroup = fixture(Artboard::Regroup).confirmation.expect("a question");
+    let regroup = Artboard::Regroup
+        .fixture()
+        .confirmation
+        .expect("a question");
     assert_eq!(regroup.kind, ConfirmKind::Regroup);
 
-    let locked = fixture(Artboard::Locked);
+    let locked = Artboard::Locked.fixture();
     assert!(locked.batch_bar.as_ref().is_some_and(|bar| bar.running));
     assert!(locked.browser.toolbar.stack_action.is_none());
     assert_eq!(
@@ -130,21 +133,21 @@ fn main_window_fixtures_show_state_data() {
         Some("Locked while stacking")
     );
 
-    let navigation = fixture(Artboard::NavConfirm);
+    let navigation = Artboard::NavConfirm.fixture();
     assert_eq!(
         navigation.confirmation.expect("a question").kind,
         ConfirmKind::LeaveDuringBatch
     );
     assert!(navigation.batch_bar.is_some());
 
-    assert_eq!(fixture(Artboard::Light).theme, ThemeChoice::Light);
+    assert_eq!(Artboard::Light.fixture().theme, ThemeChoice::Light);
 }
 
 /// The fixtures of the Frames step hold its view-data.
 #[test]
 fn wizard_frames_fixtures_show_step_data() {
     for artboard in [Artboard::Wizard, Artboard::WizFrames] {
-        let window = fixture(artboard).wizard.expect("a wizard");
+        let window = artboard.fixture().wizard.expect("a wizard");
         assert_eq!(window.step, WizardStep::Frames);
         assert!(matches!(&window.body, WizardBody::Frames(v) if v.groups.len() == 3));
         assert!(
@@ -156,7 +159,7 @@ fn wizard_frames_fixtures_show_step_data() {
         );
     }
 
-    let window = fixture(Artboard::WizError).wizard.expect("a wizard");
+    let window = Artboard::WizError.fixture().wizard.expect("a wizard");
     let WizardBody::Frames(frames) = &window.body else {
         panic!("frames")
     };
@@ -180,10 +183,10 @@ fn wizard_frames_fixtures_show_step_data() {
 /// The fixtures of the Method and Processing steps hold their view-data.
 #[test]
 fn wizard_method_and_processing_fixtures_show_step_data() {
-    let depth = fixture(Artboard::WizMethod);
+    let depth = Artboard::WizMethod.fixture();
     assert!(WizardFixture::method_view(&depth).fusion.options[0].selected);
     assert_eq!(WizardFixture::method_view(&depth).params.len(), 2);
-    let pyramid = fixture(Artboard::WizPyramid);
+    let pyramid = Artboard::WizPyramid.fixture();
     assert!(WizardFixture::method_view(&pyramid).fusion.options[1].selected);
     assert!(matches!(
         &WizardFixture::method_view(&pyramid).params[0],
@@ -196,7 +199,7 @@ fn wizard_method_and_processing_fixtures_show_step_data() {
         matches!(&WizardFixture::method_view(&pyramid).params[1], ParamView::Segmented { options, .. } if options.len() == 3)
     );
 
-    let running = fixture(Artboard::WizProcessing);
+    let running = Artboard::WizProcessing.fixture();
     assert_eq!(
         WizardFixture::processing_view(&running).summary,
         "1 of 3 done · Group 2 checking frames"
@@ -206,7 +209,7 @@ fn wizard_method_and_processing_fixtures_show_step_data() {
         RunDetail::Progress(_)
     ));
 
-    let done = fixture(Artboard::WizDone);
+    let done = Artboard::WizDone.fixture();
     assert_eq!(
         WizardFixture::processing_view(&done).heading,
         "Batch finished"
@@ -228,7 +231,7 @@ fn wizard_method_and_processing_fixtures_show_step_data() {
         RunDetail::Failure { .. }
     ));
 
-    let refuse = fixture(Artboard::WizRefuse);
+    let refuse = Artboard::WizRefuse.fixture();
     assert_eq!(
         WizardFixture::processing_view(&refuse).summary,
         "2 stacked · 1 failed · re-fusing Group 1"

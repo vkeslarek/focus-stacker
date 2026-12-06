@@ -1,9 +1,4 @@
 # method_length - stacker-ui
-src/fixtures/mod.rs fixture
-src/fixtures/wizard_processing.rs left_out
-src/fixtures/wizard_frames.rs wizard_frames
-src/fixtures/wizard_method.rs wizard_method
-src/fixtures/wizard_processing.rs wizard_processing
 src/screens/browser.rs BrowserScreen::render
 src/screens/wizard/method.rs MethodStep::param
 src/screens/wizard/method.rs MethodStep::render

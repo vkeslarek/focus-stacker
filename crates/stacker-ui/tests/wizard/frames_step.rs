@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, IntoElement as _, TestAppContext};
 use stacker_core::api::{FramesView, WizardBody};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::screens::FramesStep;
 use stacker_ui_fixtures::{CommandRecorder, WidgetProbe};
 use std::cell::RefCell;
@@ -16,7 +16,7 @@ struct FramesStepProbe;
 impl FramesStepProbe {
     /// The Frames step view-data of `artboard`.
     fn view_of(artboard: Artboard) -> FramesView {
-        let WizardBody::Frames(frames) = fixture(artboard).wizard.expect("a wizard").body else {
+        let WizardBody::Frames(frames) = artboard.fixture().wizard.expect("a wizard").body else {
             panic!("the Frames step");
         };
         frames

@@ -3,36 +3,6 @@ build.rs main  # language: a binary, example or build script starts at main
 examples/screens.rs arg
 examples/screens.rs main  # language: a binary, example or build script starts at main
 examples/screens.rs usage
-src/fixtures/shared.rs act
-src/fixtures/browser.rs base_section
-src/fixtures/browser.rs browse
-src/fixtures/shared.rs button
-src/fixtures/shared.rs chip
-src/fixtures/wizard_method.rs choice
-src/fixtures/browser.rs empty
-src/fixtures/shared.rs file
-src/fixtures/mod.rs fixture
-src/fixtures/shared.rs frames_text
-src/fixtures/browser.rs group_section
-src/fixtures/browser.rs grouping
-src/fixtures/browser.rs idle
-src/fixtures/wizard_processing.rs left_out
-src/fixtures/browser.rs loading
-src/fixtures/browser.rs locked
-src/fixtures/browser.rs nothing_empty
-src/fixtures/wizard_processing.rs phase
-src/fixtures/browser.rs photos_text
-src/fixtures/wizard_processing.rs progress
-src/fixtures/wizard_processing.rs row
-src/fixtures/wizard_method.rs slider
-src/fixtures/wizard_processing.rs stacked_row
-src/fixtures/browser.rs status
-src/fixtures/shared.rs steps
-src/fixtures/browser.rs tile
-src/fixtures/browser.rs toolbar
-src/fixtures/wizard_frames.rs wizard_frames
-src/fixtures/wizard_method.rs wizard_method
-src/fixtures/wizard_processing.rs wizard_processing
 src/console.rs WindowsConsole::output::extern::AttachConsole  # language: an extern declaration is a free function
 src/console.rs WindowsConsole::output::extern::GetStdHandle  # language: an extern declaration is a free function
 src/main.rs main  # language: a binary, example or build script starts at main

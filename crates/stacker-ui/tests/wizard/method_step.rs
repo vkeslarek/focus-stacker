@@ -4,7 +4,7 @@
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AppContext as _, Entity, IntoElement as _, Role, TestAppContext, point, px};
 use stacker_core::api::{Command, FusionChoice, MethodView, ParamKey, TransformChoice, WizardBody};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::screens::MethodStep;
 use stacker_ui_fixtures::{CommandLog, CommandRecorder, ProbeWindow, WidgetProbe};
 use std::cell::RefCell;
@@ -16,7 +16,7 @@ struct MethodStepProbe;
 impl MethodStepProbe {
     /// The Method step view-data of `artboard`.
     fn view_of(artboard: Artboard) -> MethodView {
-        let WizardBody::Method(method) = fixture(artboard).wizard.expect("a wizard").body else {
+        let WizardBody::Method(method) = artboard.fixture().wizard.expect("a wizard").body else {
             panic!("the Method step");
         };
         method

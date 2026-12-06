@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, ElementId, IntoElement, TestAppContext};
 use stacker_core::api::Command;
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::BatchBar;
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 
@@ -21,7 +21,7 @@ impl BatchBarIds {
 /// The batch bar shows the running batch and its Cancel button sends the cancel command.
 #[gpui_kit::test]
 fn batch_bar_show_and_cancel(cx: &mut TestAppContext) {
-    let mut view = fixture(Artboard::Locked).batch_bar.expect("a batch bar");
+    let mut view = Artboard::Locked.fixture().batch_bar.expect("a batch bar");
     let (dispatch, log) = CommandRecorder::recording();
     let shown = std::rc::Rc::new(std::cell::RefCell::new(view.clone()));
     let source = shown.clone();

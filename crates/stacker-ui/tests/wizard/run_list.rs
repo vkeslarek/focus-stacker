@@ -5,7 +5,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement as _, TestAppContext, Window};
 use stacker_core::api::{self, Command, Outcome, PhaseState, RunDetail, RunRowView, WizardBody};
 use stacker_ui::dispatch::{Dispatch, EffectRouter};
-use stacker_ui::fixtures::{Artboard, fixture};
+use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::RunList;
 use stacker_ui_fixtures::{CommandRecorder, Core, ProbeWindow, TemporaryFolder, WidgetProbe};
 use std::cell::RefCell;
@@ -18,7 +18,7 @@ struct RunListFixture;
 impl RunListFixture {
     /// The run rows of the Processing step of `artboard`.
     fn rows_of(artboard: Artboard) -> Vec<RunRowView> {
-        let WizardBody::Processing(processing) = fixture(artboard).wizard.expect("a wizard").body
+        let WizardBody::Processing(processing) = artboard.fixture().wizard.expect("a wizard").body
         else {
             panic!("the Processing step");
         };

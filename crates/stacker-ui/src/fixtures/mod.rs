@@ -7,11 +7,12 @@ mod shared;
 mod wizard_frames;
 mod wizard_method;
 mod wizard_processing;
-use browser::{browse, empty, grouping, loading, locked};
+use browser::BrowserFixtures;
+use shared::ViewParts;
 use stacker_core::api::*;
-use wizard_frames::wizard_frames;
-use wizard_method::wizard_method;
-use wizard_processing::{Run, wizard_processing};
+use wizard_frames::FramesFixtures;
+use wizard_method::MethodFixtures;
+use wizard_processing::{ProcessingFixtures, Run};
 
 /// One state of the Claude Design canvas this feature keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,66 +117,123 @@ pub struct Fixture {
     pub drag: Option<DragPreview>,
 }
 
-/// The fixture of `artboard`.
-pub fn fixture(artboard: Artboard) -> Fixture {
-    let mut f = Fixture {
-        artboard,
-        theme: ThemeChoice::Dark,
-        browser: browse(),
-        wizard: None,
-        batch_bar: None,
-        confirmation: None,
-        drag: None,
-    };
-    match artboard {
-        Artboard::Main => {}
-        Artboard::Loading => f.browser = loading(),
-        Artboard::Grouping => f.browser = grouping(),
-        Artboard::Empty => f.browser = empty(),
-        Artboard::Drag => {
-            f.drag = Some(DragPreview {
-                allowed: true,
-                count: 2,
-                images: vec![ItemId(18), ItemId(19)],
-                caption: "Move 2 frames to Group 2".into(),
-                drop_hint: "Drop to add 2 frames to Group 2".into(),
-            });
-            for s in &mut f.browser.sections {
-                s.accepts_drop = s.key != SectionKey::Ungrouped;
+impl Artboard {
+    /// The fixture of this artboard.
+    pub fn fixture(self) -> Fixture {
+        let mut fixture = Fixture::initial(self);
+        match self {
+            Artboard::Main => {}
+            Artboard::Loading => fixture.browser = BrowserFixtures::loading(),
+            Artboard::Grouping => fixture.browser = BrowserFixtures::grouping(),
+            Artboard::Empty => fixture.browser = BrowserFixtures::empty(),
+            Artboard::Drag => fixture.drag_over_group(),
+            Artboard::Regroup => fixture.ask_to_regroup(),
+            Artboard::Locked => fixture.lock(),
+            Artboard::NavConfirm => {
+                fixture.lock();
+                fixture.ask_to_leave();
+            }
+            Artboard::Light => fixture.theme = ThemeChoice::Light,
+            Artboard::Wizard | Artboard::WizFrames => {
+                fixture.wizard = Some(FramesFixtures::wizard(&[5, 5, 5], None));
+            }
+            Artboard::WizError => {
+                fixture.wizard = Some(FramesFixtures::wizard(&[5, 1, 5], Some(1)));
+            }
+            Artboard::WizMethod => fixture.wizard = Some(MethodFixtures::wizard(false)),
+            Artboard::WizPyramid => fixture.wizard = Some(MethodFixtures::wizard(true)),
+            Artboard::WizProcessing => {
+                fixture.wizard = Some(ProcessingFixtures::wizard(Run::Running));
+            }
+            Artboard::WizDone => fixture.wizard = Some(ProcessingFixtures::wizard(Run::Done)),
+            Artboard::WizRefuse => {
+                fixture.wizard = Some(ProcessingFixtures::wizard(Run::Refusing));
             }
         }
-        Artboard::Regroup => {
-            f.confirmation = Some(Confirmation {
-                kind: ConfirmKind::Regroup,
-                title: "Regroup will replace your manual edits".into(),
-                body: "Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost.".into(),
-                cancel_label: "Keep my groups".into(),
-                confirm_label: "Regroup".into(),
-                destructive: true,
-            })
-        }
-        Artboard::Locked => locked(&mut f),
-        Artboard::NavConfirm => {
-            locked(&mut f);
-            f.confirmation = Some(Confirmation {
-                kind: ConfirmKind::LeaveDuringBatch,
-                title: "Cancel the stacking batch?".into(),
-                body: "Opening another folder stops the batch. Group 1 is already saved. Group 2 (checking frames) and Group 3 (queued) will be cancelled.".into(),
-                cancel_label: "Keep stacking".into(),
-                confirm_label: "Cancel batch and leave".into(),
-                destructive: true,
-            });
-        }
-        Artboard::Light => f.theme = ThemeChoice::Light,
-        Artboard::Wizard | Artboard::WizFrames => {
-            f.wizard = Some(wizard_frames(&[5, 5, 5], None));
-        }
-        Artboard::WizError => f.wizard = Some(wizard_frames(&[5, 1, 5], Some(1))),
-        Artboard::WizMethod => f.wizard = Some(wizard_method(false)),
-        Artboard::WizPyramid => f.wizard = Some(wizard_method(true)),
-        Artboard::WizProcessing => f.wizard = Some(wizard_processing(Run::Running)),
-        Artboard::WizDone => f.wizard = Some(wizard_processing(Run::Done)),
-        Artboard::WizRefuse => f.wizard = Some(wizard_processing(Run::Refusing)),
+        fixture
     }
-    f
+}
+
+impl Fixture {
+    /// The browse state of `artboard`, with no wizard, batch bar, confirmation or drag.
+    fn initial(artboard: Artboard) -> Fixture {
+        Fixture {
+            artboard,
+            theme: ThemeChoice::Dark,
+            browser: BrowserFixtures::browse(),
+            wizard: None,
+            batch_bar: None,
+            confirmation: None,
+            drag: None,
+        }
+    }
+
+    /// Two frames dragged over Group 2: the ghost, and every group but Ungrouped takes the drop.
+    fn drag_over_group(&mut self) {
+        self.drag = Some(DragPreview {
+            allowed: true,
+            count: 2,
+            images: vec![ItemId(18), ItemId(19)],
+            caption: "Move 2 frames to Group 2".into(),
+            drop_hint: "Drop to add 2 frames to Group 2".into(),
+        });
+        for section in &mut self.browser.sections {
+            section.accepts_drop = section.key != SectionKey::Ungrouped;
+        }
+    }
+
+    /// The confirmation that Group Automatically replaces the manual edits.
+    fn ask_to_regroup(&mut self) {
+        self.confirmation = Some(Confirmation {
+            kind: ConfirmKind::Regroup,
+            title: "Regroup will replace your manual edits".into(),
+            body: "Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost.".into(),
+            cancel_label: "Keep my groups".into(),
+            confirm_label: "Regroup".into(),
+            destructive: true,
+        })
+    }
+
+    /// The confirmation that opening another folder cancels the running batch.
+    fn ask_to_leave(&mut self) {
+        self.confirmation = Some(Confirmation {
+            kind: ConfirmKind::LeaveDuringBatch,
+            title: "Cancel the stacking batch?".into(),
+            body: "Opening another folder stops the batch. Group 1 is already saved. Group 2 (checking frames) and Group 3 (queued) will be cancelled.".into(),
+            cancel_label: "Keep stacking".into(),
+            confirm_label: "Cancel batch and leave".into(),
+            destructive: true,
+        });
+    }
+
+    /// A batch is running: Group 1 to 3 are locked and the wizard is minimized.
+    fn lock(&mut self) {
+        let mut browser = BrowserFixtures::browse();
+        browser.toolbar.stack_action = None;
+        browser.selection = None;
+        browser.status.selection = None;
+        for section in browser.sections.iter_mut().take(3) {
+            section.lock_note = Some("Locked while stacking".into());
+            if let Some(check) = &mut section.check {
+                check.enabled = false;
+            }
+            if let Some(delete) = &mut section.delete {
+                delete.enabled = false;
+                delete.tooltip = Some("Locked while this group is in the stacking batch".into());
+            }
+            for tile in &mut section.tiles {
+                tile.interactive = false;
+            }
+        }
+        self.browser = browser;
+        self.batch_bar = Some(BatchBarView {
+            title: "Focus stacking".into(),
+            detail: "Group 2 · Checking frames… 14 / 31".into(),
+            fraction: 0.46,
+            done_text: "1 of 3 done".into(),
+            running: true,
+            show: ViewParts::action("Show", true),
+            cancel: Some(ViewParts::action("Cancel", true)),
+        });
+    }
 }
