@@ -2,7 +2,7 @@
 //! one review row per frame, the note and Re-fuse group (SCRW-03, Wizard AC
 //! 16, 17).
 
-use crate::dispatch::{Dispatch, Images, tone};
+use crate::dispatch::{Dispatch, Images, ToneMap};
 use gpui_kit::{App, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div, px};
 use stacker_core::api::{Command, GroupId, LeftOutView};
 use ui_kit::theme::{Tokens, Tone};
@@ -50,7 +50,7 @@ impl RenderOnce for LeftOutPanel {
                 ("left-out-row", item.0),
                 row.name.clone(),
                 row.badge.label.clone(),
-                tone(row.badge.tone),
+                ToneMap::of(row.badge.tone),
             )
             .subtitle(row.index_label.clone())
             .reason(row.reason.clone())

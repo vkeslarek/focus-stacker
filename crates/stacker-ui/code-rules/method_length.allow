@@ -1,5 +1,4 @@
 # method_length - stacker-ui
-src/app.rs AppShell::render
 src/fixtures.rs fixture
 src/fixtures.rs left_out
 src/fixtures.rs wizard_frames

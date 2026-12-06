@@ -2,8 +2,8 @@
 //! forwards `Command`s to it and pumps its worker events into view updates.
 //! It adds no rules of its own (AD-002). Views are cached per `revision()`.
 
-use crate::app::apply_theme;
-use crate::dispatch::run_effect;
+use crate::app::AppShell;
+use crate::dispatch::EffectRouter;
 use crate::thumbnails::ThumbCache;
 use gpui_kit::{Context, EventEmitter, RenderImage, Task};
 use stacker_core::api::{
@@ -105,7 +105,7 @@ impl CoreHandle {
             self.cache = ViewCache::default();
         }
         if let (Ok(_), Some(choice)) = (&result, theme) {
-            apply_theme(choice, cx);
+            AppShell::apply_theme(choice, cx);
         }
         cx.emit(CoreChanged);
         cx.notify();
@@ -120,7 +120,7 @@ impl CoreHandle {
     ) -> Result<Outcome, ApiError> {
         let outcome = self.execute(command, cx)?;
         if let Outcome::Effect(effect) = &outcome {
-            run_effect(effect, cx);
+            EffectRouter::run(effect, cx);
         }
         Ok(outcome)
     }

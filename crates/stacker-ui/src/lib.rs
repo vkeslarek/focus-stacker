@@ -16,10 +16,15 @@ use gpui_kit::{WindowOptions, px, size};
 pub const MIN_WIDTH: f32 = 1024.0;
 pub const MIN_HEIGHT: f32 = 700.0;
 
-/// Options of the application window.
-pub fn window_options() -> WindowOptions {
-    WindowOptions {
-        window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
-        ..Default::default()
+/// The application window.
+pub struct AppWindow;
+
+impl AppWindow {
+    /// Options of the application window.
+    pub fn options() -> WindowOptions {
+        WindowOptions {
+            window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
+            ..Default::default()
+        }
     }
 }

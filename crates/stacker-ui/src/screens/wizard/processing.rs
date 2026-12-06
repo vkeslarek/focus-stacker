@@ -1,7 +1,7 @@
 //! `ProcessingStep`: the heading, the summary, the output folder, the batch
 //! bar and one row per group (SCRW-03, Wizard AC 11, 14, 15).
 
-use crate::dispatch::{Dispatch, Images, tone};
+use crate::dispatch::{Dispatch, Images, ToneMap};
 use crate::widgets::{LeftOutPanel, RunList};
 use gpui_kit::{
     App, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window,
@@ -68,7 +68,9 @@ impl RenderOnce for ProcessingStep {
                     )
                     .child(Text::mono(view.output_dir.clone()).id("processing-output")),
             )
-            .child(ProgressBar::new("processing-progress", view.fraction).tone(tone(view.tone)))
+            .child(
+                ProgressBar::new("processing-progress", view.fraction).tone(ToneMap::of(view.tone)),
+            )
             .child({
                 let (images, dispatch) = (self.images.clone(), self.dispatch.clone());
                 RunList::new(&view.rows, self.images, self.dispatch).below(move |row| {

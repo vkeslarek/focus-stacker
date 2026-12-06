@@ -4,7 +4,7 @@
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement as _, TestAppContext, Window};
 use stacker_core::api::{self, Command, Outcome, PhaseState, RunDetail, RunRowView, WizardBody};
-use stacker_ui::dispatch::{Dispatch, route_effect};
+use stacker_ui::dispatch::{Dispatch, EffectRouter};
 use stacker_ui::fixtures::{Artboard, fixture};
 use stacker_ui::widgets::RunList;
 use stacker_ui_fixtures::{CommandRecorder, Core, ProbeWindow, TemporaryFolder, WidgetProbe};
@@ -165,7 +165,7 @@ fn show_in_folder_runs_effect(cx: &mut TestAppContext) {
     let (stacker, reveal_log, open_log) = (core.0.clone(), revealed.clone(), opened.clone());
     let dispatch: Dispatch = Rc::new(move |command, _: &mut Window, _| {
         if let Ok(Outcome::Effect(effect)) = stacker.borrow_mut().execute(command) {
-            route_effect(
+            EffectRouter::route(
                 &effect,
                 |path| reveal_log.borrow_mut().push(path.to_path_buf()),
                 |path| open_log.borrow_mut().push(path.to_path_buf()),

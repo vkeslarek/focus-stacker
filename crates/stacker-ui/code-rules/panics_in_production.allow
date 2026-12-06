@@ -1,4 +1,4 @@
 # panics_in_production - stacker-ui
 examples/screens.rs main[expect]
 src/main.rs main[expect]
-src/thumbnails.rs bgra_image[expect]
+src/thumbnails.rs ThumbCache::bgra_image[expect]

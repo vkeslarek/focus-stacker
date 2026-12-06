@@ -3,15 +3,6 @@ build.rs main  # language: a binary, example or build script starts at main
 examples/screens.rs arg
 examples/screens.rs main  # language: a binary, example or build script starts at main
 examples/screens.rs usage
-src/app.rs apply_theme
-src/app.rs install
-src/app.rs mode
-src/cli.rs run
-src/cli.rs run_with
-src/cli.rs tests::args
-src/dispatch.rs route_effect
-src/dispatch.rs run_effect
-src/dispatch.rs tone
 src/fixtures.rs act
 src/fixtures.rs base_section
 src/fixtures.rs browse
@@ -42,7 +33,6 @@ src/fixtures.rs toolbar
 src/fixtures.rs wizard_frames
 src/fixtures.rs wizard_method
 src/fixtures.rs wizard_processing
-src/lib.rs window_options
 src/console.rs WindowsConsole::output::extern::AttachConsole  # language: an extern declaration is a free function
 src/console.rs WindowsConsole::output::extern::GetStdHandle  # language: an extern declaration is a free function
 src/main.rs main  # language: a binary, example or build script starts at main
@@ -56,8 +46,6 @@ src/screens/wizard/mod.rs command_of
 src/screens/wizard/mod.rs footer_button
 src/screens/wizard/mod.rs message
 src/screens/wizard/mod.rs tone_of
-src/thumbnails.rs bgra_image
-src/thumbnails.rs thumbnail_to_render_image
 src/widgets/app_status_bar.rs slider_state
 src/widgets/app_toolbar.rs pick_folder
 src/widgets/frame_strip.rs op_of

@@ -21,7 +21,7 @@ pub struct ShellHarness;
 impl ShellHarness {
     /// Opens the shell on `folder` in a headless 1024 x 700 window, dark theme.
     pub fn open(cx: &mut TestAppContext, folder: &Path) -> (AnyWindowHandle, Entity<AppShell>) {
-        cx.update(stacker_ui::app::install);
+        cx.update(AppShell::install);
         // Worker threads are real; the test scheduler must wait for them.
         cx.executor().allow_parking();
         let folder = folder.to_path_buf();
@@ -33,7 +33,7 @@ impl ShellHarness {
                         origin: Point::default(),
                         size: size(px(1024.), px(700.)),
                     })),
-                    ..stacker_ui::window_options()
+                    ..stacker_ui::AppWindow::options()
                 },
                 cx,
                 |_, cx| {
@@ -56,7 +56,7 @@ impl ShellHarness {
                     origin: Point::default(),
                     size: size(px(1024.), px(700.)),
                 })),
-                ..stacker_ui::window_options()
+                ..stacker_ui::AppWindow::options()
             };
             let mut shell = None;
             let (window, _) = gpui_kit::open_window(options, cx, |_, cx| {

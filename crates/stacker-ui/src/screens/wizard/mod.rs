@@ -10,7 +10,7 @@ pub use frames::FramesStep;
 pub use method::MethodStep;
 pub use processing::ProcessingStep;
 
-use crate::dispatch::{Dispatch, Images, tone};
+use crate::dispatch::{Dispatch, Images, ToneMap};
 use gpui_kit::{
     AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
@@ -116,7 +116,7 @@ fn message(message: &MessageView, cx: &gpui_kit::App) -> impl IntoElement {
             .into_any_element(),
         MessageKind::Warning | MessageKind::Error => Icon::new(IconName::AlertTriangle)
             .size(px(16.0))
-            .color(p.tone(tone(message.tone)))
+            .color(p.tone(ToneMap::of(message.tone)))
             .into_any_element(),
     };
     let id = if message.kind == MessageKind::Error {
@@ -132,7 +132,7 @@ fn message(message: &MessageView, cx: &gpui_kit::App) -> impl IntoElement {
 }
 
 fn tone_of(message: &MessageView) -> Tone {
-    tone(message.tone)
+    ToneMap::of(message.tone)
 }
 
 impl Render for StackingWizard {

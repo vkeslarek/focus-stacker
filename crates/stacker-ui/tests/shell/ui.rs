@@ -22,7 +22,7 @@ fn app_window_opens_headless(cx: &mut TestAppContext) {
 #[test]
 fn window_minimum_size_is_1024_by_700() {
     assert_eq!(
-        stacker_ui::window_options().window_min_size,
+        stacker_ui::AppWindow::options().window_min_size,
         Some(size(px(1024.), px(700.)))
     );
 }

@@ -9,33 +9,16 @@ use crate::screens::{
     BrowserScreen, BrowserState, ConfirmDialog, DragState, PreferencesModal, StackingWizard,
 };
 use gpui_kit::{
-    App, AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Point,
+    App, AppContext, Context, Div, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Point,
     Render, Styled, Window, div,
 };
-use stacker_core::api::{Command, GroupId, ItemId, ThemeChoice};
+use stacker_core::api::{
+    BatchBarView, BrowserView, Command, Confirmation, GroupId, ItemId, ThemeChoice, WizardView,
+};
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
 use ui_kit::theme::{Mode, Tokens};
-
-/// The kit's variant of the core's theme choice.
-pub fn mode(choice: ThemeChoice) -> Mode {
-    match choice {
-        ThemeChoice::Dark => Mode::Dark,
-        ThemeChoice::Light => Mode::Light,
-    }
-}
-
-/// Initialises the kit (fonts, tokens, theme) in the dark variant. Call it
-/// once at start-up, before any window opens.
-pub fn install(cx: &mut App) {
-    ui_kit::Theme::install(cx, mode(ThemeChoice::Dark));
-}
-
-/// Switches the theme and redraws every open window.
-pub fn apply_theme(choice: ThemeChoice, cx: &mut App) {
-    ui_kit::Theme::set_mode(cx, mode(choice));
-}
 
 pub struct AppShell {
     handle: Entity<CoreHandle>,
@@ -74,6 +57,25 @@ impl AppShell {
             preferences_focus: cx.focus_handle(),
             drawn_mode: Cell::new(Mode::Dark),
         }
+    }
+
+    /// The kit's variant of the core's theme choice.
+    pub fn mode(choice: ThemeChoice) -> Mode {
+        match choice {
+            ThemeChoice::Dark => Mode::Dark,
+            ThemeChoice::Light => Mode::Light,
+        }
+    }
+
+    /// Initialises the kit (fonts, tokens, theme) in the dark variant. Call it
+    /// once at start-up, before any window opens.
+    pub fn install(cx: &mut App) {
+        ui_kit::Theme::install(cx, Self::mode(ThemeChoice::Dark));
+    }
+
+    /// Switches the theme and redraws every open window.
+    pub fn apply_theme(choice: ThemeChoice, cx: &mut App) {
+        ui_kit::Theme::set_mode(cx, Self::mode(choice));
     }
 
     /// The handle through which commands reach the core.
@@ -128,22 +130,16 @@ impl AppShell {
     }
 }
 
-impl Render for AppShell {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.drawn_mode.set(Tokens::active(cx).mode);
-        // A drag that has ended leaves no ghost and no drop hint.
-        if !cx.has_active_drag() {
-            self.drag = None;
-        }
-        let dispatch = self.dispatch();
-        let (browser, wizard, batch, confirmation) = self.handle.update(cx, |h, _| {
-            (
-                h.browser().clone(),
-                h.wizard().cloned(),
-                h.batch_bar().cloned(),
-                h.confirmation().cloned(),
-            )
-        });
+impl AppShell {
+    /// The browser screen over `browser`, with its drag and Preferences hooks.
+    fn browser_screen(
+        &mut self,
+        browser: &BrowserView,
+        batch: Option<&BatchBarView>,
+        dispatch: &Dispatch,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> BrowserScreen {
         let state = match &self.browser {
             Some(state) => state.clone(),
             None => {
@@ -154,8 +150,8 @@ impl Render for AppShell {
         };
         let shell = cx.entity().downgrade();
         let opener = cx.entity().downgrade();
-        let screen = BrowserScreen::new(&browser, &state, self.images(), dispatch.clone())
-            .batch_bar(batch.as_ref())
+        BrowserScreen::new(browser, &state, self.images(), dispatch.clone())
+            .batch_bar(batch)
             .on_preferences(move |window, cx| {
                 opener
                     .update(cx, |shell, cx| shell.set_preferences(true, window, cx))
@@ -166,9 +162,18 @@ impl Render for AppShell {
                 shell
                     .update(cx, |shell, cx| shell.hover(item, group, position, cx))
                     .ok();
-            });
+            })
+    }
 
-        let mut root = div().relative().size_full().child(screen);
+    /// `root` with the wizard modal over it while a wizard exists and is not minimised.
+    fn with_wizard(
+        &mut self,
+        root: Div,
+        wizard: Option<WizardView>,
+        dispatch: &Dispatch,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         match wizard {
             Some(view) if !view.minimized => {
                 let modal = match &self.wizard {
@@ -181,34 +186,78 @@ impl Render for AppShell {
                     }
                 };
                 modal.update(cx, |modal, cx| modal.set_view(&view, window, cx));
-                root = root.child(modal);
+                root.child(modal)
             }
-            Some(_) => {}
-            None => self.wizard = None,
+            Some(_) => root,
+            None => {
+                self.wizard = None;
+                root
+            }
         }
-        match &confirmation {
+    }
+
+    /// `root` with the confirmation dialog over it while the core asks one.
+    fn with_confirmation(
+        &mut self,
+        root: Div,
+        confirmation: &Option<Confirmation>,
+        dispatch: Dispatch,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        match confirmation {
             Some(asked) => {
                 if !self.confirm_open {
                     self.confirm_open = true;
                     self.cancel_focus.focus(window, cx);
                 }
-                root = root
-                    .child(ConfirmDialog::new(asked, dispatch).cancel_focus(&self.cancel_focus));
+                root.child(ConfirmDialog::new(asked, dispatch).cancel_focus(&self.cancel_focus))
             }
-            None => self.confirm_open = false,
+            None => {
+                self.confirm_open = false;
+                root
+            }
         }
-        if self.preferences_open {
-            let view = self.handle.update(cx, |h, _| h.preferences().clone());
-            let closer = cx.entity().downgrade();
-            root = root.child(
-                PreferencesModal::new(&view, move |window, cx| {
-                    closer
-                        .update(cx, |shell, cx| shell.set_preferences(false, window, cx))
-                        .ok();
-                })
-                .focus(&self.preferences_focus),
-            );
+    }
+
+    /// `root` with the Preferences modal over it while it is open.
+    fn with_preferences(&self, root: Div, cx: &mut Context<Self>) -> Div {
+        if !self.preferences_open {
+            return root;
         }
-        root
+        let view = self.handle.update(cx, |core, _| core.preferences().clone());
+        let closer = cx.entity().downgrade();
+        root.child(
+            PreferencesModal::new(&view, move |window, cx| {
+                closer
+                    .update(cx, |shell, cx| shell.set_preferences(false, window, cx))
+                    .ok();
+            })
+            .focus(&self.preferences_focus),
+        )
+    }
+}
+
+impl Render for AppShell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.drawn_mode.set(Tokens::active(cx).mode);
+        // A drag that has ended leaves no ghost and no drop hint.
+        if !cx.has_active_drag() {
+            self.drag = None;
+        }
+        let dispatch = self.dispatch();
+        let (browser, wizard, batch, confirmation) = self.handle.update(cx, |core, _| {
+            (
+                core.browser().clone(),
+                core.wizard().cloned(),
+                core.batch_bar().cloned(),
+                core.confirmation().cloned(),
+            )
+        });
+        let screen = self.browser_screen(&browser, batch.as_ref(), &dispatch, window, cx);
+        let root = div().relative().size_full().child(screen);
+        let root = self.with_wizard(root, wizard, &dispatch, window, cx);
+        let root = self.with_confirmation(root, &confirmation, dispatch, window, cx);
+        self.with_preferences(root, cx)
     }
 }

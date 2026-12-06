@@ -2,7 +2,7 @@
 //! for dragged tiles, and the locked and finished states of a group (SCRB-01
 //! to SCRB-03, Browser AC 7, 8, 12, 18, 23).
 
-use crate::dispatch::{Dispatch, Images, tone};
+use crate::dispatch::{Dispatch, Images, ToneMap};
 use gpui_kit::{
     App, AppContext as _, DragMoveEvent, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Point, Render, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -178,7 +178,7 @@ impl RenderOnce for GroupSection {
             header = header.meta(range.clone());
         }
         if let Some(chip) = &view.chip {
-            header = header.chip(chip.label.clone(), tone(chip.tone));
+            header = header.chip(chip.label.clone(), ToneMap::of(chip.tone));
         }
         if let Some(note) = &view.lock_note {
             header = header.note(note.clone());

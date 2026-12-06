@@ -10,7 +10,7 @@ use gpui_kit::{
     Styled as _, Window, WindowBounds, WindowOptions, div, point, px, size,
 };
 use stacker_core::api::{GroupId, ThemeChoice};
-use stacker_ui::app::{apply_theme, install};
+use stacker_ui::app::AppShell;
 use stacker_ui::dispatch::{Dispatch, Images};
 use stacker_ui::fixtures::{Artboard, Fixture, fixture};
 use stacker_ui::screens::{BrowserScreen, BrowserState, ConfirmDialog, DragState, StackingWizard};
@@ -101,14 +101,14 @@ fn main() {
         None => fixture.theme,
     };
     gpui_kit::application().run(move |cx| {
-        install(cx);
-        apply_theme(theme, cx);
+        AppShell::install(cx);
+        AppShell::apply_theme(theme, cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
                 size: size(px(width as f32), px(height as f32)),
             })),
-            ..stacker_ui::window_options()
+            ..stacker_ui::AppWindow::options()
         };
         gpui_kit::open_window(options, cx, move |_, cx| {
             cx.new(|_| Screens {

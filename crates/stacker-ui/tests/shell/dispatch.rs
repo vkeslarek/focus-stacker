@@ -1,7 +1,7 @@
 //! T43: effects reach the platform, tones map one to one (API AC 6).
 
 use stacker_core::api::{Effect, Tone};
-use stacker_ui::dispatch::{route_effect, tone};
+use stacker_ui::dispatch::{EffectRouter, ToneMap};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use ui_kit::theme::Tone as KitTone;
@@ -13,8 +13,8 @@ fn dispatch_runs_effects_and_maps_tones() {
     let calls = RefCell::new(Vec::<(&str, PathBuf)>::new());
     let reveal = |path: &Path| calls.borrow_mut().push(("reveal", path.to_path_buf()));
     let open = |path: &Path| calls.borrow_mut().push(("open", path.to_path_buf()));
-    route_effect(&Effect::RevealPath("/a/out.tif".into()), reveal, open);
-    route_effect(&Effect::OpenPath("/a".into()), reveal, open);
+    EffectRouter::route(&Effect::RevealPath("/a/out.tif".into()), reveal, open);
+    EffectRouter::route(&Effect::OpenPath("/a".into()), reveal, open);
     assert_eq!(
         *calls.borrow(),
         vec![
@@ -31,6 +31,6 @@ fn dispatch_runs_effects_and_maps_tones() {
         (Tone::Warning, KitTone::Warning),
         (Tone::Danger, KitTone::Danger),
     ] {
-        assert_eq!(tone(core), kit);
+        assert_eq!(ToneMap::of(core), kit);
     }
 }

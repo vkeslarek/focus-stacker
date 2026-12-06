@@ -2,7 +2,7 @@
 
 use gpui_kit::{AppContext, Bounds, Point, WindowBounds, px, size};
 use stacker_core::api::{Os, ThemeChoice};
-use stacker_ui::app::{AppShell, apply_theme, install};
+use stacker_ui::app::AppShell;
 use std::path::PathBuf;
 
 #[cfg(windows)]
@@ -69,18 +69,19 @@ fn main() {
     if matches!(
         arguments.first().map(String::as_str),
         Some("--version" | "--licenses")
-    ) && let Some(code) = stacker_ui::cli::run(&arguments, &mut Launch::cli_output())
+    ) && let Some(code) =
+        stacker_ui::cli::CommandLine::run(&arguments, &mut Launch::cli_output())
     {
         std::process::exit(code);
     }
     let start = Launch::start_folder();
     let light = Launch::flag("--theme").is_some_and(|theme| theme == "light");
     gpui_kit::application().run(move |cx| {
-        install(cx);
+        AppShell::install(cx);
         if light {
-            apply_theme(ThemeChoice::Light, cx);
+            AppShell::apply_theme(ThemeChoice::Light, cx);
         }
-        let mut options = stacker_ui::window_options();
+        let mut options = stacker_ui::AppWindow::options();
         if let Some((width, height)) = Launch::window_size() {
             options.window_bounds = Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),

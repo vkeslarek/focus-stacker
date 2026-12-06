@@ -2,7 +2,7 @@
 //! track, the detail of the current state and Show in folder (SCRW-03, Wizard
 //! AC 11, 12, 18).
 
-use crate::dispatch::{Dispatch, Images, tone};
+use crate::dispatch::{Dispatch, Images, ToneMap};
 use gpui_kit::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
     Styled as _, Window, div, px,
@@ -76,7 +76,7 @@ fn detail(row: &RunRowView) -> AnyElement {
     body = match &row.detail {
         RunDetail::Text { text, tone: t } => body.child(
             Text::new(TextStyle::Caption, text.clone())
-                .tone(tone(*t))
+                .tone(ToneMap::of(*t))
                 .id(("run-text", group)),
         ),
         RunDetail::Progress(p) => body.child(
@@ -112,7 +112,7 @@ impl RenderOnce for RunList {
                 ("run", group.0),
                 row.title.clone(),
                 row.chip.label.clone(),
-                tone(row.chip.tone),
+                ToneMap::of(row.chip.tone),
             )
             .subtitle(row.frames_text.clone())
             .dimmed(row.dimmed)

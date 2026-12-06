@@ -4,8 +4,6 @@ examples/screens.rs main
 examples/screens.rs usage
 src/app.rs AppShell
 src/app.rs AppShell::images
-src/cli.rs run_with
-src/cli.rs tests::args
 src/cli.rs tests::licenses_prints_embedded_notices
 src/cli.rs tests::other_args_fall_through_to_gui
 src/cli.rs tests::version_prints_app_and_three_library_versions
@@ -85,7 +83,6 @@ src/screens/wizard/mod.rs command_of
 src/screens/wizard/mod.rs footer_button
 src/screens/wizard/mod.rs message
 src/screens/wizard/mod.rs tone_of
-src/thumbnails.rs bgra_image
 src/widgets/app_status_bar.rs slider_state
 src/widgets/app_toolbar.rs Handler
 src/widgets/frame_strip.rs op_of

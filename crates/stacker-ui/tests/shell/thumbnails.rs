@@ -1,7 +1,7 @@
 //! The thumbnail cache and the conversion of a core thumbnail into a render image.
 
 use stacker_core::api::{ItemId, Thumbnail};
-use stacker_ui::thumbnails::{ThumbCache, thumbnail_to_render_image};
+use stacker_ui::thumbnails::ThumbCache;
 use std::sync::Arc;
 
 /// The thumbnail the conversion tests start from.
@@ -25,7 +25,7 @@ impl SampleThumbnail {
 #[test]
 fn thumbnails_convert_to_bgra() {
     let thumbnail = SampleThumbnail::three_by_two();
-    let image = thumbnail_to_render_image(&thumbnail);
+    let image = ThumbCache::render_image(&thumbnail);
     let expected: Vec<u8> = thumbnail
         .rgba
         .as_chunks::<4>()

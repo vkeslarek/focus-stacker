@@ -4,14 +4,14 @@
 use gpui_kit::TestAppContext;
 use gpui_kit::component::ActiveTheme;
 use stacker_core::api::{Command, ThemeChoice};
-use stacker_ui::app::install;
+use stacker_ui::app::AppShell;
 use stacker_ui_fixtures::ShellHarness;
 use ui_kit::theme::{Mode, Palette, Tokens};
 
 /// The shell installs the dark theme and draws in it.
 #[gpui_kit::test]
 fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
-    cx.update(install);
+    cx.update(AppShell::install);
     let (window, shell) = ShellHarness::open_on_working_folder(cx);
     ShellHarness::draw(cx, window);
     cx.update(|cx| {
@@ -27,7 +27,7 @@ fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
 /// Setting the theme redraws every open window in the new variant.
 #[gpui_kit::test]
 fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
-    cx.update(install);
+    cx.update(AppShell::install);
     let (first, shell) = ShellHarness::open_on_working_folder(cx);
     let (second, other) = ShellHarness::open_on_working_folder(cx);
     ShellHarness::draw(cx, first);
