@@ -12,7 +12,4 @@ src/api/wizard_tests.rs api_left_out_rows_excluded_only_switchable
 src/api/wizard_tests.rs api_method_step_copy_and_options
 src/api/wizard_tests.rs api_run_row_details_per_state
 src/fusion/dmap/mod.rs DepthMap::depth_pass
-src/session.rs Session::refuse
-src/stack/batch.rs run_batch_recording
-src/stack/settings.rs tests::align_params_live_in_stack_settings_with_documented_defaults
 src/testkit/tiffcheck.rs read_tags

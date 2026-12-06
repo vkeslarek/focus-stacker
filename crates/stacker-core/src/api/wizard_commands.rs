@@ -155,7 +155,7 @@ impl Stacker {
                 self.session
                     .wizard_mut()
                     .ok_or(ApiError::NoWizard)?
-                    .next()
+                    .advance()
                     .map_err(wizard_error)?;
                 Ok(Outcome::Done)
             }

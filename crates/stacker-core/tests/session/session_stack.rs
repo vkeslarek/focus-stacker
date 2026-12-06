@@ -77,7 +77,7 @@ impl TwoGroupSession {
         }
         session.open_wizard().unwrap();
         let wizard = session.wizard_mut().unwrap();
-        wizard.next().unwrap();
+        wizard.advance().unwrap();
         session.start_processing().unwrap();
     }
 
@@ -117,7 +117,7 @@ impl TwoGroupSession {
     fn start_one_group(session: &mut Session, group: GroupId) {
         session.select_group(group, true);
         session.open_wizard().unwrap();
-        session.wizard_mut().unwrap().next().unwrap();
+        session.wizard_mut().unwrap().advance().unwrap();
         session.start_processing().unwrap();
     }
 
@@ -216,10 +216,10 @@ fn start_aligns_toggled_on_and_blends_frames_not_excluded() {
     let items = TwoGroupSession::items_named(&session, "a_");
     let wizard = session.wizard_mut().unwrap();
     // Frames -> Method -> Back -> Method -> Start, one toggle changed.
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     wizard.back().unwrap();
     wizard.toggle(GroupId(1), items[0], false);
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     session.start_processing().unwrap();
     TwoGroupSession::wait_batch_finished(&mut session);
     let batch = session.wizard().unwrap().batch().unwrap();
@@ -270,7 +270,7 @@ fn closing_before_processing_writes_nothing_and_keeps_groups() {
     assert!(session.wizard().is_none());
     // Close on Method.
     session.open_wizard().unwrap();
-    session.wizard_mut().unwrap().next().unwrap();
+    session.wizard_mut().unwrap().advance().unwrap();
     assert_eq!(session.wizard().unwrap().step(), Step::Method);
     session.close_wizard().unwrap();
     assert!(session.wizard().is_none());

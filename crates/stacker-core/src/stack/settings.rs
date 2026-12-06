@@ -29,13 +29,13 @@ impl DepthMapParams {
 
     pub fn validate(&self) -> Result<()> {
         if !Self::RADIUS_RANGE.contains(&self.smoothing_radius) {
-            return Err(invalid(format!(
+            return Err(Error::Invalid(format!(
                 "Smoothing radius must be between 2 and 64 px, got {}",
                 self.smoothing_radius
             )));
         }
         if !Self::TRANSITION_RANGE.contains(&self.transition_width) {
-            return Err(invalid(format!(
+            return Err(Error::Invalid(format!(
                 "Transition width must be between 1.0 and 4.0 frames, got {}",
                 self.transition_width
             )));
@@ -50,27 +50,6 @@ impl Default for DepthMapParams {
             smoothing_radius: 16,
             transition_width: 1.0,
         }
-    }
-}
-
-impl PyramidParams {
-    pub const LEVELS_RANGE: RangeInclusive<u32> = 3..=8;
-    pub const ACTIVITY_WINDOWS: [u32; 3] = [3, 5, 7];
-
-    pub fn validate(&self) -> Result<()> {
-        if !Self::LEVELS_RANGE.contains(&self.levels) {
-            return Err(invalid(format!(
-                "Pyramid levels must be between 3 and 8, got {}",
-                self.levels
-            )));
-        }
-        if !Self::ACTIVITY_WINDOWS.contains(&self.activity_window) {
-            return Err(invalid(format!(
-                "Activity window must be 3, 5 or 7 px, got {}",
-                self.activity_window
-            )));
-        }
-        Ok(())
     }
 }
 
@@ -134,59 +113,61 @@ impl AlignParams {
     pub const SPARSE_GRID_RANGE: RangeInclusive<u32> = 2..=64;
     pub const SPARSE_FRACTION_RANGE: RangeInclusive<f64> = 0.005..=0.5;
 
+    /// Checks that `v` lies in `r`; the message names the setting `name`.
+    fn check<T: PartialOrd + std::fmt::Display + Copy>(
+        name: &str,
+        v: T,
+        r: &RangeInclusive<T>,
+    ) -> Result<()> {
+        if r.contains(&v) {
+            return Ok(());
+        }
+        Err(Error::Invalid(format!(
+            "Alignment setting {name} must be between {} and {}, got {v}",
+            r.start(),
+            r.end()
+        )))
+    }
+
     /// Checks every value against its range; the message names the field.
     pub fn validate(&self) -> Result<()> {
-        fn check<T: PartialOrd + std::fmt::Display + Copy>(
-            name: &str,
-            v: T,
-            r: &RangeInclusive<T>,
-        ) -> Result<()> {
-            if r.contains(&v) {
-                return Ok(());
-            }
-            Err(invalid(format!(
-                "Alignment setting {name} must be between {} and {}, got {v}",
-                r.start(),
-                r.end()
-            )))
-        }
-        check(
+        Self::check(
             "coarse_iterations",
             self.coarse_iterations,
             &Self::ITERATIONS_RANGE,
         )?;
-        check(
+        Self::check(
             "full_res_iterations",
             self.full_res_iterations,
             &Self::ITERATIONS_RANGE,
         )?;
-        check(
+        Self::check(
             "projection_rounds",
             self.projection_rounds,
             &Self::ROUNDS_RANGE,
         )?;
-        check(
+        Self::check(
             "convergence_px",
             self.convergence_px,
             &Self::CONVERGENCE_RANGE,
         )?;
-        check(
+        Self::check(
             "coarsest_side",
             self.coarsest_side,
             &Self::COARSEST_SIDE_RANGE,
         )?;
-        check("max_levels", self.max_levels, &Self::LEVELS_RANGE)?;
-        check("parallel_links", self.parallel_links, &Self::PARALLEL_RANGE)?;
-        check(
+        Self::check("max_levels", self.max_levels, &Self::LEVELS_RANGE)?;
+        Self::check("parallel_links", self.parallel_links, &Self::PARALLEL_RANGE)?;
+        Self::check(
             "skip_link_min_level",
             self.skip_link_min_level,
             &Self::SKIP_LEVEL_RANGE,
         )?;
         if let Some(level) = self.sparse_from_level {
-            check("sparse_from_level", level, &Self::SPARSE_LEVEL_RANGE)?;
+            Self::check("sparse_from_level", level, &Self::SPARSE_LEVEL_RANGE)?;
         }
-        check("sparse_grid", self.sparse_grid, &Self::SPARSE_GRID_RANGE)?;
-        check(
+        Self::check("sparse_grid", self.sparse_grid, &Self::SPARSE_GRID_RANGE)?;
+        Self::check(
             "sparse_fraction",
             self.sparse_fraction,
             &Self::SPARSE_FRACTION_RANGE,
@@ -251,10 +232,6 @@ impl StackSettings {
         self.pyramid.validate()?;
         self.align.validate()
     }
-}
-
-fn invalid(msg: String) -> Error {
-    Error::Invalid(msg)
 }
 
 #[cfg(test)]
@@ -339,32 +316,75 @@ mod tests {
         assert!(edge.validate().is_ok());
     }
 
+    /// What the alignment settings tests read: this file's own source and the invalid cases.
+    struct AlignSource;
+
+    impl AlignSource {
+        /// Reads this file's own source and counts the `pub` fields of `AlignParams`,
+        /// failing when one lacks a doc comment.
+        fn documented_align_fields() -> usize {
+            let src = include_str!("settings.rs");
+            let body = src
+                .split("pub struct AlignParams {")
+                .nth(1)
+                .and_then(|s| s.split("\n}\n").next())
+                .unwrap();
+            let fields: Vec<&str> = body.lines().map(str::trim).collect();
+            let mut count = 0;
+            for (i, l) in fields.iter().enumerate() {
+                if l.starts_with("pub ") {
+                    count += 1;
+                    assert!(
+                        (0..i)
+                            .rev()
+                            .take_while(|&j| fields[j].starts_with("///"))
+                            .count()
+                            > 0,
+                        "{l} lacks a doc comment"
+                    );
+                }
+            }
+            count
+        }
+
+        /// Parameters that are each out of range in one field, with that field's name.
+        fn out_of_range(ok: AlignParams) -> Vec<(&'static str, AlignParams)> {
+            type Edit = fn(&mut AlignParams);
+            let edits: [(&'static str, Edit); 13] = [
+                ("coarse_iterations", |align| align.coarse_iterations = 0),
+                ("full_res_iterations", |align| {
+                    align.full_res_iterations = 201
+                }),
+                ("projection_rounds", |align| align.projection_rounds = 0),
+                ("convergence_px", |align| align.convergence_px = 0.0),
+                ("convergence_px", |align| align.convergence_px = f64::NAN),
+                ("coarsest_side", |align| align.coarsest_side = 50),
+                ("max_levels", |align| align.max_levels = 7),
+                ("parallel_links", |align| align.parallel_links = 0),
+                ("skip_link_min_level", |align| align.skip_link_min_level = 4),
+                ("sparse_from_level", |align| {
+                    align.sparse_from_level = Some(6)
+                }),
+                ("sparse_grid", |align| align.sparse_grid = 1),
+                ("sparse_fraction", |align| align.sparse_fraction = 0.0),
+                ("sparse_fraction", |align| align.sparse_fraction = f64::NAN),
+            ];
+            edits
+                .into_iter()
+                .map(|(name, edit)| {
+                    let mut changed = ok;
+                    edit(&mut changed);
+                    (name, changed)
+                })
+                .collect()
+        }
+    }
+
     #[test]
     fn align_params_live_in_stack_settings_with_documented_defaults() {
         assert_eq!(StackSettings::default().align, AlignParams::default());
         // Every field carries a doc comment.
-        let src = include_str!("settings.rs");
-        let body = src
-            .split("pub struct AlignParams {")
-            .nth(1)
-            .and_then(|s| s.split("\n}\n").next())
-            .unwrap();
-        let fields: Vec<&str> = body.lines().map(str::trim).collect();
-        let mut count = 0;
-        for (i, l) in fields.iter().enumerate() {
-            if l.starts_with("pub ") {
-                count += 1;
-                assert!(
-                    (0..i)
-                        .rev()
-                        .take_while(|&j| fields[j].starts_with("///"))
-                        .count()
-                        > 0,
-                    "{l} lacks a doc comment"
-                );
-            }
-        }
-        assert_eq!(count, 13);
+        assert_eq!(AlignSource::documented_align_fields(), 13);
         let ok = AlignParams::default();
         assert_eq!(
             (ok.sparse_from_level, ok.sparse_grid, ok.sparse_fraction),
@@ -372,99 +392,7 @@ mod tests {
         );
         assert_eq!(ok.parallel_links, 4);
         assert!(ok.validate().is_ok());
-        let cases: Vec<(&str, AlignParams)> = vec![
-            (
-                "coarse_iterations",
-                AlignParams {
-                    coarse_iterations: 0,
-                    ..ok
-                },
-            ),
-            (
-                "full_res_iterations",
-                AlignParams {
-                    full_res_iterations: 201,
-                    ..ok
-                },
-            ),
-            (
-                "projection_rounds",
-                AlignParams {
-                    projection_rounds: 0,
-                    ..ok
-                },
-            ),
-            (
-                "convergence_px",
-                AlignParams {
-                    convergence_px: 0.0,
-                    ..ok
-                },
-            ),
-            (
-                "convergence_px",
-                AlignParams {
-                    convergence_px: f64::NAN,
-                    ..ok
-                },
-            ),
-            (
-                "coarsest_side",
-                AlignParams {
-                    coarsest_side: 50,
-                    ..ok
-                },
-            ),
-            (
-                "max_levels",
-                AlignParams {
-                    max_levels: 7,
-                    ..ok
-                },
-            ),
-            (
-                "parallel_links",
-                AlignParams {
-                    parallel_links: 0,
-                    ..ok
-                },
-            ),
-            (
-                "skip_link_min_level",
-                AlignParams {
-                    skip_link_min_level: 4,
-                    ..ok
-                },
-            ),
-            (
-                "sparse_from_level",
-                AlignParams {
-                    sparse_from_level: Some(6),
-                    ..ok
-                },
-            ),
-            (
-                "sparse_grid",
-                AlignParams {
-                    sparse_grid: 1,
-                    ..ok
-                },
-            ),
-            (
-                "sparse_fraction",
-                AlignParams {
-                    sparse_fraction: 0.0,
-                    ..ok
-                },
-            ),
-            (
-                "sparse_fraction",
-                AlignParams {
-                    sparse_fraction: f64::NAN,
-                    ..ok
-                },
-            ),
-        ];
+        let cases = AlignSource::out_of_range(ok);
         for (name, p) in cases {
             let msg = p.validate().unwrap_err().to_string();
             assert!(msg.contains(name), "{name}: {msg}");

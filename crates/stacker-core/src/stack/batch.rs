@@ -155,99 +155,155 @@ impl BatchState {
     }
 }
 
-/// Stacks `jobs` in order. A failure is recorded and the next group runs;
-/// cancelling stops the running group, leaves no partial file for it and
-/// marks it and every later group cancelled. Posts every state change, so
-/// the last event of each group is its final state.
-pub fn run_batch(
+/// The groups of a batch, stacked one after the other.
+pub struct Batch {
     jobs: Vec<GroupJob>,
     settings: StackSettings,
     sink: Arc<dyn EventSink<BatchEvent>>,
     cancel: CancelToken,
-) {
-    run_batch_recording(jobs, settings, sink, cancel, None);
+    /// Where each finished group's re-fuse record goes, when asked for.
+    records: Option<Records>,
 }
 
-/// [`run_batch`] that stores what each finished group keeps for a re-fuse in
-/// `records`, before the group's `Done` state is posted.
-pub fn run_batch_recording(
-    jobs: Vec<GroupJob>,
-    settings: StackSettings,
-    sink: Arc<dyn EventSink<BatchEvent>>,
-    cancel: CancelToken,
-    records: Option<Records>,
-) {
-    let state = |group, state| sink.send(BatchEvent::State { group, state });
-    for job in &jobs {
-        let group = job.group;
-        if cancel.is_cancelled() {
-            state(group, GroupRunState::Cancelled);
-            continue;
-        }
-        state(group, GroupRunState::Aligning);
-        // Progress never falls back.
-        let last = Mutex::new((0.0f32, GroupRunState::Aligning));
-        let on_event = |e: GroupEvent| {
-            let (fraction, phase) = match e {
-                GroupEvent::Preparing(p) => (ALIGN_START * p.fraction(), GroupRunState::Aligning),
-                GroupEvent::Aligning(p) => (
-                    ALIGN_START + (CHECK_START - ALIGN_START) * p.fraction(),
-                    GroupRunState::Aligning,
-                ),
-                GroupEvent::Checking(p) => {
-                    sink.send(BatchEvent::Checked { group, progress: p });
-                    (
-                        CHECK_START + (FUSE_START - CHECK_START) * p.fraction(),
-                        GroupRunState::Checking,
-                    )
-                }
-                GroupEvent::Fusing(p) => (
-                    FUSE_START + (1.0 - FUSE_START) * p.fraction(),
-                    GroupRunState::Fusing,
-                ),
-                GroupEvent::Classified(analysis) => {
-                    sink.send(BatchEvent::Classified { group, analysis });
-                    return;
-                }
-                GroupEvent::FrameDropped { name, reason } => {
-                    sink.send(BatchEvent::Note {
-                        group,
-                        note: format!("{name} left out: {reason}"),
-                    });
-                    return;
-                }
-                GroupEvent::Cropped(_) => return,
-            };
-            let Ok(mut last) = last.lock() else { return };
-            if phase != last.1 {
-                last.1 = phase.clone();
-                state(group, phase);
+/// Turns the events of one running group into the batch's states and progress.
+struct GroupReporter<'a> {
+    batch: &'a Batch,
+    group: GroupId,
+    /// The highest fraction and the phase posted so far; progress never falls back.
+    last: Mutex<(f32, GroupRunState)>,
+}
+
+impl GroupReporter<'_> {
+    /// The group's fraction (0.0 to 1.0) and phase after `event`; `None` for an
+    /// event that moves neither (it may still post its own batch event).
+    fn phase_of(&self, event: GroupEvent) -> Option<(f32, GroupRunState)> {
+        let (group, sink) = (self.group, &self.batch.sink);
+        Some(match event {
+            GroupEvent::Preparing(p) => (ALIGN_START * p.fraction(), GroupRunState::Aligning),
+            GroupEvent::Aligning(p) => (
+                ALIGN_START + (CHECK_START - ALIGN_START) * p.fraction(),
+                GroupRunState::Aligning,
+            ),
+            GroupEvent::Checking(p) => {
+                sink.send(BatchEvent::Checked { group, progress: p });
+                (
+                    CHECK_START + (FUSE_START - CHECK_START) * p.fraction(),
+                    GroupRunState::Checking,
+                )
             }
-            if fraction > last.0 {
-                last.0 = fraction;
-                sink.send(BatchEvent::Progress {
+            GroupEvent::Fusing(p) => (
+                FUSE_START + (1.0 - FUSE_START) * p.fraction(),
+                GroupRunState::Fusing,
+            ),
+            GroupEvent::Classified(analysis) => {
+                sink.send(BatchEvent::Classified { group, analysis });
+                return None;
+            }
+            GroupEvent::FrameDropped { name, reason } => {
+                sink.send(BatchEvent::Note {
                     group,
-                    progress: fraction,
+                    note: format!("{name} left out: {reason}"),
                 });
+                return None;
             }
+            GroupEvent::Cropped(_) => return None,
+        })
+    }
+
+    /// Posts the state and progress changes that `event` brings.
+    fn report(&self, event: GroupEvent) {
+        let Some((fraction, phase)) = self.phase_of(event) else {
+            return;
         };
-        let method = GroupPipeline::fusion_method(&settings);
-        match GroupPipeline::process_full(job, &settings, &*method, &on_event, &cancel) {
+        let group = self.group;
+        let Ok(mut last) = self.last.lock() else {
+            return;
+        };
+        if phase != last.1 {
+            last.1 = phase.clone();
+            self.batch.post_state(group, phase);
+        }
+        if fraction > last.0 {
+            last.0 = fraction;
+            self.batch.sink.send(BatchEvent::Progress {
+                group,
+                progress: fraction,
+            });
+        }
+    }
+}
+
+impl Batch {
+    /// A batch of `jobs`, stacked with `settings`, posting to `sink` and
+    /// stopped by `cancel`.
+    pub fn new(
+        jobs: Vec<GroupJob>,
+        settings: StackSettings,
+        sink: Arc<dyn EventSink<BatchEvent>>,
+        cancel: CancelToken,
+    ) -> Self {
+        Self {
+            jobs,
+            settings,
+            sink,
+            cancel,
+            records: None,
+        }
+    }
+
+    /// Stores what each finished group keeps for a re-fuse in `records`,
+    /// before the group's `Done` state is posted.
+    pub fn recording(mut self, records: Records) -> Self {
+        self.records = Some(records);
+        self
+    }
+
+    /// Posts `state` as the new state of `group`.
+    fn post_state(&self, group: GroupId, state: GroupRunState) {
+        self.sink.send(BatchEvent::State { group, state });
+    }
+
+    /// Stacks the jobs in order. A failure is recorded and the next group runs;
+    /// cancelling stops the running group, leaves no partial file for it and
+    /// marks it and every later group cancelled. Posts every state change, so
+    /// the last event of each group is its final state.
+    pub fn run(&self) {
+        for job in &self.jobs {
+            self.run_group(job);
+        }
+    }
+
+    /// Stacks one group and posts its final state.
+    fn run_group(&self, job: &GroupJob) {
+        let group = job.group;
+        if self.cancel.is_cancelled() {
+            self.post_state(group, GroupRunState::Cancelled);
+            return;
+        }
+        self.post_state(group, GroupRunState::Aligning);
+        let reporter = GroupReporter {
+            batch: self,
+            group,
+            last: Mutex::new((0.0f32, GroupRunState::Aligning)),
+        };
+        let on_event = |e: GroupEvent| reporter.report(e);
+        let method = GroupPipeline::fusion_method(&self.settings);
+        match GroupPipeline::process_full(job, &self.settings, &*method, &on_event, &self.cancel) {
             Ok(done) => {
-                if let Some(records) = &records
+                if let Some(records) = &self.records
                     && let Ok(mut r) = records.lock()
                 {
                     r.insert(group, done.record);
                 }
-                state(
+                self.post_state(
                     group,
                     GroupRunState::Done {
                         output: done.output,
                     },
                 )
             }
-            Err(Error::Cancelled) => state(group, GroupRunState::Cancelled),
-            Err(e) => state(
+            Err(Error::Cancelled) => self.post_state(group, GroupRunState::Cancelled),
+            Err(e) => self.post_state(
                 group,
                 GroupRunState::Failed {
                     reason: e.to_string(),

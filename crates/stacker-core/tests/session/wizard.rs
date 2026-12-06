@@ -92,7 +92,7 @@ fn wizard_steps_are_frames_method_processing() {
     assert_eq!(titles, ["Frames", "Method", "Processing"]);
     let mut wizard = WizardFixture::two_groups();
     assert_eq!(wizard.step(), Step::Frames);
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     assert_eq!(wizard.step(), Step::Method);
     wizard.start().unwrap();
     assert_eq!(wizard.step(), Step::Processing);
@@ -113,7 +113,7 @@ fn frames_step_runs_no_analysis() {
     }
     assert_eq!(wizard.next_blocked(), None);
     let mut wizard = wizard;
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     assert_eq!(wizard.step(), Step::Method);
 }
 
@@ -208,7 +208,7 @@ fn set_group_frames_all_on_off_invert() {
 
     // The Method step has no frame switches.
     wizard.set_group_frames(GroupId(2), FramesOp::AllOn);
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     wizard.set_group_frames(GroupId(2), FramesOp::AllOff);
     assert_eq!(WizardFixture::frames_on(&wizard, 2), [true, true, true]);
 }
@@ -227,7 +227,7 @@ fn next_blocked_below_two_frames_with_message() {
         Some("Group 2 needs at least 2 frames")
     );
     assert_eq!(
-        wizard.next(),
+        wizard.advance(),
         Err(WizardError::Blocked(
             "Group 2 needs at least 2 frames".to_owned()
         ))
@@ -236,7 +236,7 @@ fn next_blocked_below_two_frames_with_message() {
     // Restoring a frame unblocks.
     wizard.toggle(GroupId(2), ItemId(5), true);
     assert_eq!(wizard.next_blocked(), None);
-    assert!(wizard.next().is_ok());
+    assert!(wizard.advance().is_ok());
 }
 
 /// The Method step offers the five alignment modes and the two fusion methods, with the default settings.
@@ -257,7 +257,7 @@ fn method_step_exposes_modes_methods_and_default_parameters() {
         [MethodChoice::DepthMap, MethodChoice::Pyramid]
     );
     let mut wizard = WizardFixture::two_groups();
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     let settings = wizard.settings();
     assert_eq!(settings.transform, TransformMode::Auto);
     assert_eq!(settings.method, MethodChoice::DepthMap);
@@ -274,7 +274,7 @@ fn back_keeps_toggles_and_choices() {
     let mut wizard = WizardFixture::two_groups();
     wizard.toggle(GroupId(1), ItemId(0), false);
     wizard.toggle(GroupId(1), ItemId(2), true);
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     let mut settings = *wizard.settings();
     settings.transform = TransformMode::Perspective;
     settings.method = MethodChoice::Pyramid;
@@ -286,7 +286,7 @@ fn back_keeps_toggles_and_choices() {
         WizardFixture::frames_on(&wizard, 1),
         [false, true, true, true]
     );
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     assert_eq!(*wizard.settings(), settings);
     // Back exists only from Method.
     wizard.back().unwrap();
@@ -301,7 +301,7 @@ fn start_plans_exactly_toggled_on_frames() {
     wizard.toggle(GroupId(1), ItemId(2), true);
     // Start exists only on Method.
     assert_eq!(wizard.start(), Err(WizardError::WrongStep(Step::Frames)));
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     let plan = wizard.start().unwrap();
     assert_eq!(plan.len(), 2);
     assert_eq!(plan[0].group, GroupId(1));
@@ -330,7 +330,7 @@ fn start_plans_exactly_toggled_on_frames() {
 fn close_is_allowed_only_before_processing_or_after_the_batch() {
     let mut wizard = WizardFixture::two_groups();
     assert!(wizard.can_close(), "Frames");
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     assert!(wizard.can_close(), "Method");
     wizard.start().unwrap();
     assert!(!wizard.can_close(), "batch queued");
@@ -356,7 +356,7 @@ fn close_is_allowed_only_before_processing_or_after_the_batch() {
 #[test]
 fn processing_end_exposes_final_states_outliers_and_close() {
     let mut wizard = WizardFixture::two_groups();
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     wizard.start().unwrap();
     // While the group runs nothing is reported as an outlier.
     assert!(wizard.outliers(GroupId(1)).is_empty());
@@ -421,7 +421,7 @@ fn processing_end_exposes_final_states_outliers_and_close() {
 fn reincluding_an_excluded_frame_changes_the_refuse_plan() {
     let mut wizard = WizardFixture::two_groups();
     wizard.toggle(GroupId(1), ItemId(0), false);
-    wizard.next().unwrap();
+    wizard.advance().unwrap();
     wizard.start().unwrap();
     // Planned frames of group 1: items 1, 2, 3.
     wizard.apply_batch(WizardFixture::classified(

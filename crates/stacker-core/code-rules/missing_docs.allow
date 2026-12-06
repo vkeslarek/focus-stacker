@@ -1075,16 +1075,12 @@ src/stack/settings.rs DepthMapParams::TRANSITION_RANGE
 src/stack/settings.rs DepthMapParams::validate
 src/stack/settings.rs MethodChoice::DepthMap
 src/stack/settings.rs MethodChoice::Pyramid
-src/stack/settings.rs PyramidParams::ACTIVITY_WINDOWS
-src/stack/settings.rs PyramidParams::LEVELS_RANGE
-src/stack/settings.rs PyramidParams::validate
 src/stack/settings.rs StackSettings
 src/stack/settings.rs StackSettings::align
 src/stack/settings.rs StackSettings::depth_map
 src/stack/settings.rs StackSettings::method
 src/stack/settings.rs StackSettings::pyramid
 src/stack/settings.rs StackSettings::transform
-src/stack/settings.rs invalid
 src/stack/settings.rs tests::align_params_live_in_stack_settings_with_documented_defaults
 src/stack/settings.rs tests::default_settings_are_auto_depth_map_with_a17_defaults
 src/stack/settings.rs tests::out_of_range_parameters_are_rejected
@@ -1143,7 +1139,6 @@ src/wizard.rs Wizard
 src/wizard.rs Wizard::batch
 src/wizard.rs Wizard::done
 src/wizard.rs Wizard::groups
-src/wizard.rs Wizard::next
 src/wizard.rs Wizard::set_settings
 src/wizard.rs Wizard::settings
 src/wizard.rs Wizard::step

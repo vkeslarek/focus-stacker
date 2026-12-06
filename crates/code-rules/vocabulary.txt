@@ -22,6 +22,7 @@ actual
 add
 adjust
 adjusted
+advance
 affine
 after
 again
@@ -1216,6 +1217,7 @@ reopen
 replace
 replaces
 report
+reporter
 reporting
 reports
 reposition

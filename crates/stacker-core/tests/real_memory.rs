@@ -115,7 +115,7 @@ impl RealMemory {
     ) -> Vec<(Option<Instant>, Option<Instant>)> {
         session.open_wizard().unwrap();
         let wizard = session.wizard_mut().unwrap();
-        wizard.next().unwrap();
+        wizard.advance().unwrap();
         let mut settings = *wizard.settings();
         settings.method = method;
         wizard.set_settings(settings);

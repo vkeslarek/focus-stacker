@@ -63,7 +63,7 @@ fn method_view(stacker: &Stacker) -> (WizardView, MethodView) {
 }
 
 fn to_method(stacker: &mut Stacker) {
-    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.wizard_mut().unwrap().advance().unwrap();
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn api_group_below_two_frames_blocks_next() {
         (Tone::Danger, MessageKind::Error)
     );
     assert!(!view.footer.buttons[0].enabled, "Next is disabled");
-    assert!(stacker.session.wizard_mut().unwrap().next().is_err());
+    assert!(stacker.session.wizard_mut().unwrap().advance().is_err());
 }
 
 #[test]

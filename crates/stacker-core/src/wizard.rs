@@ -191,8 +191,9 @@ impl Wizard {
             .map(|g| format!("{} needs at least 2 frames", g.name))
     }
 
-    #[allow(clippy::should_implement_trait)] // the step action of design.md, not an iterator
-    pub fn next(&mut self) -> Result<(), WizardError> {
+    /// Moves from the Frames step to the Method step (the step action of design.md); an
+    /// error when the wizard is on another step or a group has fewer than 2 frames.
+    pub fn advance(&mut self) -> Result<(), WizardError> {
         if self.step != Step::Frames {
             return Err(WizardError::WrongStep(self.step));
         }

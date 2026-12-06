@@ -3,7 +3,7 @@
 use stacker_core::io::raster::RasterDecoder;
 use stacker_core::jobs::{CancelToken, EventSink};
 use stacker_core::library::GroupId;
-use stacker_core::stack::batch::{BatchEvent, BatchState, GroupRunState, run_batch};
+use stacker_core::stack::batch::{Batch, BatchEvent, BatchState, GroupRunState};
 use stacker_core::stack::pipeline::GroupJob;
 use stacker_core::stack::settings::StackSettings;
 use stacker_core_fixtures::{FusionRun, GroupJobBuilder, SyntheticBracket, TemporaryFolder};
@@ -40,7 +40,7 @@ impl Recorder {
     /// Runs `jobs` as a batch with the default settings, recording its events here; `cancel`
     /// stops it.
     fn run_batch(self: &Arc<Self>, jobs: Vec<GroupJob>, cancel: CancelToken) {
-        run_batch(jobs, StackSettings::default(), self.clone(), cancel);
+        Batch::new(jobs, StackSettings::default(), self.clone(), cancel).run();
     }
 
     /// The batch state after replaying the recorded events for `groups`.

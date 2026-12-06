@@ -122,10 +122,6 @@ src/api/wizard_tests.rs started_batch
 src/api/wizard_tests.rs state
 src/api/wizard_tests.rs to_method
 src/api/wizard_tests.rs toggle
-src/stack/batch.rs run_batch
-src/stack/batch.rs run_batch_recording
-src/stack/settings.rs AlignParams::validate::check
-src/stack/settings.rs invalid
 src/testkit/fabricate.rs displace_region
 src/testkit/files.rs corrupt_file
 src/testkit/files.rs path_str

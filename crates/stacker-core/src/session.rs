@@ -9,8 +9,9 @@ use crate::io::source::{FileSource, FrameSource};
 use crate::io::thumb::ThumbnailLoader;
 use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
 use crate::library::{EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode};
-use crate::stack::batch::{BatchEvent, GroupRunState, Records, run_batch_recording};
-use crate::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline};
+use crate::stack::batch::{Batch, BatchEvent, GroupRunState, Records};
+use crate::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline, GroupRecord};
+use crate::stack::settings::StackSettings;
 use crate::wizard::{Wizard, WizardError, WizardGroupInput};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
@@ -398,7 +399,9 @@ impl Session {
             })
         });
         std::thread::spawn(move || {
-            run_batch_recording(jobs, settings, sink, cancel, Some(records))
+            Batch::new(jobs, settings, sink, cancel)
+                .recording(records)
+                .run()
         });
         Ok(())
     }
@@ -422,6 +425,31 @@ impl Session {
     /// processing: no alignment runs, and the group's TIFF is overwritten.
     /// The group shows as fusing until the new file is written.
     pub fn refuse(&mut self, group: GroupId) -> Result<(), SessionError> {
+        let (include, settings, record) = self.refuse_inputs(group)?;
+        self.batch_cancel = CancelToken::new();
+        let cancel = self.batch_cancel.clone();
+        let (inbox, generation, epoch) = (self.inbox.clone(), self.generation, self.wizard_epoch);
+        let post = move |event: BatchEvent| {
+            inbox.send(Tagged {
+                generation,
+                event: Event::Batch { epoch, event },
+            })
+        };
+        self.mark_fusing(group);
+        self.library.lock_groups(&[group]);
+        std::thread::spawn(move || {
+            Self::fuse_again(group, &include, &settings, &record, &post, &cancel)
+        });
+        Ok(())
+    }
+
+    /// What a re-fuse of `group` needs: the job indices of the frames to fuse,
+    /// the wizard's settings and the record the first run kept. An error when
+    /// the group is not done, has fewer than 2 frames or lost its alignment.
+    fn refuse_inputs(
+        &self,
+        group: GroupId,
+    ) -> Result<(Vec<usize>, StackSettings, GroupRecord), SessionError> {
         let wizard = self.wizard.as_ref().ok_or(SessionError::NoWizard)?;
         let include = wizard
             .refuse_indices(group)
@@ -438,17 +466,12 @@ impl Session {
             .ok()
             .and_then(|r| r.get(&group).cloned())
             .ok_or_else(|| SessionError::CannotRefuse("the group's alignment is gone".into()))?;
-        self.batch_cancel = CancelToken::new();
-        let cancel = self.batch_cancel.clone();
-        let (inbox, generation, epoch) = (self.inbox.clone(), self.generation, self.wizard_epoch);
-        let post = move |event: BatchEvent| {
-            inbox.send(Tagged {
-                generation,
-                event: Event::Batch { epoch, event },
-            })
-        };
-        // The group leaves `Done` before the worker starts, so a second click
-        // finds it busy.
+        Ok((include, settings, record))
+    }
+
+    /// The group leaves `Done` before the worker starts, so a second click
+    /// finds it busy.
+    fn mark_fusing(&mut self, group: GroupId) {
         if let Some(w) = self.wizard.as_mut() {
             w.apply_batch(BatchEvent::State {
                 group,
@@ -459,46 +482,54 @@ impl Session {
                 progress: 0.0,
             });
         }
-        self.library.lock_groups(&[group]);
-        std::thread::spawn(move || {
-            let last = std::sync::Mutex::new(0.0f32);
-            let on_event = |e: GroupEvent| {
-                let fraction = match e {
-                    GroupEvent::Preparing(p) => 0.2 * p.fraction(),
-                    GroupEvent::Fusing(p) => 0.2 + 0.8 * p.fraction(),
-                    _ => return,
-                };
-                if let Ok(mut l) = last.lock()
-                    && fraction > *l
-                {
-                    *l = fraction;
-                    post(BatchEvent::Progress {
-                        group,
-                        progress: fraction,
-                    });
-                }
+    }
+
+    /// The worker of a re-fuse: fuses again from `record`, posting the
+    /// progress and then the final state of `group` through `post`.
+    fn fuse_again(
+        group: GroupId,
+        include: &[usize],
+        settings: &StackSettings,
+        record: &GroupRecord,
+        post: &(dyn Fn(BatchEvent) + Sync),
+        cancel: &CancelToken,
+    ) {
+        let last = std::sync::Mutex::new(0.0f32);
+        let on_event = |e: GroupEvent| {
+            let fraction = match e {
+                GroupEvent::Preparing(p) => 0.2 * p.fraction(),
+                GroupEvent::Fusing(p) => 0.2 + 0.8 * p.fraction(),
+                _ => return,
             };
-            let method = GroupPipeline::fusion_method(&settings);
-            match record.refuse(&include, &settings, &*method, &on_event, &cancel) {
-                Ok(output) => post(BatchEvent::State {
+            if let Ok(mut l) = last.lock()
+                && fraction > *l
+            {
+                *l = fraction;
+                post(BatchEvent::Progress {
                     group,
-                    state: GroupRunState::Done { output },
-                }),
-                Err(e) => {
-                    post(BatchEvent::Note {
-                        group,
-                        note: format!("re-fuse failed: {e}"),
-                    });
-                    post(BatchEvent::State {
-                        group,
-                        state: GroupRunState::Done {
-                            output: record.output.clone(),
-                        },
-                    });
-                }
+                    progress: fraction,
+                });
             }
-        });
-        Ok(())
+        };
+        let method = GroupPipeline::fusion_method(settings);
+        match record.refuse(include, settings, &*method, &on_event, cancel) {
+            Ok(output) => post(BatchEvent::State {
+                group,
+                state: GroupRunState::Done { output },
+            }),
+            Err(e) => {
+                post(BatchEvent::Note {
+                    group,
+                    note: format!("re-fuse failed: {e}"),
+                });
+                post(BatchEvent::State {
+                    group,
+                    state: GroupRunState::Done {
+                        output: record.output.clone(),
+                    },
+                });
+            }
+        }
     }
 
     /// Stops the batch after the current frame operation; the groups end

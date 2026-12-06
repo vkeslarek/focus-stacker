@@ -322,7 +322,7 @@ fn confirmation_held_until_confirm_or_dismiss() {
         })
         .unwrap();
     stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.wizard_mut().unwrap().advance().unwrap();
     stacker.session.start_processing().unwrap();
     assert!(stacker.session.batch_running());
 
@@ -470,7 +470,7 @@ fn api_focus_stacking_hidden_during_batch() {
         })
     );
     stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.wizard_mut().unwrap().advance().unwrap();
     stacker.session.start_processing().unwrap();
     assert!(stacker.session.batch_running());
     // U13: starting the batch unchecks its groups, and the action is gone.
@@ -539,7 +539,7 @@ fn api_locked_group_tooltip_and_flags() {
         })
         .unwrap();
     stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.wizard_mut().unwrap().advance().unwrap();
     stacker.session.start_processing().unwrap();
 
     let view = stacker.browser();
@@ -616,7 +616,7 @@ fn started_batch_of_three(dir: &Path) -> Stacker {
             .unwrap();
     }
     stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().next().unwrap();
+    stacker.session.wizard_mut().unwrap().advance().unwrap();
     stacker.session.start_processing().unwrap();
     stacker
 }

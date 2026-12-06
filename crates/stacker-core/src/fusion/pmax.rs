@@ -7,6 +7,7 @@ use crate::image::{Plane, Rgb16, Size, StripF32};
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::{Error, Result};
 use rayon::prelude::*;
+use std::ops::RangeInclusive;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PyramidParams {
@@ -14,6 +15,30 @@ pub struct PyramidParams {
     pub levels: u32,
     /// Side of the square window that sums the coefficient magnitudes: 3, 5 or 7.
     pub activity_window: u32,
+}
+
+impl PyramidParams {
+    /// The Laplacian levels a user may pick.
+    pub const LEVELS_RANGE: RangeInclusive<u32> = 3..=8;
+    /// The activity window sides a user may pick, in pixels.
+    pub const ACTIVITY_WINDOWS: [u32; 3] = [3, 5, 7];
+
+    /// Checks both parameters against their ranges; the message names the one that is out.
+    pub fn validate(&self) -> Result<()> {
+        if !Self::LEVELS_RANGE.contains(&self.levels) {
+            return Err(Error::Invalid(format!(
+                "Pyramid levels must be between 3 and 8, got {}",
+                self.levels
+            )));
+        }
+        if !Self::ACTIVITY_WINDOWS.contains(&self.activity_window) {
+            return Err(Error::Invalid(format!(
+                "Activity window must be 3, 5 or 7 px, got {}",
+                self.activity_window
+            )));
+        }
+        Ok(())
+    }
 }
 
 impl Default for PyramidParams {
