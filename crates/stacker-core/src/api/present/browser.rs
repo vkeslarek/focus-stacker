@@ -31,7 +31,7 @@ impl BrowserPresenter {
                 .map(|name| FolderTileView {
                     name: name.clone(),
                     details: BrowserText::folder_details(
-                        shell.folder_photos.get(name).copied().unwrap_or(0),
+                        shell.folder_photos.get(name).copied().flatten(),
                     ),
                 })
                 .collect(),
