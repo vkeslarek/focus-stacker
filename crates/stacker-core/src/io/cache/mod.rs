@@ -923,7 +923,7 @@ mod tests {
     #[test]
     fn blend_decodes_only_reaching_frames() {
         use crate::fusion::dmap::accum::DepthAccumulator;
-        use crate::fusion::dmap::render::blend;
+        use crate::fusion::dmap::render::DepthRenderer;
         let base = CacheFixture::base("reaching");
         let (w, h) = (64u32, 48u32);
         let (counted, sources) = CacheFixture::sized(3, w, h);
@@ -938,20 +938,21 @@ mod tests {
         // The depth map selects frame 0 everywhere: frames 1 and 2 reach no strip.
         let (hw, hh) = DepthAccumulator::half_size(w, h);
         let depth = Plane::new(hw, hh, vec![0.0; (hw * hh) as usize]).unwrap();
-        blend(
-            &frames,
-            Size {
+        DepthRenderer {
+            frames: &frames,
+            size: Size {
                 width: w,
                 height: h,
             },
-            &depth,
-            1.0,
-            16,
-            0,
-            3,
-            &|_: Progress| {},
-            &CancelToken::new(),
-        )
+            depth: &depth,
+            transition_width: 1.0,
+            strip_rows: 16,
+            done_before: 0,
+            total: 3,
+            sink: &|_: Progress| {},
+            cancel: &CancelToken::new(),
+        }
+        .blend()
         .unwrap();
         let decodes: Vec<usize> = counted
             .iter()
@@ -964,7 +965,7 @@ mod tests {
     #[test]
     fn blend_holds_at_most_five_decoded_frames() {
         use crate::fusion::dmap::accum::DepthAccumulator;
-        use crate::fusion::dmap::render::blend;
+        use crate::fusion::dmap::render::DepthRenderer;
         use crate::fusion::strips::AlignedFrames;
         // Delegates to the cache's frames and records how many colour decodes
         // are held (under way, done and waiting, or opened) at any moment.
@@ -1017,20 +1018,21 @@ mod tests {
             .map(|i| (i % hw) as f32 * (n - 1) as f32 / (hw - 1) as f32)
             .collect();
         let depth = Plane::new(hw, hh, data).unwrap();
-        blend(
-            &spy,
-            Size {
+        DepthRenderer {
+            frames: &spy,
+            size: Size {
                 width: w,
                 height: h,
             },
-            &depth,
-            1.0,
-            16,
-            0,
-            n as usize,
-            &|_: Progress| {},
-            &CancelToken::new(),
-        )
+            depth: &depth,
+            transition_width: 1.0,
+            strip_rows: 16,
+            done_before: 0,
+            total: n as usize,
+            sink: &|_: Progress| {},
+            cancel: &CancelToken::new(),
+        }
+        .blend()
         .unwrap();
         let peak = spy.peak.load(Ordering::SeqCst);
         assert!(

@@ -122,12 +122,6 @@ src/api/wizard_tests.rs started_batch
 src/api/wizard_tests.rs state
 src/api/wizard_tests.rs to_method
 src/api/wizard_tests.rs toggle
-src/fusion/dmap/render.rs add_compensated
-src/fusion/dmap/render.rs blend
-src/fusion/dmap/render.rs depth_at
-src/fusion/dmap/render.rs frame_reaches
-src/fusion/dmap/render.rs share
-src/fusion/dmap/render.rs tent
 src/stack/batch.rs run_batch
 src/stack/batch.rs run_batch_recording
 src/stack/pipeline.rs classify_group

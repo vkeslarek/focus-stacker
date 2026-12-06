@@ -17,7 +17,7 @@ use crate::image::{Plane, Rgb16, Size};
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::{Error, Result};
 
-pub use self::render::depth_at;
+pub use self::render::DepthRenderer;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DepthMapParams {
@@ -160,17 +160,18 @@ impl FusionMethod for DepthMap {
         timing::Stage::DepthPass.record(began);
         timing::Stage::blending(true);
         let began = std::time::Instant::now();
-        let image = render::blend(
+        let image = DepthRenderer {
             frames,
             size,
-            &depth,
-            self.params.transition_width,
-            self.strip_rows,
-            frames.len(),
+            depth: &depth,
+            transition_width: self.params.transition_width,
+            strip_rows: self.strip_rows,
+            done_before: frames.len(),
             total,
             sink,
             cancel,
-        );
+        }
+        .blend();
         timing::Stage::Blend.record(began);
         image
     }

@@ -4,7 +4,7 @@ use stacker_core::Error;
 use stacker_core::fusion::FusionMethod;
 use stacker_core::fusion::dmap::fgs::FgsRegulariser;
 use stacker_core::fusion::dmap::guided::GuidedRegulariser;
-use stacker_core::fusion::dmap::{DepthMap, DepthMapParams, depth_at};
+use stacker_core::fusion::dmap::{DepthMap, DepthMapParams, DepthRenderer};
 use stacker_core::image::Rgb16;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::synth::{build_stack, psnr};
@@ -69,7 +69,7 @@ fn fusion_matches_float_reference_within_rounding() {
     let (mut equal, mut worst) = (0usize, 0i64);
     for y in 0..height {
         for x in 0..width {
-            let band_position = depth_at(&depth, x as u32, y as u32) as f64;
+            let band_position = DepthRenderer::depth_at(&depth, x as u32, y as u32) as f64;
             let weights: Vec<f64> = (0..SyntheticBracket::BANDS)
                 .map(|band| (1.0 - (band_position - band as f64).abs()).max(0.0))
                 .collect();
