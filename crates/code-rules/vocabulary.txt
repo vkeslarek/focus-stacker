@@ -9,6 +9,7 @@ accessibility
 accessible
 accumulated
 accumulator
+accumulators
 accurate
 acronym
 across
@@ -259,6 +260,7 @@ coarse
 coarsest
 code
 codes
+coefficients
 coherent
 collapse
 collapsed

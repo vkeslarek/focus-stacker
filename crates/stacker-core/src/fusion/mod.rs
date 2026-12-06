@@ -38,38 +38,41 @@ pub mod timing {
         DecodeWait,
     }
 
-    /// Marks the start of the second pass, so resampling is counted there.
-    pub fn blending(on: bool) {
-        BLENDING.store(on, Ordering::Relaxed);
-    }
+    impl Stage {
+        /// Marks the start of the second pass, so resampling is counted there.
+        pub fn blending(on: bool) {
+            BLENDING.store(on, Ordering::Relaxed);
+        }
 
-    pub fn add(stage: Stage, since: Instant) {
-        let ns = since.elapsed().as_nanos() as u64;
-        let slot = match stage {
-            Stage::Resample if BLENDING.load(Ordering::Relaxed) => &RESAMPLE_BLEND,
-            Stage::Resample => &RESAMPLE_DEPTH,
-            Stage::DepthPass => &DEPTH,
-            Stage::Regularise => &REGULARISE,
-            Stage::Blend => &BLEND,
-            Stage::Write => &WRITE,
-            Stage::DecodeWait => &WAIT,
-        };
-        slot.fetch_add(ns, Ordering::Relaxed);
-    }
+        /// Adds the time since `since` to this stage's total.
+        pub fn record(self, since: Instant) {
+            let ns = since.elapsed().as_nanos() as u64;
+            let slot = match self {
+                Stage::Resample if BLENDING.load(Ordering::Relaxed) => &RESAMPLE_BLEND,
+                Stage::Resample => &RESAMPLE_DEPTH,
+                Stage::DepthPass => &DEPTH,
+                Stage::Regularise => &REGULARISE,
+                Stage::Blend => &BLEND,
+                Stage::Write => &WRITE,
+                Stage::DecodeWait => &WAIT,
+            };
+            slot.fetch_add(ns, Ordering::Relaxed);
+        }
 
-    /// Seconds per stage and zeroes the counters:
-    /// `[resample (depth pass), resample (blend pass), depth pass, regularise, blend pass, write, decode wait]`.
-    pub fn take() -> [f64; 7] {
-        BLENDING.store(false, Ordering::Relaxed);
-        [
-            &RESAMPLE_DEPTH,
-            &RESAMPLE_BLEND,
-            &DEPTH,
-            &REGULARISE,
-            &BLEND,
-            &WRITE,
-            &WAIT,
-        ]
-        .map(|a| Duration::from_nanos(a.swap(0, Ordering::Relaxed)).as_secs_f64())
+        /// Seconds per stage and zeroes the counters:
+        /// `[resample (depth pass), resample (blend pass), depth pass, regularise, blend pass, write, decode wait]`.
+        pub fn take_seconds() -> [f64; 7] {
+            BLENDING.store(false, Ordering::Relaxed);
+            [
+                &RESAMPLE_DEPTH,
+                &RESAMPLE_BLEND,
+                &DEPTH,
+                &REGULARISE,
+                &BLEND,
+                &WRITE,
+                &WAIT,
+            ]
+            .map(|a| Duration::from_nanos(a.swap(0, Ordering::Relaxed)).as_secs_f64())
+        }
     }
 }

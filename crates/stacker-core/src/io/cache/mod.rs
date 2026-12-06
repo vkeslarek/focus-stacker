@@ -468,7 +468,7 @@ impl AlignedFrame for CachedFrame {
     fn strip(&self, span: StripSpan) -> StripF32 {
         let began = std::time::Instant::now();
         let strip = self.strip_inner(span);
-        crate::fusion::timing::add(crate::fusion::timing::Stage::Resample, began);
+        crate::fusion::timing::Stage::Resample.record(began);
         strip
     }
 
@@ -514,7 +514,7 @@ impl AlignedFrame for CachedFrame {
                 )
             }
         };
-        crate::fusion::timing::add(crate::fusion::timing::Stage::Resample, began);
+        crate::fusion::timing::Stage::Resample.record(began);
         strip
     }
 }
@@ -578,7 +578,7 @@ impl AlignedFrames for CachedFrames {
                 DecodeWorkers::decode_again(&**source)?
             }
         };
-        crate::fusion::timing::add(crate::fusion::timing::Stage::DecodeWait, waited);
+        crate::fusion::timing::Stage::DecodeWait.record(waited);
         Ok(self.frame(i, Colour::Decoded(Arc::new(rgb))))
     }
 

@@ -395,7 +395,7 @@ fn write_output(path: &Path, image: &Rgb16, cancel: &CancelToken) -> Result<()> 
     cancel.check()?;
     let began = std::time::Instant::now();
     let result = TiffWriter::write(path, image, &IccProfile::srgb_primaries_bt709_curve());
-    crate::fusion::timing::add(crate::fusion::timing::Stage::Write, began);
+    crate::fusion::timing::Stage::Write.record(began);
     result
 }
 

@@ -10,7 +10,7 @@ pub mod render;
 use self::accum::{DepthAccum, half_size, halve_rows};
 use self::fgs::FgsRegulariser;
 use self::regularise::{DepthRegulariser, confidence, subframe_index, weighted_median_5x5};
-use super::focus::{FOCUS_HALO, focus_measure, noise_floor};
+use super::focus::{FOCUS_HALO, FocusMeasure};
 use super::strips::{AlignedFrames, FusionMethod, StripPlan};
 use super::timing;
 use crate::image::{Plane, Rgb16, Size};
@@ -92,7 +92,7 @@ impl DepthMap {
             for &span in &spans {
                 cancel.check()?;
                 let luma = frame.luma_strip(span);
-                let measure = focus_measure(&luma);
+                let measure = FocusMeasure::of(&luma);
                 let (off, rows) = (span.core_offset(), span.rows);
                 for r in (0..rows).filter(|r| (span.y0 + r) % 4 == 0) {
                     let row =
@@ -107,10 +107,10 @@ impl DepthMap {
                     &halve_rows(&luma, off, rows),
                 );
             }
-            floors.push(noise_floor(&samples));
+            floors.push(FocusMeasure::noise_floor(&samples));
             sink.send(Progress::new(done_before + k + 1, total));
         }
-        let tau = 3.0 * noise_floor(&floors);
+        let tau = 3.0 * FocusMeasure::noise_floor(&floors);
         let depth = subframe_index(&acc);
         let conf = confidence(&acc, tau);
         let depth = weighted_median_5x5(&depth, &conf);
@@ -126,7 +126,7 @@ impl DepthMap {
             &guide,
             (self.params.smoothing_radius / 2.0).max(1.0),
         );
-        timing::add(timing::Stage::Regularise, began);
+        timing::Stage::Regularise.record(began);
         let top = (n - 1) as f32;
         regular.data.iter_mut().for_each(|d| *d = d.clamp(0.0, top));
         Ok(regular)
@@ -157,8 +157,8 @@ impl FusionMethod for DepthMap {
         let total = 2 * frames.len();
         let began = std::time::Instant::now();
         let depth = self.depth_pass(frames, size, 0, total, sink, cancel)?;
-        timing::add(timing::Stage::DepthPass, began);
-        timing::blending(true);
+        timing::Stage::DepthPass.record(began);
+        timing::Stage::blending(true);
         let began = std::time::Instant::now();
         let image = render::blend(
             frames,
@@ -171,7 +171,7 @@ impl FusionMethod for DepthMap {
             sink,
             cancel,
         );
-        timing::add(timing::Stage::Blend, began);
+        timing::Stage::Blend.record(began);
         image
     }
 }

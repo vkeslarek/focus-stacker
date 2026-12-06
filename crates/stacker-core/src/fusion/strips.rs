@@ -71,7 +71,7 @@ pub trait AlignedFrame: Send + Sync {
     /// The luminance of the same rows as one channel, for a pass that needs no
     /// colour. The default takes it from [`AlignedFrame::strip`].
     fn luma_strip(&self, span: StripSpan) -> StripF32 {
-        crate::fusion::focus::luma_strip(&self.strip(span))
+        crate::fusion::focus::FocusMeasure::luma_strip(&self.strip(span))
     }
 }
 

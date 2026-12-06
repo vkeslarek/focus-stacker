@@ -123,7 +123,7 @@ impl RealStackRun {
                 megabytes(file)
             );
         }
-        let fusion = stacker_core::fusion::timing::take();
+        let fusion = stacker_core::fusion::timing::Stage::take_seconds();
         println!(
             "IMG1 fusion: resample {:.1} s (depth pass) + {:.1} s (blend pass), blend waited {:.1} s for decodes, focus measure and accumulation {:.1} s, regularise {:.1} s, blend compute {:.1} s, write {:.1} s",
             fusion[0],

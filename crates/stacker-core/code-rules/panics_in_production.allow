@@ -4,9 +4,6 @@ src/ffi/memory.rs AlignedBuffer::new[expect]  # invariant: only the frame file w
 src/fusion/dmap/regularise.rs pull_push_fill[expect]
 src/fusion/dmap/regularise.rs pull_push_fill[expect]
 src/fusion/dmap/render.rs blend[expect]
-src/fusion/focus.rs focus_measure[expect]
-src/fusion/pmax.rs Pyramid::fold_strip[expect]
-src/fusion/pyramid.rs collapse[expect]
 src/io/cache/frame_file.rs FrameFile::samples[expect]  # invariant: a cache file starts with its own 16-byte header, so 8..16 holds the length
 src/io/cache/mod.rs CachedFrames::open_colour[expect]  # invariant: a luminance-only cache keeps the source of every frame it holds
 src/io/output_path.rs OutputPath::next_free[expect]  # invariant: the numeric suffix range is unbounded, so an unused name is always found
