@@ -7,61 +7,66 @@ use crate::api::view::*;
 use crate::session::Session;
 use crate::stack::batch::GroupRunState;
 
-pub(in crate::api) fn regroup() -> Confirmation {
-    Confirmation {
-        kind: ConfirmKind::Regroup,
-        title: DialogText::REGROUP_TITLE.into(),
-        body: DialogText::REGROUP_BODY.into(),
-        cancel_label: DialogText::KEEP_MY_GROUPS.into(),
-        confirm_label: DialogText::REGROUP.into(),
-        destructive: true,
-    }
-}
+/// Builds the regroup and leave-during-batch confirmations and the Preferences modal.
+pub struct DialogPresenter;
 
-/// The groups already stacked are saved; the others are cancelled.
-pub(in crate::api) fn leave_during_batch(session: &Session) -> Confirmation {
-    let (mut saved, mut cancelled) = (Vec::new(), Vec::new());
-    if let Some(wizard) = session.wizard()
-        && let Some(batch) = wizard.batch()
-    {
-        for run in &batch.groups {
-            let name = wizard
-                .groups()
-                .iter()
-                .find(|g| g.id == run.group)
-                .map_or_else(String::new, |g| g.name.clone());
-            let phase = match &run.state {
-                GroupRunState::Done { .. } => {
-                    saved.push(name);
-                    continue;
-                }
-                GroupRunState::Failed { .. } | GroupRunState::Cancelled => continue,
-                GroupRunState::Queued => "queued",
-                GroupRunState::Aligning => "aligning",
-                GroupRunState::Checking => "checking frames",
-                GroupRunState::Fusing => "fusing",
-            };
-            cancelled.push((name, phase.to_owned()));
+impl DialogPresenter {
+    pub(in crate::api) fn regroup() -> Confirmation {
+        Confirmation {
+            kind: ConfirmKind::Regroup,
+            title: DialogText::REGROUP_TITLE.into(),
+            body: DialogText::REGROUP_BODY.into(),
+            cancel_label: DialogText::KEEP_MY_GROUPS.into(),
+            confirm_label: DialogText::REGROUP.into(),
+            destructive: true,
         }
     }
-    Confirmation {
-        kind: ConfirmKind::LeaveDuringBatch,
-        title: DialogText::NAV_TITLE.into(),
-        body: DialogText::nav_body(&saved, &cancelled),
-        cancel_label: DialogText::KEEP_STACKING.into(),
-        confirm_label: DialogText::CANCEL_BATCH_AND_LEAVE.into(),
-        destructive: true,
-    }
-}
 
-/// Empty for now (AD-016): a title and Close; settings are added as fields.
-pub(in crate::api) fn preferences() -> PreferencesView {
-    PreferencesView {
-        title: DialogText::PREFERENCES_TITLE.into(),
-        close: ActionView {
-            label: DialogText::CLOSE.into(),
-            enabled: true,
-            tooltip: None,
-        },
+    /// The groups already stacked are saved; the others are cancelled.
+    pub(in crate::api) fn leave_during_batch(session: &Session) -> Confirmation {
+        let (mut saved, mut cancelled) = (Vec::new(), Vec::new());
+        if let Some(wizard) = session.wizard()
+            && let Some(batch) = wizard.batch()
+        {
+            for run in &batch.groups {
+                let name = wizard
+                    .groups()
+                    .iter()
+                    .find(|g| g.id == run.group)
+                    .map_or_else(String::new, |g| g.name.clone());
+                let phase = match &run.state {
+                    GroupRunState::Done { .. } => {
+                        saved.push(name);
+                        continue;
+                    }
+                    GroupRunState::Failed { .. } | GroupRunState::Cancelled => continue,
+                    GroupRunState::Queued => "queued",
+                    GroupRunState::Aligning => "aligning",
+                    GroupRunState::Checking => "checking frames",
+                    GroupRunState::Fusing => "fusing",
+                };
+                cancelled.push((name, phase.to_owned()));
+            }
+        }
+        Confirmation {
+            kind: ConfirmKind::LeaveDuringBatch,
+            title: DialogText::NAV_TITLE.into(),
+            body: DialogText::nav_body(&saved, &cancelled),
+            cancel_label: DialogText::KEEP_STACKING.into(),
+            confirm_label: DialogText::CANCEL_BATCH_AND_LEAVE.into(),
+            destructive: true,
+        }
+    }
+
+    /// Empty for now (AD-016): a title and Close; settings are added as fields.
+    pub(in crate::api) fn preferences() -> PreferencesView {
+        PreferencesView {
+            title: DialogText::PREFERENCES_TITLE.into(),
+            close: ActionView {
+                label: DialogText::CLOSE.into(),
+                enabled: true,
+                tooltip: None,
+            },
+        }
     }
 }

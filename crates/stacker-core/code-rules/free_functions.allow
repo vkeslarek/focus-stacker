@@ -5,18 +5,6 @@ examples/ab_regulariser.rs group_files
 examples/ab_regulariser.rs main  # language: a binary, example or build script starts at main
 examples/ab_regulariser.rs run
 src/api/mod.rs library_versions
-src/api/present/batch.rs batch_bar
-src/api/present/batch.rs batch_fraction
-src/api/present/batch.rs phase_label
-src/api/present/batch.rs run_chip
-src/api/present/browser.rs browser
-src/api/present/browser.rs callout
-src/api/present/browser.rs crumbs
-src/api/present/browser.rs status
-src/api/present/browser.rs toolbar
-src/api/present/dialogs.rs leave_during_batch
-src/api/present/dialogs.rs preferences
-src/api/present/dialogs.rs regroup
 src/api/present/processing.rs chip
 src/api/present/processing.rs failed_phase
 src/api/present/processing.rs file_name
@@ -26,11 +14,6 @@ src/api/present/processing.rs parts
 src/api/present/processing.rs phases
 src/api/present/processing.rs row
 src/api/present/processing.rs within
-src/api/present/sections.rs group_section
-src/api/present/sections.rs sections
-src/api/present/sections.rs selection
-src/api/present/sections.rs tile
-src/api/present/sections.rs ungrouped_section
 src/api/present/wizard.rs button
 src/api/present/wizard.rs frames
 src/api/present/wizard.rs frames_footer

@@ -309,7 +309,9 @@ impl Stacker {
                 }
                 match self.session.group_automatically() {
                     GroupOutcome::Started => Ok(Outcome::Done),
-                    GroupOutcome::NeedsConfirmation => self.ask(present::dialogs::regroup()),
+                    GroupOutcome::NeedsConfirmation => {
+                        self.ask(present::dialogs::DialogPresenter::regroup())
+                    }
                 }
             }
             Command::StopGrouping => {
@@ -392,9 +394,9 @@ impl Stacker {
 
     fn open_folder(&mut self, dir: &std::path::Path) -> Result<Outcome, ApiError> {
         match self.session.open_dir(dir) {
-            NavOutcome::ConfirmCancelBatch => {
-                self.ask(present::dialogs::leave_during_batch(&self.session))
-            }
+            NavOutcome::ConfirmCancelBatch => self.ask(
+                present::dialogs::DialogPresenter::leave_during_batch(&self.session),
+            ),
             nav => {
                 self.shell.confirmation = None;
                 self.navigated_to(nav, dir)
@@ -466,12 +468,16 @@ impl Stacker {
 
     /// What the browser window shows now.
     pub fn browser(&self) -> BrowserView {
-        present::browser::browser(&self.session, &self.shell, self.home.as_deref())
+        present::browser::BrowserPresenter::browser(
+            &self.session,
+            &self.shell,
+            self.home.as_deref(),
+        )
     }
 
     /// The progress bar of the batch; `Some` while the wizard is minimized.
     pub fn batch_bar(&self) -> Option<BatchBarView> {
-        present::batch::batch_bar(&self.session, &self.shell)
+        present::batch::BatchPresenter::batch_bar(&self.session, &self.shell)
     }
 
     /// What the drag ghost and the target header show while `dragged` is
@@ -515,7 +521,7 @@ impl Stacker {
 
     /// The Preferences modal (empty for now, AD-016).
     pub fn preferences(&self) -> PreferencesView {
-        present::dialogs::preferences()
+        present::dialogs::DialogPresenter::preferences()
     }
 
     /// The question waiting for `Command::Confirm` or `Command::Dismiss`.

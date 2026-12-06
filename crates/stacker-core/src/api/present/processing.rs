@@ -1,7 +1,7 @@
 //! The Processing step: batch summary, one row per group, the frames each
 //! done group left out and the re-fuse (Wizard AC 11-17).
 
-use super::batch::{batch_fraction, phase_label};
+use super::batch::BatchPresenter;
 use super::text::{BatchText, BrowserText, DialogText, ProcessingText, StatusText};
 use crate::api::shell::Shell;
 use crate::api::view::*;
@@ -59,13 +59,13 @@ pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Op
                 stacked,
                 total,
                 &name(g.group),
-                &phase_label(&g.state).to_lowercase(),
+                &BatchPresenter::phase_label(&g.state).to_lowercase(),
             )
         });
         (
             ProcessingText::stacking_heading(total),
             summary,
-            batch_fraction(batch),
+            BatchPresenter::batch_fraction(batch),
             Tone::Accent,
         )
     } else if cancelled > 0 {
