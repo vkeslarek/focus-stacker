@@ -144,10 +144,37 @@ impl IconName {
         IconName::Arc,
     ];
 
-    /// The table row of this name; the table lists the variants in declaration order, so the
-    /// discriminant is the row index.
+    /// The row of this name in the icon table: the table lists the variants in declaration order.
+    const fn row(self) -> usize {
+        match self {
+            IconName::Layers => 0,
+            IconName::ArrowUp => 1,
+            IconName::ChevronRight => 2,
+            IconName::Folder => 3,
+            IconName::GridAuto => 4,
+            IconName::ListQueue => 5,
+            IconName::Sliders => 6,
+            IconName::Lock => 7,
+            IconName::Trash => 8,
+            IconName::ArrowDown => 9,
+            IconName::Plus => 10,
+            IconName::Minus => 11,
+            IconName::Close => 12,
+            IconName::Check => 13,
+            IconName::AlertCircle => 14,
+            IconName::AlertTriangle => 15,
+            IconName::ImageOff => 16,
+            IconName::ImageFrame => 17,
+            IconName::Reset => 18,
+            IconName::MinimizeDown => 19,
+            IconName::SplitArrows => 20,
+            IconName::Arc => 21,
+        }
+    }
+
+    /// The table row of this name.
     fn entry(self) -> &'static IconEntry {
-        &ICON_TABLE[self as usize]
+        &ICON_TABLE[self.row()]
     }
 
     /// The embedded SVG source.
@@ -160,6 +187,17 @@ impl IconName {
         self.entry().file_stem
     }
 }
+
+/// A variant cannot drift from its row: the name list and the table have the same length and
+/// order.
+const _: () = {
+    assert!(IconName::ALL.len() == ICON_TABLE.len());
+    let mut index = 0;
+    while index < IconName::ALL.len() {
+        assert!(IconName::ALL[index].row() == index);
+        index += 1;
+    }
+};
 
 /// A stroke icon drawn in the current text colour unless `color` is set.
 ///
