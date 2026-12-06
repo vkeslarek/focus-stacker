@@ -128,13 +128,16 @@ fn main() {
             })),
             ..stacker_ui::ApplicationWindow::options()
         };
-        gpui_kit::open_window(options, cx, move |_, cx| {
+        let opened = gpui_kit::open_window(options, cx, move |_, cx| {
             cx.new(|_| Screens {
                 fixture,
                 state: None,
                 wizard: None,
             })
-        })
-        .expect("open the window");
+        });
+        if let Err(error) = opened {
+            eprintln!("cannot open the screens window: {error}");
+            cx.quit();
+        }
     });
 }

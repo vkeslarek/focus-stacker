@@ -94,9 +94,12 @@ fn main() {
                 size: size(px(width), px(height)),
             }));
         }
-        gpui_kit::open_window(options, cx, move |_, cx| {
+        let opened = gpui_kit::open_window(options, cx, move |_, cx| {
             cx.new(|cx| ApplicationShell::new(&start, cx))
-        })
-        .expect("failed to open window");
+        });
+        if let Err(error) = opened {
+            eprintln!("cannot open the application window: {error}");
+            cx.quit();
+        }
     });
 }
