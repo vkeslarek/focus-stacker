@@ -22,7 +22,9 @@ const GRID: usize = 5;
 /// Pyramid levels whose long side is at most this keep OpenCV ECC: it is cheap there.
 const SPARSE_MINIMUM_SIDE: u32 = 1000;
 
+/// A refined transform with the correlation it reached.
 pub struct Refined {
+    /// The refined transform.
     pub transform: Transform,
     /// Enhanced correlation coefficient of the last ECC run, in -1..=1.
     pub correlation: f64,
@@ -188,7 +190,8 @@ impl EccRefiner {
             .compose(&Transform::translation(-0.5, -0.5))
     }
 
-    /// The warp matrix OpenCV's ECC takes: the first `rows` rows of `transform` in OpenCV coordinates.
+    /// The warp matrix OpenCV's ECC takes: the first `rows` rows of `transform` in OpenCV
+    /// coordinates.
     fn warp_mat(transform: &Transform, rows: usize) -> Result<Mat> {
         let opencv_transform = Self::to_opencv(transform);
         let data: Vec<Vec<f32>> = (0..rows)
@@ -352,6 +355,7 @@ mod tests {
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
+    /// The frame size of the synthetic scenes of these tests.
     const SIZE: Size = Size {
         width: 640,
         height: 427,
@@ -382,6 +386,7 @@ mod tests {
         }
     }
 
+    /// Refinement improves a similarity to sub-pixel accuracy.
     #[test]
     fn refine_improves_similarity_to_subpixel() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
@@ -397,6 +402,7 @@ mod tests {
         assert!(after <= 0.3, "corner error {after} (was {before})");
     }
 
+    /// The refined result is still a member of the model.
     #[test]
     fn refine_keeps_result_inside_model() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();

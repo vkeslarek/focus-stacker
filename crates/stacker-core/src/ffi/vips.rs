@@ -9,6 +9,7 @@
     unsafe_op_in_unsafe_fn,
     unnecessary_transmutes,
     clippy::all,
+    missing_docs,
     reason = "bindgen output"
 )]
 pub mod bindings {
@@ -21,12 +22,18 @@ use std::sync::Once;
 
 // GLib fundamental type ids (G_TYPE_MAKE_FUNDAMENTAL(n) = n << 2); the macros
 // are not translated by bindgen.
+/// The GLib type id of `gboolean`.
 const BOOLEAN_TYPE: bindings::GType = (5 << 2) as bindings::GType;
+/// The GLib type id of `gint`.
 const INTEGER_TYPE: bindings::GType = (6 << 2) as bindings::GType;
+/// The GLib type id of `gdouble`.
 const DOUBLE_TYPE: bindings::GType = (15 << 2) as bindings::GType;
+/// The GLib type id of `gchararray`.
 const STRING_TYPE: bindings::GType = (16 << 2) as bindings::GType;
 
+/// Runs `vips_init` once for the process.
 static INITIALISATION: Once = Once::new();
+/// The return code of that `vips_init` call; 0 means success.
 static mut INITIALISATION_RESULT: i32 = 0;
 
 /// The libvips library itself: its start-up, its version and its error buffer.
@@ -83,6 +90,7 @@ thread_local! {
     static THREAD_GUARD: ThreadGuard = const { ThreadGuard };
 }
 
+/// A per-thread value whose drop calls `vips_thread_shutdown`.
 struct ThreadGuard;
 
 impl Drop for ThreadGuard {
@@ -113,14 +121,17 @@ impl VipsImage {
         self.0
     }
 
+    /// The width in pixels.
     pub fn width(&self) -> i32 {
         unsafe { bindings::vips_image_get_width(self.0) }
     }
 
+    /// The height in pixels.
     pub fn height(&self) -> i32 {
         unsafe { bindings::vips_image_get_height(self.0) }
     }
 
+    /// The number of bands (channels) per pixel.
     pub fn bands(&self) -> i32 {
         unsafe { bindings::vips_image_get_bands(self.0) }
     }
@@ -246,10 +257,15 @@ impl Drop for VipsImage {
 
 /// An input argument of an operation, set by property name.
 pub enum OperationArgument<'a> {
+    /// An integer property.
     Integer(i32),
+    /// A floating-point property.
     Double(f64),
+    /// A boolean property.
     Bool(bool),
+    /// A string property.
     Text(&'a str),
+    /// An image property; the operation takes its own reference.
     Image(&'a VipsImage),
     /// An enum property given by its nick (for example `"deflate"`).
     Enum(&'a str),
@@ -289,6 +305,7 @@ impl Outputs {
         }
     }
 
+    /// Reads the output property `name` of the operation into a new `GValue` of `glib_type`.
     fn get_property(&self, name: &str, glib_type: bindings::GType) -> Result<bindings::GValue> {
         let name_text = CString::new(name).map_err(|_| Error::Invalid("property name".into()))?;
         // SAFETY: GValue is plain data that g_value_init expects zeroed.

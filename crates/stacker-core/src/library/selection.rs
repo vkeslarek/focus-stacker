@@ -2,6 +2,7 @@
 
 use super::{GroupId, ItemId, Library};
 
+/// How a click changes the selection of items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SelectMode {
     /// Select only this item.
@@ -13,12 +14,14 @@ pub enum SelectMode {
 }
 
 impl Library {
+    /// Sets whether the group `group_id` is selected.
     pub fn select_group(&mut self, group_id: GroupId, on: bool) {
         if let Some(group) = self.groups.iter_mut().find(|x| x.id == group_id) {
             group.selected = on;
         }
     }
 
+    /// The ids of the selected groups.
     pub fn selected_groups(&self) -> Vec<GroupId> {
         self.groups
             .iter()
@@ -32,6 +35,7 @@ impl Library {
         self.groups.iter().any(|group_entry| group_entry.selected)
     }
 
+    /// Changes the selection of items by `mode`; an unknown item is ignored.
     pub fn select_item(&mut self, item: ItemId, mode: SelectMode) {
         if self.item(item).is_none() {
             return;
@@ -63,6 +67,7 @@ impl Library {
         &self.selected_items
     }
 
+    /// Deselects every item and forgets the range anchor.
     pub fn clear_item_selection(&mut self) {
         self.selected_items.clear();
         self.anchor = None;
@@ -79,6 +84,7 @@ impl Library {
         }
     }
 
+    /// Lifts the lock of the group `id`.
     pub fn unlock_group(&mut self, id: GroupId) {
         if let Some(group_entry) = self
             .groups

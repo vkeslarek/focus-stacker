@@ -146,7 +146,8 @@ impl Easing {
         match self {
             Easing::EaseOut => {
                 let progress = progress.clamp(0.0, 1.0);
-                // Solve x(s) = t for the bezier parameter s, then read y(s).
+                // Solve the horizontal curve (`bezier(0.0, 0.58, parameter)`) for `progress`, then read the
+                // vertical one (`bezier(0.0, 1.0, parameter)`) at that parameter.
                 let bezier = |first: f32, second: f32, parameter: f32| {
                     let complement = 1.0 - parameter;
                     3.0 * complement * complement * parameter * first

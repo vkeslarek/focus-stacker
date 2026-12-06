@@ -117,6 +117,7 @@ mod tests {
     use super::super::tests::CacheFixture;
     use super::*;
 
+    /// When direct I/O is refused, the frame is written through the normal path and reads back.
     #[test]
     fn direct_write_falls_back_when_refused() {
         let base = CacheFixture::base("fallback");

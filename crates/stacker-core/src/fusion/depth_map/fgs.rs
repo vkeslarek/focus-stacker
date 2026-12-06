@@ -144,7 +144,9 @@ impl DepthRegulariser for FgsRegulariser {
 mod tests {
     use super::*;
 
+    /// The width of the test planes.
     const WIDTH: usize = 64;
+    /// The height of the test planes.
     const HEIGHT: usize = 48;
 
     /// Builders of the planes the smoother tests start from.
@@ -164,6 +166,7 @@ mod tests {
         }
     }
 
+    /// A constant input stays constant.
     #[test]
     fn fgs_preserves_constant_input() {
         let depth = Planes::plane(|_, _| 3.0);
@@ -181,6 +184,7 @@ mod tests {
         }
     }
 
+    /// A hole of zero confidence is filled from its surroundings.
     #[test]
     fn fgs_fills_zero_confidence_hole_from_surroundings() {
         let hole = |x: usize, y: usize| (20..44).contains(&x) && (14..34).contains(&y);
@@ -199,6 +203,7 @@ mod tests {
         }
     }
 
+    /// A step at an edge of the guide stays, and the areas on each side are smoothed.
     #[test]
     fn fgs_keeps_step_at_guide_edge_and_smooths_inside() {
         let edge = WIDTH / 2;

@@ -144,6 +144,7 @@ mod tests {
     use crate::image::Size;
     use crate::testkit::scene::Scene;
 
+    /// The frame size of the synthetic scenes of these tests.
     const SIZE: Size = Size {
         width: 1000,
         height: 750,
@@ -168,6 +169,7 @@ mod tests {
         }
     }
 
+    /// The same scene at a different focus is Ok.
     #[test]
     fn photometric_is_ok_for_same_scene_with_different_focus() {
         let reference = Samples::plane(21);
@@ -184,6 +186,7 @@ mod tests {
         assert!(Samples::get(&values, Metric::GradientOrientation).value > 0.999);
     }
 
+    /// A different scene is excluded.
     #[test]
     fn photometric_excludes_different_scene() {
         let values = PhotometricMetrics::of(&Samples::plane(21), &Samples::plane(22));
@@ -201,6 +204,7 @@ mod tests {
         );
     }
 
+    /// A change of gain does not change the level.
     #[test]
     fn photometric_is_gain_invariant() {
         let reference = Samples::plane(21);

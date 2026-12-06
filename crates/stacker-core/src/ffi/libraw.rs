@@ -8,6 +8,7 @@
     unsafe_op_in_unsafe_fn,
     unnecessary_transmutes,
     clippy::all,
+    missing_docs,
     reason = "bindgen output"
 )]
 pub mod bindings {

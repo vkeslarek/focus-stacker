@@ -10,11 +10,14 @@ use std::ops::RangeInclusive;
 /// Which fusion method runs for the batch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MethodChoice {
+    /// Fuse by the depth map.
     #[default]
     DepthMap,
+    /// Fuse by the Laplacian pyramid.
     Pyramid,
 }
 
+/// The settings of the depth map fusion.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DepthMapParameters {
     /// Smoothing radius of the depth map in pixels at full resolution.
@@ -24,9 +27,12 @@ pub struct DepthMapParameters {
 }
 
 impl DepthMapParameters {
+    /// The smoothing radii `validate` accepts, in pixels.
     pub const RADIUS_RANGE: RangeInclusive<u32> = 2..=64;
+    /// The transition widths `validate` accepts, in frames.
     pub const TRANSITION_RANGE: RangeInclusive<f32> = 1.0..=4.0;
 
+    /// Fails with `Error::Invalid` when a setting is outside its range.
     pub fn validate(&self) -> Result<()> {
         if !Self::RADIUS_RANGE.contains(&self.smoothing_radius) {
             return Err(Error::Invalid(format!(
@@ -102,15 +108,25 @@ pub struct AlignParameters {
 }
 
 impl AlignParameters {
+    /// The iteration counts `validate` accepts.
     pub const ITERATIONS_RANGE: RangeInclusive<u32> = 1..=200;
+    /// The projection round counts `validate` accepts.
     pub const ROUNDS_RANGE: RangeInclusive<u32> = 1..=10;
+    /// The convergence thresholds `validate` accepts, in pixels.
     pub const CONVERGENCE_RANGE: RangeInclusive<f64> = 0.001..=1.0;
+    /// The coarsest-level long sides `validate` accepts, in pixels.
     pub const COARSEST_SIDE_RANGE: RangeInclusive<u32> = 100..=1000;
+    /// The pyramid level counts `validate` accepts.
     pub const LEVELS_RANGE: RangeInclusive<u32> = 1..=6;
+    /// The numbers of parallel links `validate` accepts.
     pub const PARALLEL_RANGE: RangeInclusive<u32> = 1..=8;
+    /// The skip-link refinement levels `validate` accepts.
     pub const SKIP_LEVEL_RANGE: RangeInclusive<u32> = 0..=3;
+    /// The sparse refinement levels `validate` accepts.
     pub const SPARSE_LEVEL_RANGE: RangeInclusive<u32> = 0..=5;
+    /// The sparse grid sizes `validate` accepts.
     pub const SPARSE_GRID_RANGE: RangeInclusive<u32> = 2..=64;
+    /// The sparse sample fractions `validate` accepts.
     pub const SPARSE_FRACTION_RANGE: RangeInclusive<f64> = 0.005..=0.5;
 
     /// Checks that `value` lies in `range`; the message names the setting `name`.
@@ -198,12 +214,18 @@ impl Default for AlignParameters {
     }
 }
 
+/// Everything the Method step edits, for one batch.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StackSettings {
+    /// The transform mode of the alignment.
     pub transform: TransformMode,
+    /// The fusion method.
     pub method: MethodChoice,
+    /// The depth map parameters.
     pub depth_map: DepthMapParameters,
+    /// The pyramid parameters.
     pub pyramid: PyramidParameters,
+    /// The alignment parameters.
     pub align: AlignParameters,
 }
 
@@ -239,6 +261,8 @@ impl StackSettings {
 mod tests {
     use super::*;
 
+    /// The defaults are the Auto transform, the depth map method and the A17 numbers, and they
+    /// validate.
     #[test]
     fn default_settings_are_auto_depth_map_with_a17_defaults() {
         let settings = StackSettings::default();
@@ -251,6 +275,8 @@ mod tests {
         assert!(settings.validate().is_ok());
     }
 
+    /// Resetting restores the depth map and pyramid parameters and keeps the transform and the
+    /// method.
     #[test]
     fn reset_restores_method_defaults_only() {
         let mut settings = StackSettings {
@@ -273,6 +299,8 @@ mod tests {
         assert_eq!(settings.method, MethodChoice::Pyramid);
     }
 
+    /// Each depth map and pyramid value outside its range is rejected, and the ends of the ranges
+    /// are accepted.
     #[test]
     fn out_of_range_parameters_are_rejected() {
         let ok = StackSettings::default();
@@ -321,38 +349,10 @@ mod tests {
         assert!(edge.validate().is_ok());
     }
 
-    /// What the alignment settings tests read: this file's own source and the invalid cases.
+    /// What the alignment settings tests read: the invalid cases.
     struct AlignSource;
 
     impl AlignSource {
-        /// Reads this file's own source and counts the `pub` fields of `AlignParameters`,
-        /// failing when one lacks a doc comment.
-        fn documented_align_fields() -> usize {
-            let source = include_str!("settings.rs");
-            let body = source
-                .split("pub struct AlignParameters {")
-                .nth(1)
-                .and_then(|text| text.split("\n}\n").next())
-                .unwrap();
-            let fields: Vec<&str> = body.lines().map(str::trim).collect();
-            let mut count = 0;
-            for (index, line) in fields.iter().enumerate() {
-                if line.starts_with("pub ") {
-                    count += 1;
-                    assert!(
-                        (0..index)
-                            .rev()
-                            .take_while(|&earlier| fields[earlier].starts_with("///"))
-                            .count()
-                            > 0,
-                        "{l} lacks a doc comment",
-                        l = line
-                    );
-                }
-            }
-            count
-        }
-
         /// Parameters that are each out of range in one field, with that field's name.
         fn out_of_range(ok: AlignParameters) -> Vec<(&'static str, AlignParameters)> {
             type Edit = fn(&mut AlignParameters);
@@ -394,8 +394,6 @@ mod tests {
     #[test]
     fn align_parameters_live_in_stack_settings_with_documented_defaults() {
         assert_eq!(StackSettings::default().align, AlignParameters::default());
-        // Every field carries a doc comment.
-        assert_eq!(AlignSource::documented_align_fields(), 13);
         let ok = AlignParameters::default();
         assert_eq!(
             (ok.sparse_from_level, ok.sparse_grid, ok.sparse_fraction),

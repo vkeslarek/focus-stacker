@@ -19,10 +19,14 @@ pub mod photometric;
 pub mod tiles;
 
 /// How bad one metric value is.
+/// How bad one metric value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
+    /// The value is fine.
     Ok,
+    /// The value is doubtful; the user should look.
     Suspect,
+    /// The value is bad enough to leave the frame out.
     Exclude,
 }
 
@@ -64,17 +68,29 @@ impl Level {
 /// What a [`MetricValue`] measures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Metric {
+    /// The number of matches that agree with the alignment.
     Inliers,
+    /// The share of matches that agree with the alignment.
     InlierRatio,
+    /// The reprojection error of the inliers, in pixels.
     InlierRmse,
+    /// The cells of the 4 x 4 grid that hold an inlier.
     InlierCoverage,
+    /// The scale between the two frames.
     Scale,
+    /// The rotation between the two frames, in degrees.
     Rotation,
+    /// The shift of the centre as a fraction of the diagonal.
     Translation,
+    /// How much a homography lowers the error against a similarity.
     PerspectiveGain,
+    /// The correlation of the blurred frames, which ignores focus.
     Zncc,
+    /// The correlation of the gradient orientations of the two frames.
     GradientOrientation,
+    /// The median residual displacement of the tiles, in pixels.
     TileMedianResidual,
+    /// The share of tiles displaced beyond the residual limit.
     TileOutlierFraction,
     /// Share of the measured tiles in the largest group of neighbouring
     /// tiles that moved the same way.
@@ -84,6 +100,7 @@ pub enum Metric {
 }
 
 impl Metric {
+    /// The long name of the metric, with its unit.
     pub fn label(self) -> &'static str {
         match self {
             Metric::Inliers => "inliers",
@@ -148,30 +165,50 @@ impl Metric {
 /// One measured value and the level its threshold gives it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MetricValue {
+    /// What was measured.
     pub metric: Metric,
+    /// The measured value.
     pub value: f32,
+    /// The level the value reached.
     pub level: Level,
 }
 
 /// Starting thresholds of design.md "outlier", pixels at the 2000 px working
 /// width. They are the only place the geometric levels come from.
 pub mod limits {
+    /// Fewer inliers than this make a pair suspect.
     pub const INLIERS_SUSPECT: usize = 20;
+    /// Fewer inliers than this, with no ECC convergence, exclude a pair.
     pub const INLIERS_EXCLUDE: usize = 8;
+    /// An inlier ratio below this makes a pair suspect.
     pub const INLIER_RATIO_SUSPECT: f64 = 0.30;
+    /// A reprojection error above this, in pixels, makes a pair suspect.
     pub const RMSE_SUSPECT: f64 = 1.0;
+    /// A reprojection error above this, in pixels, excludes a pair.
     pub const RMSE_EXCLUDE: f64 = 2.0;
+    /// Fewer inlier cells than this make a pair suspect.
     pub const COVERAGE_SUSPECT: usize = 4;
+    /// A scale outside this range makes a pair suspect.
     pub const SCALE_SUSPECT: (f64, f64) = (0.97, 1.03);
+    /// A scale outside this range excludes a pair.
     pub const SCALE_EXCLUDE: (f64, f64) = (0.90, 1.11);
+    /// A rotation above this, in degrees, makes a pair suspect.
     pub const ROTATION_SUSPECT_DEGREES: f64 = 0.5;
+    /// A rotation above this, in degrees, excludes a pair.
     pub const ROTATION_EXCLUDE_DEGREES: f64 = 5.0;
+    /// A shift above this fraction of the diagonal makes a pair suspect.
     pub const TRANSLATION_SUSPECT: f64 = 0.03;
+    /// A shift above this fraction of the diagonal excludes a pair.
     pub const TRANSLATION_EXCLUDE: f64 = 0.10;
+    /// A perspective gain above this makes a pair suspect.
     pub const PERSPECTIVE_GAIN_SUSPECT: f64 = 0.30;
+    /// A correlation below this makes a pair suspect.
     pub const ZNCC_SUSPECT: f64 = 0.97;
+    /// A correlation below this excludes a pair.
     pub const ZNCC_EXCLUDE: f64 = 0.90;
+    /// A gradient orientation correlation below this makes a pair suspect.
     pub const ORIENTATION_SUSPECT: f64 = 0.85;
+    /// A gradient orientation correlation below this excludes a pair.
     pub const ORIENTATION_EXCLUDE: f64 = 0.60;
     // SPEC_DEVIATION: tile constants differ from design.md. Tile residuals
     // are gated by the phase-correlation response (`TILE_RESPONSE_MINIMUM`): on
@@ -187,14 +224,19 @@ pub mod limits {
     // most 0.028 (IMG2 9811 -> 9812), synthetic 10% displaced region 0.066,
     // real IMG_9769 (a different shot) 0.091, real injected region 0.155 to
     // 0.184; 0.04 keeps 0.012 and 0.026 of margin.
+    /// A median tile residual above this, in pixels, makes a pair suspect.
     pub const TILE_MEDIAN_SUSPECT: f64 = 3.0;
+    /// A median tile residual above this, in pixels, excludes a pair.
     pub const TILE_MEDIAN_EXCLUDE: f64 = 6.0;
     /// A tile counts as displaced above this residual, in pixels.
     pub const TILE_RESIDUAL_LIMIT: f64 = 6.0;
     /// Tiles whose phase-correlation response is below this are not measured.
     pub const TILE_RESPONSE_MINIMUM: f64 = 0.3;
+    /// A share of displaced tiles above this makes a pair suspect.
     pub const TILE_FRACTION_SUSPECT: f64 = 0.04;
+    /// A coherent cluster of displaced tiles above this share of the tiles makes a pair suspect.
     pub const TILE_CLUSTER_SUSPECT: f64 = 0.02;
+    /// A coherent cluster of displaced tiles above this share of the tiles excludes a pair.
     pub const TILE_CLUSTER_EXCLUDE: f64 = 0.04;
     /// Mean squared gradient below which a tile has no texture to measure:
     /// real tiles without detail sit at 1e-6 to 4e-6, tiles with detail at
@@ -202,8 +244,10 @@ pub mod limits {
     pub const TILE_TEXTURE_FLOOR: f32 = 1e-5;
 }
 
+/// The class of one frame and why.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameAnalysis {
+    /// The class of the frame.
     pub class: FrameClass,
     /// The metric values that decided the class; empty for included frames.
     pub deciding: Vec<MetricValue>,
@@ -231,6 +275,7 @@ impl FrameAnalysis {
     }
 }
 
+/// The classification of every frame of a group, with the links it was decided from.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroupAnalysis {
     /// One entry per source, in order.
@@ -253,7 +298,8 @@ pub struct OutlierAnalysis<'a> {
 
 impl OutlierAnalysis<'_> {
     /// `target` seen in the coordinates of a plane of `size`: pixel `p` of the result
-    /// is `target` at `t(p)` (`transform` maps `a` to `target`), bilinear; NaN outside `target`.
+    /// is `target` at `transform(p)` (`transform` maps the plane `size` to `target`), bilinear; NaN
+    /// outside `target`.
     fn warp_to(size: &Plane, target: &Plane, transform: &Transform) -> Plane {
         let (width, height) = (size.width as usize, size.height as usize);
         let (target_width, target_height) = (target.width as usize, target.height as usize);

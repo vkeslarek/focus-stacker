@@ -50,13 +50,17 @@ type DroppedFrames = Vec<(usize, String)>;
 /// What building a cache found: the cache holds the frames that decoded, in
 /// order; `kept[i]` is the source index of cache frame `i`.
 pub struct Built {
+    /// The cache of the frames that decoded.
     pub cache: FrameCache,
+    /// The source index of each cache frame, in cache order.
     pub kept: Vec<usize>,
     /// Source index and the decoder's message of each frame left out.
     pub dropped: Vec<(usize, String)>,
 }
 
+/// A counter that makes the cache folder of each build in this process unique.
 static RUN: AtomicU64 = AtomicU64::new(0);
+/// Makes the removal of stale cache folders run once per process.
 static CLEANED: Once = Once::new();
 
 impl FrameCache {
@@ -103,6 +107,7 @@ impl FrameCache {
         Self::build_dropping_in(&base, sources, threads, cancel, progress)
     }
 
+    /// [`FrameCache::build_dropping`] with the cache folder created under `base`.
     pub fn build_dropping_in(
         base: &Path,
         sources: &[Arc<dyn FrameSource>],
@@ -211,10 +216,12 @@ impl FrameCache {
         self.frames.len()
     }
 
+    /// Whether the cache holds no frame.
     pub fn is_empty(&self) -> bool {
         self.frames.is_empty()
     }
 
+    /// The size in pixels of the frame `frame_index`.
     pub fn size(&self, frame_index: usize) -> Size {
         self.frames[frame_index].size
     }
@@ -327,9 +334,13 @@ impl FrameCache {
         self.release_bytes(frame_index, HEADER + y0 as usize * row, rows as usize * row);
     }
 
+    /// Tells the system that the cached bytes of a frame, from `offset` for `length` bytes, are no
+    /// longer needed; a no-op where the platform has no such call.
     #[cfg(not(unix))]
     fn release_bytes(&self, _k: usize, _offset: usize, _len: usize) {}
 
+    /// Tells the system that the cached bytes of a frame, from `offset` for `length` bytes, are no
+    /// longer needed; a no-op where the platform has no such call.
     #[cfg(unix)]
     fn release_bytes(&self, frame_index: usize, offset: usize, length: usize) {
         const PAGE: usize = 4096;
@@ -408,6 +419,7 @@ impl CachedFrames {
         }
     }
 
+    /// The size of the aligned output: the crop rectangle.
     pub fn size(&self) -> Size {
         Size {
             width: self.crop.width,
@@ -419,7 +431,9 @@ impl CachedFrames {
 /// Where a frame's colour samples come from.
 #[derive(Clone)]
 enum Colour {
+    /// The colour is read from the cache file of this frame index.
     Cache(Arc<FrameCache>, usize),
+    /// The colour comes from a frame decoded into memory.
     Decoded(Arc<Rgb16>),
     /// A luminance-only cache frame opened for a luminance pass.
     None,
@@ -459,8 +473,11 @@ impl Colour {
     }
 }
 
+/// The strip being read ahead on another thread: its span and the thread that returns it.
 type Pending = Option<(StripSpan, std::thread::JoinHandle<StripF32>)>;
 
+/// One group frame ready to be read in strips: its cache, colour source, transform to the reference
+/// and the crop.
 struct CachedFrame {
     cache: Arc<FrameCache>,
     frame_index: usize,
@@ -529,6 +546,8 @@ impl AlignedFrame for CachedFrame {
 }
 
 impl CachedFrame {
+    /// The strip `span` of this frame, taken from the read-ahead when it is the same span, or else
+    /// resampled now.
     fn strip_inner(&self, span: StripSpan) -> StripF32 {
         let ready = self
             .pending
@@ -548,6 +567,7 @@ impl CachedFrame {
 }
 
 impl CachedFrames {
+    /// The frame at member `index` of the group, reading its colour from `colour`.
     fn frame(&self, index: usize, colour: Colour) -> Box<CachedFrame> {
         Box::new(CachedFrame {
             cache: self.cache.clone(),
@@ -625,6 +645,7 @@ mod tests {
     use crate::testkit::files::TestFiles;
     use std::sync::atomic::AtomicUsize;
 
+    /// A source that counts how many times it decodes a full-size frame.
     struct Counting {
         inner: MemorySource,
         full: AtomicUsize,
@@ -753,6 +774,7 @@ mod tests {
         }
     }
 
+    /// Building the cache decodes each frame once.
     #[test]
     fn cache_decodes_each_frame_once() {
         let base = CacheFixture::base("once");
@@ -774,6 +796,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// The rows read from the cache equal the rows of a direct decode.
     #[test]
     fn cache_rows_equal_direct_decode() {
         let base = CacheFixture::base("rows");
@@ -808,6 +831,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// The cache holds RGB only, and the luminance computed from it matches the direct computation.
     #[test]
     fn cache_holds_rgb_only_and_luma_matches_direct() {
         let base = CacheFixture::base("rgb_only");
@@ -838,6 +862,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A frame written with direct I/O reads back identically.
     #[test]
     fn direct_written_frame_reads_back_identically() {
         use crate::fusion::strips::{AlignedFrames, StripPlan};
@@ -888,6 +913,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A cache built for the depth map method writes luminance only.
     #[test]
     fn depth_map_cache_writes_no_colour() {
         let base = CacheFixture::base("no_colour");
@@ -924,6 +950,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A blend that decodes colour on demand equals a blend from the cached colour.
     #[test]
     fn on_demand_blend_equals_cached_blend() {
         use crate::fusion::depth_map::DepthMap;
@@ -957,6 +984,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A blend decodes only the frames that reach the strip.
     #[test]
     fn blend_decodes_only_reaching_frames() {
         use crate::fusion::depth_map::accumulator::DepthAccumulator;
@@ -1001,6 +1029,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A blend holds at most five decoded frames at a time.
     #[test]
     fn blend_holds_at_most_five_decoded_frames() {
         use crate::fusion::depth_map::accumulator::DepthAccumulator;
@@ -1087,6 +1116,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// Alignment reads the luminance of each frame once.
     #[test]
     fn alignment_reads_each_frame_luma_once() {
         use crate::align::StackAligner;
@@ -1109,6 +1139,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// The cache releases the pages it has consumed.
     #[cfg(target_os = "linux")]
     #[cfg(target_os = "linux")]
     #[test]
@@ -1163,6 +1194,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// The cache folder is removed when the cache is dropped and when the build is cancelled.
     #[test]
     fn cache_directory_is_removed_on_drop_and_cancel() {
         let base = CacheFixture::base("drop");
@@ -1200,6 +1232,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// The file mappings are dropped before the cache folder is removed.
     #[test]
     fn mappings_are_dropped_before_the_directory_is_removed() {
         let base = CacheFixture::base("order");
@@ -1217,6 +1250,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A build that fails removes its run folder.
     #[test]
     fn failed_build_removes_the_run_directory() {
         struct Broken(FrameMetadata);
@@ -1244,6 +1278,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// The cache is never written next to the source files.
     #[test]
     fn cache_never_writes_next_to_sources() {
         let base = CacheFixture::base("sources_cache");

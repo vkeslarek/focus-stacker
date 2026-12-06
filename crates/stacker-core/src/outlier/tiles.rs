@@ -50,7 +50,8 @@ impl<'a> TileResiduals<'a> {
             .unwrap_or(2)
     }
 
-    /// The tile of `plane` whose top-left pixel is `(x0, y0)` and whose size is `width` by `height`.
+    /// The tile of `plane` whose top-left pixel is `(x0, y0)` and whose size is `width` by
+    /// `height`.
     fn crop(plane: &Plane, x0: usize, y0: usize, width: usize, height: usize) -> Plane {
         let mut data = Vec::with_capacity(width * height);
         for y in y0..y0 + height {
@@ -83,7 +84,8 @@ impl<'a> TileResiduals<'a> {
         (sum / ((width - 2) * (height - 2)) as f64) as f32
     }
 
-    /// Residual of one tile in pixels; `None` when either side has no texture or the correlation peak is unreliable.
+    /// Residual of one tile in pixels; `None` when either side has no texture or the correlation
+    /// peak is unreliable.
     fn residual(reference: &Plane, target: &Plane, window: &Mat) -> Result<Option<(f64, f64)>> {
         let valid = |energy: f32| energy.is_finite() && energy > TILE_TEXTURE_FLOOR;
         if !valid(Self::gradient_energy(reference)) || !valid(Self::gradient_energy(target)) {
@@ -283,6 +285,8 @@ impl<'a> TileResiduals<'a> {
 mod tests {
     use super::*;
 
+    /// A block of tiles that moved the same way counts as one cluster, and scattered vectors do
+    /// not.
     #[test]
     fn coherent_block_is_counted_and_scattered_vectors_are_not() {
         let block: Vec<_> = (0..4)

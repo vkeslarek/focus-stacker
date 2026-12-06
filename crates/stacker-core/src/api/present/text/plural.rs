@@ -13,14 +13,17 @@ impl Plural {
         }
     }
 
+    /// A count of photos, such as `1 photo` or `3 photos`.
     pub fn photos(count: usize) -> String {
         Self::count(count, "photo", "photos")
     }
 
+    /// A count of frames, such as `1 frame` or `3 frames`.
     pub fn frames(count: usize) -> String {
         Self::count(count, "frame", "frames")
     }
 
+    /// A count of groups, such as `1 group` or `3 groups`.
     pub fn groups(count: usize) -> String {
         Self::count(count, "group", "groups")
     }

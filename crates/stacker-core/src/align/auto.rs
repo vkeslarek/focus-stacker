@@ -56,6 +56,7 @@ mod tests {
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it
     // and the perspective terms, in 1/px, grow by the same ratio.
+    /// The frame size of the synthetic scenes of these tests.
     const SIZE: Size = Size {
         width: 640,
         height: 427,
@@ -84,6 +85,8 @@ mod tests {
         }
     }
 
+    /// A pair that differs only by focus breathing (a scale and a shift) is fitted with scale and
+    /// translation.
     #[test]
     fn auto_picks_scale_translation_for_pure_breathing() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
@@ -93,6 +96,7 @@ mod tests {
         assert_eq!(AutoScenes::chosen(&transform), Model::ScaleTranslation);
     }
 
+    /// A pair with a rotation is fitted with a similarity.
     #[test]
     fn auto_picks_similarity_when_rotation_present() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();

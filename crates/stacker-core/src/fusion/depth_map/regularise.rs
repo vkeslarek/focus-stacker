@@ -302,6 +302,7 @@ mod tests {
         }
     }
 
+    /// The sub-frame index is the vertex of the parabola through the best frame and its neighbours.
     #[test]
     fn subframe_index_interpolates_parabola() {
         // f(k) = 10 - (k - v)^2 sampled at five frames: the index is the vertex v.
@@ -334,6 +335,7 @@ mod tests {
         );
     }
 
+    /// The weighted median removes an isolated speckle.
     #[test]
     fn weighted_median_removes_isolated_speckle() {
         let (width, height) = (15usize, 15usize);
@@ -361,6 +363,7 @@ mod tests {
         assert_eq!(out.data[7 * width + 12], depth.data[7 * width + 12]);
     }
 
+    /// The confidence of a block with a flat focus measure is zero.
     #[test]
     fn confidence_is_zero_on_flat_regions() {
         let tau = 0.3;
@@ -386,6 +389,7 @@ mod tests {
         );
     }
 
+    /// The normalised smoothing keeps confident values and fills holes from a fallback.
     #[test]
     fn apply_normalised_fills_holes_and_keeps_confident_values() {
         // An identity smoother: confident blocks stay, the hole is filled by the fallback.

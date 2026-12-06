@@ -15,25 +15,35 @@ pub type Records = Arc<Mutex<HashMap<GroupId, GroupRecord>>>;
 
 /// Where each phase starts in a group's 0.0 to 1.0 progress: decoding the
 /// frames, alignment, the frame check and fusion (the last runs to 1.0).
+/// Where alignment starts in a group's progress, as a fraction of 1.0.
 pub const ALIGN_START: f32 = 0.2;
+/// Where the frame check starts in a group's progress, as a fraction of 1.0.
 pub const CHECK_START: f32 = 0.4;
+/// Where fusion starts in a group's progress, as a fraction of 1.0.
 pub const FUSE_START: f32 = 0.5;
 
+/// Where one group stands in the batch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GroupRunState {
+    /// Waiting for its turn.
     Queued,
+    /// The frames are being decoded and aligned.
     Aligning,
     /// The frames are classified; `GroupRun::checked` counts the pairs.
     Checking,
+    /// The frames are being blended.
     Fusing,
+    /// The group was stacked.
     Done {
         /// The file that was written.
         output: PathBuf,
     },
+    /// The group could not be stacked.
     Failed {
         /// Why the group failed.
         reason: String,
     },
+    /// The batch was cancelled before the group finished.
     Cancelled,
 }
 
@@ -50,9 +60,12 @@ impl GroupRunState {
     }
 }
 
+/// The state and progress of one group of the batch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroupRun {
+    /// The group.
     pub group: GroupId,
+    /// Where the group stands.
     pub state: GroupRunState,
     /// 0.0 to 1.0 within the group: decoding the frames into the cache is the
     /// first fifth, alignment the next fifth, the frame check a tenth, fusion
@@ -66,20 +79,24 @@ pub struct GroupRun {
     pub notes: Vec<String>,
 }
 
+/// A change to the batch state, posted by the worker that stacks the groups.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BatchEvent {
+    /// A group moved to a new state.
     State {
         /// The group the event is about.
         group: GroupId,
         /// The new state of the group.
         state: GroupRunState,
     },
+    /// A group's progress changed.
     Progress {
         /// The group the event is about.
         group: GroupId,
         /// The progress of the group, from 0.0 to 1.0.
         progress: f32,
     },
+    /// A group has a message to show.
     Note {
         /// The group the event is about.
         group: GroupId,
@@ -102,8 +119,10 @@ pub enum BatchEvent {
     },
 }
 
+/// The state of every group of a batch, in order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BatchState {
+    /// One entry per group, in batch order.
     pub groups: Vec<GroupRun>,
 }
 
@@ -125,6 +144,7 @@ impl BatchState {
         }
     }
 
+    /// Applies an event to the group it names; an event of an unknown group is ignored.
     pub fn apply(&mut self, event: BatchEvent) {
         let group = match &event {
             BatchEvent::State { group, .. }
@@ -150,6 +170,7 @@ impl BatchState {
         }
     }
 
+    /// Whether every group has reached a final state.
     pub fn finished(&self) -> bool {
         self.groups.iter().all(|entry| entry.state.is_final())
     }

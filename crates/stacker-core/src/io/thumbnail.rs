@@ -7,7 +7,7 @@ use crate::io::raw;
 use crate::{Error, Result};
 use std::path::Path;
 
-// VipsBandFormat value.
+/// The `VipsBandFormat` value of 16-bit samples.
 const FORMAT_UNSIGNED_SHORT: i32 = 2;
 
 /// Loads thumbnails of listed files.

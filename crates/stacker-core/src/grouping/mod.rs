@@ -13,8 +13,11 @@ use std::sync::Arc;
 /// One decodable item as grouping sees it.
 #[derive(Clone, Debug)]
 pub struct GroupingItem {
+    /// The id of the item in the library.
     pub id: ItemId,
+    /// The file the item was read from.
     pub path: PathBuf,
+    /// The metadata the rules compare.
     pub metadata: FrameMetadata,
     /// The thumbnail the descriptor is computed from.
     pub thumbnail: Arc<Rgba8>,

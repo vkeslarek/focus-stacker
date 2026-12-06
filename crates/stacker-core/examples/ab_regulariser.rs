@@ -131,6 +131,7 @@ impl Comparison {
     }
 }
 
+/// Runs the comparison and exits with status 1 and the message when it fails.
 fn main() {
     if let Err(message) = Comparison::run() {
         eprintln!("{message}");

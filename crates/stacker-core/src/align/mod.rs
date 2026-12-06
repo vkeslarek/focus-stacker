@@ -42,6 +42,7 @@ pub struct Alignment {
     pub reference: usize,
     /// Per frame, reference to frame coordinates.
     pub transforms: Vec<Transform>,
+    /// The pixel size each frame was aligned at.
     pub sizes: Vec<Size>,
     /// The region of the reference that every frame covers.
     pub crop: Rectangle,
@@ -49,6 +50,7 @@ pub struct Alignment {
     // Reason: a link whose pair failed to align is skipped by the chain solver
     // and the outlier detector needs to know which links exist; `pairs[k]` is
     // the link between frames k and k + 1 (one entry fewer than frames).
+    /// The measurement of each neighbour link, `None` where the link failed.
     pub pairs: Vec<Option<PairResult>>,
 }
 
@@ -86,7 +88,8 @@ impl StackAligner {
         Ok(plane)
     }
 
-    /// Aligns the plane `target` to `reference` with the model of `mode`, choosing it from the matches in
+    /// Aligns the plane `target` to `reference` with the model of `mode`, choosing it from the
+    /// matches in
     /// Auto mode.
     pub(crate) fn link(
         reference: &Plane,
@@ -601,6 +604,7 @@ impl<'a> AlignRun<'a> {
 trait PlaneSource: Sync {
     /// The number of frames.
     fn frame_count(&self) -> usize;
+    /// The luminance plane of `frame`.
     fn plane(&self, frame: usize) -> Result<Plane>;
 }
 
@@ -636,6 +640,7 @@ impl PlaneSource for CachePlanes<'_> {
 /// An alignment with what the pipeline needs to go on from it.
 #[derive(Clone, Debug)]
 pub struct GroupAlignment {
+    /// The alignment of the frames.
     pub alignment: Alignment,
     /// Every link that was measured, in frame indices.
     pub links: Vec<Link>,
@@ -650,6 +655,7 @@ pub struct GroupAlignment {
 mod tests {
     use super::*;
 
+    /// With the on-failure policy, a skip link is computed only where a neighbour link failed.
     #[test]
     fn failed_neighbour_link_is_bridged_by_a_skip_link_on_failure() {
         // Neighbour links 0-1, 1-2 ok; 2-3 failed; 3-4 ok.

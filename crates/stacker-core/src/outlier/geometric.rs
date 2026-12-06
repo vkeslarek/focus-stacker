@@ -126,6 +126,7 @@ mod tests {
         }
     }
 
+    /// Each geometric metric gets the level the threshold table gives at and next to its limits.
     #[test]
     fn geometric_levels_follow_threshold_table() {
         // (metric, edit giving Ok, edit giving Suspect, edit giving Exclude if the table has one)

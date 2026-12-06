@@ -19,13 +19,18 @@ const PREPARATION_BLUR_SIGMA: f32 = 1.5;
 /// Fewer inliers than this and ECC works alone.
 pub const MINIMUM_INLIERS: usize = 12;
 
+/// The alignment of one frame to another and the measurements the outlier detector reads.
 #[derive(Clone, Debug)]
 pub struct PairResult {
+    /// The model of the transform.
     pub model: Model,
     /// Maps plane `a` to plane `b`; a member of `model`.
     pub transform: Transform,
+    /// The matches found.
     pub matches: usize,
+    /// The matches that agree with the transform.
     pub inliers: usize,
+    /// `inliers` divided by `matches`.
     pub inlier_ratio: f64,
     /// Inlier reprojection error at the matching scale; infinite without inliers.
     pub rmse: f64,
@@ -33,13 +38,17 @@ pub struct PairResult {
     pub coverage: usize,
     /// RMSE of a robust similarity and of a robust homography on the same matches.
     pub similarity_rmse: Option<f64>,
+    /// The error of the robust homography; `None` when it could not be fitted.
     pub perspective_rmse: Option<f64>,
     /// Scale, rotation (degrees) and centre shift (fraction of the diagonal of `b`).
     pub scale: f64,
+    /// The rotation in degrees.
     pub rotation_degrees: f64,
+    /// The shift of the centre as a fraction of the diagonal of `b`.
     pub translation: f64,
     /// ECC reached a correlation above its floor.
     pub ecc_converged: bool,
+    /// The enhanced correlation coefficient of the last ECC run.
     pub ecc_correlation: f64,
     /// Too few inliers: ECC alone found the transform.
     pub ecc_only: bool,
@@ -322,6 +331,7 @@ mod tests {
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
+    /// The frame size of the synthetic scenes of these tests.
     const SIZE: Size = Size {
         width: 640,
         height: 427,
@@ -340,7 +350,8 @@ mod tests {
                 .compose(&centre.inverse())
         }
 
-        /// The luminance planes of the scene, the second under `truth` and blurred by `target_blur`.
+        /// The luminance planes of the scene, the second under `truth` and blurred by
+        /// `target_blur`.
         fn planes(truth: &Transform, target_blur: f32) -> (Plane, Plane) {
             let scene = Scene::new(14);
             let reference =
@@ -350,6 +361,7 @@ mod tests {
         }
     }
 
+    /// Aligning a pair returns its transform and its metrics.
     #[test]
     fn align_pair_returns_transform_and_metrics() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
@@ -385,6 +397,7 @@ mod tests {
         );
     }
 
+    /// With too few features, the pair is aligned by ECC alone.
     #[test]
     fn align_pair_falls_back_to_ecc_with_few_features() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();

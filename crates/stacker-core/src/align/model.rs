@@ -6,13 +6,17 @@
 
 use crate::{Error, Result};
 
+/// A point in continuous pixel coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
+    /// The horizontal coordinate.
     pub x: f64,
+    /// The vertical coordinate.
     pub y: f64,
 }
 
 impl Point {
+    /// The point at (`x`, `y`).
     pub fn new(x: f64, y: f64) -> Self {
         Self { x, y }
     }
@@ -27,6 +31,7 @@ pub enum Model {
     ScaleTranslation,
     /// 4 degrees of freedom.
     Similarity,
+    /// 8 degrees of freedom: a homography.
     Perspective,
 }
 
@@ -89,10 +94,16 @@ impl Model {
 /// What the user picks in the wizard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransformMode {
+    /// Fit scale and translation, similarity and perspective and keep the simplest that explains
+    /// the matches.
     Auto,
+    /// Move the frames only; no scale or rotation.
     Reposition,
+    /// One scale and a translation.
     ScaleTranslation,
+    /// Scale, rotation and translation.
     Similarity,
+    /// A full perspective transform.
     Perspective,
 }
 
@@ -101,10 +112,12 @@ pub enum TransformMode {
 pub struct Transform(pub [[f64; 3]; 3]);
 
 impl Transform {
+    /// The transform that leaves every point where it is.
     pub fn identity() -> Self {
         Self([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
     }
 
+    /// The transform that shifts every point by (`translation_x`, `translation_y`).
     pub fn translation(translation_x: f64, translation_y: f64) -> Self {
         Self([
             [1.0, 0.0, translation_x],
@@ -177,6 +190,7 @@ impl Transform {
         self.try_inverse().expect("singular transform")
     }
 
+    /// The image of `point` under the transform, with the perspective division.
     pub fn apply(&self, point: Point) -> Point {
         let matrix = &self.0;
         let denominator = matrix[2][0] * point.x + matrix[2][1] * point.y + matrix[2][2];
@@ -245,6 +259,7 @@ mod tests {
         }
     }
 
+    /// A similarity fit recovers the exact transform from exact point pairs.
     #[test]
     fn fit_recovers_exact_similarity_from_points() {
         let truth = Transform::similarity(1.037, 0.9f64.to_radians(), 31.5, -12.25);
@@ -262,6 +277,7 @@ mod tests {
         assert!((translation_x - 31.5).abs() < 1e-9 && (translation_y + 12.25).abs() < 1e-9);
     }
 
+    /// A scale-and-translation fit has no rotation.
     #[test]
     fn fit_scale_translation_has_zero_rotation() {
         // Exact scale+translation data is recovered.
@@ -288,6 +304,7 @@ mod tests {
         assert!((scale - 1.04).abs() < 1e-3);
     }
 
+    /// A translation fit has unit scale.
     #[test]
     fn fit_translation_has_unit_scale() {
         let truth = Transform::similarity(1.05, 0.5f64.to_radians(), 5.0, -3.0);
@@ -312,6 +329,7 @@ mod tests {
         assert!(Model::Perspective.fit(&data).is_err());
     }
 
+    /// Composing a transform with its inverse gives the identity.
     #[test]
     fn compose_and_inverse_are_consistent() {
         let first = Transform::similarity(1.02, 0.3, 10.0, -4.0);
@@ -343,6 +361,7 @@ mod tests {
         assert!(Transform([[0.0; 3]; 3]).try_inverse().is_none());
     }
 
+    /// A transform scaled with `scaled` maps scaled points as the original maps the originals.
     #[test]
     fn scaled_transform_maps_scaled_points() {
         let transform = Transform::similarity(1.03, 0.4f64.to_radians(), 20.0, -6.0);

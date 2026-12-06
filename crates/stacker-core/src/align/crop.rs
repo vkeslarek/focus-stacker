@@ -55,11 +55,13 @@ mod tests {
     use super::*;
     use crate::testkit::synthetic::RandomTransforms;
 
+    /// The frame size of these tests.
     const SIZE: Size = Size {
         width: 2000,
         height: 1333,
     };
 
+    /// The crop lies inside every warped frame.
     #[test]
     fn crop_is_inside_every_warped_frame() {
         for seed in 1..=5 {
@@ -91,6 +93,7 @@ mod tests {
         }
     }
 
+    /// Identical frames crop to the full frame.
     #[test]
     fn crop_of_identical_frames_is_full_frame() {
         let frames = vec![(SIZE, Transform::identity()); 4];
@@ -106,6 +109,7 @@ mod tests {
         );
     }
 
+    /// The crop fails when the frames share no area.
     #[test]
     fn crop_fails_when_frames_do_not_overlap() {
         let frames = vec![

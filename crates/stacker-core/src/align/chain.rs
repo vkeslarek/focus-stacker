@@ -8,11 +8,15 @@ use crate::{Error, Result};
 /// `transform` maps pixel coordinates of frame `from` to those of frame `to`.
 #[derive(Clone, Copy, Debug)]
 pub struct Link {
+    /// The index of the frame the transform starts from.
     pub from: usize,
+    /// The index of the frame the transform arrives at.
     pub to: usize,
+    /// Maps pixel coordinates of frame `from` to those of frame `to`.
     pub transform: Transform,
 }
 
+/// The result of chaining the links: the reference frame and one transform per frame.
 #[derive(Clone, Debug)]
 pub struct ChainSolution {
     /// The frame with the narrowest field of view.
@@ -137,7 +141,8 @@ impl ChainSolver {
     /// A similarity is `z -> c z + t` with `c = exp(u)` for the complex `u =
     /// log scale + i angle`. Frame `frame` has `A_k = (c_k, t_k)` with the origin
     /// frame fixed at the identity; a link `i -> j` says `u_j - u_i = u_ij` and
-    /// `t_j - c_ij t_i = t_ij`. The first set is linear in the `u`; with the `c_ij`
+    /// `t_j - c_ij t_i = t_ij`. The first set is linear in the logarithms of the scales and the
+    /// angles; with the `c_ij`
     /// it implies, the second is linear in the `translations`.
     fn adjust_similarities(
         links: &[Link],
@@ -218,7 +223,7 @@ impl ChainSolver {
         Ok(solution)
     }
 
-    /// The translations of the unknown frames, two per frame, given the scales and angles `u`.
+    /// The translations of the unknown frames, two per frame, given the `scales_and_angles`.
     fn solve_translations(
         links: &[Link],
         members: &[usize],
@@ -429,7 +434,8 @@ mod tests {
                 .unwrap()
         }
 
-        /// Asserts that each transform of `solution` matches `truth` within `tolerance` at the frame corners.
+        /// Asserts that each transform of `solution` matches `truth` within `tolerance` at the
+        /// frame corners.
         fn assert_matches(solution: &ChainSolution, truth: &[Transform], tolerance: f64) {
             let reference = &truth[solution.reference];
             for (frame, transform) in solution.transforms.iter().enumerate() {
@@ -462,6 +468,7 @@ mod tests {
         }
     }
 
+    /// The chain composes the links into the transform of each frame to the reference.
     #[test]
     fn chain_composes_links_to_reference() {
         let truth = RandomTransforms::similarities(6, 5, 1.0..=1.05, 1.0, 50.0, SIZE);
@@ -507,6 +514,7 @@ mod tests {
         }
     }
 
+    /// The reference is the frame with the narrowest field of view.
     #[test]
     fn reference_is_narrowest_field_of_view() {
         let scale = |scale_factor: f64| Transform::similarity(scale_factor, 0.0, 0.0, 0.0);
@@ -544,6 +552,7 @@ mod tests {
     struct Noise(u64);
 
     impl Noise {
+        /// The next pseudo-random value of the sequence, in [-1, 1).
         fn next(&mut self) -> f64 {
             self.0 = self
                 .0
@@ -553,6 +562,7 @@ mod tests {
         }
     }
 
+    /// Skip links reduce the drift that neighbour links accumulate along the chain.
     #[test]
     fn skip_links_reduce_accumulated_drift() {
         let frame_count = 30;
@@ -588,6 +598,7 @@ mod tests {
         );
     }
 
+    /// A frame with no link is skipped and its neighbours are joined by a skip link.
     #[test]
     fn chain_relinks_across_missing_frame() {
         let truth = RandomTransforms::similarities(6, 3, 1.0..=1.05, 1.0, 50.0, SIZE);

@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 /// The operating systems the application packages for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
+    /// Linux.
     Linux,
+    /// Windows.
     Windows,
 }
 
@@ -87,6 +89,7 @@ mod tests {
         }
     }
 
+    /// On Windows the cache base is the `focus-stacker` folder under `LOCALAPPDATA`.
     #[test]
     fn windows_cache_base_is_localappdata_focus_stacker_cache() {
         let environment = Environment::of(&[
@@ -144,6 +147,7 @@ mod tests {
         );
     }
 
+    /// The error code that means direct I/O was refused is 22 on Linux and 87 on Windows.
     #[test]
     fn direct_io_refusal_codes_per_os() {
         assert!(Os::Linux.direct_io_refused(Some(22)));
@@ -154,6 +158,7 @@ mod tests {
         assert!(!Os::Windows.direct_io_refused(None));
     }
 
+    /// On Linux the cache base follows `XDG_CACHE_HOME`, else `HOME`.
     #[test]
     fn linux_cache_base_matches_xdg_rule() {
         let xdg = Environment::of(&[("XDG_CACHE_HOME", "/x"), ("HOME", "/h")]);

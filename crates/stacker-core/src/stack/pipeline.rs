@@ -30,10 +30,13 @@ use std::sync::Arc;
 /// directory whose `stacked/` subdirectory receives the TIFF.
 #[derive(Clone)]
 pub struct GroupJob {
+    /// The library group the job stacks.
     pub group: GroupId,
+    /// The name of the group, used in the output file name.
     pub name: String,
     /// The folder the stacked image is written to.
     pub directory: PathBuf,
+    /// The frame sources of the group, in order.
     pub frames: Vec<Arc<dyn FrameSource>>,
 }
 
@@ -61,6 +64,8 @@ pub enum GroupEvent {
     },
 }
 
+/// A frame decoded into memory with its transform to the reference and the crop, ready to be read
+/// in strips.
 struct DecodedFrame {
     image: Rgb16,
     transform: Transform,
@@ -89,6 +94,7 @@ pub struct AlignedGroup {
 }
 
 impl AlignedGroup {
+    /// The aligned group of `frames` with the transforms and crop of `alignment`.
     pub fn new(frames: Vec<Arc<dyn FrameSource>>, alignment: &Alignment) -> Self {
         Self {
             frames,
@@ -97,6 +103,7 @@ impl AlignedGroup {
         }
     }
 
+    /// The size of the output: the crop rectangle.
     pub fn size(&self) -> Size {
         Size {
             width: self.crop.width,
@@ -138,8 +145,11 @@ pub struct GroupRecord {
     /// The frames that were fused (job indices, in order), the transform of each
     /// (reference to frame coordinates) and the region they cover.
     pub fused: Vec<usize>,
+    /// The transform of each fused frame, from the reference to the frame.
     pub fused_transforms: Vec<Transform>,
+    /// The region every fused frame covers.
     pub crop: Rectangle,
+    /// The TIFF the group wrote.
     pub output: PathBuf,
 }
 
@@ -222,7 +232,9 @@ impl GroupRecord {
 
 /// What a group produces: the TIFF and what a re-fuse needs.
 pub struct GroupResult {
+    /// The TIFF the group wrote.
     pub output: PathBuf,
+    /// What a re-fuse of the group starts from.
     pub record: GroupRecord,
 }
 

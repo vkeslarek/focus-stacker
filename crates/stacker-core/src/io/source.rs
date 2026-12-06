@@ -7,8 +7,11 @@ use crate::io::{raster, raw};
 use crate::{Error, Result};
 use std::path::PathBuf;
 
+/// Where a frame comes from: it names the frame, reads its metadata and decodes its pixels.
 pub trait FrameSource: Send + Sync {
+    /// The name the frame is shown by.
     fn name(&self) -> &str;
+    /// The metadata of the frame, read without decoding its pixels.
     fn metadata(&self) -> Result<FrameMetadata>;
     /// Decode to the working encoding. `half_size` halves both sides.
     fn decode(&self, half_size: bool) -> Result<Rgb16>;
@@ -21,6 +24,7 @@ pub struct FileSource {
 }
 
 impl FileSource {
+    /// A source for the file at `path`; its name is the file name.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
         let name = path
@@ -30,6 +34,7 @@ impl FileSource {
         Self { path, name }
     }
 
+    /// The path of the file.
     pub fn path(&self) -> &std::path::Path {
         &self.path
     }
@@ -72,16 +77,21 @@ mod testkit_sources {
 
     /// A frame held in memory.
     pub struct MemorySource {
+        /// The name of the frame.
         pub name: String,
+        /// The metadata `metadata` returns.
         pub metadata: FrameMetadata,
+        /// The decoded pixels.
         pub image: Arc<Rgb16>,
     }
 
     impl FrameSource for MemorySource {
+        /// The name of the frame.
         fn name(&self) -> &str {
             &self.name
         }
 
+        /// The metadata `metadata` returns.
         fn metadata(&self) -> Result<FrameMetadata> {
             Ok(self.metadata.clone())
         }
@@ -97,7 +107,9 @@ mod testkit_sources {
 
     /// Applies `map` to the pixels of `inner` after decoding.
     pub struct MappedSource<S, F> {
+        /// The source whose frames are mapped.
         pub inner: S,
+        /// The function applied to each decoded frame.
         pub map: F,
     }
 

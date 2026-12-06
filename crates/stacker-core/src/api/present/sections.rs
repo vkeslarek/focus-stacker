@@ -14,6 +14,7 @@ use crate::stack::batch::GroupRunState;
 pub struct SectionsPresenter;
 
 impl SectionsPresenter {
+    /// Every group section in order, then the Ungrouped section when it has anything to show.
     pub(in crate::api) fn sections(session: &Session, shell: &Shell) -> Vec<SectionView> {
         let library = session.library();
         let mut sections: Vec<SectionView> = library
@@ -39,6 +40,8 @@ impl SectionsPresenter {
         sections
     }
 
+    /// The section of a group, with its header actions and tiles; `run` is the group's state in the
+    /// batch, if it is in one.
     fn group_section(
         library: &Library,
         shell: &Shell,
@@ -120,6 +123,8 @@ impl SectionsPresenter {
         }
     }
 
+    /// The section of the items that belong to no group, with the loading progress of the previews;
+    /// `None` when there is nothing to show.
     fn ungrouped_section(library: &Library) -> Option<SectionView> {
         let items: Vec<&Item> = library
             .items()
@@ -159,6 +164,7 @@ impl SectionsPresenter {
         })
     }
 
+    /// The tile of `item`; `locked` when its group is in the batch.
     fn tile(library: &Library, item: &Item, locked: bool) -> TileView {
         let state = match &item.state {
             ItemState::Pending => TileState::Loading,

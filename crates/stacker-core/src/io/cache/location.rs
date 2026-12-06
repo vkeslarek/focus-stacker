@@ -56,6 +56,8 @@ impl CacheLocation {
 mod tests {
     use super::*;
 
+    /// The cache base is under `XDG_CACHE_HOME`, else under the home folder, and an empty value
+    /// counts as unset.
     #[test]
     fn cache_base_follows_xdg_then_home() {
         assert_eq!(

@@ -139,6 +139,8 @@ mod tests {
         }
     }
 
+    /// A descriptor correlates 1 with itself, and a change of gain keeps the correlation above
+    /// 0.995.
     #[test]
     fn zncc_is_one_for_identical_and_gain_invariant() {
         let reference = Descriptor::of(&Thumbnails::of(1, 0.0, 1.0));
@@ -152,6 +154,7 @@ mod tests {
         );
     }
 
+    /// The correlation of the same scene stays above 0.95 at blur sigmas 1.5, 3 and 5.
     #[test]
     fn zncc_is_high_for_same_scene_with_different_blur() {
         let sharp = Descriptor::of(&Thumbnails::of(2, 0.0, 1.0));
@@ -166,6 +169,7 @@ mod tests {
         }
     }
 
+    /// The correlation of different scenes stays below 0.5.
     #[test]
     fn zncc_is_low_for_different_scenes() {
         let reference = Descriptor::of(&Thumbnails::of(1, 0.0, 1.0));

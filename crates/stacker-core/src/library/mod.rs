@@ -14,28 +14,39 @@ use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// The id of an item: its index in the listing order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ItemId(pub u32);
 
+/// The id of a group; ids are not reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GroupId(pub u32);
 
+/// Where an item stands in thumbnail loading.
 #[derive(Clone, Debug)]
 pub enum ItemState {
+    /// The thumbnail is not ready yet.
     Pending,
+    /// The thumbnail is ready.
     Ready(Arc<Rgba8>),
     /// The decoder's own message.
     Error(String),
 }
 
+/// One photo of the folder.
 #[derive(Clone, Debug)]
 pub struct Item {
+    /// The id of the item.
     pub id: ItemId,
+    /// The path of the file.
     pub path: PathBuf,
+    /// The name of the file.
     pub file_name: String,
     /// `None` when the metadata could not be read; the item is then in the error state.
     pub metadata: Option<FrameMetadata>,
+    /// The state of the thumbnail.
     pub state: ItemState,
+    /// The group the item belongs to, if any.
     pub group: Option<GroupId>,
     /// Capture time, or the modification time when the metadata is unreadable.
     pub sort_time: i64,
@@ -44,14 +55,20 @@ pub struct Item {
 /// One supported file found by `Listing::scan`.
 #[derive(Clone, Debug)]
 pub struct ListedFile {
+    /// The path of the file.
     pub path: PathBuf,
+    /// The metadata of the file, or the message of the failure to read it.
     pub metadata: std::result::Result<FrameMetadata, String>,
+    /// The modification time in seconds since the epoch.
     pub modified: i64,
 }
 
+/// The supported files of a folder and the names of its subfolders.
 #[derive(Clone, Debug, Default)]
 pub struct Listing {
+    /// The supported files, in directory order.
     pub files: Vec<ListedFile>,
+    /// The names of the subfolders.
     pub subdirectories: Vec<String>,
 }
 
@@ -129,6 +146,7 @@ impl NaturalOrder {
     }
 }
 
+/// The model the browser shows: the items of a folder, their groups and the selection.
 #[derive(Debug)]
 pub struct Library {
     items: Vec<Item>,
@@ -191,14 +209,17 @@ impl Library {
         }
     }
 
+    /// Every item, in listing order.
     pub fn items(&self) -> &[Item] {
         &self.items
     }
 
+    /// The item with `id`, if it exists.
     pub fn item(&self, id: ItemId) -> Option<&Item> {
         self.items.get(id.0 as usize)
     }
 
+    /// The ids of the items that belong to no group.
     pub fn ungrouped(&self) -> Vec<ItemId> {
         self.items
             .iter()
@@ -207,10 +228,12 @@ impl Library {
             .collect()
     }
 
+    /// Every group, in creation order.
     pub fn groups(&self) -> &[Group] {
         &self.groups
     }
 
+    /// The names of the subfolders of the folder.
     pub fn subdirectories(&self) -> &[String] {
         &self.subdirectories
     }

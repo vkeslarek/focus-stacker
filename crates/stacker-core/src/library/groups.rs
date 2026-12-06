@@ -2,45 +2,56 @@
 
 use super::{GroupId, ItemId, ItemState, Library};
 
+/// A group of items that form one focus bracket.
 #[derive(Clone, Debug)]
 pub struct Group {
+    /// The id of the group.
     pub id: GroupId,
     /// `Group N`.
     pub name: String,
     /// Always sorted by capture time.
     pub members: Vec<ItemId>,
+    /// Whether the group is selected for stacking.
     pub selected: bool,
     /// Queued or processing in a batch.
     pub locked: bool,
 }
 
+/// A manual change to the groups.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditOperation {
+    /// Moves items into an existing group.
     MoveToGroup {
         /// The items to move.
         items: Vec<ItemId>,
         /// The group they join.
         group: GroupId,
     },
+    /// Takes items out of their groups.
     RemoveFromGroup {
         /// The items to take out of their groups.
         items: Vec<ItemId>,
     },
+    /// Makes a new group of the given items.
     CreateGroup {
         /// The items of the new group.
         items: Vec<ItemId>,
     },
+    /// Deletes a group; its items become ungrouped.
     DeleteGroup {
         /// The group to delete.
         group: GroupId,
     },
 }
 
+/// Why an edit was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditError {
     /// An item in the error state cannot join a group.
     ItemNotDecodable(ItemId),
+    /// The item does not exist.
     UnknownItem(ItemId),
+    /// The group does not exist.
     UnknownGroup(GroupId),
     /// `CreateGroup` without items.
     NoItems,
@@ -65,10 +76,12 @@ impl std::fmt::Display for EditError {
 impl std::error::Error for EditError {}
 
 impl Library {
+    /// Whether the user changed the groups by hand since the last automatic grouping.
     pub fn manually_edited(&self) -> bool {
         self.manually_edited
     }
 
+    /// The group with `id`, if it exists.
     pub fn group(&self, id: GroupId) -> Option<&Group> {
         self.groups.iter().find(|candidate| candidate.id == id)
     }
@@ -135,6 +148,7 @@ impl Library {
         self.manually_edited = false;
     }
 
+    /// Refuses an unknown item or an item in the error state.
     fn check_items(&self, items: &[ItemId]) -> Result<(), EditError> {
         for &id in items {
             match self.item(id) {
@@ -158,6 +172,7 @@ impl Library {
         Ok(())
     }
 
+    /// Refuses when the group is locked.
     fn check_group_unlocked(&self, id: GroupId) -> Result<(), EditError> {
         match self.group(id) {
             Some(group_entry) if group_entry.locked => Err(EditError::GroupLocked(id)),
@@ -165,6 +180,7 @@ impl Library {
         }
     }
 
+    /// Adds an empty group named `Group N` and returns its id.
     fn new_group(&mut self) -> GroupId {
         let id = GroupId(self.next_group);
         self.groups.push(Group {
@@ -178,6 +194,7 @@ impl Library {
         id
     }
 
+    /// Puts the items in the group and sorts its members by capture time.
     fn add_to_group(&mut self, group: GroupId, items: &[ItemId]) {
         for &id in items {
             self.items[id.0 as usize].group = Some(group);

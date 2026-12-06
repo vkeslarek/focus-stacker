@@ -252,3 +252,79 @@ impl RenderOnce for Icon {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::IconName;
+
+    /// Lists each variant once. The `match` has no wildcard, so a variant added to the enum
+    /// stops this from compiling until it is listed here and in `LISTED`.
+    struct Variants;
+
+    impl Variants {
+        /// Every variant, written out once.
+        const LISTED: [IconName; 22] = [
+            IconName::Layers,
+            IconName::ArrowUp,
+            IconName::ChevronRight,
+            IconName::Folder,
+            IconName::GridAuto,
+            IconName::ListQueue,
+            IconName::Sliders,
+            IconName::Lock,
+            IconName::Trash,
+            IconName::ArrowDown,
+            IconName::Plus,
+            IconName::Minus,
+            IconName::Close,
+            IconName::Check,
+            IconName::AlertCircle,
+            IconName::AlertTriangle,
+            IconName::ImageOff,
+            IconName::ImageFrame,
+            IconName::Reset,
+            IconName::MinimizeDown,
+            IconName::SplitArrows,
+            IconName::Arc,
+        ];
+
+        /// Whether `name` is one of the variants the match knows; exhaustive on purpose.
+        fn is_known(name: IconName) -> bool {
+            match name {
+                IconName::Layers
+                | IconName::ArrowUp
+                | IconName::ChevronRight
+                | IconName::Folder
+                | IconName::GridAuto
+                | IconName::ListQueue
+                | IconName::Sliders
+                | IconName::Lock
+                | IconName::Trash
+                | IconName::ArrowDown
+                | IconName::Plus
+                | IconName::Minus
+                | IconName::Close
+                | IconName::Check
+                | IconName::AlertCircle
+                | IconName::AlertTriangle
+                | IconName::ImageOff
+                | IconName::ImageFrame
+                | IconName::Reset
+                | IconName::MinimizeDown
+                | IconName::SplitArrows
+                | IconName::Arc => true,
+            }
+        }
+    }
+
+    /// `IconName::ALL` lists every variant: the variants counted through the exhaustive match
+    /// are as many as `ALL`.
+    #[test]
+    fn all_lists_every_icon_variant() {
+        let counted = Variants::LISTED
+            .iter()
+            .filter(|name| Variants::is_known(**name))
+            .count();
+        assert_eq!(counted, IconName::ALL.len());
+    }
+}

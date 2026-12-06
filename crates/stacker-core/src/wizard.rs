@@ -10,10 +10,14 @@ use crate::outlier::classify::FrameClass;
 use crate::stack::batch::{BatchEvent, BatchState, GroupRunState};
 use crate::stack::settings::{MethodChoice, StackSettings};
 
+/// A step of the wizard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
+    /// Choosing which frames of each group to stack.
     Frames,
+    /// Choosing the transform mode, the fusion method and its parameters.
     Method,
+    /// The batch runs and its results are reviewed.
     Processing,
 }
 
@@ -21,6 +25,7 @@ impl Step {
     /// In display order.
     pub const ALL: [Step; 3] = [Step::Frames, Step::Method, Step::Processing];
 
+    /// The name of the step as the wizard shows it.
     pub fn title(&self) -> &'static str {
         match self {
             Step::Frames => "Frames",
@@ -33,13 +38,19 @@ impl Step {
 /// A group as the wizard is opened with it: members in capture order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WizardGroupInput {
+    /// The library group.
     pub id: GroupId,
+    /// The name of the group.
     pub name: String,
+    /// The members of the group, in capture order.
     pub items: Vec<ItemId>,
 }
 
+/// One frame of a group in the wizard: whether it is included and, after processing, how it was
+/// classified.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WizardFrame {
+    /// The library item of the frame.
     pub item: ItemId,
     /// `None` until processing has classified the group (and for frames that
     /// were toggled off).
@@ -54,27 +65,36 @@ pub struct WizardFrame {
     pub reincluded: bool,
 }
 
+/// One group in the wizard with its frames.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WizardGroup {
+    /// The library group.
     pub id: GroupId,
+    /// The name of the group.
     pub name: String,
+    /// The frames of the group, in capture order.
     pub frames: Vec<WizardFrame>,
 }
 
 /// What a group will blend: exactly the frames toggled on, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedGroup {
+    /// The library group.
     pub group: GroupId,
+    /// The name of the group.
     pub name: String,
+    /// The frames toggled on, in order.
     pub items: Vec<ItemId>,
 }
 
+/// Why a wizard action was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WizardError {
     /// "Next" is blocked; the message says why.
     Blocked(String),
     /// The action does not exist on this step.
     WrongStep(Step),
+    /// The settings are out of range; the message says which.
     InvalidSettings(String),
 }
 
@@ -93,6 +113,8 @@ impl std::fmt::Display for WizardError {
 
 impl std::error::Error for WizardError {}
 
+/// The stacking wizard: the step it is on, the groups with their frames, the settings and, after
+/// the start, the batch state.
 #[derive(Clone, Debug)]
 pub struct Wizard {
     step: Step,
@@ -142,10 +164,12 @@ impl Wizard {
         }
     }
 
+    /// The step the wizard is on.
     pub fn step(&self) -> Step {
         self.step
     }
 
+    /// The groups with their frames.
     pub fn groups(&self) -> &[WizardGroup] {
         &self.groups
     }
@@ -230,10 +254,12 @@ impl Wizard {
         Ok(())
     }
 
+    /// The settings the batch will use.
     pub fn settings(&self) -> &StackSettings {
         &self.settings
     }
 
+    /// Replaces the settings; they are validated when the batch starts.
     pub fn set_settings(&mut self, settings: StackSettings) {
         self.settings = settings;
     }
@@ -267,6 +293,7 @@ impl Wizard {
         Ok(plan)
     }
 
+    /// The batch state, once the wizard has started.
     pub fn batch(&self) -> Option<&BatchState> {
         self.batch.as_ref()
     }
@@ -296,6 +323,7 @@ impl Wizard {
         }
     }
 
+    /// Whether the batch finished `group` successfully.
     fn done(&self, group: GroupId) -> bool {
         self.batch.as_ref().is_some_and(|batch| {
             batch

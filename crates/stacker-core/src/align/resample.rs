@@ -195,6 +195,7 @@ mod tests {
         }
     }
 
+    /// Resampling through the identity returns the samples unchanged.
     #[test]
     fn identity_resample_is_exact() {
         let image = ResampleImages::textured(37, 29);
@@ -232,6 +233,7 @@ mod tests {
         }
     }
 
+    /// Resampling through a whole-pixel shift is exact.
     #[test]
     fn integer_shift_resample_is_exact() {
         let image = ResampleImages::textured(40, 30);
@@ -256,6 +258,7 @@ mod tests {
         }
     }
 
+    /// A sub-pixel shift of a smooth signal is resampled accurately.
     #[test]
     fn subpixel_shift_of_smooth_signal_is_accurate() {
         // Band-limited signal, periods 48 and 40 px; pixel (i, j) holds the
@@ -300,6 +303,7 @@ mod tests {
         assert!(worst < 1e-3, "worst error {worst}");
     }
 
+    /// Strips resampled one after the other make the whole image.
     #[test]
     fn strips_concatenate_to_whole_image() {
         let image = ResampleImages::textured(64, 48);

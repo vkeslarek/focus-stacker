@@ -11,23 +11,33 @@ use std::path::{Path, PathBuf};
 
 /// Thumbnail width of the Thumbnails slider, in px (Browser AC 20).
 pub const THUMBNAIL_MINIMUM: u32 = 96;
+/// The largest thumbnail width of the slider, in pixels.
 pub const THUMBNAIL_MAXIMUM: u32 = 200;
+/// The step of the thumbnail slider, in pixels.
 pub const THUMBNAIL_STEP: u32 = 4;
+/// The thumbnail width a new session starts with, in pixels.
 const THUMBNAIL_DEFAULT: u32 = 132;
 
 /// A group's stacked file and the frames it was made from; it is forgotten
 /// when the group's members change (U12).
 pub(super) struct StackedOutput {
+    /// The stacked file.
     pub path: PathBuf,
+    /// The members of the group when the file was made.
     pub members: Vec<ItemId>,
 }
 
+/// What the facade keeps beside the session: the question waiting for an answer, the theme, the
+/// thumbnail size, the outputs and the alert.
 pub(super) struct Shell {
     /// The question the user has not answered yet; its kind says what
     /// `Confirm` and `Dismiss` resume.
     pub confirmation: Option<Confirmation>,
+    /// Whether the wizard is hidden behind the batch bar.
     pub wizard_minimized: bool,
+    /// The colour theme.
     pub theme: ThemeChoice,
+    /// The thumbnail width in pixels.
     pub thumbnail_size: u32,
     /// The last done output of each group, kept for the folder (U12).
     pub outputs: HashMap<GroupId, StackedOutput>,
@@ -44,6 +54,7 @@ pub(super) struct Shell {
 }
 
 impl Shell {
+    /// The state of a new session: dark theme, default thumbnail size, nothing pending.
     pub fn new() -> Shell {
         Shell {
             confirmation: None,
@@ -71,6 +82,7 @@ impl Shell {
         self.wizard_minimized = false;
     }
 
+    /// Sets the alert for the folder `name` that could not be opened, with `message`.
     pub fn folder_failed(&mut self, name: &str, message: &str) {
         self.alert = Some(AlertView {
             title: BrowserText::could_not_open(name),
@@ -85,10 +97,12 @@ impl Shell {
         self.thumbnail_size = (THUMBNAIL_MINIMUM + steps * THUMBNAIL_STEP).min(THUMBNAIL_MAXIMUM);
     }
 
+    /// Remembers the stacked file of `group` and the members it was made from.
     pub fn record_output(&mut self, group: GroupId, path: PathBuf, members: Vec<ItemId>) {
         self.outputs.insert(group, StackedOutput { path, members });
     }
 
+    /// The effect that shows the stacked file of `group`, or `None` when it has none.
     pub fn reveal(&self, group: GroupId) -> Option<Effect> {
         self.outputs
             .get(&group)

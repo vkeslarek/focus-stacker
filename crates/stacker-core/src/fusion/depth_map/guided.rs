@@ -92,7 +92,7 @@ impl DepthRegulariser for GuidedRegulariser {
             &Self::zip_map(&slope, &mean_of_guide, |slope, mean_guide_value| {
                 slope * mean_guide_value
             }),
-            |centred_plane, slope_mean| centred_plane - slope_mean,
+            |plane_mean_value, slope_mean| plane_mean_value - slope_mean,
         );
         let (mean_slope, mean_offset) = (mean(&slope), mean(&offset));
         Plane {
@@ -127,7 +127,9 @@ impl DepthRegulariser for GuidedRegulariser {
 mod tests {
     use super::*;
 
+    /// The width of the test planes.
     const WIDTH: usize = 64;
+    /// The height of the test planes.
     const HEIGHT: usize = 48;
 
     /// Builders of the planes the filter tests start from.
@@ -147,6 +149,7 @@ mod tests {
         }
     }
 
+    /// A constant input stays constant.
     #[test]
     fn guided_preserves_constant_input() {
         let depth = Planes::plane(|_, _| 3.0);
@@ -164,6 +167,7 @@ mod tests {
         }
     }
 
+    /// A hole of zero confidence is filled from its surroundings.
     #[test]
     fn guided_fills_zero_confidence_hole_from_surroundings() {
         let hole = |x: usize, y: usize| (20..44).contains(&x) && (14..34).contains(&y);
@@ -182,6 +186,7 @@ mod tests {
         }
     }
 
+    /// A step at an edge of the guide stays, and the areas on each side are smoothed.
     #[test]
     fn guided_keeps_step_at_guide_edge_and_smooths_inside() {
         let edge = WIDTH / 2;

@@ -170,6 +170,8 @@ mod tests {
         }
     }
 
+    /// The focus measure of a sharp image is higher than that of a blurred one, and falls as the
+    /// blur grows.
     #[test]
     fn focus_measure_is_higher_on_sharp_than_blurred() {
         let sharp = Strips::scene_luma(160, 120);
@@ -202,6 +204,7 @@ mod tests {
         );
     }
 
+    /// The focus measure of a strip equals the same rows of the measure of the whole image.
     #[test]
     fn focus_measure_is_strip_invariant() {
         let whole = Strips::scene_luma(97, 301);
@@ -232,6 +235,7 @@ mod tests {
         }
     }
 
+    /// The noise floor is the median absolute deviation, and an outlier does not move it.
     #[test]
     fn noise_floor_is_the_median_absolute_deviation() {
         assert_eq!(FocusMeasure::noise_floor(&[]), 0.0);

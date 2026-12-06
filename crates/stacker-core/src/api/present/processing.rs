@@ -19,7 +19,9 @@ use std::path::Path;
 
 /// What the wizard shows on its Processing step besides the stepper.
 pub(super) struct Parts {
+    /// The Processing step content.
     pub body: ProcessingView,
+    /// The footer of the Processing step.
     pub footer: FooterView,
     /// The batch is over (or only a re-fuse still runs): the step is checked
     /// and the header offers Close.
@@ -249,6 +251,7 @@ impl ProcessingPresenter {
         }
     }
 
+    /// The footer buttons of a finished batch: open the output folder and close.
     fn finished_buttons() -> Vec<FooterButton> {
         vec![
             FooterButton {
@@ -266,6 +269,7 @@ impl ProcessingPresenter {
         ]
     }
 
+    /// A chip with `label` and `tone`.
     fn chip(label: &str, tone: Tone) -> ChipView {
         ChipView {
             label: label.to_owned(),
@@ -273,6 +277,7 @@ impl ProcessingPresenter {
         }
     }
 
+    /// The file name of `path`, or an empty text when it has none.
     fn file_name(path: &Path) -> String {
         path.file_name()
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
@@ -289,6 +294,7 @@ impl ProcessingPresenter {
         }
     }
 
+    /// The three phases of a group with their states; while `refusing`, alignment counts as done.
     fn phases(state: &GroupRunState, progress: f32, refusing: bool) -> Vec<PhaseView> {
         use PhaseState::{Current, Done, Failed, Pending};
         let states = if refusing {
@@ -344,6 +350,7 @@ impl ProcessingPresenter {
         }
     }
 
+    /// The row of the group of `run`; `previous` is the name of the group it waits for, if any.
     fn row(
         session: &Session,
         shell: &Shell,
@@ -403,6 +410,8 @@ impl ProcessingPresenter {
         }
     }
 
+    /// The panel of the frames of the run's group that processing left out or flagged, with the
+    /// button that fuses again.
     fn left_out(
         session: &Session,
         shell: &Shell,

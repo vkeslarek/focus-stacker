@@ -6,8 +6,9 @@ use crate::image::Rgb16;
 use crate::{Error, Result};
 use std::path::Path;
 
-// VipsBandFormat values.
+/// The `VipsBandFormat` value of 8-bit samples.
 const FORMAT_UNSIGNED_BYTE: i32 = 0;
+/// The `VipsBandFormat` value of 16-bit samples.
 const FORMAT_UNSIGNED_SHORT: i32 = 2;
 
 /// The tone curve of the working encoding: sRGB-encoded codes to BT.709-encoded 16-bit codes.

@@ -11,6 +11,7 @@ use crate::stack::batch::GroupRunState;
 pub struct DialogPresenter;
 
 impl DialogPresenter {
+    /// The question asked before Group Automatically replaces the manual edits.
     pub(in crate::api) fn regroup() -> Confirmation {
         Confirmation {
             kind: ConfirmKind::Regroup,

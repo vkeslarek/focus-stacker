@@ -36,7 +36,9 @@ pub(crate) struct Sample {
     reference_value: f32,
 }
 
+/// The samples taken from the reference plane.
 pub(crate) struct Samples {
+    /// The samples, from every grid cell.
     pub samples: Vec<Sample>,
     /// Samples taken in each grid cell, row-major.
     pub per_cell: Vec<usize>,
@@ -52,6 +54,7 @@ struct Frame {
 }
 
 impl Frame {
+    /// The normalisation of `plane` at `scale`: centred on the plane.
     fn of(plane: &Plane, scale: f64) -> Self {
         Self {
             centre_x: (plane.width as f64 - 1.0) / 2.0,
@@ -76,8 +79,8 @@ pub(crate) struct SampleSelector;
 impl SampleSelector {
     /// Per cell of a `grid` x `grid` grid over `plane`, the `fraction` of its pixels
     /// with the largest gradient (those under the texture floor are never taken).
-    /// With `partner` (the plane `b` and the index-coordinate transform from `plane`
-    /// to it) a pixel ranks by the product of its gradient and that of `b` where
+    /// With `partner` (the target plane and the index-coordinate transform from `plane`
+    /// to it) a pixel ranks by the product of its gradient and that of the target plane where
     /// it lands, so the samples sit where both frames have detail even when one
     /// is more defocused than the other.
     pub(crate) fn select(
@@ -206,6 +209,7 @@ struct ModelParameters {
 }
 
 impl ModelParameters {
+    /// The number of parameters of `model`.
     fn count(model: Model) -> usize {
         match model {
             Model::Translation => 2,
@@ -245,6 +249,7 @@ impl ModelParameters {
         Self { model, values }
     }
 
+    /// The transform these parameters stand for, in normalised coordinates.
     fn matrix(&self) -> Transform {
         let values = &self.values;
         Transform(match self.model {
@@ -271,7 +276,7 @@ impl ModelParameters {
         })
     }
 
-    /// Where `(u, v)` goes, and the derivatives of both coordinates with
+    /// Where `(offset_x, offset_y)` goes, and the derivatives of both coordinates with
     /// respect to the parameters.
     fn warp(&self, offset_x: f64, offset_y: f64) -> Warp {
         let values = &self.values;
@@ -345,6 +350,7 @@ impl ModelParameters {
         (x, y, derivative_x, derivative_y)
     }
 
+    /// These parameters moved by `factor` times `delta`.
     fn plus(&self, delta: &[f64; MAXIMUM_PARAMETERS], factor: f64) -> Self {
         let mut out = *self;
         for (value, step) in out.values.iter_mut().zip(delta) {
@@ -375,7 +381,7 @@ impl Bilinear {
     }
 }
 
-/// The warped sample of `b` with its parameter derivatives; `None` outside.
+/// The warped sample of the target plane with its parameter derivatives; `None` outside.
 struct SampleRecord {
     reference_value: f32,
     target_value: f32,
@@ -550,7 +556,7 @@ impl Moments {
         (rho, slope)
     }
 
-    /// Pass 3: the normal equations of the unit-norm residual, given the slope `m`.
+    /// Pass 3: the normal equations of the unit-norm residual, given the `slope`.
     fn normal_system(
         &self,
         records: &[SampleRecord],
@@ -815,7 +821,8 @@ impl<'a> SparseRefiner<'a> {
         }
     }
 
-    /// Correlation of `reference` and `target` under `transform` over a regular grid of pixels of `reference`.
+    /// Correlation of `reference` and `target` under `transform` over a regular grid of pixels of
+    /// `reference`.
     fn grid_correlation(reference: &Plane, target: &Plane, transform: &Transform) -> f64 {
         let (width, height) = (reference.width as usize, reference.height as usize);
         let (target_width, target_height) = (target.width as f64, target.height as f64);
@@ -880,6 +887,7 @@ mod tests {
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.
+    /// The frame size of the synthetic scenes of these tests.
     const SIZE: Size = Size {
         width: 640,
         height: 427,
@@ -910,6 +918,7 @@ mod tests {
         }
     }
 
+    /// Sparse refinement reaches the result of dense ECC on a synthetic scene.
     #[test]
     fn sparse_refinement_matches_dense_ecc_on_synthetic() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
@@ -953,6 +962,7 @@ mod tests {
         }
     }
 
+    /// The sparse samples cover every cell of the grid.
     #[test]
     fn sparse_samples_cover_every_grid_cell() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();

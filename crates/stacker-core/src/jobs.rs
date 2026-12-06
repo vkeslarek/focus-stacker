@@ -10,14 +10,17 @@ use std::sync::{Arc, Mutex};
 pub struct CancelToken(Arc<AtomicBool>);
 
 impl CancelToken {
+    /// A token that is not cancelled.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Cancels the token for this handle and every clone.
     pub fn cancel(&self) {
         self.0.store(true, Ordering::SeqCst);
     }
 
+    /// Whether the token was cancelled.
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::SeqCst)
     }
@@ -34,6 +37,7 @@ impl CancelToken {
 
 /// Where a worker posts its events.
 pub trait EventSink<E>: Send + Sync {
+    /// Posts one event.
     fn send(&self, event: E);
 }
 
@@ -80,11 +84,14 @@ impl<E: Send> EventSink<E> for Inbox<E> {
 /// `done` of `total` steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Progress {
+    /// The steps finished.
     pub done: usize,
+    /// The steps in all.
     pub total: usize,
 }
 
 impl Progress {
+    /// `done` of `total` steps.
     pub fn new(done: usize, total: usize) -> Self {
         Self { done, total }
     }
@@ -104,6 +111,8 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
 
+    /// A clone sees the cancellation of the original and the reverse, and a new token is not
+    /// cancelled.
     #[test]
     fn cancel_token_is_shared_across_clones() {
         let original = CancelToken::new();
@@ -115,6 +124,7 @@ mod tests {
         assert!(!CancelToken::new().is_cancelled());
     }
 
+    /// The inbox delivers events in order and calls the waker once per send.
     #[test]
     fn inbox_delivers_in_order_and_calls_waker() {
         let wakes = Arc::new(AtomicUsize::new(0));
@@ -130,6 +140,7 @@ mod tests {
         assert_eq!(got, vec![0, 1, 2, 3, 4]);
     }
 
+    /// `check` passes until the token is cancelled and then returns `Error::Cancelled`.
     #[test]
     fn check_returns_cancelled_error() {
         let token = CancelToken::new();

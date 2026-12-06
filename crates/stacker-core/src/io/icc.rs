@@ -3,6 +3,7 @@
 //! An ICC v2.4 display matrix/TRC profile. One shared `curv` tag holds 4096
 //! 16-bit samples of the inverse BT.709 curve (encoded value to linear light).
 
+/// The number of entries of the tone curve in the ICC profile.
 const CURVE_ENTRIES: usize = 4096;
 
 /// The ICC profile of the output TIFF: sRGB primaries with the BT.709 curve.

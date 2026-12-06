@@ -11,7 +11,8 @@ use crate::stack::settings::{DepthMapParameters, MethodChoice, PyramidParameters
 use crate::wizard::{Step, Wizard};
 use std::path::Path;
 
-/// Builds the wizard view: the shell, the Frames step and the Method step. The Processing step comes from `ProcessingPresenter`.
+/// Builds the wizard view: the shell, the Frames step and the Method step. The Processing step
+/// comes from `ProcessingPresenter`.
 pub struct WizardPresenter;
 
 impl WizardPresenter {
@@ -94,6 +95,7 @@ impl WizardPresenter {
             .collect()
     }
 
+    /// A footer button.
     fn button(
         action: FooterAction,
         label: &str,
@@ -110,6 +112,7 @@ impl WizardPresenter {
 
     // ---- Frames ----
 
+    /// The Frames step: one entry per group with a card per frame.
     fn frames(session: &Session, wizard: &Wizard) -> FramesView {
         let library = session.library();
         let quick = |label: &str| ActionView {
@@ -171,6 +174,8 @@ impl WizardPresenter {
         }
     }
 
+    /// The footer of the Frames step: a message and the Next button, which is disabled while the
+    /// step is blocked.
     fn frames_footer(wizard: &Wizard) -> FooterView {
         let blocked = wizard.next_blocked();
         let on: usize = wizard
@@ -203,6 +208,7 @@ impl WizardPresenter {
 
     // ---- Method ----
 
+    /// The footer of the Method step: the output note and the Back and Start buttons.
     fn method_footer() -> FooterView {
         FooterView {
             message: Some(MessageView {
@@ -222,6 +228,7 @@ impl WizardPresenter {
         }
     }
 
+    /// The core transform mode of the user's choice.
     pub(in crate::api) fn transform_mode(choice: TransformChoice) -> TransformMode {
         match choice {
             TransformChoice::Auto => TransformMode::Auto,
@@ -232,6 +239,7 @@ impl WizardPresenter {
         }
     }
 
+    /// The core fusion method of the user's choice.
     pub(in crate::api) fn method_choice(choice: FusionChoice) -> MethodChoice {
         match choice {
             FusionChoice::DepthMap => MethodChoice::DepthMap,
@@ -239,6 +247,7 @@ impl WizardPresenter {
         }
     }
 
+    /// The Method step: the alignment and fusion choices and the controls of the chosen fusion.
     fn method(wizard: &Wizard) -> MethodView {
         let settings = wizard.settings();
         let defaults = StackSettings::default();

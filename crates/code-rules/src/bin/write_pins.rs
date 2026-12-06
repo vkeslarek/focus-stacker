@@ -5,6 +5,8 @@
 //! `<destination root>/crates/<crate>/code-rules/`. Use it when the extractor gets stronger:
 //! run the new extractor on the baseline sources, and the pins of the current tree must hold.
 
+#![deny(missing_docs)]
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 

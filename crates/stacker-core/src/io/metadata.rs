@@ -5,35 +5,50 @@ use crate::io::raw;
 use crate::{Error, Result};
 use std::path::Path;
 
+/// Whether a file is a camera RAW file or an ordinary raster image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileKind {
+    /// A camera RAW file.
     Raw,
+    /// An ordinary image: JPEG, TIFF or PNG.
     Raster,
 }
 
+/// Where the capture time of a frame came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimeSource {
+    /// The capture time was read from the EXIF data of the file.
     Exif,
+    /// The file has no EXIF capture time, so its modification time stands in.
     FileModified,
 }
 
+/// What the app knows about a frame without decoding its pixels.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameMetadata {
+    /// Whether the file is RAW or raster.
     pub kind: FileKind,
     /// Seconds since the epoch.
     pub capture_time: i64,
+    /// Where `capture_time` came from.
     pub time_source: TimeSource,
+    /// The camera model.
     pub camera: String,
+    /// The lens model.
     pub lens: String,
+    /// The focal length in millimetres.
     pub focal_length_millimetres: f32,
-    /// Oriented pixel size of the decoded image (camera rotation applied).
+    /// The oriented width in pixels of the decoded image (camera rotation applied).
     pub width: u32,
+    /// The oriented height in pixels.
     pub height: u32,
 }
 
+/// The file extensions, in lower case, that count as camera RAW files.
 const RAW_EXTENSIONS: [&str; 10] = [
     "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "dng", "pef", "srw",
 ];
+/// The file extensions, in lower case, that count as ordinary images.
 const RASTER_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "tif", "tiff", "png"];
 
 impl FileKind {

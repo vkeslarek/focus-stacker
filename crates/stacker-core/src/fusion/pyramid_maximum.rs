@@ -9,6 +9,7 @@ use crate::{Error, Result};
 use rayon::prelude::*;
 use std::ops::RangeInclusive;
 
+/// The settings of the pyramid fusion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PyramidParameters {
     /// Laplacian levels (the Gaussian base comes on top of them).
@@ -57,9 +58,11 @@ pub const STRIP_ROWS: u32 = 512;
 /// coefficients are blended instead of switched.
 const TIE: f32 = 0.1;
 
+/// The pyramid fusion method.
 pub struct Pyramid {
     /// The settings of the pyramid fusion.
     pub parameters: PyramidParameters,
+    /// The rows of a strip.
     pub strip_rows: u32,
 }
 

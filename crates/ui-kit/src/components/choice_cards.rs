@@ -4,12 +4,12 @@ use std::rc::Rc;
 
 use gpui_kit::base::{Radio, RadioGroup};
 use gpui_kit::{
-    App, Axis, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString,
-    Styled as _, Window, div, hsla, px,
+    App, Axis, Div, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce,
+    SharedString, Styled as _, Window, div, hsla, px,
 };
 
 use crate::components::{Text, TextStyle};
-use crate::theme::{Tokens, Tone};
+use crate::theme::{Palette, Tokens, Tone};
 
 /// The callback of a choice of cards: it receives the value of the chosen card.
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -230,6 +230,32 @@ impl RadioCardGroup {
     }
 }
 
+impl RadioCardGroup {
+    /// The round mark of a card: a ring, with a dot inside while the card is `on`.
+    fn mark(on: bool, palette: &Palette) -> Div {
+        let ring = if on {
+            palette.accent
+        } else {
+            palette.text_tertiary
+        };
+        div()
+            .flex_shrink_0()
+            .mt(px(1.0))
+            .size(px(16.0))
+            .rounded(px(8.0))
+            .border_2()
+            .border_color(ring)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(div().size(px(8.0)).rounded(px(4.0)).bg(if on {
+                palette.accent
+            } else {
+                hsla(0.0, 0.0, 0.0, 0.0)
+            }))
+    }
+}
+
 impl RenderOnce for RadioCardGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
@@ -255,28 +281,11 @@ impl RenderOnce for RadioCardGroup {
                     .bg(if on { palette.accent_soft } else { clear })
             },
             |option, on| {
-                let ring = [palette.text_tertiary, palette.accent][usize::from(on)];
                 div()
                     .flex()
                     .items_start()
                     .gap(px(12.0))
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .mt(px(1.0))
-                            .size(px(16.0))
-                            .rounded(px(8.0))
-                            .border_2()
-                            .border_color(ring)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(div().size(px(8.0)).rounded(px(4.0)).bg(if on {
-                                palette.accent
-                            } else {
-                                clear
-                            })),
-                    )
+                    .child(Self::mark(on, &palette))
                     .child(option.card_text(&id, FontWeight::MEDIUM, cx))
                     .into_any_element()
             },

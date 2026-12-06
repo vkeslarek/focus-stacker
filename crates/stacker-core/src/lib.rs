@@ -1,3 +1,8 @@
+//! The rules of Focus Stacker: decoding, grouping, alignment, outlier detection, fusion,
+//! export, the session and the wizard. The UI uses only the facade in [`api`].
+
+#![deny(missing_docs)]
+
 pub mod align;
 pub mod api;
 pub mod error;

@@ -9,9 +9,13 @@ use crate::jobs::{CancelToken, EventSink, Progress};
 /// what a filter needs to see to compute them exactly.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StripSpan {
+    /// The first row the strip produces.
     pub y0: u32,
+    /// The number of rows the strip produces.
     pub rows: u32,
+    /// The first row the strip needs to read.
     pub load_y0: u32,
+    /// The number of rows the strip needs to read.
     pub load_rows: u32,
 }
 
@@ -22,9 +26,12 @@ impl StripSpan {
     }
 }
 
+/// How an image is cut into strips.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StripPlan {
+    /// The rows each strip produces.
     pub strip_rows: u32,
+    /// The extra rows read above and below a strip.
     pub halo: u32,
 }
 
@@ -80,6 +87,7 @@ pub trait AlignedFrames: Send + Sync {
     /// The number of frames.
     fn frame_count(&self) -> usize;
 
+    /// Whether there are no frames.
     fn is_empty(&self) -> bool {
         self.frame_count() == 0
     }
@@ -99,6 +107,7 @@ pub trait AlignedFrames: Send + Sync {
     fn will_open(&self, _k: usize) {}
 }
 
+/// A way to fuse aligned frames into one image.
 pub trait FusionMethod: Send + Sync {
     /// Whether the method reads colour strips of the frame cache. A method
     /// that decodes colour itself (the depth map) says no, and the cache then
@@ -107,6 +116,8 @@ pub trait FusionMethod: Send + Sync {
         true
     }
 
+    /// Fuses `frames` into an image of `size`, posting progress to `sink` and stopping with
+    /// `Error::Cancelled` when `cancel` is cancelled.
     fn fuse(
         &self,
         frames: &dyn AlignedFrames,
@@ -120,6 +131,7 @@ pub trait FusionMethod: Send + Sync {
 mod tests {
     use super::*;
 
+    /// The core rows of the strips cover the image exactly once.
     #[test]
     fn strips_cover_image_exactly_once() {
         for (height, rows, align) in [
@@ -151,6 +163,7 @@ mod tests {
         assert_eq!(StripPlan::new(1, 64, 0).strip_rows, 64);
     }
 
+    /// The halo of the first and last strips is clamped at the image borders.
     #[test]
     fn halo_is_clamped_at_borders() {
         let plan = StripPlan::new(512, 64, 256);

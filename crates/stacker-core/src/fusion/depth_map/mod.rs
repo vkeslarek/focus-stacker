@@ -19,6 +19,7 @@ use crate::{Error, Result};
 
 pub use self::render::DepthRenderer;
 
+/// The settings of the depth map fusion as the fusion reads them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DepthMapParameters {
     /// Smoothing radius of the depth map in full-resolution pixels.
@@ -39,14 +40,18 @@ impl Default for DepthMapParameters {
 /// Rows per strip unless a test asks for another size.
 pub const STRIP_ROWS: u32 = 512;
 
+/// The depth map fusion method.
 pub struct DepthMap {
     /// The settings of the depth-map fusion.
     pub parameters: DepthMapParameters,
+    /// The filter that regularises the depth.
     pub regulariser: Box<dyn DepthRegulariser>,
+    /// The rows of a strip.
     pub strip_rows: u32,
 }
 
 impl DepthMap {
+    /// A depth map fusion with `parameters` and `regulariser`, and the default strip height.
     pub fn new(parameters: DepthMapParameters, regulariser: Box<dyn DepthRegulariser>) -> Self {
         Self {
             parameters,
@@ -99,7 +104,8 @@ impl DepthMap {
         self.regularise_depth(accumulator, &floors, (half_width, half_height))
     }
 
-    /// Adds frame `frame_index` to `accumulator`, strip by strip, and returns the noise floor of its focus
+    /// Adds frame `frame_index` to `accumulator`, strip by strip, and returns the noise floor of
+    /// its focus
     /// measure, taken on a fixed grid of the whole image so that it does not depend on the
     /// strip size.
     fn add_frame(

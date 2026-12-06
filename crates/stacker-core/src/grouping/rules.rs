@@ -29,7 +29,8 @@ pub struct Thresholds {
     pub maximum_translation: f64,
     /// SIFT verification: cells of a 4 x 4 grid that must hold an inlier.
     pub minimum_cells: usize,
-    /// How many of the last frames of the group (i-1, i-2, i-3) a frame is compared with before it is cut.
+    /// How many of the last frames of the group (i-1, i-2, i-3) a frame is compared with before it
+    /// is cut.
     pub look_back: usize,
 }
 
@@ -55,10 +56,15 @@ impl Default for Thresholds {
 /// Why two adjacent frames cannot share a group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CutReason {
+    /// The two frames come from different cameras.
     Camera,
+    /// The two frames used different lenses.
     Lens,
+    /// The focal lengths differ by more than the tolerance.
     FocalLength,
+    /// The two frames differ in pixel size.
     Dimensions,
+    /// The time between the two captures is too long.
     TimeGap,
 }
 
@@ -126,6 +132,7 @@ mod tests {
         }
     }
 
+    /// A change of camera, lens, focal length or dimensions cuts, and identical metadata does not.
     #[test]
     fn hard_cut_on_camera_lens_focal_and_dimensions() {
         let first = SampleFrame::metadata();
@@ -179,6 +186,7 @@ mod tests {
         );
     }
 
+    /// A time gap cuts above the 20 second floor and above the term relative to the recent gaps.
     #[test]
     fn time_gap_cut_uses_floor_and_relative_term() {
         let thresholds = Thresholds::default();

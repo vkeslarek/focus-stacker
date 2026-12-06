@@ -13,6 +13,7 @@ use std::path::Path;
 pub struct BrowserPresenter;
 
 impl BrowserPresenter {
+    /// The view of the whole browser window for the current session and shell state.
     pub(in crate::api) fn browser(
         session: &Session,
         shell: &Shell,
@@ -45,6 +46,8 @@ impl BrowserPresenter {
         }
     }
 
+    /// The toolbar: the path crumbs, Up, the Group Automatically button and the Focus stacking
+    /// action.
     fn toolbar(session: &Session, home: Option<&Path>) -> ToolbarView {
         let library = session.library();
         let directory = session.current_directory();
@@ -129,6 +132,7 @@ impl BrowserPresenter {
         })
     }
 
+    /// The status bar: the summary of the folder, the selection count and the thumbnail slider.
     fn status(session: &Session, shell: &Shell) -> StatusView {
         let library = session.library();
         let photos = library.items().len();

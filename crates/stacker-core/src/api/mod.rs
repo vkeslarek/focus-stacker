@@ -22,8 +22,11 @@ pub use view::*;
 /// Versions of the native libraries that are loaded (`--version`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibraryVersions {
+    /// The LibRaw version.
     pub libraw: String,
+    /// The libvips version.
     pub libvips: String,
+    /// The OpenCV version.
     pub opencv: String,
 }
 
@@ -41,6 +44,8 @@ impl LibraryVersions {
 /// Called from worker threads when `Stacker::pump` has work.
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
 
+/// The facade the UI talks to: it takes commands and hands out owned view-data. It owns the
+/// session, the shell state and the revision counter.
 pub struct Stacker {
     session: Session,
     shell: Shell,
@@ -49,33 +54,46 @@ pub struct Stacker {
     revision: u64,
 }
 
+/// Something the user asked for. The UI sends it to `Stacker::execute`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     // Navigation (guarded: a running batch yields NeedsConfirmation(LeaveDuringBatch))
+    /// Opens the folder at the path.
     OpenFolder(PathBuf),
+    /// Opens the parent of the open folder.
     OpenParent,
+    /// Opens the subfolder of the open folder with this name.
     OpenSubfolder(String),
     // Grouping
+    /// Starts automatic grouping, or asks first when the groups were edited by hand.
     GroupAutomatically,
+    /// Stops the running grouping; refused when none runs.
     StopGrouping,
     // The pending confirmation
+    /// Answers the waiting question with yes.
     Confirm,
+    /// Answers the waiting question with no.
     Dismiss,
     // Selection and editing
+    /// Changes the selection of items.
     SelectItem {
         /// The item the selection change applies to.
         item: ItemId,
         /// How the change combines with the current selection.
         mode: SelectMode,
     },
+    /// Deselects every item.
     ClearSelection,
+    /// Checks or unchecks a group for stacking.
     SetGroupChecked {
         /// The group whose check box changed.
         group: GroupId,
         /// Whether the group is now checked for stacking.
         checked: bool,
     },
+    /// Makes a group of the selected items.
     NewGroupFromSelection,
+    /// Takes the selected items out of their groups.
     RemoveSelectionFromGroup,
     /// Moves the selection when `dragged` is selected.
     DropOnGroup {
@@ -84,16 +102,25 @@ pub enum Command {
         /// The group the item was dropped on.
         group: GroupId,
     },
+    /// Deletes a group; its items become ungrouped.
     DeleteGroup(GroupId),
+    /// Asks to show the stacked file of the group in the file manager.
     RevealGroupOutput(GroupId),
     // Preferences (session only)
+    /// Sets the thumbnail width in pixels.
     SetThumbnailSize(u32),
+    /// Sets the colour theme.
     SetTheme(ThemeChoice),
     // Wizard
+    /// Opens the stacking wizard for the selected groups.
     OpenWizard,
+    /// Closes the wizard.
     CloseWizard,
+    /// Hides the wizard and shows its batch bar.
     MinimizeWizard,
+    /// Shows the minimized wizard again.
     RestoreWizard,
+    /// Switches one frame of a group on or off in the wizard.
     SetFrameOn {
         /// The group the frame belongs to.
         group: GroupId,
@@ -102,9 +129,13 @@ pub enum Command {
         /// Whether the frame takes part in the stack.
         on: bool,
     },
+    /// Goes to the next wizard step.
     Next,
+    /// Goes back one wizard step.
     Back,
+    /// Sets the transform mode of the alignment.
     SetTransform(TransformChoice),
+    /// Sets the fusion method.
     SetFusion(FusionChoice),
     /// Clamped to the core range, snapped to its step.
     SetParameter {
@@ -113,9 +144,13 @@ pub enum Command {
         /// The new value of the setting.
         value: f64,
     },
+    /// Sets the parameters of the fusion methods back to their defaults.
     ResetParameters,
+    /// Starts the batch for the frames toggled on.
     StartStacking,
+    /// Cancels the running batch.
     CancelBatch,
+    /// Applies a quick action to the frames of a group.
     SetGroupFrames {
         /// The group whose frames the action applies to.
         group: GroupId,
@@ -133,41 +168,66 @@ pub enum Command {
         /// Whether the frame is used again in the next fuse.
         used: bool,
     },
+    /// Fuses the group again from its kept alignment, with the excluded frames the user put back.
     Refuse(GroupId),
+    /// Asks to show the stacked file of the group in the file manager.
     RevealOutput(GroupId),
+    /// Asks to open the `stacked` folder of the open folder.
     OpenOutputFolder,
 }
 
+/// What a command that was accepted led to.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {
+    /// The command is done.
     Done,
+    /// The command waits for the user's answer to this question; `Confirm` or `Dismiss` resumes it.
     NeedsConfirmation(Confirmation),
+    /// The UI has to run this platform action.
     Effect(Effect),
 }
 
 /// A platform action the UI runs; the core never calls the platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
+    /// Show the path in the file manager.
     RevealPath(PathBuf),
+    /// Open the path with the system.
     OpenPath(PathBuf),
 }
 
+/// Why the facade refused a command. The message is the `Display` text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ApiError {
+    /// No folder is open.
     NoFolder,
+    /// The folder cannot be read; the message says why.
     FolderUnreadable(String),
+    /// No group is selected.
     NoGroupSelected,
+    /// The wizard is already open.
     WizardOpen,
+    /// The wizard is not open.
     NoWizard,
+    /// The batch is still running.
     BatchRunning,
+    /// The action does not exist on this wizard step.
     WrongStep,
+    /// The action is blocked; the message says why.
     Blocked(String),
+    /// The group is locked while it is stacked.
     GroupLocked(GroupId),
+    /// The file cannot be decoded, so it cannot be grouped.
     ItemNotDecodable(ItemId),
+    /// The photo is not in the open folder.
     UnknownItem(ItemId),
+    /// The group does not exist.
     UnknownGroup(GroupId),
+    /// No question is waiting for an answer.
     NoConfirmation,
+    /// The group has no change to fuse again.
     NothingToRefuse(GroupId),
+    /// The group has no stacked file yet.
     NoOutput(GroupId),
 }
 
@@ -393,6 +453,7 @@ impl Stacker {
         self.shell.confirmation.clone()
     }
 
+    /// Applies a manual group edit to the session.
     fn edit(&mut self, operation: EditOperation) -> Result<Outcome, ApiError> {
         self.session.edit(operation)?;
         Ok(Outcome::Done)

@@ -14,13 +14,21 @@ pub mod timing {
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::time::{Duration, Instant};
 
+    /// The nanoseconds spent resampling in the depth pass.
     static RESAMPLE_DEPTH: AtomicU64 = AtomicU64::new(0);
+    /// The nanoseconds spent resampling in the blend pass.
     static RESAMPLE_BLEND: AtomicU64 = AtomicU64::new(0);
+    /// The nanoseconds spent in the whole depth pass.
     static DEPTH: AtomicU64 = AtomicU64::new(0);
+    /// The nanoseconds spent regularising the depth.
     static REGULARISE: AtomicU64 = AtomicU64::new(0);
+    /// The nanoseconds spent in the whole blend pass.
     static BLEND: AtomicU64 = AtomicU64::new(0);
+    /// The nanoseconds spent writing the output.
     static WRITE: AtomicU64 = AtomicU64::new(0);
+    /// The nanoseconds the blend spent waiting for a frame's colour decode.
     static WAIT: AtomicU64 = AtomicU64::new(0);
+    /// Whether the second pass has started, so that resampling counts towards the blend.
     static BLENDING: AtomicBool = AtomicBool::new(false);
 
     /// A stage of the fusion.
@@ -30,9 +38,11 @@ pub mod timing {
         Resample,
         /// The whole first pass: resample, focus measure, accumulation, regularisation.
         DepthPass,
+        /// Regularising the depth.
         Regularise,
         /// The whole second pass: resample and blend.
         Blend,
+        /// Writing the output.
         Write,
         /// The blend waiting for a frame's colour decode.
         DecodeWait,
@@ -60,7 +70,8 @@ pub mod timing {
         }
 
         /// Seconds per stage and zeroes the counters:
-        /// `[resample (depth pass), resample (blend pass), depth pass, regularise, blend pass, write, decode wait]`.
+        /// `[resample (depth pass), resample (blend pass), depth pass, regularise, blend pass,
+        /// write, decode wait]`.
         pub fn take_seconds() -> [f64; 7] {
             BLENDING.store(false, Ordering::Relaxed);
             [

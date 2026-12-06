@@ -13,18 +13,27 @@ use std::sync::Mutex;
 
 /// Long side the preview is reduced to before SIFT.
 const SIFT_LONG_SIDE: u32 = 1024;
+/// The ratio of the best match distance to the second best that a match must stay under to count.
 const RATIO_TEST: f32 = 0.75;
+/// The reprojection error in pixels under which a match is an inlier of the similarity fit.
 const RANSAC_PIXELS: f64 = 3.0;
+/// How many frames' features the verifier keeps at once.
 const CACHE: usize = 8;
 
 /// The measurements behind a decision, kept for calibration and reporting.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PairVerdict {
+    /// Whether the pair passes every threshold.
     pub same_scene: bool,
+    /// The matches that passed the ratio test.
     pub matches: usize,
+    /// The matches that agree with the fitted similarity.
     pub inliers: usize,
+    /// `inliers` divided by `matches`.
     pub inlier_ratio: f32,
+    /// The scale of the fitted similarity.
     pub scale: f64,
+    /// The rotation of the fitted similarity in degrees.
     pub rotation_degrees: f64,
     /// Shift of the image centre as a fraction of the diagonal.
     pub translation: f64,
@@ -33,6 +42,7 @@ pub struct PairVerdict {
 }
 
 impl PairVerdict {
+    /// The verdict of a pair that is not the same scene, with `matches` matches and no fit.
     fn rejected(matches: usize) -> Self {
         Self {
             same_scene: false,
@@ -70,10 +80,12 @@ pub struct SiftVerifier {
 }
 
 impl SiftVerifier {
+    /// A verifier with the default thresholds.
     pub fn new() -> Self {
         Self::with_thresholds(Thresholds::default())
     }
 
+    /// A verifier that decides with `thresholds`.
     pub fn with_thresholds(thresholds: Thresholds) -> Self {
         Self {
             thresholds,
@@ -81,6 +93,7 @@ impl SiftVerifier {
         }
     }
 
+    /// The features of the frame, from the cache or computed from its preview.
     fn features(&self, item: &GroupingItem) -> Result<std::sync::Arc<Features>> {
         let cached = self.cache.lock().ok().and_then(|cache| {
             cache
@@ -133,7 +146,8 @@ impl Default for SiftVerifier {
 }
 
 impl SiftVerifier {
-    /// Whether the frames `first` and `second` show one scene, with the measurements behind the verdict.
+    /// Whether the frames `first` and `second` show one scene, with the measurements behind the
+    /// verdict.
     pub fn same_scene(&self, first: &GroupingItem, second: &GroupingItem) -> Result<PairVerdict> {
         let (first_features, second_features) = (self.features(first)?, self.features(second)?);
         if first_features.points.len() < 3 || second_features.points.len() < 3 {

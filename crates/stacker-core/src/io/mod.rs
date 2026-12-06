@@ -1,3 +1,6 @@
+//! Reading and writing pixels and files: sources, decoding, thumbnails, metadata, the
+//! on-disk frame cache and the output TIFF.
+
 pub mod cache;
 pub mod icc;
 pub mod metadata;

@@ -27,7 +27,9 @@ static WRITE_NANOSECONDS: AtomicU64 = AtomicU64::new(0);
 /// A decoder failure only drops the frame; cancelling and failures to write
 /// the cache end the build.
 pub(super) enum Outcome {
+    /// The frame decoded and was written to its cache file.
     Frame(FrameFile),
+    /// The decoder failed on the frame; the message is the decoder's.
     Failed(String),
 }
 
@@ -93,7 +95,8 @@ impl DecodeWorkers {
         }))
     }
 
-    /// Decodes frame `frame_index` from `source` into a cache file under `directory`, with or without colour.
+    /// Decodes frame `frame_index` from `source` into a cache file under `directory`, with or
+    /// without colour.
     pub(super) fn decode_to_files(
         directory: &Path,
         frame_index: usize,

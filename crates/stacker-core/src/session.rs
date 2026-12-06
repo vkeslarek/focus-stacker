@@ -27,6 +27,7 @@ pub const THUMBNAIL_PIXELS: u32 = 256;
 /// What opening a directory did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NavigationOutcome {
+    /// The folder was read and is now the open one.
     Opened,
     /// The directory could not be read; the previous listing stays.
     Failed(String),
@@ -39,8 +40,11 @@ pub enum NavigationOutcome {
 pub enum SessionError {
     /// "Focus stacking" needs at least one selected group.
     NoGroupSelected,
+    /// A wizard is already open.
     WizardOpen,
+    /// No wizard is open.
     NoWizard,
+    /// No folder is open.
     NoDirectory,
     /// The wizard cannot close while the batch runs.
     BatchRunning,
@@ -48,6 +52,7 @@ pub enum SessionError {
     GroupNotDone(GroupId),
     /// A re-fuse needs at least 2 frames and the group's kept alignment.
     CannotRefuse(String),
+    /// The wizard refused the action.
     Wizard(WizardError),
 }
 
@@ -71,17 +76,25 @@ impl std::error::Error for SessionError {}
 /// What Group Automatically did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GroupOutcome {
+    /// Grouping was started.
     Started,
     /// Groups were edited by hand; nothing changes until `confirm_regroup`.
     NeedsConfirmation,
 }
 
+/// What a worker posts to the session; `pump` applies it on the caller's thread.
 enum Event {
+    /// The thumbnail of an item, or the message of the failure to load it.
     Thumbnail(ItemId, Result<Rgba8, String>),
+    /// The progress of the grouping run with this number.
     GroupingProgress(u64, Progress),
+    /// The end of the grouping run with this number: the member ids of each group, or the failure
+    /// message.
     GroupingDone(u64, Result<Vec<Vec<ItemId>>, String>),
+    /// An event of the batch that belongs to the wizard of this epoch.
     Batch {
-        /// The wizard epoch the event was posted under; the event of a wizard that was closed is dropped.
+        /// The wizard epoch the event was posted under; the event of a wizard that was closed is
+        /// dropped.
         epoch: u64,
         /// The batch event to apply to the wizard.
         event: BatchEvent,
@@ -98,6 +111,8 @@ struct Tagged {
     event: Event,
 }
 
+/// The object the UI talks to: it owns the library, the wizard and the workers, and applies their
+/// events in `pump`.
 pub struct Session {
     library: Library,
     directory: Option<PathBuf>,
@@ -231,6 +246,8 @@ impl Session {
         Some(self.navigate(&directory))
     }
 
+    /// Reads `directory` and makes it the open folder, cancelling the old folder's workers and
+    /// wizard; on a read error the old folder stays.
     fn navigate(&mut self, directory: &Path) -> NavigationOutcome {
         let listing = match Listing::scan(directory) {
             Ok(scanned) => scanned,
@@ -251,26 +268,32 @@ impl Session {
         NavigationOutcome::Opened
     }
 
+    /// The open folder, if any.
     pub fn current_directory(&self) -> Option<&Path> {
         self.directory.as_deref()
     }
 
+    /// The library model the browser shows.
     pub fn library(&self) -> &Library {
         &self.library
     }
 
+    /// Applies a manual edit of the groups to the library.
     pub fn edit(&mut self, operation: EditOperation) -> Result<(), EditError> {
         self.library.apply(operation)
     }
 
+    /// Selects items as `mode` says.
     pub fn select_item(&mut self, id: ItemId, mode: SelectMode) {
         self.library.select_item(id, mode);
     }
 
+    /// Deselects every item.
     pub fn clear_selection(&mut self) {
         self.library.clear_item_selection();
     }
 
+    /// Sets whether the group is selected.
     pub fn select_group(&mut self, group: GroupId, on: bool) {
         self.library.select_group(group, on);
     }
@@ -282,6 +305,7 @@ impl Session {
         self.library.lock_groups(ids);
     }
 
+    /// Lifts the lock of a group.
     pub fn unlock_group(&mut self, id: GroupId) {
         self.library.unlock_group(id);
     }
@@ -335,10 +359,12 @@ impl Session {
             .is_some_and(|batch| !batch.finished())
     }
 
+    /// The open wizard, if any.
     pub fn wizard(&self) -> Option<&Wizard> {
         self.wizard.as_ref()
     }
 
+    /// The open wizard for changes, if any.
     pub fn wizard_mutable(&mut self) -> Option<&mut Wizard> {
         self.wizard.as_mut()
     }
@@ -558,6 +584,7 @@ impl Session {
         self.wizard = None;
     }
 
+    /// The frame sources of `items`, made by the source factory from their paths.
     fn sources_of(&self, items: &[ItemId]) -> Vec<Arc<dyn FrameSource>> {
         items
             .iter()
@@ -566,6 +593,8 @@ impl Session {
             .collect()
     }
 
+    /// Starts a worker that loads the thumbnail of every pending item and posts each one as an
+    /// event.
     fn start_thumbnails(&mut self) {
         let jobs: Vec<(ItemId, PathBuf)> = self
             .library
@@ -594,6 +623,7 @@ impl Session {
         });
     }
 
+    /// Starts the grouping worker once grouping was asked for and every thumbnail has arrived.
     fn start_grouping_when_ready(&mut self) {
         if !self.grouping_wanted || self.pending_thumbnails > 0 {
             return;

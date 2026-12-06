@@ -14,12 +14,16 @@ pub const MAXIMUM_SPAN: usize = 3;
 /// The metrics of the link from frame `from` to frame `to` (`from < to`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinkMetrics {
+    /// The earlier frame of the link.
     pub from: usize,
+    /// The later frame of the link.
     pub to: usize,
+    /// The measured values of the link, with their levels.
     pub metrics: Vec<MetricValue>,
 }
 
 impl LinkMetrics {
+    /// How many metrics of the link have `level`.
     fn count(&self, level: Level) -> usize {
         self.metrics
             .iter()
@@ -27,10 +31,12 @@ impl LinkMetrics {
             .count()
     }
 
+    /// Whether any metric of the link reached Exclude.
     fn is_bad(&self) -> bool {
         self.count(Level::Exclude) > 0
     }
 
+    /// Whether the link is not bad but has two or more Suspect metrics.
     fn is_weak(&self) -> bool {
         !self.is_bad() && self.count(Level::Suspect) >= 2
     }
@@ -48,17 +54,23 @@ impl LinkMetrics {
     }
 }
 
+/// The verdict on one frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameClass {
+    /// The frame is used.
     Included,
+    /// The frame is used, but flagged for the user to check.
     Suspect,
+    /// The frame is left out of the blend.
     Excluded,
 }
 
 /// A frame's class and the metric values that decided it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameVerdict {
+    /// The class of the frame.
     pub class: FrameClass,
+    /// The metric values that decided the class.
     pub deciding: Vec<MetricValue>,
 }
 
@@ -278,6 +290,7 @@ mod tests {
         }
     }
 
+    /// Frames joined by good links are all included, and a single frame is included.
     #[test]
     fn all_good_links_make_all_included() {
         let verdicts =
@@ -302,6 +315,7 @@ mod tests {
         assert_eq!(verdicts[3].deciding[0].level, Level::Exclude);
     }
 
+    /// A bad first or last frame is the one excluded, not its neighbour.
     #[test]
     fn bad_first_or_last_frame_is_attributed_correctly() {
         let verdicts =
@@ -316,6 +330,7 @@ mod tests {
         assert_eq!(Scenarios::classes(&verdicts), vec![X, I, I, I, I, X]);
     }
 
+    /// Two bad frames next to each other are both excluded, and so are two separate ones.
     #[test]
     fn two_consecutive_bad_frames_are_both_excluded() {
         let verdicts =
@@ -327,6 +342,8 @@ mod tests {
         assert_eq!(Scenarios::classes(&verdicts), vec![I, I, X, I, I, X, I, I]);
     }
 
+    /// The two frames of a weak link are suspect, and a single Suspect metric does not make a link
+    /// weak.
     #[test]
     fn weak_links_make_frames_suspect() {
         // Frames 2 and 3 are joined by a weak link (two Suspect metrics); the

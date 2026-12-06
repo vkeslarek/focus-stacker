@@ -819,7 +819,6 @@ assert_eq||12
 assert_eq||12 16 b"mntr"
 assert_eq||12 2
 assert_eq||128
-assert_eq||13
 assert_eq||13 7 3 "{file}"
 assert_eq||133 "CR3 files in {}"
 assert_eq||133 "{} files left ungrouped" 133
@@ -1338,7 +1337,6 @@ assert|>|0
 assert|>|0
 assert|>|0
 assert|>|0
-assert|>|0 "///" 0 "{l} lacks a doc comment"
 assert|>|0 "the test data must exercise several winners"
 assert|>|0 0.1
 assert|>|0.0

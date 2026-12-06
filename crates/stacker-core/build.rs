@@ -1,3 +1,5 @@
+//! Generates the LibRaw and libvips bindings with bindgen and sets the link flags.
+
 use std::env;
 use std::path::PathBuf;
 
@@ -21,6 +23,7 @@ impl PlatformArguments {
     }
 }
 
+/// Generates the LibRaw and libvips bindings with bindgen into `OUT_DIR` and emits the link flags.
 fn main() {
     let out_path = PathBuf::from(env::var("OUT_DIR").unwrap());
     let platform_arguments = PlatformArguments::windows_clang();

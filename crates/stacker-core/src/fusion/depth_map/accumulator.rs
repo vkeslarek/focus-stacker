@@ -144,6 +144,7 @@ impl DepthAccumulator {
 mod tests {
     use super::*;
 
+    /// Halving a strip averages 2 x 2 blocks and handles an odd last column and row.
     #[test]
     fn halve_rows_averages_blocks_and_handles_odd_edges() {
         // 3 x 3 strip starting at row 4: blocks are 2 x 2 with a 1-wide column and 1-high row.
@@ -162,6 +163,8 @@ mod tests {
         assert_eq!(DepthAccumulator::halve_rows(&strip, 2, 1), vec![6.5, 8.0]);
     }
 
+    /// The accumulator keeps the index of the sharpest frame per block, with the measures of its
+    /// two neighbours; a tie goes to the earliest frame.
     #[test]
     fn accumulator_tracks_argmax_and_neighbours() {
         // Four frames over three blocks (width 3, height 1).
@@ -218,6 +221,7 @@ mod tests {
         assert_eq!((last.index[0], last.left[0], last.right[0]), (2, 2.0, 0.0));
     }
 
+    /// The accumulator gives the same result whatever strip size feeds it.
     #[test]
     fn accumulator_result_is_independent_of_strip_size() {
         let (width, height, frames) = (7u32, 13u32, 5usize);
@@ -281,6 +285,7 @@ mod tests {
         }
     }
 
+    /// The parallel focus measure equals the serial one.
     #[test]
     fn parallel_focus_measure_matches_serial() {
         // Odd sizes, several frames, a thread pool wider than one.

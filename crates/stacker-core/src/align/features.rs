@@ -10,27 +10,36 @@ use opencv::core::{CV_8U, DMatch, KeyPoint, Mat, Point2f, Vector, no_array};
 use opencv::features2d::{BFMatcher, DescriptorMatcherTraitConst, SIFT};
 use opencv::prelude::*;
 
+/// A match counts only when its best distance is under this fraction of the second best.
 const RATIO_TEST: f32 = 0.75;
 /// Reprojection error under which a match is an inlier, in working pixels.
 pub const INLIER_PIXELS: f64 = 3.0;
+/// The number of RANSAC iterations of the robust fit.
 const RANSAC_ITERATIONS: usize = 2000;
 
 /// Matched points: `.0` in plane `a`, `.1` in plane `b`.
 #[derive(Clone, Debug)]
 pub struct Matches {
+    /// The matched points of the two planes.
     pub pairs: Vec<(Point, Point)>,
     /// Size of plane `a`, for the coverage grid.
     pub width: u32,
+    /// The height of plane `a` in pixels.
     pub height: u32,
 }
 
+/// A robust fit of a model to a set of matches, with its statistics.
 #[derive(Clone, Debug)]
 pub struct Estimate {
+    /// The model that was fitted.
     pub model: Model,
     /// Maps `a` to `b`; a member of `model`.
     pub transform: Transform,
+    /// The matches that agree with the fit.
     pub inliers: usize,
+    /// The matches the fit was made from.
     pub matches: usize,
+    /// `inliers` divided by `matches`.
     pub inlier_ratio: f64,
     /// Root mean square reprojection error of the inliers, in pixels.
     pub rmse: f64,
@@ -376,6 +385,7 @@ mod tests {
     // not scale): 1000 x 667 instead of 2000 x 1333; translations scale with
     // it. The number of SIFT matches grows with the area, and the floor of
     // 100 matches below needs this size (640 px gives 97).
+    /// The frame size of the synthetic scenes of these tests.
     const SIZE: Size = Size {
         width: 1000,
         height: 667,
@@ -404,6 +414,7 @@ mod tests {
         }
     }
 
+    /// The estimate recovers a known similarity from the features of a scene and its warped copy.
     #[test]
     fn estimate_recovers_similarity_from_features() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
@@ -419,6 +430,7 @@ mod tests {
         assert!(error < 1.0, "corner error {err}", err = error);
     }
 
+    /// The estimate stays inside the model it was asked for.
     #[test]
     fn estimate_respects_model_degrees_of_freedom() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
@@ -439,6 +451,7 @@ mod tests {
         assert_eq!(estimate.transform.0[1][0], 0.0);
     }
 
+    /// The estimate reports its inlier count and ratio.
     #[test]
     fn estimate_reports_inlier_statistics() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();

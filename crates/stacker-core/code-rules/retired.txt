@@ -37,3 +37,4 @@ auto_picks_perspective_only_when_it_explains_the_data  # renamed to auto_picks_p
 align_params_live_in_stack_settings_with_documented_defaults  # renamed to align_parameters_live_in_stack_settings_with_documented_defaults (whole words)
 api_text_lines_match_spec  # renamed to api_text_lines_match_the_specification (whole words)
 single_bad_frame_mid_stack_is_excluded_and_neighbours_kept  # renamed to single_bad_frame_in_the_middle_of_the_stack_is_excluded_and_neighbours_kept (whole words)
+AlignSource::documented_align_fields  # removed: covered by the missing_docs guard and deny(missing_docs)

@@ -8,10 +8,14 @@ use rayon::prelude::*;
 /// `levels`. Level `l` has `ceil(n / 2^l)` samples along each axis.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LaplacianPyramid {
+    /// The Laplacian levels, finest first, then the Gaussian base.
     pub levels: Vec<StripF32>,
 }
 
 impl LaplacianPyramid {
+    /// The binomial 5-tap low-pass kernel that reduces a level.
+    const KERNEL: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
+
     /// Rows above and below a strip that the coefficients of a `levels`-level
     /// pyramid read, as a multiple of `2^levels` (design.md "Strip equivalence").
     pub fn halo(levels: u32) -> u32 {
@@ -31,7 +35,6 @@ impl LaplacianPyramid {
             strip.rows as usize,
             strip.channels as usize,
         );
-        const KERNEL: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
         let mut horizontal = vec![0.0f32; output_width * height * channels];
         if output_width > 0 {
             horizontal
@@ -43,7 +46,7 @@ impl LaplacianPyramid {
                         for channel in 0..channels {
                             out[x * channels + channel] = (0..5)
                                 .map(|tap| {
-                                    KERNEL[tap]
+                                    Self::KERNEL[tap]
                                         * row[Self::clamp_index(
                                             2 * x as isize + tap as isize - 2,
                                             width,
@@ -67,7 +70,6 @@ impl LaplacianPyramid {
             strip.channels as usize,
         );
         let (output_width, output_height) = (width.div_ceil(2), height.div_ceil(2));
-        const KERNEL: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
         let horizontal = Self::reduce_horizontal(strip, output_width);
         // Vertical pass, decimating rows.
         let mut data = vec![0.0f32; output_width * output_height * channels];
@@ -78,7 +80,7 @@ impl LaplacianPyramid {
                     for (column, output_value) in out.iter_mut().enumerate() {
                         *output_value = (0..5)
                             .map(|tap| {
-                                KERNEL[tap]
+                                Self::KERNEL[tap]
                                     * horizontal[Self::clamp_index(
                                         2 * y as isize + tap as isize - 2,
                                         height,
@@ -243,6 +245,7 @@ mod tests {
         }
     }
 
+    /// Collapsing a pyramid rebuilds the image it was built from.
     #[test]
     fn laplacian_collapse_reconstructs_input() {
         for (width, height, levels) in [(67u32, 45u32, 4u32), (64, 64, 6), (5, 3, 3), (1, 9, 2)] {
@@ -289,6 +292,7 @@ mod tests {
         assert!(empty.collapse().is_err());
     }
 
+    /// The pyramid of strips equals the same rows of the pyramid of the whole image.
     #[test]
     fn strip_pyramid_equals_whole_image_pyramid() {
         let (width, height, levels) = (70u32, 300u32, 3u32);
