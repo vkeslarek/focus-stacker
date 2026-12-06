@@ -21,7 +21,7 @@ pub struct Size {
 
 /// A rectangle of pixels inside an image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rect {
+pub struct Rectangle {
     /// Column of the left edge.
     pub x: u32,
     /// Row of the top edge.
@@ -40,16 +40,19 @@ struct SampleLayout {
 }
 
 impl SampleLayout {
-    /// Accepts `len` only when it equals `width * height * channels`; `what` names the container
+    /// Accepts `length` only when it equals `width * height * channels`; `what` names the container
     /// in the error.
-    fn check_len(&self, what: &str, len: usize) -> Result<()> {
+    fn check_length(&self, what: &str, length: usize) -> Result<()> {
         let expected = self.width as usize * self.height as usize * self.channels;
-        if len == expected {
+        if length == expected {
             Ok(())
         } else {
             Err(Error::Invalid(format!(
                 "{what}: data length {len} does not match {} x {} x {} = {expected}",
-                self.width, self.height, self.channels
+                self.width,
+                self.height,
+                self.channels,
+                len = length
             )))
         }
     }
@@ -74,7 +77,7 @@ impl Rgb16 {
             height,
             channels: 3,
         }
-        .check_len("Rgb16", data.len())?;
+        .check_length("Rgb16", data.len())?;
         Ok(Self {
             width,
             height,
@@ -96,37 +99,37 @@ impl Rgb16 {
     }
 
     /// Map a 16-bit code to [0, 1].
-    pub fn unit_from_code(v: u16) -> f32 {
-        v as f32 / 65535.0
+    pub fn unit_from_code(code: u16) -> f32 {
+        code as f32 / 65535.0
     }
 
     /// Map [0, 1] back to a 16-bit code, rounding and clamping.
-    pub fn code_from_unit(v: f32) -> u16 {
-        (v * 65535.0).round().clamp(0.0, 65535.0) as u16
+    pub fn code_from_unit(unit: f32) -> u16 {
+        (unit * 65535.0).round().clamp(0.0, 65535.0) as u16
     }
 
     /// Average 2 x 2 blocks; odd trailing rows and columns are dropped.
     pub fn halved(&self) -> Rgb16 {
-        let (w, h) = ((self.width / 2).max(1), (self.height / 2).max(1));
-        let at = |x: u32, y: u32, c: usize| {
+        let (width, height) = ((self.width / 2).max(1), (self.height / 2).max(1));
+        let at = |x: u32, y: u32, channel: usize| {
             let (x, y) = (x.min(self.width - 1), y.min(self.height - 1));
-            self.data[(y as usize * self.width as usize + x as usize) * 3 + c] as u32
+            self.data[(y as usize * self.width as usize + x as usize) * 3 + channel] as u32
         };
-        let mut data = Vec::with_capacity(w as usize * h as usize * 3);
-        for y in 0..h {
-            for x in 0..w {
-                for c in 0..3 {
-                    let sum = at(2 * x, 2 * y, c)
-                        + at(2 * x + 1, 2 * y, c)
-                        + at(2 * x, 2 * y + 1, c)
-                        + at(2 * x + 1, 2 * y + 1, c);
+        let mut data = Vec::with_capacity(width as usize * height as usize * 3);
+        for y in 0..height {
+            for x in 0..width {
+                for channel in 0..3 {
+                    let sum = at(2 * x, 2 * y, channel)
+                        + at(2 * x + 1, 2 * y, channel)
+                        + at(2 * x, 2 * y + 1, channel)
+                        + at(2 * x + 1, 2 * y + 1, channel);
                     data.push(((sum + 2) / 4) as u16);
                 }
             }
         }
         Rgb16 {
-            width: w,
-            height: h,
+            width,
+            height,
             data,
         }
     }
@@ -151,7 +154,7 @@ impl Rgba8 {
             height,
             channels: 4,
         }
-        .check_len("Rgba8", data.len())?;
+        .check_length("Rgba8", data.len())?;
         Ok(Self {
             width,
             height,
@@ -179,7 +182,7 @@ impl Plane {
             height,
             channels: 1,
         }
-        .check_len("Plane", data.len())?;
+        .check_length("Plane", data.len())?;
         Ok(Self {
             width,
             height,
@@ -211,7 +214,7 @@ impl StripF32 {
             height: rows,
             channels: channels as usize,
         }
-        .check_len("StripF32", data.len())?;
+        .check_length("StripF32", data.len())?;
         Ok(Self {
             y0,
             rows,
@@ -251,8 +254,8 @@ mod tests {
     /// Every 16-bit code survives the trip to a float and back.
     #[test]
     fn u16_f32_roundtrip_is_exact() {
-        for v in 0..=u16::MAX {
-            assert_eq!(Rgb16::code_from_unit(Rgb16::unit_from_code(v)), v);
+        for code in 0..=u16::MAX {
+            assert_eq!(Rgb16::code_from_unit(Rgb16::unit_from_code(code)), code);
         }
     }
 }

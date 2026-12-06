@@ -14,13 +14,13 @@ impl CacheLocation {
     /// `$XDG_CACHE_HOME/focus-stacker`, else `~/.cache/focus-stacker`; on Windows
     /// `%LOCALAPPDATA%\focus-stacker\cache`.
     pub fn base() -> Result<PathBuf> {
-        let get = |k: &str| std::env::var(k).ok();
+        let get = |key: &str| std::env::var(key).ok();
         crate::platform::Os::current().cache_base(&get)
     }
 
     /// [`CacheLocation::base`] for given values of the two environment variables.
     pub fn base_from(xdg_cache_home: Option<&str>, home: Option<&str>) -> Result<PathBuf> {
-        match (xdg_cache_home.filter(|v| !v.is_empty()), home) {
+        match (xdg_cache_home.filter(|value| !value.is_empty()), home) {
             (Some(xdg), _) => Ok(Path::new(xdg).join("focus-stacker")),
             (None, Some(home)) if !home.is_empty() => {
                 Ok(Path::new(home).join(".cache").join("focus-stacker"))
@@ -31,19 +31,22 @@ impl CacheLocation {
         }
     }
 
-    /// Removes the run directories of `base` last modified more than `max_age` ago.
-    pub fn clean_stale(base: &Path, max_age: Duration) {
+    /// Removes the run directories of `base` last modified more than `maximum_age` ago.
+    pub fn clean_stale(base: &Path, maximum_age: Duration) {
         let Ok(entries) = std::fs::read_dir(base) else {
             return;
         };
         let now = SystemTime::now();
-        for e in entries.flatten() {
-            let old = e
+        for entry in entries.flatten() {
+            let old = entry
                 .metadata()
-                .and_then(|m| m.modified())
-                .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > max_age));
+                .and_then(|metadata| metadata.modified())
+                .is_ok_and(|modified| {
+                    now.duration_since(modified)
+                        .is_ok_and(|age| age > maximum_age)
+                });
             if old {
-                let _ = std::fs::remove_dir_all(e.path());
+                let _ = std::fs::remove_dir_all(entry.path());
             }
         }
     }

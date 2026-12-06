@@ -77,10 +77,11 @@ pub trait AlignedFrame: Send + Sync {
 
 /// The frames of a group in focus order, aligned to a common reference.
 pub trait AlignedFrames: Send + Sync {
-    fn len(&self) -> usize;
+    /// The number of frames.
+    fn frame_count(&self) -> usize;
 
     fn is_empty(&self) -> bool {
-        self.len() == 0
+        self.frame_count() == 0
     }
 
     /// Decodes frame `k`.

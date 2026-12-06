@@ -20,7 +20,7 @@ impl ClassificationRun {
             .map(|frame| {
                 Arc::new(MemorySource {
                     name: frame.name.clone(),
-                    meta: frame.meta.clone(),
+                    metadata: frame.metadata.clone(),
                     image: frame.image.clone(),
                 }) as Arc<dyn FrameSource>
             })

@@ -604,11 +604,11 @@ impl Session {
             .library
             .items()
             .iter()
-            .filter_map(|i| match (&i.state, &i.meta) {
-                (ItemState::Ready(thumb), Some(meta)) => Some(GroupingItem {
+            .filter_map(|i| match (&i.state, &i.metadata) {
+                (ItemState::Ready(thumb), Some(metadata)) => Some(GroupingItem {
                     id: i.id,
                     path: i.path.clone(),
-                    meta: meta.clone(),
+                    metadata: metadata.clone(),
                     thumb: thumb.clone(),
                 }),
                 _ => None,

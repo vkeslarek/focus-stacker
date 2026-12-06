@@ -48,21 +48,22 @@ fn real_cr3_decodes_to_16bit_rgb() {
 /// The decoder runs with 16-bit output, no auto brightness, the camera white balance, the BT.709 curve and sRGB primaries.
 #[test]
 fn raw_decode_applies_the_camera_parameters() {
-    let parameters = stacker_core::io::raw::RawDecoder::applied_params(&RealImageSet::first_cr3())
-        .expect("applied_params");
-    assert_eq!(parameters.output_bps, 16);
+    let parameters =
+        stacker_core::io::raw::RawDecoder::applied_parameters(&RealImageSet::first_cr3())
+            .expect("applied_params");
+    assert_eq!(parameters.output_bits_per_sample, 16);
     assert_eq!(parameters.no_auto_bright, 1);
-    assert_eq!(parameters.use_camera_wb, 1);
-    assert_eq!(parameters.gamm, [0.45, 4.5]);
+    assert_eq!(parameters.use_camera_white_balance, 1);
+    assert_eq!(parameters.gamma, [0.45, 4.5]);
     assert_eq!(parameters.output_color, 1);
 }
 
 /// The metadata of a real CR3 names the camera and the lens and has an EXIF capture time.
 #[test]
 fn real_cr3_metadata_has_camera_lens_and_capture_time() {
-    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
+    use stacker_core::io::metadata::{FileKind, FrameMetadata, TimeSource};
     let path = RealImageSet::first_cr3();
-    let metadata = FrameMeta::read(&path).expect("read_meta");
+    let metadata = FrameMetadata::read(&path).expect("read_meta");
     eprintln!("{metadata:?}");
     assert_eq!(metadata.kind, FileKind::Raw);
     assert!(!metadata.camera.is_empty(), "camera is empty");

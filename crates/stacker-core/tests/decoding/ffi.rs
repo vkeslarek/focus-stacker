@@ -11,19 +11,19 @@ fn libraw_runtime_version_matches_headers() {
 }
 
 use stacker_core::Error;
-use stacker_core::ffi::vips::{Arg, Vips, VipsOperation};
+use stacker_core::ffi::vips::{OperationArgument, Vips, VipsOperation};
 
 /// Initialising libvips twice is harmless, and an operation called by name returns the image it builds with the requested size and bands.
 #[test]
 fn vips_call_by_name_creates_image() {
-    Vips::init().expect("first init");
-    Vips::init().expect("init is idempotent");
+    Vips::initialise().expect("first init");
+    Vips::initialise().expect("init is idempotent");
     let out = VipsOperation::call(
         "black",
         &[
-            ("width", Arg::Int(7)),
-            ("height", Arg::Int(5)),
-            ("bands", Arg::Int(3)),
+            ("width", OperationArgument::Integer(7)),
+            ("height", OperationArgument::Integer(5)),
+            ("bands", OperationArgument::Integer(3)),
         ],
     )
     .expect("black must run");
@@ -39,7 +39,7 @@ fn vips_error_text_is_returned() {
         "pngload",
         &[(
             "filename",
-            Arg::Str("/nonexistent/focus-stacker/missing.png"),
+            OperationArgument::Text("/nonexistent/focus-stacker/missing.png"),
         )],
     );
     match failure {

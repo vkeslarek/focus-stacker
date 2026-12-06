@@ -2,14 +2,14 @@
 //! writing into `image_tests/`.
 
 use crate::image::Rgb16;
-use crate::io::meta::{FileKind, FrameMeta};
+use crate::io::metadata::{FileKind, FrameMetadata};
 use crate::io::{raster, raw};
 use crate::{Error, Result};
 use std::path::PathBuf;
 
 pub trait FrameSource: Send + Sync {
     fn name(&self) -> &str;
-    fn meta(&self) -> Result<FrameMeta>;
+    fn metadata(&self) -> Result<FrameMetadata>;
     /// Decode to the working encoding. `half_size` halves both sides.
     fn decode(&self, half_size: bool) -> Result<Rgb16>;
 }
@@ -25,7 +25,7 @@ impl FileSource {
         let path = path.into();
         let name = path
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
+            .map(|file_name| file_name.to_string_lossy().into_owned())
             .unwrap_or_default();
         Self { path, name }
     }
@@ -40,8 +40,8 @@ impl FrameSource for FileSource {
         &self.name
     }
 
-    fn meta(&self) -> Result<FrameMeta> {
-        FrameMeta::read(&self.path)
+    fn metadata(&self) -> Result<FrameMetadata> {
+        FrameMetadata::read(&self.path)
     }
 
     fn decode(&self, half_size: bool) -> Result<Rgb16> {
@@ -67,13 +67,13 @@ mod testkit_sources {
     use super::FrameSource;
     use crate::Result;
     use crate::image::Rgb16;
-    use crate::io::meta::FrameMeta;
+    use crate::io::metadata::FrameMetadata;
     use std::sync::Arc;
 
     /// A frame held in memory.
     pub struct MemorySource {
         pub name: String,
-        pub meta: FrameMeta,
+        pub metadata: FrameMetadata,
         pub image: Arc<Rgb16>,
     }
 
@@ -82,8 +82,8 @@ mod testkit_sources {
             &self.name
         }
 
-        fn meta(&self) -> Result<FrameMeta> {
-            Ok(self.meta.clone())
+        fn metadata(&self) -> Result<FrameMetadata> {
+            Ok(self.metadata.clone())
         }
 
         fn decode(&self, half_size: bool) -> Result<Rgb16> {
@@ -106,8 +106,8 @@ mod testkit_sources {
             self.inner.name()
         }
 
-        fn meta(&self) -> Result<FrameMeta> {
-            self.inner.meta()
+        fn metadata(&self) -> Result<FrameMetadata> {
+            self.inner.metadata()
         }
 
         fn decode(&self, half_size: bool) -> Result<Rgb16> {

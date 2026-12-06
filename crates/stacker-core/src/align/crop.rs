@@ -1,7 +1,7 @@
 //! The region of the reference that every aligned frame covers (A9).
 
 use super::model::{Point, Transform};
-use crate::image::{Rect, Size};
+use crate::image::{Rectangle, Size};
 use crate::{Error, Result};
 
 /// The common crop of an aligned stack.
@@ -13,7 +13,7 @@ impl CommonCrop {
     /// reference coordinates gives `left` as the larger x of its two left
     /// corners, and likewise for the other sides; the crop is the intersection of
     /// those rectangles with the reference bounds, rounded inwards.
-    pub fn of(frames: &[(Size, Transform)], reference: Size) -> Result<Rect> {
+    pub fn of(frames: &[(Size, Transform)], reference: Size) -> Result<Rectangle> {
         let (mut left, mut top) = (0.0f64, 0.0f64);
         let (mut right, mut bottom) = (reference.width as f64, reference.height as f64);
         for (size, t) in frames {
@@ -36,7 +36,7 @@ impl CommonCrop {
                 "the frames do not overlap in a common region".into(),
             ));
         }
-        Ok(Rect {
+        Ok(Rectangle {
             x: x0 as u32,
             y: y0 as u32,
             width: (x1 - x0) as u32,
@@ -88,7 +88,7 @@ mod tests {
         let crop = CommonCrop::of(&frames, SIZE).unwrap();
         assert_eq!(
             crop,
-            Rect {
+            Rectangle {
                 x: 0,
                 y: 0,
                 width: SIZE.width,

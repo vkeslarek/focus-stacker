@@ -9,7 +9,7 @@ pub use selection::SelectMode;
 
 use crate::Result;
 use crate::image::Rgba8;
-use crate::io::meta::{FileKind, FrameMeta};
+use crate::io::metadata::{FileKind, FrameMetadata};
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -34,7 +34,7 @@ pub struct Item {
     pub path: PathBuf,
     pub file_name: String,
     /// `None` when the metadata could not be read; the item is then in the error state.
-    pub meta: Option<FrameMeta>,
+    pub metadata: Option<FrameMetadata>,
     pub state: ItemState,
     pub group: Option<GroupId>,
     /// Capture time, or the modification time when the metadata is unreadable.
@@ -45,7 +45,7 @@ pub struct Item {
 #[derive(Clone, Debug)]
 pub struct ListedFile {
     pub path: PathBuf,
-    pub meta: std::result::Result<FrameMeta, String>,
+    pub metadata: std::result::Result<FrameMetadata, String>,
     pub modified: i64,
 }
 
@@ -71,10 +71,10 @@ impl Listing {
                     .modified()?
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| d.as_secs() as i64);
-                let meta = FrameMeta::read(&path).map_err(|e| e.to_string());
+                let metadata = FrameMetadata::read(&path).map_err(|e| e.to_string());
                 listing.files.push(ListedFile {
                     path,
-                    meta,
+                    metadata,
                     modified,
                 });
             }
@@ -140,7 +140,7 @@ impl Library {
     /// thumbnails pending. Files without readable metadata start in the error state.
     pub fn open(listing: Listing) -> Library {
         let mut files = listing.files;
-        let key = |f: &ListedFile| f.meta.as_ref().map_or(f.modified, |m| m.capture_time);
+        let key = |f: &ListedFile| f.metadata.as_ref().map_or(f.modified, |m| m.capture_time);
         let name = |f: &ListedFile| {
             f.path
                 .file_name()
@@ -156,7 +156,7 @@ impl Library {
             .into_iter()
             .enumerate()
             .map(|(i, f)| {
-                let (meta, state) = match &f.meta {
+                let (metadata, state) = match &f.metadata {
                     Ok(m) => (Some(m.clone()), ItemState::Pending),
                     Err(msg) => (None, ItemState::Error(msg.clone())),
                 };
@@ -165,7 +165,7 @@ impl Library {
                     file_name: name(&f),
                     sort_time: key(&f),
                     path: f.path,
-                    meta,
+                    metadata,
                     state,
                     group: None,
                 }
@@ -218,7 +218,7 @@ impl Library {
         };
         match thumb {
             Ok(img) => {
-                if item.meta.is_some() {
+                if item.metadata.is_some() {
                     item.state = ItemState::Ready(Arc::new(img));
                 }
             }

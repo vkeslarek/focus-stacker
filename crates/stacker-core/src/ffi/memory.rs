@@ -10,19 +10,19 @@ pub(crate) const BLOCK: usize = 4096;
 
 /// An aligned buffer for direct writes.
 pub(crate) struct AlignedBuffer {
-    ptr: *mut u8,
+    pointer: *mut u8,
     layout: std::alloc::Layout,
 }
 
 impl AlignedBuffer {
-    /// A zeroed buffer of `len` bytes, aligned to [`BLOCK`].
-    pub(crate) fn new(len: usize) -> Self {
-        assert!(len > 0, "an aligned buffer needs a non-zero length");
-        let layout = std::alloc::Layout::from_size_align(len, BLOCK).expect("valid layout");
+    /// A zeroed buffer of `length` bytes, aligned to [`BLOCK`].
+    pub(crate) fn new(length: usize) -> Self {
+        assert!(length > 0, "an aligned buffer needs a non-zero length");
+        let layout = std::alloc::Layout::from_size_align(length, BLOCK).expect("valid layout");
         // SAFETY: the layout has a non-zero size.
-        let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
-        assert!(!ptr.is_null(), "out of memory");
-        Self { ptr, layout }
+        let pointer = unsafe { std::alloc::alloc_zeroed(layout) };
+        assert!(!pointer.is_null(), "out of memory");
+        Self { pointer, layout }
     }
 
     /// The size of the buffer in bytes.
@@ -31,9 +31,9 @@ impl AlignedBuffer {
     }
 
     /// The bytes of the buffer, for writing.
-    pub(crate) fn as_mut_bytes(&mut self) -> &mut [u8] {
-        // SAFETY: `ptr` owns `layout.size()` initialised (zeroed) bytes.
-        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
+    pub(crate) fn as_mutable_bytes(&mut self) -> &mut [u8] {
+        // SAFETY: `pointer` owns `layout.size()` initialised (zeroed) bytes.
+        unsafe { std::slice::from_raw_parts_mut(self.pointer, self.layout.size()) }
     }
 
     /// The bytes of 16-bit samples, in native byte order.
@@ -48,7 +48,7 @@ impl AlignedBuffer {
 impl Drop for AlignedBuffer {
     fn drop(&mut self) {
         // SAFETY: allocated with this layout in `new`.
-        unsafe { std::alloc::dealloc(self.ptr, self.layout) }
+        unsafe { std::alloc::dealloc(self.pointer, self.layout) }
     }
 }
 
@@ -60,11 +60,11 @@ pub(crate) struct MappedFile {
 impl MappedFile {
     /// Maps the file at `path`. The file must not be modified while it is mapped.
     pub(crate) fn open(path: &Path) -> std::io::Result<Self> {
-        let f = File::open(path)?;
+        let file = File::open(path)?;
         // SAFETY: the file is private to this run (a cache file, or a camera original) and is
         // never modified after it is written.
         Ok(Self {
-            map: unsafe { Mmap::map(&f)? },
+            map: unsafe { Mmap::map(&file)? },
         })
     }
 

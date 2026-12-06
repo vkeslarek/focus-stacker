@@ -5,7 +5,7 @@ use stacker_core::Error;
 use stacker_core::align::features::FeatureDetector;
 use stacker_core::align::model::Transform;
 use stacker_core::image::{Plane, Rgb16, Size};
-use stacker_core::io::meta::FrameMeta;
+use stacker_core::io::metadata::FrameMetadata;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::CancelToken;
 use stacker_core::outlier::classify::FrameClass;
@@ -255,7 +255,7 @@ impl FrameSource for Undecodable {
         "broken.CR3"
     }
 
-    fn meta(&self) -> stacker_core::Result<FrameMeta> {
+    fn metadata(&self) -> stacker_core::Result<FrameMetadata> {
         Err(Error::Raw(self.0.into()))
     }
 

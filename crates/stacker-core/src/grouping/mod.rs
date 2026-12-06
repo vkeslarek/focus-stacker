@@ -5,7 +5,7 @@ pub mod rules;
 pub mod verify;
 
 use crate::image::Rgba8;
-use crate::io::meta::FrameMeta;
+use crate::io::metadata::FrameMetadata;
 use crate::library::ItemId;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,7 +15,7 @@ use std::sync::Arc;
 pub struct GroupingItem {
     pub id: ItemId,
     pub path: PathBuf,
-    pub meta: FrameMeta,
+    pub metadata: FrameMetadata,
     /// The thumbnail the descriptor is computed from.
     pub thumb: Arc<Rgba8>,
 }
@@ -69,12 +69,15 @@ impl<'run> AutomaticGrouping<'run> {
     ) -> Self {
         let mut order: Vec<&GroupingItem> = items.iter().collect();
         order.sort_by(|a, b| {
-            a.meta.capture_time.cmp(&b.meta.capture_time).then_with(|| {
-                NaturalOrder::compare(
-                    &a.path.file_name().unwrap_or_default().to_string_lossy(),
-                    &b.path.file_name().unwrap_or_default().to_string_lossy(),
-                )
-            })
+            a.metadata
+                .capture_time
+                .cmp(&b.metadata.capture_time)
+                .then_with(|| {
+                    NaturalOrder::compare(
+                        &a.path.file_name().unwrap_or_default().to_string_lossy(),
+                        &b.path.file_name().unwrap_or_default().to_string_lossy(),
+                    )
+                })
         });
         let descriptors: Vec<Descriptor> = order.iter().map(|i| Descriptor::of(&i.thumb)).collect();
         Self {
@@ -96,10 +99,11 @@ impl<'run> AutomaticGrouping<'run> {
         for i in 0..total {
             self.cancel.check()?;
             if let Some(&prev) = current.last() {
-                let gap = self.order[i].meta.capture_time - self.order[prev].meta.capture_time;
+                let gap =
+                    self.order[i].metadata.capture_time - self.order[prev].metadata.capture_time;
                 let cut = self
                     .thresholds
-                    .hard_cut(&self.order[prev].meta, &self.order[i].meta)
+                    .hard_cut(&self.order[prev].metadata, &self.order[i].metadata)
                     .is_some()
                     || self.thresholds.time_gap_cut(gap, &gaps).is_some();
                 if !cut && self.joins(&current, i)? {
@@ -125,7 +129,7 @@ impl<'run> AutomaticGrouping<'run> {
         let t = &self.thresholds;
         for (k, &j) in current.iter().rev().take(t.look_back).enumerate() {
             if k > 0
-                && t.hard_cut(&self.order[j].meta, &self.order[i].meta)
+                && t.hard_cut(&self.order[j].metadata, &self.order[i].metadata)
                     .is_some()
             {
                 continue;

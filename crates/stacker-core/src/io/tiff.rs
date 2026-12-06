@@ -1,6 +1,6 @@
 //! The 16-bit output TIFF.
 
-use crate::ffi::vips::{Arg, VipsImage, VipsOperation};
+use crate::ffi::vips::{OperationArgument, VipsImage, VipsOperation};
 use crate::image::Rgb16;
 use crate::{Error, Result};
 use std::ffi::OsString;
@@ -14,8 +14,9 @@ impl TiffWriter {
     /// `icc` embedded. The data goes to `<path>.partial` first and is renamed on
     /// success, so a failed write leaves neither the file nor the partial.
     pub fn write(path: &Path, image: &Rgb16, icc: &[u8]) -> Result<()> {
-        let img = VipsImage::from_u16(&image.data, image.width as i32, image.height as i32, 3)?;
-        img.set_blob("icc-profile-data", icc)?;
+        let vips_image =
+            VipsImage::from_u16(&image.data, image.width as i32, image.height as i32, 3)?;
+        vips_image.set_blob("icc-profile-data", icc)?;
 
         let mut partial = OsString::from(path.as_os_str());
         partial.push(".partial");
@@ -27,10 +28,10 @@ impl TiffWriter {
         let saved = VipsOperation::call(
             "tiffsave",
             &[
-                ("in", Arg::Image(&img)),
-                ("filename", Arg::Str(file)),
-                ("compression", Arg::Enum("deflate")),
-                ("predictor", Arg::Enum("horizontal")),
+                ("in", OperationArgument::Image(&vips_image)),
+                ("filename", OperationArgument::Text(file)),
+                ("compression", OperationArgument::Enum("deflate")),
+                ("predictor", OperationArgument::Enum("horizontal")),
             ],
         );
         let result = saved

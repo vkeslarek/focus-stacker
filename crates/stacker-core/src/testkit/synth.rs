@@ -5,7 +5,7 @@ use super::scene::{RandomStream, Scene};
 use crate::Result;
 use crate::align::model::{Point, Transform};
 use crate::image::{Plane, Rgb16, Size};
-use crate::io::meta::{FileKind, FrameMeta, TimeSource};
+use crate::io::metadata::{FileKind, FrameMetadata, TimeSource};
 use crate::io::source::MemorySource;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
@@ -289,13 +289,13 @@ impl SynthStack {
             .enumerate()
             .map(|(frame, transform)| MemorySource {
                 name: format!("synth_{frame:02}.tif"),
-                meta: FrameMeta {
+                metadata: FrameMetadata {
                     kind: FileKind::Raster,
                     capture_time: 1_000_000 + frame as i64,
                     time_source: TimeSource::Exif,
                     camera: "Synthetic camera".into(),
                     lens: "Synthetic lens".into(),
-                    focal_length_mm: 50.0,
+                    focal_length_millimetres: 50.0,
                     width: size.width,
                     height: size.height,
                 },
@@ -317,7 +317,7 @@ impl SynthStack {
             .map(|frame| {
                 let path = directory.join(&frame.name);
                 TestFiles::write_tiff(&path, &frame.image, true, None)?;
-                TestFiles::set_modified_time(&path, frame.meta.capture_time)?;
+                TestFiles::set_modified_time(&path, frame.metadata.capture_time)?;
                 Ok(path)
             })
             .collect()
@@ -523,7 +523,7 @@ mod tests {
         let times: Vec<i64> = stack
             .frames
             .iter()
-            .map(|frame| frame.meta().unwrap().capture_time)
+            .map(|frame| frame.metadata().unwrap().capture_time)
             .collect();
         assert!(times.windows(2).all(|pair| pair[0] < pair[1]));
         assert!(
@@ -539,7 +539,7 @@ mod tests {
         std::fs::create_dir_all(&directory).unwrap();
         let paths = stack.write_as_tiffs(&directory).unwrap();
         assert_eq!(paths.len(), count);
-        let metadata = crate::io::meta::FrameMeta::read(&paths[2]).unwrap();
+        let metadata = crate::io::metadata::FrameMetadata::read(&paths[2]).unwrap();
         assert_eq!((metadata.width, metadata.height), (192, 128));
     }
 

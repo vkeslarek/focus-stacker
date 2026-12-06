@@ -1,6 +1,6 @@
 //! The decoding tests: raster file I/O, the TIFF export, and the LibRaw and libvips bindings.
 
-use stacker_core::ffi::vips::{Arg, VipsOperation};
+use stacker_core::ffi::vips::{OperationArgument, VipsOperation};
 use stacker_core::image::Rgb16;
 use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::TemporaryFolder;
@@ -33,8 +33,11 @@ impl ImageFiles {
     /// Opens `path` with the libvips loader called `loader`; returns its width, height, bands
     /// and band format.
     fn reopen(loader: &str, path: &Path) -> (i32, i32, i32, i32) {
-        let out =
-            VipsOperation::call(loader, &[("filename", Arg::Str(path.to_str().unwrap()))]).unwrap();
+        let out = VipsOperation::call(
+            loader,
+            &[("filename", OperationArgument::Text(path.to_str().unwrap()))],
+        )
+        .unwrap();
         let image = out.image("out").unwrap();
         (image.width(), image.height(), image.bands(), image.format())
     }
@@ -62,7 +65,7 @@ fn testkit_writes_tiff_png_jpeg() {
 /// Every RAW and raster extension the app lists is recognised in lower and upper case, and other extensions and files without one are not frames.
 #[test]
 fn supported_extensions_are_case_insensitive() {
-    use stacker_core::io::meta::FileKind;
+    use stacker_core::io::metadata::FileKind;
     let raw = [
         "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "dng", "pef", "srw",
     ];
@@ -94,12 +97,12 @@ fn supported_extensions_are_case_insensitive() {
 /// A raster file without EXIF takes its capture time from the file modification time, and reports the size and kind read from the file.
 #[test]
 fn raster_without_exif_uses_modification_time() {
-    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
+    use stacker_core::io::metadata::{FileKind, FrameMetadata, TimeSource};
     let directory = TemporaryFolder::create("t10");
     let path = directory.join("plain.png");
     TestFiles::write_image(&path, &ImageFiles::ramp(9, 5)).unwrap();
     TestFiles::set_modified_time(&path, 1_600_000_000).unwrap();
-    let metadata = FrameMeta::read(&path).unwrap();
+    let metadata = FrameMetadata::read(&path).unwrap();
     assert_eq!(metadata.time_source, TimeSource::FileModified);
     assert_eq!(metadata.capture_time, 1_600_000_000);
     assert_eq!(metadata.kind, FileKind::Raster);
@@ -267,23 +270,23 @@ fn file_source_decodes_raster_by_extension() {
 /// A mapped source applies its function to the decoded image and passes the name and metadata of the inner source through.
 #[test]
 fn mapped_source_applies_function_after_decode() {
-    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
+    use stacker_core::io::metadata::{FileKind, FrameMetadata, TimeSource};
     use stacker_core::io::source::{FrameSource, MappedSource, MemorySource};
     use std::sync::Arc;
     let image = ImageFiles::ramp(4, 2);
-    let metadata = FrameMeta {
+    let metadata = FrameMetadata {
         kind: FileKind::Raster,
         capture_time: 5,
         time_source: TimeSource::Exif,
         camera: "c".into(),
         lens: "l".into(),
-        focal_length_mm: 50.0,
+        focal_length_millimetres: 50.0,
         width: 4,
         height: 2,
     };
     let inner = MemorySource {
         name: "m".into(),
-        meta: metadata.clone(),
+        metadata: metadata.clone(),
         image: Arc::new(image.clone()),
     };
     let mapped = MappedSource {
@@ -299,25 +302,25 @@ fn mapped_source_applies_function_after_decode() {
     let want: Vec<u16> = image.data.iter().map(|sample| sample + 1).collect();
     assert_eq!(out.data, want);
     assert_eq!(mapped.name(), "m");
-    assert_eq!(mapped.meta().unwrap(), metadata);
+    assert_eq!(mapped.metadata().unwrap(), metadata);
 }
 
 /// A memory source returns its image and name, and a half-size decode halves each side.
 #[test]
 fn memory_source_returns_its_image() {
-    use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
+    use stacker_core::io::metadata::{FileKind, FrameMetadata, TimeSource};
     use stacker_core::io::source::{FrameSource, MemorySource};
     use std::sync::Arc;
     let image = ImageFiles::ramp(5, 3);
     let source = MemorySource {
         name: "mem".into(),
-        meta: FrameMeta {
+        metadata: FrameMetadata {
             kind: FileKind::Raw,
             capture_time: 1,
             time_source: TimeSource::FileModified,
             camera: String::new(),
             lens: String::new(),
-            focal_length_mm: 0.0,
+            focal_length_millimetres: 0.0,
             width: 5,
             height: 3,
         },
@@ -471,7 +474,7 @@ fn tiff_pixels_roundtrip_exactly() {
     TiffWriter::write(&path, &image, &IccProfile::srgb_primaries_bt709_curve()).unwrap();
     let out = VipsOperation::call(
         "tiffload",
-        &[("filename", Arg::Str(path.to_str().unwrap()))],
+        &[("filename", OperationArgument::Text(path.to_str().unwrap()))],
     )
     .unwrap();
     let bytes = out.image("out").unwrap().to_bytes().unwrap();
@@ -511,7 +514,7 @@ fn icc_profile_maps_bt709_ramp_to_srgb() {
 
     let tiff_image = VipsOperation::call(
         "tiffload",
-        &[("filename", Arg::Str(path.to_str().unwrap()))],
+        &[("filename", OperationArgument::Text(path.to_str().unwrap()))],
     )
     .unwrap()
     .image("out")
@@ -519,9 +522,9 @@ fn icc_profile_maps_bt709_ramp_to_srgb() {
     let out = VipsOperation::call(
         "icc_transform",
         &[
-            ("in", Arg::Image(&tiff_image)),
-            ("output_profile", Arg::Str("srgb")),
-            ("embedded", Arg::Bool(true)),
+            ("in", OperationArgument::Image(&tiff_image)),
+            ("output_profile", OperationArgument::Text("srgb")),
+            ("embedded", OperationArgument::Bool(true)),
         ],
     )
     .unwrap()

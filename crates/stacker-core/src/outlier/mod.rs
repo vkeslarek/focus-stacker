@@ -436,7 +436,7 @@ impl<'a> OutlierAnalysis<'a> {
         progress: &dyn Fn(Progress),
         cancel: &'a CancelToken,
     ) -> Result<GroupAnalysis> {
-        let frame_count = cache.len();
+        let frame_count = cache.frame_count();
         progress(Progress::new(0, frame_count.saturating_sub(1)));
         let mut analysis = OutlierAnalysis {
             cache,
@@ -453,7 +453,7 @@ impl<'a> OutlierAnalysis<'a> {
     /// Slides a window of `MAX_SPAN + 1` frames over the cache and measures the
     /// neighbour links in it, then the bridging links where a neighbour is bad.
     fn measure_links(&mut self, progress: &dyn Fn(Progress)) -> Result<()> {
-        let frame_count = self.cache.len();
+        let frame_count = self.cache.frame_count();
         let pairs = frame_count.saturating_sub(1);
         let mut measured = 0;
         for k in 0..frame_count {
@@ -483,7 +483,7 @@ impl<'a> OutlierAnalysis<'a> {
 
     /// The classes of the frames decided by the links measured, with those links.
     fn finish(self) -> GroupAnalysis {
-        let frame_count = self.cache.len();
+        let frame_count = self.cache.frame_count();
         let mut links: Vec<LinkMetrics> = self.links.into_values().collect();
         links.sort_by_key(|l| (l.from, l.to));
         let verdicts = FrameClassifier::classify(&links, frame_count);

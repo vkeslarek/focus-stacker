@@ -4,7 +4,7 @@ use stacker_core::align::model::Transform;
 use stacker_core::grouping::verify::SiftVerifier;
 use stacker_core::grouping::{AutomaticGrouping, GroupingItem};
 use stacker_core::image::Size;
-use stacker_core::io::meta::FrameMeta;
+use stacker_core::io::metadata::FrameMetadata;
 use stacker_core::io::thumb::ThumbnailLoader;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::ItemId;
@@ -48,7 +48,7 @@ impl SceneFiles {
         GroupingItem {
             id: ItemId(id),
             path: path.to_path_buf(),
-            meta: FrameMeta::read(path).unwrap(),
+            metadata: FrameMetadata::read(path).unwrap(),
             thumb: Arc::new(ThumbnailLoader::load(path, 256).unwrap()),
         }
     }
@@ -215,7 +215,7 @@ fn focus_sweep_with_5_percent_magnification_stays_one_group() {
 }
 
 /// An edit of the capture metadata of one frame, applied to every frame from a given index on.
-type MetadataEdit = fn(&mut FrameMeta);
+type MetadataEdit = fn(&mut FrameMetadata);
 
 /// A change of camera, lens, focal length or frame size starts a new group at that frame; the same frames without the changes form one group.
 #[test]
@@ -227,7 +227,7 @@ fn camera_lens_focal_or_size_change_splits_groups() {
     let edits: [(usize, MetadataEdit); 4] = [
         (3, |metadata| metadata.camera = "Other camera".into()),
         (6, |metadata| metadata.lens = "Other lens".into()),
-        (9, |metadata| metadata.focal_length_mm = 85.0),
+        (9, |metadata| metadata.focal_length_millimetres = 85.0),
         (12, |metadata| {
             metadata.width += 8;
             metadata.height += 8;
@@ -235,7 +235,7 @@ fn camera_lens_focal_or_size_change_splits_groups() {
     ];
     for (from, edit) in edits {
         for item in &mut items[from..] {
-            edit(&mut item.meta);
+            edit(&mut item.metadata);
         }
     }
     // Control: without the metadata changes the sweep is one group.

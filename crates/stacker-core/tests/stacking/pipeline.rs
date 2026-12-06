@@ -6,9 +6,9 @@ use stacker_core::align::Alignment;
 use stacker_core::align::model::Transform;
 use stacker_core::align::resample::Resampler;
 use stacker_core::fusion::{AlignedFrames, FusionMethod, StripSpan};
-use stacker_core::image::{Rect, Rgb16, Size};
+use stacker_core::image::{Rectangle, Rgb16, Size};
 use stacker_core::io::icc::IccProfile;
-use stacker_core::io::meta::FrameMeta;
+use stacker_core::io::metadata::FrameMetadata;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, EventSink, Progress};
 use stacker_core::outlier::classify::FrameClass;
@@ -78,7 +78,7 @@ impl PipelineStack {
             .map(|frame| {
                 Arc::new(MemorySource {
                     name: frame.name.clone(),
-                    meta: frame.meta.clone(),
+                    metadata: frame.metadata.clone(),
                     image: frame.image.clone(),
                 }) as Arc<dyn FrameSource>
             })
@@ -238,7 +238,7 @@ fn aligned_pixels_are_interpolated_exactly_once() {
         Transform::translation(-1.2, 4.9),
         Transform::identity(),
     ];
-    let crop = Rect {
+    let crop = Rectangle {
         x: 6,
         y: 7,
         width: 456,
@@ -280,7 +280,7 @@ impl FrameSource for Undecodable {
         &self.0
     }
 
-    fn meta(&self) -> stacker_core::Result<FrameMeta> {
+    fn metadata(&self) -> stacker_core::Result<FrameMetadata> {
         Err(Error::Invalid("unreadable".into()))
     }
 
@@ -437,7 +437,7 @@ impl FusionMethod for Fingerprints {
         _sink: &dyn EventSink<Progress>,
         _cancel: &CancelToken,
     ) -> stacker_core::Result<Rgb16> {
-        for frame_index in 0..frames.len() {
+        for frame_index in 0..frames.frame_count() {
             let strip = frames.open(frame_index)?.strip(StripSpan {
                 y0: 0,
                 rows: size.height,

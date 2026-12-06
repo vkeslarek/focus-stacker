@@ -3,9 +3,9 @@
 //! LibRaw defaults (BT.709 gamma 0.45/4.5, sRGB primaries).
 
 use crate::Result;
-pub use crate::ffi::libraw::AppliedParams;
+pub use crate::ffi::libraw::AppliedParameters;
 use crate::ffi::libraw::LibRawHandle;
-use crate::io::meta::{FileKind, FrameMeta, TimeSource};
+use crate::io::metadata::{FileKind, FrameMetadata, TimeSource};
 use std::path::Path;
 
 /// Reads camera RAW files through LibRaw; every call opens the file, reads and closes it.
@@ -20,12 +20,12 @@ impl RawDecoder {
 
     /// The parameters LibRaw holds after our configuration, read back from its
     /// own `params` struct.
-    pub fn applied_params(path: &Path) -> Result<AppliedParams> {
-        Ok(LibRawHandle::open(path)?.applied_params())
+    pub fn applied_parameters(path: &Path) -> Result<AppliedParameters> {
+        Ok(LibRawHandle::open(path)?.applied_parameters())
     }
 
     /// Metadata from `open_file` only; no unpack.
-    pub fn metadata(path: &Path) -> Result<FrameMeta> {
+    pub fn metadata(path: &Path) -> Result<FrameMetadata> {
         let facts = LibRawHandle::open(path)?.facts();
         let (mut width, mut height) = (facts.width, facts.height);
         // flip 5..=8 rotate by 90 degrees; dcraw_process applies it to the output.
@@ -35,19 +35,19 @@ impl RawDecoder {
         let (capture_time, time_source) = if facts.capture_time > 0 {
             (facts.capture_time, TimeSource::Exif)
         } else {
-            let mtime = std::fs::metadata(path)?
+            let modified_time = std::fs::metadata(path)?
                 .modified()?
                 .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs() as i64);
-            (mtime, TimeSource::FileModified)
+                .map_or(0, |duration| duration.as_secs() as i64);
+            (modified_time, TimeSource::FileModified)
         };
-        Ok(FrameMeta {
+        Ok(FrameMetadata {
             kind: FileKind::Raw,
             capture_time,
             time_source,
             camera: facts.camera,
             lens: facts.lens,
-            focal_length_mm: facts.focal_length,
+            focal_length_millimetres: facts.focal_length,
             width,
             height,
         })

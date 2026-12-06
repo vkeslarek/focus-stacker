@@ -4,7 +4,7 @@ use stacker_core::Result;
 use stacker_core::align::model::Transform;
 use stacker_core::align::resample::Resampler;
 use stacker_core::fusion::{AlignedFrame, AlignedFrames, StripSpan};
-use stacker_core::image::{Rect, Rgb16, StripF32};
+use stacker_core::image::{Rectangle, Rgb16, StripF32};
 use stacker_core::testkit::synth::SynthStack;
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ struct Frame(Arc<Rgb16>);
 
 impl AlignedFrame for Frame {
     fn strip(&self, span: StripSpan) -> StripF32 {
-        let crop = Rect {
+        let crop = Rectangle {
             x: 0,
             y: 0,
             width: self.0.width,
@@ -61,7 +61,7 @@ impl StackFrames {
 }
 
 impl AlignedFrames for StackFrames {
-    fn len(&self) -> usize {
+    fn frame_count(&self) -> usize {
         self.0.len()
     }
 

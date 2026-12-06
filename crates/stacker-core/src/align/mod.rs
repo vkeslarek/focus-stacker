@@ -10,7 +10,7 @@ pub mod refine;
 pub mod resample;
 pub mod sparse;
 
-use crate::image::{Plane, Rect, Size};
+use crate::image::{Plane, Rectangle, Size};
 use crate::io::cache::FrameCache;
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
@@ -44,7 +44,7 @@ pub struct Alignment {
     pub transforms: Vec<Transform>,
     pub sizes: Vec<Size>,
     /// The region of the reference that every frame covers.
-    pub crop: Rect,
+    pub crop: Rectangle,
     // SPEC_DEVIATION: one optional entry per neighbour link instead of a plain Vec.
     // Reason: a link whose pair failed to align is skipped by the chain solver
     // and the outlier detector needs to know which links exist; `pairs[k]` is
@@ -317,7 +317,7 @@ impl<'a> AlignRun<'a> {
         settings: &'a AlignParams,
         cancel: &'a CancelToken,
     ) -> Result<Self> {
-        let frame_count = source.len();
+        let frame_count = source.frame_count();
         if frame_count == 0 {
             return Err(Error::Invalid("no frames to align".into()));
         }
@@ -550,7 +550,8 @@ impl<'a> AlignRun<'a> {
 
 /// Where the planes to align come from.
 trait PlaneSource: Sync {
-    fn len(&self) -> usize;
+    /// The number of frames.
+    fn frame_count(&self) -> usize;
     fn plane(&self, k: usize) -> Result<Plane>;
 }
 
@@ -561,7 +562,7 @@ struct DecodedPlanes<'a> {
 }
 
 impl PlaneSource for DecodedPlanes<'_> {
-    fn len(&self) -> usize {
+    fn frame_count(&self) -> usize {
         self.sources.len()
     }
 
@@ -574,8 +575,8 @@ impl PlaneSource for DecodedPlanes<'_> {
 struct CachePlanes<'a>(&'a FrameCache);
 
 impl PlaneSource for CachePlanes<'_> {
-    fn len(&self) -> usize {
-        self.0.len()
+    fn frame_count(&self) -> usize {
+        self.0.frame_count()
     }
 
     fn plane(&self, k: usize) -> Result<Plane> {

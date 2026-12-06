@@ -1,7 +1,7 @@
 //! Single-pass bicubic resampling of a frame into reference coordinates.
 
 use super::model::{Point, Transform};
-use crate::image::{Rect, Rgb16, StripF32};
+use crate::image::{Rectangle, Rgb16, StripF32};
 use rayon::prelude::*;
 
 /// Resamples frames into reference coordinates, one strip of rows at a time.
@@ -24,7 +24,7 @@ impl Resampler {
     /// coordinates. Each output pixel is one Catmull-Rom interpolation of the
     /// decoded `u16` samples, scaled to 0..=1; taps outside the frame repeat the
     /// edge pixel.
-    pub fn strip(src: &Rgb16, t: &Transform, crop: Rect, y0: u32, rows: u32) -> StripF32 {
+    pub fn strip(src: &Rgb16, t: &Transform, crop: Rectangle, y0: u32, rows: u32) -> StripF32 {
         Self::strip_view(src.width, src.height, &src.data, t, crop, y0, rows)
     }
 
@@ -35,7 +35,7 @@ impl Resampler {
         src_height: u32,
         src: &[u16],
         t: &Transform,
-        crop: Rect,
+        crop: Rectangle,
         y0: u32,
         rows: u32,
     ) -> StripF32 {
@@ -89,7 +89,7 @@ impl Resampler {
         src_height: u32,
         src: &[u16],
         t: &Transform,
-        crop: Rect,
+        crop: Rectangle,
         y0: u32,
         rows: u32,
     ) -> StripF32 {
@@ -149,8 +149,8 @@ mod tests {
         }
 
         /// The rectangle covering a whole `w` x `h` image.
-        fn whole(w: u32, h: u32) -> Rect {
-            Rect {
+        fn whole(w: u32, h: u32) -> Rectangle {
+            Rectangle {
                 x: 0,
                 y: 0,
                 width: w,
@@ -172,7 +172,7 @@ mod tests {
         let want: Vec<f32> = img.data.iter().map(|&v| Rgb16::unit_from_code(v)).collect();
         assert_eq!(strip.data, want);
         // A crop in the interior reads the matching pixels.
-        let crop = Rect {
+        let crop = Rectangle {
             x: 5,
             y: 4,
             width: 10,
@@ -195,7 +195,7 @@ mod tests {
     #[test]
     fn integer_shift_resample_is_exact() {
         let img = ResampleImages::textured(40, 30);
-        let crop = Rect {
+        let crop = Rectangle {
             x: 6,
             y: 6,
             width: 20,
@@ -234,7 +234,7 @@ mod tests {
         }
         let img = Rgb16::new(w, h, data).unwrap();
         let (dx, dy) = (0.37, -0.61);
-        let crop = Rect {
+        let crop = Rectangle {
             x: 8,
             y: 8,
             width: 80,
@@ -258,7 +258,7 @@ mod tests {
     fn strips_concatenate_to_whole_image() {
         let img = ResampleImages::textured(64, 48);
         let t = Transform::similarity(1.03, 0.7f64.to_radians(), -4.5, 3.25);
-        let crop = Rect {
+        let crop = Rectangle {
             x: 10,
             y: 6,
             width: 40,

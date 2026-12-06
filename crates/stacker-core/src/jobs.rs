@@ -34,40 +34,43 @@ impl CancelToken {
 
 /// Where a worker posts its events.
 pub trait EventSink<E>: Send + Sync {
-    fn send(&self, e: E);
+    fn send(&self, event: E);
 }
 
 impl<E, F: Fn(E) + Send + Sync> EventSink<E> for F {
-    fn send(&self, e: E) {
-        self(e)
+    fn send(&self, event: E) {
+        self(event)
     }
 }
 
 /// Sending half of an event queue; calls the waker after every send so the
 /// consumer (the UI thread) knows to pump.
 pub struct Inbox<E> {
-    tx: Mutex<Sender<E>>,
+    sender: Mutex<Sender<E>>,
     waker: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl<E> Inbox<E> {
     /// A new queue: the sink for workers and the receiver for the consumer.
     pub fn channel(waker: Arc<dyn Fn() + Send + Sync>) -> (Self, Receiver<E>) {
-        let (tx, rx) = channel();
+        let (sender, receiver) = channel();
         (
             Self {
-                tx: Mutex::new(tx),
+                sender: Mutex::new(sender),
                 waker,
             },
-            rx,
+            receiver,
         )
     }
 }
 
 impl<E: Send> EventSink<E> for Inbox<E> {
-    fn send(&self, e: E) {
+    fn send(&self, event: E) {
         // A dropped receiver means the consumer left; the event is moot.
-        let sent = self.tx.lock().is_ok_and(|tx| tx.send(e).is_ok());
+        let sent = self
+            .sender
+            .lock()
+            .is_ok_and(|sender| sender.send(event).is_ok());
         if sent {
             (self.waker)();
         }
@@ -103,35 +106,35 @@ mod tests {
 
     #[test]
     fn cancel_token_is_shared_across_clones() {
-        let a = CancelToken::new();
-        let b = a.clone();
-        assert!(!a.is_cancelled() && !b.is_cancelled());
-        b.cancel();
-        assert!(a.is_cancelled());
-        assert!(b.is_cancelled());
+        let original = CancelToken::new();
+        let clone = original.clone();
+        assert!(!original.is_cancelled() && !clone.is_cancelled());
+        clone.cancel();
+        assert!(original.is_cancelled());
+        assert!(clone.is_cancelled());
         assert!(!CancelToken::new().is_cancelled());
     }
 
     #[test]
     fn inbox_delivers_in_order_and_calls_waker() {
         let wakes = Arc::new(AtomicUsize::new(0));
-        let w = wakes.clone();
-        let (inbox, rx) = Inbox::channel(Arc::new(move || {
-            w.fetch_add(1, Ordering::SeqCst);
+        let waker = wakes.clone();
+        let (inbox, receiver) = Inbox::channel(Arc::new(move || {
+            waker.fetch_add(1, Ordering::SeqCst);
         }));
-        for i in 0..5 {
-            inbox.send(i);
+        for value in 0..5 {
+            inbox.send(value);
         }
         assert_eq!(wakes.load(Ordering::SeqCst), 5);
-        let got: Vec<i32> = rx.try_iter().collect();
+        let got: Vec<i32> = receiver.try_iter().collect();
         assert_eq!(got, vec![0, 1, 2, 3, 4]);
     }
 
     #[test]
     fn check_returns_cancelled_error() {
-        let t = CancelToken::new();
-        assert!(t.check().is_ok());
-        t.cancel();
-        assert!(matches!(t.check(), Err(Error::Cancelled)));
+        let token = CancelToken::new();
+        assert!(token.check().is_ok());
+        token.cancel();
+        assert!(matches!(token.check(), Err(Error::Cancelled)));
     }
 }

@@ -97,7 +97,7 @@ impl DepthRenderer<'_> {
 
     /// For every frame, the strips it reaches; a frame that reaches none is not opened.
     fn reach_table(&self, plan: &StripPlan, transition: f32) -> Vec<Vec<StripSpan>> {
-        (0..self.frames.len())
+        (0..self.frames.frame_count())
             .map(|k| {
                 plan.strips(self.size.height)
                     .filter(|span| {
@@ -115,7 +115,7 @@ impl DepthRenderer<'_> {
         if !reach[frame_index].is_empty() {
             self.frames.will_open(frame_index);
         }
-        for j in (frame_index + 1..self.frames.len())
+        for j in (frame_index + 1..self.frames.frame_count())
             .filter(|&j| !reach[j].is_empty())
             .take(AHEAD)
         {
@@ -149,7 +149,7 @@ impl DepthRenderer<'_> {
                 for x in 0..width {
                     let d = Self::depth_at(depth, x as u32, y);
                     if Self::tent(d, frame_index, transition) > 0.0 {
-                        let wt = Self::share(d, frame_index, frames.len(), transition);
+                        let wt = Self::share(d, frame_index, frames.frame_count(), transition);
                         for c in 0..3 {
                             let i = x * 3 + c;
                             Self::add_compensated(&mut arow[i], &mut rrow[i], wt * src[i] as f64);
@@ -177,7 +177,7 @@ impl DepthRenderer<'_> {
         };
         // The strips each frame reaches; a frame that reaches none is not opened.
         let reach = self.reach_table(&plan, t);
-        for k in 0..self.frames.len() {
+        for k in 0..self.frames.frame_count() {
             let mut frame: Option<Box<dyn AlignedFrame>> = None;
             let reaching = &reach[k];
             // Colour decoded on demand starts for this frame and the next `AHEAD`.

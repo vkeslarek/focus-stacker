@@ -33,27 +33,27 @@ impl FrameFile {
         header[..4].copy_from_slice(&size.width.to_ne_bytes());
         header[4..8].copy_from_slice(&size.height.to_ne_bytes());
         header[8..16].copy_from_slice(&(bytes.len() as u64).to_ne_bytes());
-        let mut buf = AlignedBuffer::new(CHUNK.min(total));
+        let mut buffer = AlignedBuffer::new(CHUNK.min(total));
         let mut offset = 0;
         while offset < total {
-            let n = buf.byte_count().min(total - offset);
-            let chunk = &mut buf.as_mut_bytes()[..n];
+            let count = buffer.byte_count().min(total - offset);
+            let chunk = &mut buffer.as_mutable_bytes()[..count];
             chunk.fill(0);
-            for (i, b) in chunk
+            for (index, byte) in chunk
                 .iter_mut()
                 .enumerate()
                 .take(HEADER.saturating_sub(offset))
             {
-                *b = header[offset + i];
+                *byte = header[offset + index];
             }
             let data_start = offset.max(HEADER);
-            let data_end = (offset + n).min(HEADER + bytes.len());
+            let data_end = (offset + count).min(HEADER + bytes.len());
             if data_end > data_start {
                 chunk[data_start - offset..data_end - offset]
                     .copy_from_slice(&bytes[data_start - HEADER..data_end - HEADER]);
             }
             file.write_all(chunk)?;
-            offset += n;
+            offset += count;
         }
         Ok(())
     }
@@ -72,16 +72,17 @@ impl FrameFile {
         data: &[u16],
         open: &dyn Fn(&Path) -> std::io::Result<File>,
     ) -> Result<()> {
-        let refused =
-            |e: &std::io::Error| crate::platform::Os::current().direct_io_refused(e.raw_os_error());
-        match open(path).and_then(|mut f| Self::write_stream(&mut f, size, data)) {
+        let refused = |error: &std::io::Error| {
+            crate::platform::Os::current().direct_io_refused(error.raw_os_error())
+        };
+        match open(path).and_then(|mut file| Self::write_stream(&mut file, size, data)) {
             Ok(()) => Ok(()),
-            Err(e) if refused(&e) => {
-                let mut f = DirectFile::open_buffered(path)?;
-                Self::write_stream(&mut f, size, data)?;
+            Err(error) if refused(&error) => {
+                let mut file = DirectFile::open_buffered(path)?;
+                Self::write_stream(&mut file, size, data)?;
                 Ok(())
             }
-            Err(e) => Err(e.into()),
+            Err(error) => Err(error.into()),
         }
     }
 
@@ -95,9 +96,9 @@ impl FrameFile {
 
     /// The samples of the frame, as a view of the mapping.
     pub(super) fn samples(&self) -> &[u16] {
-        let len =
+        let length =
             u64::from_ne_bytes(self.data.bytes()[8..16].try_into().expect("8 bytes")) as usize;
-        self.data.samples(HEADER, len)
+        self.data.samples(HEADER, length)
     }
 
     /// The size of the file in bytes.

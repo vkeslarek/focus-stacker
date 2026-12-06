@@ -98,6 +98,7 @@ back
 bad
 badge
 badges
+balance
 balanced
 band
 bands
@@ -124,6 +125,7 @@ bezier
 big
 bilinear
 binary
+bindings
 bit
 bits
 black
@@ -300,6 +302,7 @@ conditional
 conditionally
 confidence
 confident
+configuration
 configure
 confirm
 confirmation
@@ -326,6 +329,7 @@ converts
 convolve
 coordinates
 copy
+copyright
 core
 corner
 correctly
@@ -388,6 +392,7 @@ deleted
 delivers
 delta
 demand
+denominator
 dense
 dependencies
 dependency
@@ -447,6 +452,7 @@ dotted
 double
 down
 downsample
+downsampled
 drag
 dragged
 dragging
@@ -473,6 +479,7 @@ edited
 edits
 effect
 effects
+elapsed
 element
 elements
 elevation
@@ -484,6 +491,7 @@ emptied
 empty
 enabled
 encode
+encoded
 encoding
 end
 ended
@@ -584,6 +592,7 @@ fit
 fits
 fitted
 five
+fixed
 fixture
 fixtures
 flag
@@ -636,6 +645,7 @@ fusion
 fusions
 gain
 gallery
+gamma
 gap
 gaps
 gate
@@ -706,12 +716,14 @@ homography
 honours
 horizontal
 host
+hour
 hover
 hovered
 icon
 icons
 identical
 identically
+identification
 identifier
 identifiers
 identity
@@ -738,6 +750,7 @@ inherent
 inherited
 initial
 initialisation
+initialise
 injected
 inlier
 inliers
@@ -896,11 +909,13 @@ methods
 metric
 metrics
 mid
+millimetres
 milliseconds
 minimize
 minimized
 minimum
 minus
+minute
 misplaced
 missing
 mix
@@ -916,6 +931,7 @@ module
 modules
 moments
 mono
+month
 most
 motion
 mounts
@@ -923,12 +939,14 @@ move
 moved
 moves
 must
+mutable
 muted
 naive
 name
 named
 names
 naming
+nanoseconds
 narrowest
 natural
 navigate
@@ -969,7 +987,9 @@ now
 number
 numbered
 numbers
+numerator
 numeric
+observer
 occur
 odd
 of
@@ -1083,6 +1103,7 @@ platform
 plural
 plus
 point
+pointer
 points
 pool
 portrait
@@ -1113,6 +1134,7 @@ private
 probe
 problems
 process
+processed
 processing
 produce
 produced
@@ -1130,6 +1152,7 @@ pure
 purity
 push
 pyramid
+quality
 quarter
 queue
 queued
@@ -1161,6 +1184,7 @@ ready
 real
 reason
 reasons
+receiver
 reconstructs
 record
 recorder
@@ -1334,6 +1358,7 @@ selection
 selector
 self
 send
+sender
 sent
 separates
 separator
@@ -1618,6 +1643,7 @@ unreached
 unreadable
 unrelated
 unsafe
+unsigned
 unsupported
 until
 unwrap
@@ -1626,6 +1652,7 @@ up
 upcoming
 update
 updates
+upper
 upsample
 usable
 usage
@@ -1710,6 +1737,7 @@ writes
 writing
 written
 wrong
+year
 yields
 zero
 zip

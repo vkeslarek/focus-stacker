@@ -11,7 +11,7 @@ use crate::fusion::dmap::fgs::FgsRegulariser;
 use crate::fusion::dmap::{DepthMap, DepthMapParams};
 use crate::fusion::pmax::Pyramid;
 use crate::fusion::{AlignedFrame, AlignedFrames, FusionMethod, StripSpan};
-use crate::image::{Rect, Rgb16, Size, StripF32};
+use crate::image::{Rectangle, Rgb16, Size, StripF32};
 use crate::io::cache::{Built, CachedFrames, DecodeWorkers, FrameCache};
 use crate::io::icc::IccProfile;
 use crate::io::output_path::OutputPath;
@@ -48,7 +48,7 @@ pub enum GroupEvent {
     /// Every frame is classified; excluded frames are left out of the blend.
     Classified(GroupAnalysis),
     /// The region every frame covers; the output has its size.
-    Cropped(Rect),
+    Cropped(Rectangle),
     /// Fusion has finished `done` of `total` steps.
     Fusing(Progress),
     /// A frame that could not be decoded was left out of the group.
@@ -63,7 +63,7 @@ pub enum GroupEvent {
 struct DecodedFrame {
     image: Rgb16,
     transform: Transform,
-    crop: Rect,
+    crop: Rectangle,
 }
 
 impl AlignedFrame for DecodedFrame {
@@ -84,7 +84,7 @@ impl AlignedFrame for DecodedFrame {
 pub struct AlignedGroup {
     frames: Vec<Arc<dyn FrameSource>>,
     transforms: Vec<Transform>,
-    crop: Rect,
+    crop: Rectangle,
 }
 
 impl AlignedGroup {
@@ -105,7 +105,7 @@ impl AlignedGroup {
 }
 
 impl AlignedFrames for AlignedGroup {
-    fn len(&self) -> usize {
+    fn frame_count(&self) -> usize {
         self.frames.len()
     }
 
@@ -138,7 +138,7 @@ pub struct GroupRecord {
     /// (reference to frame coordinates) and the region they cover.
     pub fused: Vec<usize>,
     pub fused_transforms: Vec<Transform>,
-    pub crop: Rect,
+    pub crop: Rectangle,
     pub output: PathBuf,
 }
 
@@ -195,7 +195,7 @@ impl GroupRecord {
         };
         let links: Vec<Link> = self.links.iter().filter_map(remap).collect();
         let known: Vec<Link> = self.bridges.iter().filter_map(remap).collect();
-        let members: Vec<usize> = (0..cache.len()).collect();
+        let members: Vec<usize> = (0..cache.frame_count()).collect();
         let r = Resolved::chain(&cache, &links, &known, &members, settings, cancel)?;
         sink.send(GroupEvent::Cropped(r.crop));
         let frames = CachedFrames::new(cache.clone(), members, r.transforms, r.crop);
@@ -272,7 +272,7 @@ impl Prepared {
 struct Resolved {
     /// Per member, reference to frame coordinates.
     transforms: Vec<Transform>,
-    crop: Rect,
+    crop: Rectangle,
     /// Links computed to bridge frames that are not members.
     bridges: Vec<Link>,
 }
@@ -472,7 +472,7 @@ impl GroupPipeline<'_> {
         // Reason: tests/stacking/pipeline.rs `unalignable_frame_fails_group_naming_the_frame` (unchanged criterion)
         // requires it; classification of such a frame (OUT-01 AC 4) still works through `GroupPipeline::classify`.
         if let Some(&k) = aligned.unreached.first()
-            && (strict || cache.len() - aligned.unreached.len() < 2)
+            && (strict || cache.frame_count() - aligned.unreached.len() < 2)
         {
             return Err(StackAligner::unreached_error(
                 k,
@@ -517,7 +517,7 @@ impl GroupPipeline<'_> {
         let (cache, kept, dropped) = (Arc::new(built.cache), built.kept, built.dropped);
         let aligned = self.align(&cache, &kept, strict)?;
         let verdicts = self.classify_aligned(&cache, &aligned)?;
-        let included: Vec<usize> = (0..cache.len())
+        let included: Vec<usize> = (0..cache.frame_count())
             .filter(|&k| verdicts.frames[k].class != FrameClass::Excluded)
             .collect();
         let analysis = Prepared::in_job_order(self.job.frames.len(), &kept, &dropped, verdicts)?;
@@ -534,7 +534,7 @@ impl GroupPipeline<'_> {
     /// The transforms and crop of the frames that are fused: the alignment as it
     /// is when every frame is in, else the chain solved without the excluded ones.
     fn resolve_included(&self, prepared: &Prepared) -> Result<Resolved> {
-        if prepared.included.len() == prepared.cache.len() {
+        if prepared.included.len() == prepared.cache.frame_count() {
             let a = &prepared.aligned.alignment;
             Ok(Resolved {
                 transforms: a.transforms.clone(),

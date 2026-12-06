@@ -1,6 +1,6 @@
 //! Writers for test input files, through libvips.
 
-use crate::ffi::vips::{Arg, VipsImage, VipsOperation};
+use crate::ffi::vips::{OperationArgument, VipsImage, VipsOperation};
 use crate::image::Rgb16;
 use crate::{Error, Result};
 use std::path::Path;
@@ -45,23 +45,23 @@ impl TestFiles {
             "tif" | "tiff" => VipsOperation::call(
                 "tiffsave",
                 &[
-                    ("in", Arg::Image(&vips_image)),
-                    ("filename", Arg::Str(file)),
+                    ("in", OperationArgument::Image(&vips_image)),
+                    ("filename", OperationArgument::Text(file)),
                 ],
             ),
             "png" => VipsOperation::call(
                 "pngsave",
                 &[
-                    ("in", Arg::Image(&vips_image)),
-                    ("filename", Arg::Str(file)),
-                    ("bitdepth", Arg::Int(16)),
+                    ("in", OperationArgument::Image(&vips_image)),
+                    ("filename", OperationArgument::Text(file)),
+                    ("bitdepth", OperationArgument::Integer(16)),
                 ],
             ),
             "jpg" | "jpeg" => VipsOperation::call(
                 "jpegsave",
                 &[
-                    ("in", Arg::Image(&vips_image)),
-                    ("filename", Arg::Str(file)),
+                    ("in", OperationArgument::Image(&vips_image)),
+                    ("filename", OperationArgument::Text(file)),
                 ],
             ),
             other => {
@@ -82,12 +82,12 @@ impl TestFiles {
         }
         let file = Self::path_text(path)?;
         let mut arguments = vec![
-            ("in", Arg::Image(&vips_image)),
-            ("filename", Arg::Str(file)),
+            ("in", OperationArgument::Image(&vips_image)),
+            ("filename", OperationArgument::Text(file)),
         ];
         if deflate {
-            arguments.push(("compression", Arg::Enum("deflate")));
-            arguments.push(("predictor", Arg::Enum("horizontal")));
+            arguments.push(("compression", OperationArgument::Enum("deflate")));
+            arguments.push(("predictor", OperationArgument::Enum("horizontal")));
         }
         VipsOperation::call("tiffsave", &arguments)?;
         Ok(())
@@ -123,8 +123,8 @@ impl TestFiles {
         VipsOperation::call(
             "pngsave",
             &[
-                ("in", Arg::Image(&vips_image)),
-                ("filename", Arg::Str(Self::path_text(path)?)),
+                ("in", OperationArgument::Image(&vips_image)),
+                ("filename", OperationArgument::Text(Self::path_text(path)?)),
             ],
         )?;
         Ok(())

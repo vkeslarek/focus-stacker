@@ -2,7 +2,7 @@
 //! thresholds the whole cascade reads. The values are starting values from
 //! the research; the real-data calibration adjusts them here and nowhere else.
 
-use crate::io::meta::FrameMeta;
+use crate::io::metadata::FrameMetadata;
 
 /// Every threshold of the grouping cascade.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,14 +65,14 @@ pub enum CutReason {
 impl Thresholds {
     /// Step 1: a different camera, lens, focal length (beyond `focal_tolerance`) or pixel
     /// size between two adjacent frames.
-    pub fn hard_cut(&self, a: &FrameMeta, b: &FrameMeta) -> Option<CutReason> {
+    pub fn hard_cut(&self, a: &FrameMetadata, b: &FrameMetadata) -> Option<CutReason> {
         let tolerance = self.focal_tolerance;
         if a.camera != b.camera {
             Some(CutReason::Camera)
         } else if a.lens != b.lens {
             Some(CutReason::Lens)
-        } else if (a.focal_length_mm - b.focal_length_mm).abs()
-            > tolerance * a.focal_length_mm.max(b.focal_length_mm)
+        } else if (a.focal_length_millimetres - b.focal_length_millimetres).abs()
+            > tolerance * a.focal_length_millimetres.max(b.focal_length_millimetres)
         {
             Some(CutReason::FocalLength)
         } else if (a.width, a.height) != (b.width, b.height) {
@@ -100,21 +100,21 @@ impl Thresholds {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::meta::{FileKind, TimeSource};
+    use crate::io::metadata::{FileKind, TimeSource};
 
     /// The frame metadata the rule tests start from.
     struct SampleFrame;
 
     impl SampleFrame {
         /// A Canon EOS R5 frame of 6024 x 4020 pixels at 100 mm.
-        fn meta() -> FrameMeta {
-            FrameMeta {
+        fn metadata() -> FrameMetadata {
+            FrameMetadata {
                 kind: FileKind::Raw,
                 capture_time: 0,
                 time_source: TimeSource::Exif,
                 camera: "Canon EOS R5".into(),
                 lens: "RF100mm F2.8 L MACRO IS USM".into(),
-                focal_length_mm: 100.0,
+                focal_length_millimetres: 100.0,
                 width: 6024,
                 height: 4020,
             }
@@ -123,38 +123,38 @@ mod tests {
 
     #[test]
     fn hard_cut_on_camera_lens_focal_and_dimensions() {
-        let a = SampleFrame::meta();
+        let a = SampleFrame::metadata();
         assert_eq!(Thresholds::default().hard_cut(&a, &a.clone()), None);
 
-        let mut b = SampleFrame::meta();
+        let mut b = SampleFrame::metadata();
         b.camera = "Canon EOS R6".into();
         assert_eq!(
             Thresholds::default().hard_cut(&a, &b),
             Some(CutReason::Camera)
         );
 
-        let mut b = SampleFrame::meta();
+        let mut b = SampleFrame::metadata();
         b.lens = "RF24-70mm".into();
         assert_eq!(
             Thresholds::default().hard_cut(&a, &b),
             Some(CutReason::Lens)
         );
 
-        let mut b = SampleFrame::meta();
-        b.focal_length_mm = 101.5;
+        let mut b = SampleFrame::metadata();
+        b.focal_length_millimetres = 101.5;
         assert_eq!(
             Thresholds::default().hard_cut(&a, &b),
             Some(CutReason::FocalLength)
         );
 
-        let mut b = SampleFrame::meta();
+        let mut b = SampleFrame::metadata();
         b.width = 4020;
         b.height = 6024;
         assert_eq!(
             Thresholds::default().hard_cut(&a, &b),
             Some(CutReason::Dimensions)
         );
-        let mut b = SampleFrame::meta();
+        let mut b = SampleFrame::metadata();
         b.height = 4000;
         assert_eq!(
             Thresholds::default().hard_cut(&a, &b),
@@ -162,12 +162,12 @@ mod tests {
         );
 
         // The focal tolerance is 1%: 0.9% is the same lens setting, 1.5% is not.
-        let mut b = SampleFrame::meta();
-        b.focal_length_mm = 100.9;
+        let mut b = SampleFrame::metadata();
+        b.focal_length_millimetres = 100.9;
         assert_eq!(Thresholds::default().hard_cut(&a, &b), None);
-        b.focal_length_mm = 99.1;
+        b.focal_length_millimetres = 99.1;
         assert_eq!(Thresholds::default().hard_cut(&a, &b), None);
-        b.focal_length_mm = 98.5;
+        b.focal_length_millimetres = 98.5;
         assert_eq!(
             Thresholds::default().hard_cut(&a, &b),
             Some(CutReason::FocalLength)

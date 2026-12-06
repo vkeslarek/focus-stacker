@@ -1,6 +1,6 @@
 pub mod cache;
 pub mod icc;
-pub mod meta;
+pub mod metadata;
 pub mod output_path;
 pub mod raster;
 pub mod raw;

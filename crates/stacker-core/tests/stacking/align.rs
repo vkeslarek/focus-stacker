@@ -4,7 +4,7 @@ use stacker_core::Error;
 use stacker_core::align::model::{Point, Transform, TransformMode};
 use stacker_core::align::{StackAligner, WorkRes};
 use stacker_core::image::Size;
-use stacker_core::io::meta::{FileKind, FrameMeta, TimeSource};
+use stacker_core::io::metadata::{FileKind, FrameMetadata, TimeSource};
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::stack::settings::AlignParams;
@@ -188,13 +188,13 @@ fn frames_of_different_pixel_dimensions_align() {
         };
         sources.push(MemorySource {
             name: format!("mixed_{frame_index}.tif"),
-            meta: FrameMeta {
+            metadata: FrameMetadata {
                 kind: FileKind::Raster,
                 capture_time: 1_000_000 + frame_index as i64,
                 time_source: TimeSource::Exif,
                 camera: "Synthetic camera".into(),
                 lens: "Synthetic lens".into(),
-                focal_length_mm: 50.0,
+                focal_length_millimetres: 50.0,
                 width: size.width,
                 height: size.height,
             },

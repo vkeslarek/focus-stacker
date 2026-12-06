@@ -14,14 +14,14 @@ pub enum Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Io(e) => write!(f, "I/O error: {e}"),
-            Error::Raw(m) => write!(f, "RAW error: {m}"),
-            Error::Vips(m) => write!(f, "libvips error: {m}"),
-            Error::OpenCv(m) => write!(f, "OpenCV error: {m}"),
-            Error::Cancelled => write!(f, "cancelled"),
-            Error::Invalid(m) => write!(f, "invalid input: {m}"),
+            Error::Io(error) => write!(formatter, "I/O error: {e}", e = error),
+            Error::Raw(message) => write!(formatter, "RAW error: {m}", m = message),
+            Error::Vips(message) => write!(formatter, "libvips error: {m}", m = message),
+            Error::OpenCv(message) => write!(formatter, "OpenCV error: {m}", m = message),
+            Error::Cancelled => write!(formatter, "cancelled"),
+            Error::Invalid(message) => write!(formatter, "invalid input: {m}", m = message),
         }
     }
 }
@@ -29,20 +29,20 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::Io(e) => Some(e),
+            Error::Io(error) => Some(error),
             _ => None,
         }
     }
 }
 
 impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Self {
-        Error::Io(e)
+    fn from(error: std::io::Error) -> Self {
+        Error::Io(error)
     }
 }
 
 impl From<opencv::Error> for Error {
-    fn from(e: opencv::Error) -> Self {
-        Error::OpenCv(e.message)
+    fn from(error: opencv::Error) -> Self {
+        Error::OpenCv(error.message)
     }
 }

@@ -24,12 +24,16 @@ impl Os {
 
     /// The frame-cache base directory. Linux: `$XDG_CACHE_HOME/focus-stacker`,
     /// else `~/.cache/focus-stacker`. Windows: `%LOCALAPPDATA%\focus-stacker\cache`.
-    pub(crate) fn cache_base(self, env: &dyn Fn(&str) -> Option<String>) -> Result<PathBuf> {
+    pub(crate) fn cache_base(
+        self,
+        environment: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<PathBuf> {
         match self {
-            Os::Linux => {
-                CacheLocation::base_from(env("XDG_CACHE_HOME").as_deref(), env("HOME").as_deref())
-            }
-            Os::Windows => match env("LOCALAPPDATA").filter(|v| !v.is_empty()) {
+            Os::Linux => CacheLocation::base_from(
+                environment("XDG_CACHE_HOME").as_deref(),
+                environment("HOME").as_deref(),
+            ),
+            Os::Windows => match environment("LOCALAPPDATA").filter(|value| !value.is_empty()) {
                 Some(base) => Ok(Path::new(&base).join("focus-stacker").join("cache")),
                 None => Err(Error::Invalid(
                     "no cache directory: LOCALAPPDATA is not set".into(),
@@ -42,14 +46,15 @@ impl Os {
     /// (`USERPROFILE` on Windows, `HOME` on Linux), else `.`.
     pub fn start_folder(
         self,
-        arg: Option<PathBuf>,
-        env: &dyn Fn(&str) -> Option<String>,
+        argument: Option<PathBuf>,
+        environment: &dyn Fn(&str) -> Option<String>,
     ) -> PathBuf {
         let home = match self {
             Os::Windows => "USERPROFILE",
             Os::Linux => "HOME",
         };
-        arg.or_else(|| env(home).map(PathBuf::from))
+        argument
+            .or_else(|| environment(home).map(PathBuf::from))
             .unwrap_or_else(|| PathBuf::from("."))
     }
 
@@ -73,22 +78,22 @@ mod tests {
     impl Environment {
         /// A lookup that finds the variables in `pairs` and nothing else.
         fn of<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
-            move |k| {
+            move |key| {
                 pairs
                     .iter()
-                    .find(|(n, _)| *n == k)
-                    .map(|(_, v)| v.to_string())
+                    .find(|(name, _)| *name == key)
+                    .map(|(_, value)| value.to_string())
             }
         }
     }
 
     #[test]
     fn windows_cache_base_is_localappdata_focus_stacker_cache() {
-        let env = Environment::of(&[
+        let environment = Environment::of(&[
             ("LOCALAPPDATA", "C:\\Users\\a\\AppData\\Local"),
             ("HOME", "/h"),
         ]);
-        let base = Os::Windows.cache_base(&env).unwrap();
+        let base = Os::Windows.cache_base(&environment).unwrap();
         assert_eq!(
             base,
             Path::new("C:\\Users\\a\\AppData\\Local")
@@ -97,30 +102,38 @@ mod tests {
         );
     }
 
+    /// Without LOCALAPPDATA the error names the variable.
     #[test]
-    fn windows_cache_base_without_localappdata_names_it() {
-        let env = Environment::of(&[("HOME", "/h"), ("XDG_CACHE_HOME", "/x")]);
-        let err = Os::Windows.cache_base(&env).unwrap_err();
-        assert!(matches!(err, Error::Invalid(_)));
-        assert!(err.to_string().contains("LOCALAPPDATA"));
+    fn windows_cache_base_without_localappdata_names_the_variable() {
+        let environment = Environment::of(&[("HOME", "/h"), ("XDG_CACHE_HOME", "/x")]);
+        let error = Os::Windows.cache_base(&environment).unwrap_err();
+        assert!(matches!(error, Error::Invalid(_)));
+        assert!(error.to_string().contains("LOCALAPPDATA"));
         let empty = Environment::of(&[("LOCALAPPDATA", "")]);
         assert!(Os::Windows.cache_base(&empty).is_err());
     }
 
+    /// The start folder is the argument, then the home variable of the system, then the dot.
     #[test]
-    fn start_dir_is_arg_then_userprofile_or_home_then_dot() {
-        let env = Environment::of(&[("USERPROFILE", "C:\\Users\\a"), ("HOME", "/home/a")]);
-        let arg = Some(PathBuf::from("/given"));
+    fn start_folder_is_argument_then_userprofile_or_home_then_dot() {
+        let environment = Environment::of(&[("USERPROFILE", "C:\\Users\\a"), ("HOME", "/home/a")]);
+        let argument = Some(PathBuf::from("/given"));
         assert_eq!(
-            Os::Windows.start_folder(arg.clone(), &env),
+            Os::Windows.start_folder(argument.clone(), &environment),
             PathBuf::from("/given")
         );
-        assert_eq!(Os::Linux.start_folder(arg, &env), PathBuf::from("/given"));
         assert_eq!(
-            Os::Windows.start_folder(None, &env),
+            Os::Linux.start_folder(argument, &environment),
+            PathBuf::from("/given")
+        );
+        assert_eq!(
+            Os::Windows.start_folder(None, &environment),
             PathBuf::from("C:\\Users\\a")
         );
-        assert_eq!(Os::Linux.start_folder(None, &env), PathBuf::from("/home/a"));
+        assert_eq!(
+            Os::Linux.start_folder(None, &environment),
+            PathBuf::from("/home/a")
+        );
         let none = Environment::of(&[]);
         assert_eq!(Os::Windows.start_folder(None, &none), PathBuf::from("."));
         assert_eq!(Os::Linux.start_folder(None, &none), PathBuf::from("."));

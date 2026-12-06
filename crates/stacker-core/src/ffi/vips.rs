@@ -11,7 +11,7 @@
     clippy::all,
     reason = "bindgen output"
 )]
-pub mod sys {
+pub mod bindings {
     include!(concat!(env!("OUT_DIR"), "/vips_ffi.rs"));
 }
 
@@ -21,27 +21,27 @@ use std::sync::Once;
 
 // GLib fundamental type ids (G_TYPE_MAKE_FUNDAMENTAL(n) = n << 2); the macros
 // are not translated by bindgen.
-const G_TYPE_BOOLEAN: sys::GType = (5 << 2) as sys::GType;
-const G_TYPE_INT: sys::GType = (6 << 2) as sys::GType;
-const G_TYPE_DOUBLE: sys::GType = (15 << 2) as sys::GType;
-const G_TYPE_STRING: sys::GType = (16 << 2) as sys::GType;
+const BOOLEAN_TYPE: bindings::GType = (5 << 2) as bindings::GType;
+const INTEGER_TYPE: bindings::GType = (6 << 2) as bindings::GType;
+const DOUBLE_TYPE: bindings::GType = (15 << 2) as bindings::GType;
+const STRING_TYPE: bindings::GType = (16 << 2) as bindings::GType;
 
-static INIT: Once = Once::new();
-static mut INIT_RESULT: i32 = 0;
+static INITIALISATION: Once = Once::new();
+static mut INITIALISATION_RESULT: i32 = 0;
 
 /// The libvips library itself: its start-up, its version and its error buffer.
 pub struct Vips;
 
 impl Vips {
     /// Initialise libvips. Idempotent and callable from any thread.
-    pub fn init() -> Result<()> {
-        INIT.call_once(|| {
+    pub fn initialise() -> Result<()> {
+        INITIALISATION.call_once(|| {
             // SAFETY: the argument is a valid NUL-terminated string; `Once`
             // serialises the call, and the result is read only after it.
-            unsafe { INIT_RESULT = sys::vips_init(c"focus-stacker".as_ptr()) };
+            unsafe { INITIALISATION_RESULT = bindings::vips_init(c"focus-stacker".as_ptr()) };
         });
         // SAFETY: written once inside `call_once`, which happens-before this read.
-        if unsafe { INIT_RESULT } == 0 {
+        if unsafe { INITIALISATION_RESULT } == 0 {
             Ok(())
         } else {
             Err(Error::Vips(Self::last_error()))
@@ -51,7 +51,7 @@ impl Vips {
     /// Version string reported by the linked library (`vips_version_string()`).
     pub fn version() -> String {
         // SAFETY: vips_version_string returns a static NUL-terminated string.
-        unsafe { CStr::from_ptr(sys::vips_version_string()) }
+        unsafe { CStr::from_ptr(bindings::vips_version_string()) }
             .to_string_lossy()
             .into_owned()
     }
@@ -60,14 +60,14 @@ impl Vips {
     pub fn last_error() -> String {
         // SAFETY: vips_error_buffer returns a NUL-terminated string owned by libvips.
         let text = unsafe {
-            let p = sys::vips_error_buffer();
-            if p.is_null() {
+            let pointer = bindings::vips_error_buffer();
+            if pointer.is_null() {
                 String::new()
             } else {
-                CStr::from_ptr(p).to_string_lossy().trim().to_owned()
+                CStr::from_ptr(pointer).to_string_lossy().trim().to_owned()
             }
         };
-        unsafe { sys::vips_error_clear() };
+        unsafe { bindings::vips_error_clear() };
         if text.is_empty() {
             "unknown libvips error".to_owned()
         } else {
@@ -87,12 +87,12 @@ struct ThreadGuard;
 
 impl Drop for ThreadGuard {
     fn drop(&mut self) {
-        unsafe { sys::vips_thread_shutdown() };
+        unsafe { bindings::vips_thread_shutdown() };
     }
 }
 
 /// An owned reference to a `VipsImage`; unreferenced on drop.
-pub struct VipsImage(*mut sys::VipsImage);
+pub struct VipsImage(*mut bindings::VipsImage);
 
 // SAFETY: VipsImage is reference counted with atomic counts, and this crate
 // only reads from shared images.
@@ -103,35 +103,36 @@ impl VipsImage {
     /// Take ownership of one reference.
     ///
     /// # Safety
-    /// `ptr` must be a valid `VipsImage` whose reference the caller owns.
-    pub unsafe fn from_raw(ptr: *mut sys::VipsImage) -> Self {
-        VipsImage(ptr)
+    /// `pointer` must be a valid `VipsImage` whose reference the caller owns.
+    pub unsafe fn from_raw(pointer: *mut bindings::VipsImage) -> Self {
+        VipsImage(pointer)
     }
 
-    pub fn as_ptr(&self) -> *mut sys::VipsImage {
+    /// The raw `VipsImage` pointer; this wrapper keeps the reference.
+    pub fn as_pointer(&self) -> *mut bindings::VipsImage {
         self.0
     }
 
     pub fn width(&self) -> i32 {
-        unsafe { sys::vips_image_get_width(self.0) }
+        unsafe { bindings::vips_image_get_width(self.0) }
     }
 
     pub fn height(&self) -> i32 {
-        unsafe { sys::vips_image_get_height(self.0) }
+        unsafe { bindings::vips_image_get_height(self.0) }
     }
 
     pub fn bands(&self) -> i32 {
-        unsafe { sys::vips_image_get_bands(self.0) }
+        unsafe { bindings::vips_image_get_bands(self.0) }
     }
 
     /// The band format (`VipsBandFormat` value).
     pub fn format(&self) -> i32 {
-        unsafe { sys::vips_image_get_format(self.0) as i32 }
+        unsafe { bindings::vips_image_get_format(self.0) as i32 }
     }
 
     /// Copy `data` into a new image of `width` x `height` x `bands` samples.
     pub fn from_u16(data: &[u16], width: i32, height: i32, bands: i32) -> Result<Self> {
-        Vips::init()?;
+        Vips::initialise()?;
         let expected = width as usize * height as usize * bands as usize;
         if width <= 0 || height <= 0 || bands <= 0 || data.len() != expected {
             return Err(Error::Invalid(format!(
@@ -140,25 +141,25 @@ impl VipsImage {
             )));
         }
         // SAFETY: the buffer is valid for `size` bytes and is copied.
-        let ptr = unsafe {
-            sys::vips_image_new_from_memory_copy(
+        let pointer = unsafe {
+            bindings::vips_image_new_from_memory_copy(
                 data.as_ptr() as *const c_void,
                 std::mem::size_of_val(data),
                 width,
                 height,
                 bands,
-                sys::VipsBandFormat_VIPS_FORMAT_USHORT,
+                bindings::VipsBandFormat_VIPS_FORMAT_USHORT,
             )
         };
-        if ptr.is_null() {
+        if pointer.is_null() {
             return Err(Error::Vips(Vips::last_error()));
         }
-        Ok(VipsImage(ptr))
+        Ok(VipsImage(pointer))
     }
 
     /// Copy 8-bit `data` into a new image of `width` x `height` x `bands` samples.
     pub fn from_u8(data: &[u8], width: i32, height: i32, bands: i32) -> Result<Self> {
-        Vips::init()?;
+        Vips::initialise()?;
         let expected = width as usize * height as usize * bands as usize;
         if width <= 0 || height <= 0 || bands <= 0 || data.len() != expected {
             return Err(Error::Invalid(format!(
@@ -167,30 +168,30 @@ impl VipsImage {
             )));
         }
         // SAFETY: the buffer is valid for `size` bytes and is copied.
-        let ptr = unsafe {
-            sys::vips_image_new_from_memory_copy(
+        let pointer = unsafe {
+            bindings::vips_image_new_from_memory_copy(
                 data.as_ptr() as *const c_void,
                 data.len(),
                 width,
                 height,
                 bands,
-                sys::VipsBandFormat_VIPS_FORMAT_UCHAR,
+                bindings::VipsBandFormat_VIPS_FORMAT_UCHAR,
             )
         };
-        if ptr.is_null() {
+        if pointer.is_null() {
             return Err(Error::Vips(Vips::last_error()));
         }
-        Ok(VipsImage(ptr))
+        Ok(VipsImage(pointer))
     }
 
     /// Attach a binary metadata field (a copy of `data`).
     pub fn set_blob(&self, name: &str, data: &[u8]) -> Result<()> {
-        let c_name = CString::new(name).map_err(|_| Error::Invalid("field name".into()))?;
+        let name_text = CString::new(name).map_err(|_| Error::Invalid("field name".into()))?;
         // SAFETY: name and data are valid for the call; libvips copies the data.
         unsafe {
-            sys::vips_image_set_blob_copy(
+            bindings::vips_image_set_blob_copy(
                 self.0,
-                c_name.as_ptr(),
+                name_text.as_ptr(),
                 data.as_ptr() as *const c_void,
                 data.len(),
             )
@@ -203,28 +204,28 @@ impl VipsImage {
         let mut size = 0usize;
         // SAFETY: the returned buffer is `size` bytes, owned by us, freed with g_free.
         unsafe {
-            let ptr = sys::vips_image_write_to_memory(self.0, &mut size);
-            if ptr.is_null() {
+            let pointer = bindings::vips_image_write_to_memory(self.0, &mut size);
+            if pointer.is_null() {
                 return Err(Error::Vips(Vips::last_error()));
             }
-            let bytes = std::slice::from_raw_parts(ptr as *const u8, size).to_vec();
-            sys::g_free(ptr);
+            let bytes = std::slice::from_raw_parts(pointer as *const u8, size).to_vec();
+            bindings::g_free(pointer);
             Ok(bytes)
         }
     }
 
     /// A metadata field rendered as text, `None` when the field is absent.
     pub fn field_as_string(&self, name: &str) -> Option<String> {
-        let c_name = CString::new(name).ok()?;
+        let name_text = CString::new(name).ok()?;
         let mut out: *mut std::ffi::c_char = std::ptr::null_mut();
         // SAFETY: on success `out` is a g_malloc'd NUL-terminated string.
         unsafe {
-            if sys::vips_image_get_as_string(self.0, c_name.as_ptr(), &mut out) != 0 {
-                sys::vips_error_clear();
+            if bindings::vips_image_get_as_string(self.0, name_text.as_ptr(), &mut out) != 0 {
+                bindings::vips_error_clear();
                 return None;
             }
             let text = CStr::from_ptr(out).to_string_lossy().into_owned();
-            sys::g_free(out as *mut c_void);
+            bindings::g_free(out as *mut c_void);
             Some(text)
         }
     }
@@ -232,23 +233,23 @@ impl VipsImage {
 
 impl Clone for VipsImage {
     fn clone(&self) -> Self {
-        unsafe { sys::g_object_ref(self.0 as *mut c_void) };
+        unsafe { bindings::g_object_ref(self.0 as *mut c_void) };
         VipsImage(self.0)
     }
 }
 
 impl Drop for VipsImage {
     fn drop(&mut self) {
-        unsafe { sys::g_object_unref(self.0 as *mut c_void) };
+        unsafe { bindings::g_object_unref(self.0 as *mut c_void) };
     }
 }
 
 /// An input argument of an operation, set by property name.
-pub enum Arg<'a> {
-    Int(i32),
+pub enum OperationArgument<'a> {
+    Integer(i32),
     Double(f64),
     Bool(bool),
-    Str(&'a str),
+    Text(&'a str),
     Image(&'a VipsImage),
     /// An enum property given by its nick (for example `"deflate"`).
     Enum(&'a str),
@@ -258,43 +259,47 @@ pub enum Arg<'a> {
 
 /// A built operation; outputs are read by property name.
 pub struct Outputs {
-    op: *mut sys::VipsOperation,
+    operation: *mut bindings::VipsOperation,
 }
 
 impl Outputs {
     /// An output image property (for example `"out"`).
     pub fn image(&self, name: &str) -> Result<VipsImage> {
-        let value = self.get_property(name, unsafe { sys::vips_image_get_type() })?;
+        let value = self.get_property(name, unsafe { bindings::vips_image_get_type() })?;
         let mut value = value;
         // SAFETY: the value was initialised as an image and filled by the
         // operation; dup_object adds a reference that the handle owns.
         unsafe {
-            let ptr = sys::g_value_dup_object(&value) as *mut sys::VipsImage;
-            sys::g_value_unset(&mut value);
-            if ptr.is_null() {
+            let pointer = bindings::g_value_dup_object(&value) as *mut bindings::VipsImage;
+            bindings::g_value_unset(&mut value);
+            if pointer.is_null() {
                 return Err(Error::Vips(format!("operation output `{name}` is empty")));
             }
-            Ok(VipsImage::from_raw(ptr))
+            Ok(VipsImage::from_raw(pointer))
         }
     }
 
     /// An output double property (for example `"out"` of `avg`).
     pub fn double(&self, name: &str) -> Result<f64> {
-        let mut value = self.get_property(name, G_TYPE_DOUBLE)?;
+        let mut value = self.get_property(name, DOUBLE_TYPE)?;
         unsafe {
-            let v = sys::g_value_get_double(&value);
-            sys::g_value_unset(&mut value);
-            Ok(v)
+            let result = bindings::g_value_get_double(&value);
+            bindings::g_value_unset(&mut value);
+            Ok(result)
         }
     }
 
-    fn get_property(&self, name: &str, gtype: sys::GType) -> Result<sys::GValue> {
-        let c_name = CString::new(name).map_err(|_| Error::Invalid("property name".into()))?;
+    fn get_property(&self, name: &str, glib_type: bindings::GType) -> Result<bindings::GValue> {
+        let name_text = CString::new(name).map_err(|_| Error::Invalid("property name".into()))?;
         // SAFETY: GValue is plain data that g_value_init expects zeroed.
         unsafe {
-            let mut value: sys::GValue = std::mem::zeroed();
-            sys::g_value_init(&mut value, gtype);
-            sys::g_object_get_property(self.op as *mut _, c_name.as_ptr(), &mut value);
+            let mut value: bindings::GValue = std::mem::zeroed();
+            bindings::g_value_init(&mut value, glib_type);
+            bindings::g_object_get_property(
+                self.operation as *mut _,
+                name_text.as_ptr(),
+                &mut value,
+            );
             Ok(value)
         }
     }
@@ -303,8 +308,8 @@ impl Outputs {
 impl Drop for Outputs {
     fn drop(&mut self) {
         unsafe {
-            sys::vips_object_unref_outputs(self.op as *mut _);
-            sys::g_object_unref(self.op as *mut c_void);
+            bindings::vips_object_unref_outputs(self.operation as *mut _);
+            bindings::g_object_unref(self.operation as *mut c_void);
         }
     }
 }
@@ -313,80 +318,88 @@ impl Drop for Outputs {
 pub struct VipsOperation;
 
 impl VipsOperation {
-    /// Run the operation `op` with the given inputs.
-    pub fn call(op: &str, args: &[(&str, Arg)]) -> Result<Outputs> {
-        Vips::init()?;
+    /// Run the operation `operation_name` with the given inputs.
+    pub fn call(operation_name: &str, arguments: &[(&str, OperationArgument)]) -> Result<Outputs> {
+        Vips::initialise()?;
         THREAD_GUARD.with(|_| {});
-        let c_op = CString::new(op).map_err(|_| Error::Invalid("operation name".into()))?;
+        let operation_text =
+            CString::new(operation_name).map_err(|_| Error::Invalid("operation name".into()))?;
         // SAFETY: every pointer passed below is valid for the call; the operation
         // is owned by `Outputs` or unreferenced on the error paths.
         unsafe {
-            let mut operation = sys::vips_operation_new(c_op.as_ptr());
+            let mut operation = bindings::vips_operation_new(operation_text.as_ptr());
             if operation.is_null() {
                 return Err(Error::Vips(Vips::last_error()));
             }
-            for (name, arg) in args {
-                Self::set_property(operation, name, arg)?;
+            for (name, argument) in arguments {
+                Self::set_property(operation, name, argument)?;
             }
             // On success the cache hands back a (possibly different) built
             // operation and consumes ours.
-            if sys::vips_cache_operation_buildp(&mut operation) != 0 {
-                sys::vips_object_unref_outputs(operation as *mut _);
-                sys::g_object_unref(operation as *mut c_void);
+            if bindings::vips_cache_operation_buildp(&mut operation) != 0 {
+                bindings::vips_object_unref_outputs(operation as *mut _);
+                bindings::g_object_unref(operation as *mut c_void);
                 return Err(Error::Vips(Vips::last_error()));
             }
-            Ok(Outputs { op: operation })
+            Ok(Outputs { operation })
         }
     }
 
-    /// Set the input `name` of the operation `op` from `arg`.
-    unsafe fn set_property(op: *mut sys::VipsOperation, name: &str, arg: &Arg) -> Result<()> {
-        let c_name = CString::new(name).map_err(|_| Error::Invalid("property name".into()))?;
+    /// Set the input `name` of the operation `operation` from `argument`.
+    unsafe fn set_property(
+        operation: *mut bindings::VipsOperation,
+        name: &str,
+        argument: &OperationArgument,
+    ) -> Result<()> {
+        let name_text = CString::new(name).map_err(|_| Error::Invalid("property name".into()))?;
         unsafe {
-            let mut value: sys::GValue = std::mem::zeroed();
+            let mut value: bindings::GValue = std::mem::zeroed();
             // Kept alive until after the property is set.
             let mut _c_str = None;
-            match arg {
-                Arg::Int(v) => {
-                    sys::g_value_init(&mut value, G_TYPE_INT);
-                    sys::g_value_set_int(&mut value, *v);
+            match argument {
+                OperationArgument::Integer(payload) => {
+                    bindings::g_value_init(&mut value, INTEGER_TYPE);
+                    bindings::g_value_set_int(&mut value, *payload);
                 }
-                Arg::Double(v) => {
-                    sys::g_value_init(&mut value, G_TYPE_DOUBLE);
-                    sys::g_value_set_double(&mut value, *v);
+                OperationArgument::Double(payload) => {
+                    bindings::g_value_init(&mut value, DOUBLE_TYPE);
+                    bindings::g_value_set_double(&mut value, *payload);
                 }
-                Arg::Bool(v) => {
-                    sys::g_value_init(&mut value, G_TYPE_BOOLEAN);
-                    sys::g_value_set_boolean(&mut value, *v as i32);
+                OperationArgument::Bool(payload) => {
+                    bindings::g_value_init(&mut value, BOOLEAN_TYPE);
+                    bindings::g_value_set_boolean(&mut value, *payload as i32);
                 }
-                Arg::Str(v) => {
-                    let c =
-                        CString::new(*v).map_err(|_| Error::Invalid("string argument".into()))?;
-                    sys::g_value_init(&mut value, G_TYPE_STRING);
-                    sys::g_value_set_string(&mut value, c.as_ptr());
-                    _c_str = Some(c);
+                OperationArgument::Text(payload) => {
+                    let text_value = CString::new(*payload)
+                        .map_err(|_| Error::Invalid("string argument".into()))?;
+                    bindings::g_value_init(&mut value, STRING_TYPE);
+                    bindings::g_value_set_string(&mut value, text_value.as_ptr());
+                    _c_str = Some(text_value);
                 }
-                Arg::Enum(nick) => {
+                OperationArgument::Enum(nick) => {
                     let text = CString::new(format!("{name}={nick}"))
                         .map_err(|_| Error::Invalid("enum argument".into()))?;
-                    if sys::vips_object_set_from_string(op as *mut _, text.as_ptr()) != 0 {
+                    if bindings::vips_object_set_from_string(operation as *mut _, text.as_ptr())
+                        != 0
+                    {
                         return Err(Error::Vips(Vips::last_error()));
                     }
                     return Ok(());
                 }
-                Arg::Blob(bytes) => {
-                    let blob = sys::vips_blob_copy(bytes.as_ptr() as *const c_void, bytes.len());
-                    sys::g_value_init(&mut value, sys::vips_blob_get_type());
-                    sys::g_value_set_boxed(&mut value, blob as *const c_void);
-                    sys::vips_area_unref(blob as *mut sys::VipsArea);
+                OperationArgument::Blob(bytes) => {
+                    let blob =
+                        bindings::vips_blob_copy(bytes.as_ptr() as *const c_void, bytes.len());
+                    bindings::g_value_init(&mut value, bindings::vips_blob_get_type());
+                    bindings::g_value_set_boxed(&mut value, blob as *const c_void);
+                    bindings::vips_area_unref(blob as *mut bindings::VipsArea);
                 }
-                Arg::Image(img) => {
-                    sys::g_value_init(&mut value, sys::vips_image_get_type());
-                    sys::g_value_set_object(&mut value, img.as_ptr() as *mut c_void);
+                OperationArgument::Image(image) => {
+                    bindings::g_value_init(&mut value, bindings::vips_image_get_type());
+                    bindings::g_value_set_object(&mut value, image.as_pointer() as *mut c_void);
                 }
             }
-            sys::g_object_set_property(op as *mut _, c_name.as_ptr(), &value);
-            sys::g_value_unset(&mut value);
+            bindings::g_object_set_property(operation as *mut _, name_text.as_ptr(), &value);
+            bindings::g_value_unset(&mut value);
         }
         Ok(())
     }

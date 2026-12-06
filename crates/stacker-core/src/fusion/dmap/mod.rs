@@ -63,7 +63,7 @@ impl DepthMap {
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Plane> {
-        self.depth_pass(frames, size, 0, 2 * frames.len(), sink, cancel)
+        self.depth_pass(frames, size, 0, 2 * frames.frame_count(), sink, cancel)
     }
 
     /// Pass A over all frames, then the regularisation of the accumulated depth.
@@ -76,7 +76,7 @@ impl DepthMap {
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Plane> {
-        let n = frames.len();
+        let n = frames.frame_count();
         if n == 0 {
             return Err(Error::Invalid("no frames to fuse".into()));
         }
@@ -181,7 +181,7 @@ impl FusionMethod for DepthMap {
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Rgb16> {
-        let total = 2 * frames.len();
+        let total = 2 * frames.frame_count();
         let began = std::time::Instant::now();
         let depth = self.depth_pass(frames, size, 0, total, sink, cancel)?;
         timing::Stage::DepthPass.record(began);
@@ -193,7 +193,7 @@ impl FusionMethod for DepthMap {
             depth: &depth,
             transition_width: self.params.transition_width,
             strip_rows: self.strip_rows,
-            done_before: frames.len(),
+            done_before: frames.frame_count(),
             total,
             sink,
             cancel,

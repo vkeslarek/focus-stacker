@@ -295,7 +295,7 @@ impl FusionMethod for Pyramid {
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Rgb16> {
-        let n = frames.len();
+        let n = frames.frame_count();
         if n == 0 {
             return Err(Error::Invalid("no frames to fuse".into()));
         }
@@ -347,7 +347,7 @@ impl Pyramid {
         cancel: &CancelToken,
         accumulators: &mut Accumulators,
     ) -> Result<()> {
-        let frame_count = frames.len();
+        let frame_count = frames.frame_count();
         let plan = StripPlan::new(self.strip_rows, 1 << accumulators.levels, self.halo());
         for k in 0..frame_count {
             let frame = frames.open(k)?;

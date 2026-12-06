@@ -1,7 +1,7 @@
 //! The session's wizard and batch on synthetic TIFF stacks written to temp
 //! directories (STK-01, WIZ-01, EDIT-01).
 
-use stacker_core::io::meta::FrameMeta;
+use stacker_core::io::metadata::FrameMetadata;
 use stacker_core::io::raster::RasterDecoder;
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::library::{EditError, EditOp, GroupId, ItemId, ItemState};
@@ -189,8 +189,8 @@ impl FrameSource for Recording {
         self.inner.name()
     }
 
-    fn meta(&self) -> stacker_core::Result<FrameMeta> {
-        self.inner.meta()
+    fn metadata(&self) -> stacker_core::Result<FrameMetadata> {
+        self.inner.metadata()
     }
 
     fn decode(&self, half_size: bool) -> stacker_core::Result<stacker_core::image::Rgb16> {

@@ -19,8 +19,10 @@ pub const DECODE_THREADS: usize = 4;
 /// then also holds a full RGB frame, so one fewer keeps the 5 GB bound.
 pub const COLOUR_DECODE_THREADS: usize = 3;
 
-static DECODE_NS: AtomicU64 = AtomicU64::new(0);
-static WRITE_NS: AtomicU64 = AtomicU64::new(0);
+/// Total time spent decoding frames, in nanoseconds.
+static DECODE_NANOSECONDS: AtomicU64 = AtomicU64::new(0);
+/// Total time spent writing decoded frames to the cache, in nanoseconds.
+static WRITE_NANOSECONDS: AtomicU64 = AtomicU64::new(0);
 
 /// A decoder failure only drops the frame; cancelling and failures to write
 /// the cache end the build.
@@ -46,14 +48,16 @@ impl DecodeWorkers {
     /// Seconds spent decoding and writing the cache files since the last call,
     /// summed over the decode threads (so it can exceed the wall time).
     pub fn take_build_times() -> (f64, f64) {
-        let secs = |a: &AtomicU64| Duration::from_nanos(a.swap(0, Ordering::Relaxed)).as_secs_f64();
-        (secs(&DECODE_NS), secs(&WRITE_NS))
+        let seconds = |counter: &AtomicU64| {
+            Duration::from_nanos(counter.swap(0, Ordering::Relaxed)).as_secs_f64()
+        };
+        (seconds(&DECODE_NANOSECONDS), seconds(&WRITE_NANOSECONDS))
     }
 
-    /// Decodes every source into a file under `dir`, `threads` at a time. `progress` hears of
+    /// Decodes every source into a file under `directory`, `threads` at a time. `progress` hears of
     /// every frame handled; a cancelled build ends with the first `Cancelled`.
     pub(super) fn decode_all(
-        dir: &Path,
+        directory: &Path,
         sources: &[Arc<dyn FrameSource>],
         threads: usize,
         colour: bool,
@@ -63,29 +67,36 @@ impl DecodeWorkers {
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads.max(1))
             .build()
-            .map_err(|e| Error::Invalid(format!("cannot start the decoding threads: {e}")))?;
+            .map_err(|error| {
+                Error::Invalid(format!("cannot start the decoding threads: {e}", e = error))
+            })?;
         let done = Mutex::new(0usize);
-        let n = sources.len();
+        let total = sources.len();
         Ok(pool.install(|| {
-            (0..n)
+            (0..total)
                 .into_par_iter()
-                .map(|k| {
+                .map(|frame_index| {
                     cancel.check()?;
-                    let r = Self::decode_to_files(dir, k, &*sources[k], colour);
-                    if let Ok(mut d) = done.lock() {
-                        *d += 1;
-                        progress(Progress::new(*d, n));
+                    let result = Self::decode_to_files(
+                        directory,
+                        frame_index,
+                        &*sources[frame_index],
+                        colour,
+                    );
+                    if let Ok(mut done_count) = done.lock() {
+                        *done_count += 1;
+                        progress(Progress::new(*done_count, total));
                     }
-                    r
+                    result
                 })
                 .collect()
         }))
     }
 
-    /// Decodes frame `k` from `source` into a cache file under `dir`, with or without colour.
+    /// Decodes frame `frame_index` from `source` into a cache file under `directory`, with or without colour.
     pub(super) fn decode_to_files(
-        dir: &Path,
-        k: usize,
+        directory: &Path,
+        frame_index: usize,
         source: &dyn FrameSource,
         colour: bool,
     ) -> Result<Outcome> {
@@ -93,44 +104,48 @@ impl DecodeWorkers {
         let image = match source.decode(false) {
             Ok(image) => image,
             Err(Error::Cancelled) => return Err(Error::Cancelled),
-            Err(e) => return Ok(Outcome::Failed(e.to_string())),
+            Err(error) => return Ok(Outcome::Failed(error.to_string())),
         };
-        DECODE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        DECODE_NANOSECONDS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
         let began = std::time::Instant::now();
         let size = image.size();
         let path = if colour {
-            let path = dir.join(format!("{k}.rgb"));
+            let path = directory.join(format!("{k}.rgb", k = frame_index));
             FrameFile::write(&path, size, &image.data)?;
             path
         } else {
-            let path = dir.join(format!("{k}.luma"));
-            let lum: Vec<u16> = image
+            let path = directory.join(format!("{k}.luma", k = frame_index));
+            let luma: Vec<u16> = image
                 .data
                 .as_chunks::<3>()
                 .0
                 .iter()
-                .map(|p| {
+                .map(|pixel| {
                     let y = Rgb16::luma([
-                        Rgb16::unit_from_code(p[0]),
-                        Rgb16::unit_from_code(p[1]),
-                        Rgb16::unit_from_code(p[2]),
+                        Rgb16::unit_from_code(pixel[0]),
+                        Rgb16::unit_from_code(pixel[1]),
+                        Rgb16::unit_from_code(pixel[2]),
                     ]);
                     (y * 65535.0).round().clamp(0.0, 65535.0) as u16
                 })
                 .collect();
-            FrameFile::write(&path, size, &lum)?;
+            FrameFile::write(&path, size, &luma)?;
             path
         };
         drop(image);
-        WRITE_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        WRITE_NANOSECONDS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
         Ok(Outcome::Frame(FrameFile::open(&path, size)?))
     }
 
     /// Decodes `source` again, for a luminance-only cache whose fusion wants colour.
     pub(super) fn decode_again(source: &dyn FrameSource) -> Result<Rgb16> {
-        source.decode(false).map_err(|e| match e {
+        source.decode(false).map_err(|error| match error {
             Error::Cancelled => Error::Cancelled,
-            e => Error::Invalid(format!("{} cannot be decoded: {e}", source.name())),
+            error => Error::Invalid(format!(
+                "{} cannot be decoded: {e}",
+                source.name(),
+                e = error
+            )),
         })
     }
 }

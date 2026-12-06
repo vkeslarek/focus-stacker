@@ -31,6 +31,7 @@ its expansion, in the commit that first uses it.
 | API, CLI, UI, GPUI | interfaces; the UI framework |
 | CPU, GPU | processors |
 | OS, IO, UTF, XDG | platform terms |
+| LOCALAPPDATA, USERPROFILE | Windows environment variables: the per-user data folder and the user's home folder |
 | RSS, KB | resident set size; kilobytes (memory tests) |
 
 ## Allowed short names
@@ -50,6 +51,7 @@ its expansion, in the commit that first uses it.
 | `opencv` | OpenCV |
 | `mat` | OpenCV's `Mat`, its matrix type |
 | `rayon` | the data-parallel library |
+| `glib` | GLib, the C object library under libvips |
 
 ## Rust terms used as words
 

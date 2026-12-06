@@ -5,7 +5,7 @@
 use super::present::text::BrowserText;
 use super::view::{AlertView, Confirmation, ThemeChoice};
 use super::{Effect, GroupId, ItemId};
-use crate::io::meta::FileKind;
+use crate::io::metadata::FileKind;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
