@@ -269,7 +269,7 @@ impl Stacker {
                             .abs()
                             .total_cmp(&(*second as f64 - value).abs())
                     })
-                    .unwrap_or(3);
+                    .unwrap_or_else(|| PyramidParams::default().activity_window);
             }
         })
     }
