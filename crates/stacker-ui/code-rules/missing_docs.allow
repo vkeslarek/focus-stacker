@@ -71,7 +71,6 @@ src/fixtures.rs wizard_frames
 src/fixtures.rs wizard_method
 src/fixtures.rs wizard_processing
 src/lib.rs MIN_HEIGHT
-src/main.rs cli_out
 src/main.rs main
 src/screens/browser.rs Handler
 src/screens/browser.rs HoverHandler

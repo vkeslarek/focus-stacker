@@ -43,14 +43,9 @@ src/fixtures.rs wizard_frames
 src/fixtures.rs wizard_method
 src/fixtures.rs wizard_processing
 src/lib.rs window_options
-src/main.rs cli_out
-src/main.rs cli_out
-src/main.rs cli_out::extern::AttachConsole  # language: an extern declaration is a free function
-src/main.rs cli_out::extern::GetStdHandle  # language: an extern declaration is a free function
-src/main.rs flag
+src/console.rs WindowsConsole::output::extern::AttachConsole  # language: an extern declaration is a free function
+src/console.rs WindowsConsole::output::extern::GetStdHandle  # language: an extern declaration is a free function
 src/main.rs main  # language: a binary, example or build script starts at main
-src/main.rs start_dir
-src/main.rs window_size
 src/screens/wizard/method.rs chosen
 src/screens/wizard/method.rs options
 src/screens/wizard/method.rs param_id

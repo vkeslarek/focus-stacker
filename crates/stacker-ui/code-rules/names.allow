@@ -63,21 +63,6 @@ src/fixtures.rs wizard_method::n
 src/fixtures.rs wizard_method::params
 src/lib.rs MIN_HEIGHT
 src/lib.rs MIN_WIDTH
-src/main.rs cli_out::STD_OUTPUT_HANDLE
-src/main.rs cli_out::extern::GetStdHandle
-src/main.rs flag::a
-src/main.rs flag::args
-src/main.rs flag::i
-src/main.rs main::args
-src/main.rs main::h
-src/main.rs main::t
-src/main.rs main::w
-src/main.rs start_dir
-src/main.rs start_dir::arg
-src/main.rs start_dir::args
-src/main.rs start_dir::k
-src/main.rs window_size::h
-src/main.rs window_size::w
 src/screens/browser.rs BrowserScreen::render::d
 src/screens/browser.rs BrowserScreen::render::p
 src/screens/browser.rs BrowserState::grid::k
@@ -144,3 +129,5 @@ src/widgets/run_list.rs RunList::render::i
 src/widgets/run_list.rs RunList::render::p
 src/widgets/run_list.rs detail::p
 src/widgets/run_list.rs detail::t
+src/console.rs WindowsConsole::output::STD_OUTPUT_HANDLE
+src/console.rs WindowsConsole::output::extern::GetStdHandle
