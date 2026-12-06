@@ -12,9 +12,7 @@ use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, EventSink, Progress};
 use stacker_core::outlier::classify::FrameClass;
-use stacker_core::stack::pipeline::{
-    AlignedGroup, GroupEvent, GroupJob, process_group, process_group_full, refuse_group,
-};
+use stacker_core::stack::pipeline::{AlignedGroup, GroupEvent, GroupJob, GroupPipeline};
 use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::synth::{BandLayout, StackSpec, SynthStack, build_stack, corner_error};
 use stacker_core::testkit::tiffcheck::read_tags;
@@ -139,7 +137,7 @@ fn group_output_is_written_at_a4_path_with_crop_dimensions() {
         1_000,
     );
     let events = Events::default();
-    let out = process_group(
+    let out = GroupPipeline::process(
         &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &events,
@@ -180,7 +178,7 @@ fn rerun_never_overwrites_existing_output() {
         1_000,
     );
     let run = || {
-        process_group(
+        GroupPipeline::process(
             &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
             &StackSettings::default(),
             &Events::default(),
@@ -305,7 +303,7 @@ fn frame_decode_failure_in_batch_is_excluded_and_group_continues() {
     let mut frames = TemporaryFolder::file_sources(&paths);
     frames[2] = Arc::new(Undecodable("synth_02.tif".into()));
     let events = Events::default();
-    let out = process_group(
+    let out = GroupPipeline::process(
         &GroupJobBuilder::for_frames(&directory, frames),
         &StackSettings::default(),
         &events,
@@ -343,7 +341,7 @@ fn unwritable_stacked_directory_fails_group_with_os_error() {
     );
     // A file where the output directory must go.
     std::fs::write(directory.join("stacked"), b"in the way").unwrap();
-    let error = process_group(
+    let error = GroupPipeline::process(
         &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
@@ -365,7 +363,7 @@ fn unalignable_frame_fails_group_naming_the_frame() {
     let mut stack = good;
     stack.frames[2].image = foreign.frames[2].image.clone();
     let paths = TemporaryFolder::write_group_files(&stack, &directory, "synth_", 1_000);
-    let error = process_group(
+    let error = GroupPipeline::process(
         &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &Events::default(),
@@ -396,7 +394,7 @@ fn cancelled_group_leaves_no_tiff_and_no_partial() {
             trigger.cancel();
         }
     };
-    let result = process_group(
+    let result = GroupPipeline::process(
         &GroupJobBuilder::for_frames(&directory, TemporaryFolder::file_sources(&paths)),
         &StackSettings::default(),
         &sink,
@@ -466,7 +464,7 @@ fn processing_leaves_excluded_frames_out_of_blend() {
     let directory = TemporaryFolder::create("pipe_excluded_left_out");
     let events = Events::default();
     let recorder = Fingerprints::new();
-    stacker_core::stack::pipeline::process_group_with(
+    GroupPipeline::process_with(
         &PipelineStack::memory_job(&stack, &directory),
         &StackSettings::default(),
         &recorder,
@@ -508,7 +506,7 @@ fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let stack = SynthStack::drifting_with_foreign_frame();
     let directory = TemporaryFolder::create("pipe_bridged_chain");
-    let done = process_group_full(
+    let done = GroupPipeline::process_full(
         &PipelineStack::memory_job(&stack, &directory),
         &StackSettings::default(),
         &PickFrame(0),
@@ -543,7 +541,7 @@ fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let stack = PipelineStack::with_brightness_steps(SynthStack::drifting_with_foreign_frame());
     let directory = TemporaryFolder::create("pipe_refuse");
-    let first = process_group_full(
+    let first = GroupPipeline::process_full(
         &PipelineStack::memory_job(&stack, &directory),
         &StackSettings::default(),
         &PickFrame(0),
@@ -555,15 +553,16 @@ fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
     let before = std::fs::read(&first.output).unwrap();
     let events = Events::default();
     let recorder = Fingerprints::new();
-    let out = refuse_group(
-        &first.record,
-        &[0, 1, 2, 3, 4, 5],
-        &StackSettings::default(),
-        &recorder,
-        &events,
-        &CancelToken::new(),
-    )
-    .unwrap();
+    let out = first
+        .record
+        .refuse(
+            &[0, 1, 2, 3, 4, 5],
+            &StackSettings::default(),
+            &recorder,
+            &events,
+            &CancelToken::new(),
+        )
+        .unwrap();
     assert_eq!(out, first.output, "the same file");
     assert_ne!(std::fs::read(&out).unwrap(), before, "overwritten");
     assert_eq!(TemporaryFolder::stacked_outputs(&directory).len(), 1);

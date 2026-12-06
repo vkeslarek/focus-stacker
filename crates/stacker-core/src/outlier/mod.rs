@@ -526,6 +526,14 @@ mod tests {
         }
     }
 
+    /// A plane that was not loaded is an error naming it, not a panic.
+    #[test]
+    fn a_missing_plane_is_an_error() {
+        let planes: Vec<Option<Plane>> = vec![None];
+        let error = OutlierAnalysis::plane(&planes, 0).unwrap_err();
+        assert!(error.to_string().contains("plane 0"), "{error}");
+    }
+
     /// Wizard AC 16 and AD-014: short labels for the core's metrics, and a
     /// plain reason from the deciding ones.
     #[test]

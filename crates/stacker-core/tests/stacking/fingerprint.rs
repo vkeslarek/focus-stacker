@@ -10,7 +10,7 @@ use stacker_core::io::raster::RasterDecoder;
 use stacker_core::io::source::FrameSource;
 use stacker_core::jobs::{CancelToken, EventSink, Progress};
 use stacker_core::library::GroupId;
-use stacker_core::stack::pipeline::{GroupEvent, GroupJob, process_group};
+use stacker_core::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline};
 use stacker_core::stack::settings::{MethodChoice, StackSettings};
 use stacker_core::testkit::heavy::HeavyTest;
 use stacker_core::testkit::synth::{Drift, SynthStack};
@@ -78,7 +78,7 @@ impl FingerprintStack {
             method,
             ..StackSettings::default()
         };
-        let output = process_group(&job, &settings, &Silent, &CancelToken::new())
+        let output = GroupPipeline::process(&job, &settings, &Silent, &CancelToken::new())
             .expect("the group is stacked");
         RasterDecoder::decode(&output).expect("the output decodes")
     }

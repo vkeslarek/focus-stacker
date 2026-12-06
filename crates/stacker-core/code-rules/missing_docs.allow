@@ -1057,12 +1057,8 @@ src/stack/pipeline.rs GroupJob::name
 src/stack/pipeline.rs GroupRecord::crop
 src/stack/pipeline.rs GroupRecord::fused_transforms
 src/stack/pipeline.rs GroupRecord::output
-src/stack/pipeline.rs GroupResult
 src/stack/pipeline.rs GroupResult::output
 src/stack/pipeline.rs GroupResult::record
-src/stack/pipeline.rs Resolved
-src/stack/pipeline.rs too_few
-src/stack/pipeline.rs write_output
 src/stack/settings.rs AlignParams::COARSEST_SIDE_RANGE
 src/stack/settings.rs AlignParams::CONVERGENCE_RANGE
 src/stack/settings.rs AlignParams::ITERATIONS_RANGE

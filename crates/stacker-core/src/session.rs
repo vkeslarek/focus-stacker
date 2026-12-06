@@ -10,7 +10,7 @@ use crate::io::thumb::ThumbnailLoader;
 use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
 use crate::library::{EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode};
 use crate::stack::batch::{BatchEvent, GroupRunState, Records, run_batch_recording};
-use crate::stack::pipeline::{GroupEvent, GroupJob, fusion_method, refuse_group};
+use crate::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline};
 use crate::wizard::{Wizard, WizardError, WizardGroupInput};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
@@ -478,8 +478,8 @@ impl Session {
                     });
                 }
             };
-            let method = fusion_method(&settings);
-            match refuse_group(&record, &include, &settings, &*method, &on_event, &cancel) {
+            let method = GroupPipeline::fusion_method(&settings);
+            match record.refuse(&include, &settings, &*method, &on_event, &cancel) {
                 Ok(output) => post(BatchEvent::State {
                     group,
                     state: GroupRunState::Done { output },

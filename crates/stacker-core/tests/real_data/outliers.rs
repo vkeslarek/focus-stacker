@@ -8,7 +8,7 @@ use stacker_core::jobs::CancelToken;
 use stacker_core::library::GroupId;
 use stacker_core::outlier::GroupAnalysis;
 use stacker_core::outlier::classify::FrameClass;
-use stacker_core::stack::pipeline::{GroupJob, classify_group};
+use stacker_core::stack::pipeline::{GroupJob, GroupPipeline};
 use stacker_core::stack::settings::StackSettings;
 use stacker_core::testkit::fabricate::displace_region;
 use stacker_core_fixtures::RealImageSet;
@@ -28,7 +28,8 @@ impl RealOutliers {
             dir: PathBuf::new(),
             frames,
         };
-        classify_group(&job, &StackSettings::default(), &CancelToken::new()).expect("analysis")
+        GroupPipeline::classify(&job, &StackSettings::default(), &CancelToken::new())
+            .expect("analysis")
     }
 
     /// The frames that are `Excluded`, with their names and deciding values.

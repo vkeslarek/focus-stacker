@@ -12,7 +12,7 @@ use stacker_core::align::{StackAligner, WorkRes};
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::GroupId;
-use stacker_core::stack::pipeline::{GroupEvent, GroupJob, process_group};
+use stacker_core::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline};
 use stacker_core::stack::settings::{AlignParams, SkipLinks, StackSettings};
 use stacker_core_fixtures::{PeakMemory, RealImageSet};
 use std::path::{Path, PathBuf};
@@ -188,7 +188,7 @@ fn real_first_bracket_stacks_within_90_seconds() {
     let start = Instant::now();
     let times = Mutex::new(StageTimes::default());
     // Depth map, default settings.
-    let output = process_group(
+    let output = GroupPipeline::process(
         &job,
         &StackSettings::default(),
         &|event: GroupEvent| RealStackRun::record(&times, start, event),

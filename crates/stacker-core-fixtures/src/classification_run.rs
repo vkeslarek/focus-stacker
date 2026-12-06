@@ -4,7 +4,7 @@ use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::CancelToken;
 use stacker_core::library::GroupId;
 use stacker_core::outlier::GroupAnalysis;
-use stacker_core::stack::pipeline::{GroupJob, classify_group};
+use stacker_core::stack::pipeline::{GroupJob, GroupPipeline};
 use stacker_core::stack::settings::StackSettings;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -38,7 +38,7 @@ impl ClassificationRun {
             dir: PathBuf::new(),
             frames,
         };
-        classify_group(&job, &StackSettings::default(), cancel)
+        GroupPipeline::classify(&job, &StackSettings::default(), cancel)
     }
 
     /// The analysis of `frames`, which must not fail.

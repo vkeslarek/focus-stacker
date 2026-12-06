@@ -19,7 +19,7 @@ use stacker_core::fusion::dmap::{DepthMap, DepthMapParams};
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::jobs::CancelToken;
 use stacker_core::library::GroupId;
-use stacker_core::stack::pipeline::{GroupEvent, GroupJob, process_group_with};
+use stacker_core::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline};
 use stacker_core::stack::settings::StackSettings;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -95,12 +95,12 @@ fn run() -> Result<(), String> {
         };
         let method = DepthMap::new(params, regulariser);
         let started = Instant::now();
-        let report = |e: GroupEvent| {
+        let log = |e: GroupEvent| {
             if let GroupEvent::FrameDropped { name, reason } = e {
                 eprintln!("  left out {name}: {reason}");
             }
         };
-        let path = process_group_with(&job, &settings, &method, &report, &CancelToken::new())
+        let path = GroupPipeline::process_with(&job, &settings, &method, &log, &CancelToken::new())
             .map_err(|e| format!("{label}: {e}"))?;
         println!(
             "{label}: {} ({} s)",

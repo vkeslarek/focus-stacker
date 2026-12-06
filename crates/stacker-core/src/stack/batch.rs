@@ -1,6 +1,6 @@
 //! The batch: groups stacked one after the other, their states and progress.
 
-use super::pipeline::{GroupEvent, GroupJob, GroupRecord, fusion_method, process_group_full};
+use super::pipeline::{GroupEvent, GroupJob, GroupPipeline, GroupRecord};
 use super::settings::StackSettings;
 use crate::Error;
 use crate::jobs::{CancelToken, EventSink, Progress};
@@ -231,8 +231,8 @@ pub fn run_batch_recording(
                 });
             }
         };
-        let method = fusion_method(&settings);
-        match process_group_full(job, &settings, &*method, &on_event, &cancel) {
+        let method = GroupPipeline::fusion_method(&settings);
+        match GroupPipeline::process_full(job, &settings, &*method, &on_event, &cancel) {
             Ok(done) => {
                 if let Some(records) = &records
                     && let Ok(mut r) = records.lock()

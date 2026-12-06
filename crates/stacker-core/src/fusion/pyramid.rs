@@ -228,6 +228,13 @@ mod tests {
         assert!(pyr.levels[0].data.iter().any(|v| v.abs() > 0.1));
     }
 
+    /// A pyramid without levels has no base to rebuild from and says so.
+    #[test]
+    fn a_pyramid_without_levels_is_an_error() {
+        let empty = LaplacianPyramid { levels: Vec::new() };
+        assert!(empty.collapse().is_err());
+    }
+
     #[test]
     fn strip_pyramid_equals_whole_image_pyramid() {
         let (w, h, levels) = (70u32, 300u32, 3u32);

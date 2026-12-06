@@ -12,7 +12,7 @@ use crate::fusion::dmap::{DepthMap, DepthMapParams};
 use crate::fusion::pmax::Pyramid;
 use crate::fusion::{AlignedFrame, AlignedFrames, FusionMethod, StripSpan};
 use crate::image::{Rect, Rgb16, Size, StripF32};
-use crate::io::cache::{CachedFrames, DecodeWorkers, FrameCache};
+use crate::io::cache::{Built, CachedFrames, DecodeWorkers, FrameCache};
 use crate::io::icc::IccProfile;
 use crate::io::output_path::OutputPath;
 use crate::io::source::FrameSource;
@@ -118,24 +118,6 @@ impl AlignedFrames for AlignedGroup {
     }
 }
 
-/// The fusion method the settings choose.
-pub fn fusion_method(settings: &StackSettings) -> Box<dyn FusionMethod> {
-    match settings.method {
-        MethodChoice::DepthMap => Box::new(DepthMap::new(
-            DepthMapParams {
-                smoothing_radius: settings.depth_map.smoothing_radius as f32,
-                transition_width: settings.depth_map.transition_width,
-            },
-            Box::new(FgsRegulariser::default()),
-        )),
-        MethodChoice::Pyramid => Box::new(Pyramid::new(settings.pyramid)),
-    }
-}
-
-fn too_few(name: &str) -> Error {
-    Error::Invalid(format!("{name} needs at least 2 frames"))
-}
-
 /// What the pipeline keeps of a finished group so that a re-fuse can start
 /// from it without decoding the whole group or aligning again.
 #[derive(Clone)]
@@ -160,6 +142,71 @@ pub struct GroupRecord {
     pub output: PathBuf,
 }
 
+impl GroupRecord {
+    /// Fuses the frames of `include` (indices into `self.frames`, ascending)
+    /// again from the kept links, without aligning the group: the included frames
+    /// are decoded into a new cache, the chain is solved over them and the TIFF of
+    /// the first run is overwritten.
+    pub fn refuse(
+        &self,
+        include: &[usize],
+        settings: &StackSettings,
+        method: &dyn FusionMethod,
+        sink: &dyn EventSink<GroupEvent>,
+        cancel: &CancelToken,
+    ) -> Result<PathBuf> {
+        cancel.check()?;
+        settings.validate()?;
+        if include.len() < 2 {
+            return Err(Error::Invalid("a stack needs at least 2 frames".into()));
+        }
+        if let Some(&bad) = include.iter().find(|j| !self.kept.contains(j)) {
+            return Err(Error::Invalid(format!(
+                "{} could not be decoded and cannot be included",
+                self.frames[bad].name()
+            )));
+        }
+        let sources: Vec<Arc<dyn FrameSource>> =
+            include.iter().map(|&j| self.frames[j].clone()).collect();
+        let preparing = |p: Progress| sink.send(GroupEvent::Preparing(p));
+        let built = FrameCache::build_dropping_for(
+            &sources,
+            DecodeWorkers::threads(method.needs_colour_cache()),
+            method.needs_colour_cache(),
+            cancel,
+            &preparing,
+        )?;
+        if let Some((k, reason)) = built.dropped.first() {
+            return Err(Error::Invalid(format!(
+                "{} cannot be decoded: {reason}",
+                sources[*k].name()
+            )));
+        }
+        let cache = Arc::new(built.cache);
+        // Old cache index -> job index -> new cache index.
+        let new_of_job: HashMap<usize, usize> =
+            include.iter().enumerate().map(|(n, &j)| (j, n)).collect();
+        let remap = |l: &Link| -> Option<Link> {
+            Some(Link {
+                from: *new_of_job.get(self.kept.get(l.from)?)?,
+                to: *new_of_job.get(self.kept.get(l.to)?)?,
+                transform: l.transform,
+            })
+        };
+        let links: Vec<Link> = self.links.iter().filter_map(remap).collect();
+        let known: Vec<Link> = self.bridges.iter().filter_map(remap).collect();
+        let members: Vec<usize> = (0..cache.len()).collect();
+        let r = Resolved::chain(&cache, &links, &known, &members, settings, cancel)?;
+        sink.send(GroupEvent::Cropped(r.crop));
+        let frames = CachedFrames::new(cache.clone(), members, r.transforms, r.crop);
+        let fusing = |p: Progress| sink.send(GroupEvent::Fusing(p));
+        let image = method.fuse(&frames, frames.size(), &fusing, cancel)?;
+        GroupPipeline::write_output(&self.output, &image, cancel)?;
+        Ok(self.output.clone())
+    }
+}
+
+/// What a group produces: the TIFF and what a re-fuse needs.
 pub struct GroupResult {
     pub output: PathBuf,
     pub record: GroupRecord,
@@ -176,135 +223,52 @@ struct Prepared {
     included: Vec<usize>,
 }
 
-/// Builds the cache, aligns from it and classifies from that alignment.
-/// A frame that cannot be decoded is dropped (with an event) and reported as
-/// excluded with the decoder's message.
-///
-/// With `strict`, a frame that no link reaches fails the group with a reason
-/// naming it (Q4); without it the frame is classified excluded.
-fn prepare(
-    job: &GroupJob,
-    settings: &StackSettings,
-    strict: bool,
-    colour: bool,
-    sink: &dyn EventSink<GroupEvent>,
-    cancel: &CancelToken,
-) -> Result<Prepared> {
-    let preparing = |p: Progress| sink.send(GroupEvent::Preparing(p));
-    let built = FrameCache::build_dropping_for(
-        &job.frames,
-        DecodeWorkers::threads(colour),
-        colour,
-        cancel,
-        &preparing,
-    )?;
-    for (k, reason) in &built.dropped {
-        sink.send(GroupEvent::FrameDropped {
-            name: job.frames[*k].name().to_owned(),
-            reason: reason.clone(),
-        });
-    }
-    if built.kept.len() < 2 {
-        return Err(too_few(&job.name));
-    }
-    let (cache, kept, dropped) = (Arc::new(built.cache), built.kept, built.dropped);
-    let aligning = |p: Progress| sink.send(GroupEvent::Aligning(p));
-    let aligned = StackAligner::align_cached(
-        &cache,
-        settings.transform,
-        &settings.align,
-        &aligning,
-        cancel,
-    )?;
-    // SPEC_DEVIATION: a frame no link reaches fails the group (Q4) instead of being left out as excluded.
-    // Reason: tests/stacking/pipeline.rs `unalignable_frame_fails_group_naming_the_frame` (unchanged criterion)
-    // requires it; classification of such a frame (OUT-01 AC 4) still works through `classify_group`.
-    if let Some(&k) = aligned.unreached.first()
-        && (strict || cache.len() - aligned.unreached.len() < 2)
-    {
-        return Err(StackAligner::unreached_error(
-            k,
-            job.frames[kept[k]].name(),
-            &aligned.why,
-        ));
-    }
-    let checking = |p: Progress| sink.send(GroupEvent::Checking(p));
-    let mut verdicts = OutlierAnalysis::run_reporting(&cache, &aligned, &checking, cancel)?;
-    // A frame no link reaches is excluded whatever the chain says.
-    for &k in &aligned.unreached {
-        let f = &mut verdicts.frames[k];
-        if f.class != FrameClass::Excluded {
-            f.class = FrameClass::Excluded;
-            f.deciding = vec![MetricValue {
-                metric: Metric::AlignmentFailed,
-                value: 1.0,
-                level: Level::Exclude,
-            }];
+impl Prepared {
+    /// The analysis of the cache frames laid out per frame of the job; frames
+    /// that did not decode are excluded with the decoder's message. An error
+    /// when a frame is neither kept nor dropped.
+    fn in_job_order(
+        jobs: usize,
+        kept: &[usize],
+        dropped: &[(usize, String)],
+        cached: GroupAnalysis,
+    ) -> Result<GroupAnalysis> {
+        let mut frames: Vec<Option<FrameAnalysis>> = (0..jobs).map(|_| None).collect();
+        for (&job, f) in kept.iter().zip(cached.frames) {
+            frames[job] = Some(f);
         }
-    }
-    let included: Vec<usize> = (0..cache.len())
-        .filter(|&k| verdicts.frames[k].class != FrameClass::Excluded)
-        .collect();
-    let analysis = in_job_order(job.frames.len(), &kept, &dropped, verdicts);
-    sink.send(GroupEvent::Classified(analysis.clone()));
-    Ok(Prepared {
-        cache,
-        kept,
-        aligned,
-        analysis,
-        included,
-    })
-}
-
-/// The analysis of the cache frames laid out per frame of the job; frames
-/// that did not decode are excluded with the decoder's message.
-fn in_job_order(
-    jobs: usize,
-    kept: &[usize],
-    dropped: &[(usize, String)],
-    cached: GroupAnalysis,
-) -> GroupAnalysis {
-    let mut frames: Vec<Option<FrameAnalysis>> = (0..jobs).map(|_| None).collect();
-    for (&job, f) in kept.iter().zip(cached.frames) {
-        frames[job] = Some(f);
-    }
-    for (job, reason) in dropped {
-        frames[*job] = Some(FrameAnalysis {
-            class: FrameClass::Excluded,
-            deciding: Vec::new(),
-            decode_error: Some(reason.clone()),
-        });
-    }
-    let links = cached
-        .links
-        .into_iter()
-        .map(|l| LinkMetrics {
-            from: kept[l.from],
-            to: kept[l.to],
-            metrics: l.metrics,
-        })
-        .collect();
-    GroupAnalysis {
-        frames: frames
+        for (job, reason) in dropped {
+            frames[*job] = Some(FrameAnalysis {
+                class: FrameClass::Excluded,
+                deciding: Vec::new(),
+                decode_error: Some(reason.clone()),
+            });
+        }
+        let links = cached
+            .links
             .into_iter()
-            .map(|f| f.expect("every frame is kept or dropped"))
-            .collect(),
-        links,
+            .map(|l| LinkMetrics {
+                from: kept[l.from],
+                to: kept[l.to],
+                metrics: l.metrics,
+            })
+            .collect();
+        Ok(GroupAnalysis {
+            frames: frames
+                .into_iter()
+                .enumerate()
+                .map(|(job, f)| {
+                    f.ok_or_else(|| {
+                        Error::Invalid(format!("frame {job} is neither kept nor dropped"))
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?,
+            links,
+        })
     }
 }
 
-/// Classifies the frames of a group the way processing does (cache, full
-/// resolution alignment, classification from it), without fusing or writing.
-/// Frames come back in the order of `job.frames`.
-pub fn classify_group(
-    job: &GroupJob,
-    settings: &StackSettings,
-    cancel: &CancelToken,
-) -> Result<GroupAnalysis> {
-    settings.validate()?;
-    Ok(prepare(job, settings, false, false, &|_: GroupEvent| {}, cancel)?.analysis)
-}
-
+/// The chain solved over the frames that are fused.
 struct Resolved {
     /// Per member, reference to frame coordinates.
     transforms: Vec<Transform>,
@@ -313,248 +277,413 @@ struct Resolved {
     bridges: Vec<Link>,
 }
 
-/// Solves the chain over `members` (cache indices, ascending) alone: the
-/// links that join two members, plus a full-resolution bridging link across
-/// every place where a left-out frame separated two members (`known` holds
-/// bridges computed earlier, which are reused).
-fn resolve_chain(
-    cache: &FrameCache,
-    links: &[Link],
-    known: &[Link],
-    members: &[usize],
-    settings: &StackSettings,
-    cancel: &CancelToken,
-) -> Result<Resolved> {
-    let compact: HashMap<usize, usize> = members.iter().enumerate().map(|(c, &k)| (k, c)).collect();
-    let mut usable: Vec<Link> = links
-        .iter()
-        .filter(|l| compact.contains_key(&l.from) && compact.contains_key(&l.to))
-        .copied()
-        .collect();
-    let mut bridges = Vec::new();
-    for w in members.windows(2) {
-        let (i, j) = (w[0], w[1]);
-        if usable.iter().any(|l| l.from == i && l.to == j) {
-            continue;
-        }
-        if let Some(b) = known.iter().find(|l| l.from == i && l.to == j) {
-            bridges.push(*b);
-            continue;
-        }
-        cancel.check()?;
-        let (a, b) = (cache.luma_plane(i), cache.luma_plane(j));
-        match StackAligner::link(&a, &b, settings.transform, None, &settings.align, 0) {
-            Ok(r) => bridges.push(Link {
-                from: i,
-                to: j,
-                transform: r.transform,
-            }),
-            Err(Error::Cancelled) => return Err(Error::Cancelled),
-            // The chain solver reports a frame that nothing reaches.
-            Err(_) => {}
-        }
+impl Resolved {
+    /// The position of every member (cache index) in `members`.
+    fn compact_index(members: &[usize]) -> HashMap<usize, usize> {
+        members.iter().enumerate().map(|(c, &k)| (k, c)).collect()
     }
-    usable.extend(bridges.iter().copied());
-    let compact_links: Vec<Link> = usable
-        .iter()
-        .map(|l| Link {
-            from: compact[&l.from],
-            to: compact[&l.to],
-            transform: l.transform,
-        })
-        .collect();
-    let sizes: Vec<Size> = members.iter().map(|&k| cache.size(k)).collect();
-    let solution = ChainSolver::solve(&compact_links, &sizes)?;
-    let mut transforms = Vec::with_capacity(members.len());
-    for (c, t) in solution.transforms.iter().enumerate() {
-        match t {
-            Some(t) => transforms.push(*t),
-            None => {
-                return Err(Error::Invalid(format!(
-                    "frame {} could not be aligned to the others after the excluded frames were left out",
-                    members[c]
-                )));
+
+    /// The links that join two members, plus a full-resolution bridging link
+    /// across every place where a left-out frame separated two members (`known`
+    /// holds bridges computed earlier, which are reused). Returns the usable
+    /// links and, apart, the bridges.
+    fn bridge_gaps(
+        cache: &FrameCache,
+        links: &[Link],
+        known: &[Link],
+        members: &[usize],
+        settings: &StackSettings,
+        cancel: &CancelToken,
+    ) -> Result<(Vec<Link>, Vec<Link>)> {
+        let compact = Self::compact_index(members);
+        let mut usable: Vec<Link> = links
+            .iter()
+            .filter(|l| compact.contains_key(&l.from) && compact.contains_key(&l.to))
+            .copied()
+            .collect();
+        let mut bridges = Vec::new();
+        for w in members.windows(2) {
+            let (i, j) = (w[0], w[1]);
+            if usable.iter().any(|l| l.from == i && l.to == j) {
+                continue;
+            }
+            if let Some(b) = known.iter().find(|l| l.from == i && l.to == j) {
+                bridges.push(*b);
+                continue;
+            }
+            cancel.check()?;
+            let (a, b) = (cache.luma_plane(i), cache.luma_plane(j));
+            match StackAligner::link(&a, &b, settings.transform, None, &settings.align, 0) {
+                Ok(r) => bridges.push(Link {
+                    from: i,
+                    to: j,
+                    transform: r.transform,
+                }),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                // The chain solver reports a frame that nothing reaches.
+                Err(_) => {}
             }
         }
+        usable.extend(bridges.iter().copied());
+        Ok((usable, bridges))
     }
-    let frames: Vec<(Size, Transform)> = sizes
-        .iter()
-        .copied()
-        .zip(transforms.iter().copied())
-        .collect();
-    let crop = CommonCrop::of(&frames, sizes[solution.reference])?;
-    Ok(Resolved {
-        transforms,
-        crop,
-        bridges,
-    })
-}
 
-fn write_output(path: &Path, image: &Rgb16, cancel: &CancelToken) -> Result<()> {
-    // The write cannot be interrupted; decide before it starts.
-    cancel.check()?;
-    let began = std::time::Instant::now();
-    let result = TiffWriter::write(path, image, &IccProfile::srgb_primaries_bt709_curve());
-    crate::fusion::timing::Stage::Write.record(began);
-    result
-}
+    /// The transform of every member of the solved chain, or an error naming a
+    /// member the chain does not reach.
+    fn member_transforms(
+        chain_transforms: &[Option<Transform>],
+        members: &[usize],
+    ) -> Result<Vec<Transform>> {
+        let mut transforms = Vec::with_capacity(members.len());
+        for (index, t) in chain_transforms.iter().enumerate() {
+            match t {
+                Some(t) => transforms.push(*t),
+                None => {
+                    return Err(Error::Invalid(format!(
+                        "frame {} could not be aligned to the others after the excluded frames were left out",
+                        members[index]
+                    )));
+                }
+            }
+        }
+        Ok(transforms)
+    }
 
-/// Stacks one group into `<dir>/stacked/<first-stem>_stack[-N].tif` and
-/// returns the path. Frames that fail to decode are dropped; the group fails
-/// when fewer than 2 remain, when a frame cannot be aligned (the reason names
-/// it) or when the output cannot be written. A cancelled group leaves no file.
-pub fn process_group(
-    job: &GroupJob,
-    settings: &StackSettings,
-    sink: &dyn EventSink<GroupEvent>,
-    cancel: &CancelToken,
-) -> Result<PathBuf> {
-    process_group_with(job, settings, &*fusion_method(settings), sink, cancel)
-}
-
-/// [`process_group`] with a fusion method of the caller's choosing, for tools
-/// that compare methods or regularisers; `settings` still drives alignment.
-pub fn process_group_with(
-    job: &GroupJob,
-    settings: &StackSettings,
-    method: &dyn FusionMethod,
-    sink: &dyn EventSink<GroupEvent>,
-    cancel: &CancelToken,
-) -> Result<PathBuf> {
-    Ok(process_group_full(job, settings, method, sink, cancel)?.output)
-}
-
-/// [`process_group_with`] that also returns what a re-fuse needs. Order
-/// (design.md "Pipeline order per group"): cache, alignment from the cache,
-/// classification from it, excluded frames left out and the chain solved
-/// without them, fusion from the cache, TIFF.
-pub fn process_group_full(
-    job: &GroupJob,
-    settings: &StackSettings,
-    method: &dyn FusionMethod,
-    sink: &dyn EventSink<GroupEvent>,
-    cancel: &CancelToken,
-) -> Result<GroupResult> {
-    cancel.check()?;
-    settings.validate()?;
-    if job.frames.len() < 2 {
-        return Err(too_few(&job.name));
-    }
-    // Fail early on an unwritable output directory, before minutes of work.
-    std::fs::create_dir_all(job.dir.join("stacked"))?;
-    let p = prepare(
-        job,
-        settings,
-        true,
-        method.needs_colour_cache(),
-        sink,
-        cancel,
-    )?;
-    if p.included.len() < 2 {
-        return Err(Error::Invalid(format!(
-            "{} has fewer than 2 frames left after the excluded ones are left out",
-            job.name
-        )));
-    }
-    let all_in = p.included.len() == p.cache.len();
-    let (transforms, crop, bridges) = if all_in {
-        let a = &p.aligned.alignment;
-        (a.transforms.clone(), a.crop, Vec::new())
-    } else {
-        let r = resolve_chain(
-            &p.cache,
-            &p.aligned.links,
-            &[],
-            &p.included,
-            settings,
-            cancel,
-        )?;
-        (r.transforms, r.crop, r.bridges)
-    };
-    sink.send(GroupEvent::Cropped(crop));
-    let frames = CachedFrames::new(
-        p.cache.clone(),
-        p.included.clone(),
-        transforms.clone(),
-        crop,
-    );
-    let fusing = |p: Progress| sink.send(GroupEvent::Fusing(p));
-    let image = method.fuse(&frames, frames.size(), &fusing, cancel)?;
-    let output = OutputPath::next_free(&job.dir, Path::new(job.frames[0].name()));
-    write_output(&output, &image, cancel)?;
-    let record = GroupRecord {
-        frames: job.frames.clone(),
-        kept: p.kept.clone(),
-        alignment: p.aligned.alignment,
-        links: p.aligned.links,
-        bridges,
-        analysis: p.analysis,
-        fused: p.included.iter().map(|&k| p.kept[k]).collect(),
-        fused_transforms: transforms,
-        crop,
-        output: output.clone(),
-    };
-    Ok(GroupResult { output, record })
-}
-
-/// Fuses the frames of `include` (indices into `record.frames`, ascending)
-/// again from the kept links, without aligning the group: the included frames
-/// are decoded into a new cache, the chain is solved over them and the TIFF of
-/// the first run is overwritten.
-pub fn refuse_group(
-    record: &GroupRecord,
-    include: &[usize],
-    settings: &StackSettings,
-    method: &dyn FusionMethod,
-    sink: &dyn EventSink<GroupEvent>,
-    cancel: &CancelToken,
-) -> Result<PathBuf> {
-    cancel.check()?;
-    settings.validate()?;
-    if include.len() < 2 {
-        return Err(Error::Invalid("a stack needs at least 2 frames".into()));
-    }
-    if let Some(&bad) = include.iter().find(|j| !record.kept.contains(j)) {
-        return Err(Error::Invalid(format!(
-            "{} could not be decoded and cannot be included",
-            record.frames[bad].name()
-        )));
-    }
-    let sources: Vec<Arc<dyn FrameSource>> =
-        include.iter().map(|&j| record.frames[j].clone()).collect();
-    let preparing = |p: Progress| sink.send(GroupEvent::Preparing(p));
-    let built = FrameCache::build_dropping_for(
-        &sources,
-        DecodeWorkers::threads(method.needs_colour_cache()),
-        method.needs_colour_cache(),
-        cancel,
-        &preparing,
-    )?;
-    if let Some((k, reason)) = built.dropped.first() {
-        return Err(Error::Invalid(format!(
-            "{} cannot be decoded: {reason}",
-            sources[*k].name()
-        )));
-    }
-    let cache = Arc::new(built.cache);
-    // Old cache index -> job index -> new cache index.
-    let new_of_job: HashMap<usize, usize> =
-        include.iter().enumerate().map(|(n, &j)| (j, n)).collect();
-    let remap = |l: &Link| -> Option<Link> {
-        Some(Link {
-            from: *new_of_job.get(record.kept.get(l.from)?)?,
-            to: *new_of_job.get(record.kept.get(l.to)?)?,
-            transform: l.transform,
+    /// Solves the chain over `members` (cache indices, ascending) alone, with
+    /// the links and bridges of [`Resolved::bridge_gaps`].
+    fn chain(
+        cache: &FrameCache,
+        links: &[Link],
+        known: &[Link],
+        members: &[usize],
+        settings: &StackSettings,
+        cancel: &CancelToken,
+    ) -> Result<Resolved> {
+        let compact = Self::compact_index(members);
+        let (usable, bridges) = Self::bridge_gaps(cache, links, known, members, settings, cancel)?;
+        let compact_links: Vec<Link> = usable
+            .iter()
+            .map(|l| Link {
+                from: compact[&l.from],
+                to: compact[&l.to],
+                transform: l.transform,
+            })
+            .collect();
+        let sizes: Vec<Size> = members.iter().map(|&k| cache.size(k)).collect();
+        let solution = ChainSolver::solve(&compact_links, &sizes)?;
+        let transforms = Self::member_transforms(&solution.transforms, members)?;
+        let frames: Vec<(Size, Transform)> = sizes
+            .iter()
+            .copied()
+            .zip(transforms.iter().copied())
+            .collect();
+        let crop = CommonCrop::of(&frames, sizes[solution.reference])?;
+        Ok(Resolved {
+            transforms,
+            crop,
+            bridges,
         })
-    };
-    let links: Vec<Link> = record.links.iter().filter_map(remap).collect();
-    let known: Vec<Link> = record.bridges.iter().filter_map(remap).collect();
-    let members: Vec<usize> = (0..cache.len()).collect();
-    let r = resolve_chain(&cache, &links, &known, &members, settings, cancel)?;
-    sink.send(GroupEvent::Cropped(r.crop));
-    let frames = CachedFrames::new(cache.clone(), members, r.transforms, r.crop);
-    let fusing = |p: Progress| sink.send(GroupEvent::Fusing(p));
-    let image = method.fuse(&frames, frames.size(), &fusing, cancel)?;
-    write_output(&record.output, &image, cancel)?;
-    Ok(record.output.clone())
+    }
+}
+
+/// Runs one group from its frames to a TIFF: decode, cache, align, outliers,
+/// fusion, write (design.md "Pipeline order per group").
+pub struct GroupPipeline<'a> {
+    job: &'a GroupJob,
+    settings: &'a StackSettings,
+    sink: &'a dyn EventSink<GroupEvent>,
+    cancel: &'a CancelToken,
+}
+
+impl GroupPipeline<'_> {
+    /// The fusion method the settings choose.
+    pub fn fusion_method(settings: &StackSettings) -> Box<dyn FusionMethod> {
+        match settings.method {
+            MethodChoice::DepthMap => Box::new(DepthMap::new(
+                DepthMapParams {
+                    smoothing_radius: settings.depth_map.smoothing_radius as f32,
+                    transition_width: settings.depth_map.transition_width,
+                },
+                Box::new(FgsRegulariser::default()),
+            )),
+            MethodChoice::Pyramid => Box::new(Pyramid::new(settings.pyramid)),
+        }
+    }
+
+    /// The error of a group `name` that has fewer than two frames.
+    fn too_few(name: &str) -> Error {
+        Error::Invalid(format!("{name} needs at least 2 frames"))
+    }
+
+    /// Classifies the frames of a group the way processing does (cache, full
+    /// resolution alignment, classification from it), without fusing or writing.
+    /// Frames come back in the order of `job.frames`.
+    pub fn classify(
+        job: &GroupJob,
+        settings: &StackSettings,
+        cancel: &CancelToken,
+    ) -> Result<GroupAnalysis> {
+        settings.validate()?;
+        let pipeline = GroupPipeline {
+            job,
+            settings,
+            sink: &|_: GroupEvent| {},
+            cancel,
+        };
+        Ok(pipeline.prepare(false, false)?.analysis)
+    }
+
+    /// Decodes the frames into a cache. A frame that cannot be decoded is
+    /// dropped, with an event; fewer than two frames left fail the group.
+    fn build_cache(&self, colour: bool) -> Result<Built> {
+        let preparing = |p: Progress| self.sink.send(GroupEvent::Preparing(p));
+        let built = FrameCache::build_dropping_for(
+            &self.job.frames,
+            DecodeWorkers::threads(colour),
+            colour,
+            self.cancel,
+            &preparing,
+        )?;
+        for (k, reason) in &built.dropped {
+            self.sink.send(GroupEvent::FrameDropped {
+                name: self.job.frames[*k].name().to_owned(),
+                reason: reason.clone(),
+            });
+        }
+        if built.kept.len() < 2 {
+            return Err(Self::too_few(&self.job.name));
+        }
+        Ok(built)
+    }
+
+    /// Aligns the frames of `cache`. With `strict`, a frame that no link reaches
+    /// fails the group with a reason naming it (Q4); without it the frame is
+    /// classified excluded.
+    fn align(&self, cache: &FrameCache, kept: &[usize], strict: bool) -> Result<GroupAlignment> {
+        let aligning = |p: Progress| self.sink.send(GroupEvent::Aligning(p));
+        let aligned = StackAligner::align_cached(
+            cache,
+            self.settings.transform,
+            &self.settings.align,
+            &aligning,
+            self.cancel,
+        )?;
+        // SPEC_DEVIATION: a frame no link reaches fails the group (Q4) instead of being left out as excluded.
+        // Reason: tests/stacking/pipeline.rs `unalignable_frame_fails_group_naming_the_frame` (unchanged criterion)
+        // requires it; classification of such a frame (OUT-01 AC 4) still works through `GroupPipeline::classify`.
+        if let Some(&k) = aligned.unreached.first()
+            && (strict || cache.len() - aligned.unreached.len() < 2)
+        {
+            return Err(StackAligner::unreached_error(
+                k,
+                self.job.frames[kept[k]].name(),
+                &aligned.why,
+            ));
+        }
+        Ok(aligned)
+    }
+
+    /// Classifies the frames of `cache` from `aligned`; a frame no link reaches
+    /// is excluded whatever the chain says.
+    fn classify_aligned(
+        &self,
+        cache: &FrameCache,
+        aligned: &GroupAlignment,
+    ) -> Result<GroupAnalysis> {
+        let checking = |p: Progress| self.sink.send(GroupEvent::Checking(p));
+        let mut verdicts = OutlierAnalysis::run_reporting(cache, aligned, &checking, self.cancel)?;
+        for &k in &aligned.unreached {
+            let f = &mut verdicts.frames[k];
+            if f.class != FrameClass::Excluded {
+                f.class = FrameClass::Excluded;
+                f.deciding = vec![MetricValue {
+                    metric: Metric::AlignmentFailed,
+                    value: 1.0,
+                    level: Level::Exclude,
+                }];
+            }
+        }
+        Ok(verdicts)
+    }
+
+    /// Builds the cache, aligns from it and classifies from that alignment.
+    /// A frame that cannot be decoded is dropped (with an event) and reported as
+    /// excluded with the decoder's message.
+    ///
+    /// With `strict`, a frame that no link reaches fails the group with a reason
+    /// naming it (Q4); without it the frame is classified excluded.
+    fn prepare(&self, strict: bool, colour: bool) -> Result<Prepared> {
+        let built = self.build_cache(colour)?;
+        let (cache, kept, dropped) = (Arc::new(built.cache), built.kept, built.dropped);
+        let aligned = self.align(&cache, &kept, strict)?;
+        let verdicts = self.classify_aligned(&cache, &aligned)?;
+        let included: Vec<usize> = (0..cache.len())
+            .filter(|&k| verdicts.frames[k].class != FrameClass::Excluded)
+            .collect();
+        let analysis = Prepared::in_job_order(self.job.frames.len(), &kept, &dropped, verdicts)?;
+        self.sink.send(GroupEvent::Classified(analysis.clone()));
+        Ok(Prepared {
+            cache,
+            kept,
+            aligned,
+            analysis,
+            included,
+        })
+    }
+
+    /// The transforms and crop of the frames that are fused: the alignment as it
+    /// is when every frame is in, else the chain solved without the excluded ones.
+    fn resolve_included(&self, prepared: &Prepared) -> Result<Resolved> {
+        if prepared.included.len() == prepared.cache.len() {
+            let a = &prepared.aligned.alignment;
+            Ok(Resolved {
+                transforms: a.transforms.clone(),
+                crop: a.crop,
+                bridges: Vec::new(),
+            })
+        } else {
+            Resolved::chain(
+                &prepared.cache,
+                &prepared.aligned.links,
+                &[],
+                &prepared.included,
+                self.settings,
+                self.cancel,
+            )
+        }
+    }
+
+    /// Fuses the included frames of `prepared` from the cache.
+    fn fuse(
+        &self,
+        prepared: &Prepared,
+        resolved: &Resolved,
+        method: &dyn FusionMethod,
+    ) -> Result<Rgb16> {
+        let frames = CachedFrames::new(
+            prepared.cache.clone(),
+            prepared.included.clone(),
+            resolved.transforms.clone(),
+            resolved.crop,
+        );
+        let fusing = |p: Progress| self.sink.send(GroupEvent::Fusing(p));
+        method.fuse(&frames, frames.size(), &fusing, self.cancel)
+    }
+
+    /// Writes `image` to `path`; the write cannot be interrupted, so a
+    /// cancellation is decided before it starts.
+    fn write_output(path: &Path, image: &Rgb16, cancel: &CancelToken) -> Result<()> {
+        cancel.check()?;
+        let began = std::time::Instant::now();
+        let result = TiffWriter::write(path, image, &IccProfile::srgb_primaries_bt709_curve());
+        crate::fusion::timing::Stage::Write.record(began);
+        result
+    }
+
+    /// Runs the group in the order of the flow: decode, cache, align, outliers
+    /// (all in `prepare`), then the chain over the included frames, fusion and
+    /// the TIFF.
+    fn run(&self, method: &dyn FusionMethod) -> Result<GroupResult> {
+        self.cancel.check()?;
+        self.settings.validate()?;
+        if self.job.frames.len() < 2 {
+            return Err(Self::too_few(&self.job.name));
+        }
+        // Fail early on an unwritable output directory, before minutes of work.
+        std::fs::create_dir_all(self.job.dir.join("stacked"))?;
+        let prepared = self.prepare(true, method.needs_colour_cache())?;
+        if prepared.included.len() < 2 {
+            return Err(Error::Invalid(format!(
+                "{} has fewer than 2 frames left after the excluded ones are left out",
+                self.job.name
+            )));
+        }
+        let resolved = self.resolve_included(&prepared)?;
+        self.sink.send(GroupEvent::Cropped(resolved.crop));
+        let image = self.fuse(&prepared, &resolved, method)?;
+        let output = OutputPath::next_free(&self.job.dir, Path::new(self.job.frames[0].name()));
+        Self::write_output(&output, &image, self.cancel)?;
+        let record = GroupRecord {
+            frames: self.job.frames.clone(),
+            kept: prepared.kept.clone(),
+            alignment: prepared.aligned.alignment,
+            links: prepared.aligned.links,
+            bridges: resolved.bridges,
+            analysis: prepared.analysis,
+            fused: prepared
+                .included
+                .iter()
+                .map(|&k| prepared.kept[k])
+                .collect(),
+            fused_transforms: resolved.transforms,
+            crop: resolved.crop,
+            output: output.clone(),
+        };
+        Ok(GroupResult { output, record })
+    }
+
+    /// Stacks one group into `<dir>/stacked/<first-stem>_stack[-N].tif` and
+    /// returns the path. Frames that fail to decode are dropped; the group fails
+    /// when fewer than 2 remain, when a frame cannot be aligned (the reason names
+    /// it) or when the output cannot be written. A cancelled group leaves no file.
+    pub fn process(
+        job: &GroupJob,
+        settings: &StackSettings,
+        sink: &dyn EventSink<GroupEvent>,
+        cancel: &CancelToken,
+    ) -> Result<PathBuf> {
+        Self::process_with(job, settings, &*Self::fusion_method(settings), sink, cancel)
+    }
+
+    /// [`GroupPipeline::process`] with a fusion method of the caller's choosing,
+    /// for tools that compare methods or regularisers; `settings` still drives alignment.
+    pub fn process_with(
+        job: &GroupJob,
+        settings: &StackSettings,
+        method: &dyn FusionMethod,
+        sink: &dyn EventSink<GroupEvent>,
+        cancel: &CancelToken,
+    ) -> Result<PathBuf> {
+        Ok(Self::process_full(job, settings, method, sink, cancel)?.output)
+    }
+
+    /// [`GroupPipeline::process_with`] that also returns what a re-fuse needs.
+    /// Order (design.md "Pipeline order per group"): cache, alignment from the
+    /// cache, classification from it, excluded frames left out and the chain
+    /// solved without them, fusion from the cache, TIFF.
+    pub fn process_full(
+        job: &GroupJob,
+        settings: &StackSettings,
+        method: &dyn FusionMethod,
+        sink: &dyn EventSink<GroupEvent>,
+        cancel: &CancelToken,
+    ) -> Result<GroupResult> {
+        GroupPipeline {
+            job,
+            settings,
+            sink,
+            cancel,
+        }
+        .run(method)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame that is neither kept nor dropped is an error naming it, not a panic.
+    #[test]
+    fn a_frame_not_kept_is_an_error() {
+        let cached = GroupAnalysis {
+            frames: vec![FrameAnalysis {
+                class: FrameClass::Included,
+                deciding: Vec::new(),
+                decode_error: None,
+            }],
+            links: Vec::new(),
+        };
+        let error = Prepared::in_job_order(3, &[0], &[], cached).unwrap_err();
+        assert!(error.to_string().contains("frame 1"), "{error}");
+    }
 }
