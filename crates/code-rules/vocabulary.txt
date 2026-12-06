@@ -858,6 +858,7 @@ leaf
 least
 leave
 leaves
+leaving
 left
 length
 lens
@@ -1171,6 +1172,8 @@ preparing
 present
 presenter
 preserves
+press
+pressed
 preview
 previews
 previous
@@ -1326,6 +1329,7 @@ respect
 respects
 response
 rest
+resting
 restore
 restores
 result
@@ -1388,6 +1392,7 @@ scattered
 scenarios
 scene
 scenes
+schedule
 scope
 scopes
 score
@@ -1395,6 +1400,7 @@ screen
 screens
 scrim
 scroll
+scrolling
 scrolls
 seam
 second

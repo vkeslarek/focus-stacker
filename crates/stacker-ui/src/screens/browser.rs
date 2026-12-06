@@ -49,8 +49,9 @@ pub struct BrowserState {
     status: Entity<ApplicationStatusBar>,
     folders: TileGridState,
     sections: Rc<RefCell<Vec<(SectionKey, TileGridState)>>>,
-    /// The scroll position of the content, which scrolls while a tile is dragged to its edge.
-    scroll: ScrollHandle,
+    /// Scrolls the content while a tile is dragged to its edge; built once, so the clones every
+    /// render makes share one frame loop.
+    auto_scroll: DragAutoScroll,
 }
 
 impl BrowserState {
@@ -61,7 +62,7 @@ impl BrowserState {
             status: bar,
             folders: TileGridState::new(),
             sections: Rc::default(),
-            scroll: ScrollHandle::new(),
+            auto_scroll: DragAutoScroll::new(&ScrollHandle::new()),
         }
     }
 
@@ -161,7 +162,7 @@ struct ContentParts<'a> {
 impl ContentParts<'_> {
     /// The scrolling container, with nothing in it yet; it scrolls while a tile is dragged to
     /// its top or bottom edge, so a group that is off screen can be reached.
-    fn content_area(scroll: &ScrollHandle) -> Content {
+    fn content_area(auto_scroll: &DragAutoScroll) -> Content {
         let area = div()
             .id("browser-content")
             .test_support()
@@ -174,7 +175,7 @@ impl ContentParts<'_> {
             .pt(px(20.0))
             .px(px(CONTENT_MARGIN))
             .pb(px(120.0));
-        DragAutoScroll::new(scroll).attach::<DraggedTile, _>(area)
+        auto_scroll.clone().attach::<DraggedTile, _>(area)
     }
 
     /// `content` with the alert, the callout, the folders and the empty state.
@@ -289,7 +290,7 @@ impl RenderOnce for BrowserScreen {
             dispatch: &dispatch,
         };
         let content = parts.sections(
-            parts.header_cards(ContentParts::content_area(&state.scroll)),
+            parts.header_cards(ContentParts::content_area(&state.auto_scroll)),
             self.drag.as_ref(),
             self.on_drag_hover.as_ref(),
         );
