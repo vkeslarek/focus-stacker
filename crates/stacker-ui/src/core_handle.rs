@@ -79,6 +79,12 @@ impl CoreHandle {
         }
     }
 
+    /// The core, for fixtures that set up test sources.
+    #[cfg(feature = "fixtures")]
+    pub fn mutable_stacker(&mut self) -> &mut Stacker {
+        &mut self.stacker
+    }
+
     /// Runs `command` on the core and tells the views. A refused command
     /// returns its error and changes nothing.
     pub fn execute(
