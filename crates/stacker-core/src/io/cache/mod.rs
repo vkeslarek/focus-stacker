@@ -337,10 +337,10 @@ impl FrameCache {
     /// Tells the system that the cached bytes of a frame, from `offset` for `length` bytes, are no
     /// longer needed; a no-op where the platform has no such call.
     #[cfg(not(unix))]
-    fn release_bytes(&self, _k: usize, _offset: usize, _len: usize) {}
+    fn release_bytes(&self, _frame_index: usize, _offset: usize, _length: usize) {}
 
-    /// Tells the system that the cached bytes of a frame, from `offset` for `length` bytes, are no
-    /// longer needed; a no-op where the platform has no such call.
+    /// Tells the system that the whole pages of frame `frame_index` inside
+    /// `offset .. offset + length` are no longer needed.
     #[cfg(unix)]
     fn release_bytes(&self, frame_index: usize, offset: usize, length: usize) {
         const PAGE: usize = 4096;

@@ -9,7 +9,7 @@ use crate::io::metadata::FileKind;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// Thumbnail width of the Thumbnails slider, in px (Browser AC 20).
+/// The smallest thumbnail width of the slider, in pixels (Browser AC 20).
 pub const THUMBNAIL_MINIMUM: u32 = 96;
 /// The largest thumbnail width of the slider, in pixels.
 pub const THUMBNAIL_MAXIMUM: u32 = 200;

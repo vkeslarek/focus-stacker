@@ -257,8 +257,9 @@ impl RenderOnce for Icon {
 mod tests {
     use super::IconName;
 
-    /// Lists each variant once. The `match` has no wildcard, so a variant added to the enum
-    /// stops this from compiling until it is listed here and in `LISTED`.
+    /// Lists each variant once. The match in `is_known` has no wildcard, so a variant added to the
+    /// enum stops this from compiling until it gets an arm there; `LISTED`, next to it, must then
+    /// gain it too.
     struct Variants;
 
     impl Variants {
@@ -317,8 +318,7 @@ mod tests {
         }
     }
 
-    /// `IconName::ALL` lists every variant: the variants counted through the exhaustive match
-    /// are as many as `ALL`.
+    /// `IconName::ALL` holds the same variants as `LISTED`, and as many of them.
     #[test]
     fn all_lists_every_icon_variant() {
         let counted = Variants::LISTED
@@ -326,5 +326,10 @@ mod tests {
             .filter(|name| Variants::is_known(**name))
             .count();
         assert_eq!(counted, IconName::ALL.len());
+        assert!(
+            Variants::LISTED
+                .iter()
+                .all(|name| IconName::ALL.contains(name))
+        );
     }
 }

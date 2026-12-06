@@ -142,8 +142,7 @@ pub struct GroupRecord {
     pub bridges: Vec<Link>,
     /// Class and deciding metrics per frame of the job.
     pub analysis: GroupAnalysis,
-    /// The frames that were fused (job indices, in order), the transform of each
-    /// (reference to frame coordinates) and the region they cover.
+    /// The frames that were fused, as job indices in order.
     pub fused: Vec<usize>,
     /// The transform of each fused frame, from the reference to the frame.
     pub fused_transforms: Vec<Transform>,

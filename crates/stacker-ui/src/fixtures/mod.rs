@@ -49,7 +49,8 @@ pub enum Artboard {
     WizardProcessing,
     /// The wizard's Processing step after the batch finished, with the left-out panel open.
     WizardDone,
-    /// The wizard's Processing step finished, with the toggles of the left-out panel locked.
+    /// The wizard's Processing step while Group 1 is fused again after the batch, so its left-out
+    /// toggles are locked.
     WizardRefuse,
 }
 

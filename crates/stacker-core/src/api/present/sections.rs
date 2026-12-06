@@ -92,7 +92,7 @@ impl SectionsPresenter {
         }
     }
 
-    /// The "Show <file>" action of a stacked group; `None` while there is no output to show.
+    /// The `Show <file>` action of a stacked group; `None` while there is no output to show.
     fn reveal_action(output: Option<&StackedOutput>) -> Option<ActionView> {
         output.map(|output| ActionView {
             label: BrowserText::show_file(

@@ -181,7 +181,8 @@ pub enum Command {
 pub enum Outcome {
     /// The command is done.
     Done,
-    /// The command waits for the user's answer to this question; `Confirm` or `Dismiss` resumes it.
+    /// The command waits for the user's answer to this question: `Confirm` carries it out,
+    /// `Dismiss` drops it.
     NeedsConfirmation(Confirmation),
     /// The UI has to run this platform action.
     Effect(Effect),

@@ -30,7 +30,7 @@ pub mod widgets;
 
 use gpui_kit::{WindowOptions, px, size};
 
-/// Smallest window the layout supports (A12).
+/// The smallest window width the layout supports, in logical pixels (A12).
 pub const MINIMUM_WIDTH: f32 = 1024.0;
 /// The smallest window height the layout supports, in logical pixels.
 pub const MINIMUM_HEIGHT: f32 = 700.0;

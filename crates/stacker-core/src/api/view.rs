@@ -287,13 +287,14 @@ pub enum SectionKey {
 /// One group, or the ungrouped photos, with its header and tiles.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionView {
-    /// Which group this is.
+    /// The group the section stands for, or the Ungrouped section.
     pub key: SectionKey,
     /// The heading.
     pub title: String,
     /// How many frames the section holds, as text.
     pub count_text: String,
-    /// The range of the section as text, when it has one.
+    /// The file names of the group's first and last members, such as `a.cr3 – c.cr3`; `None` for
+    /// the Ungrouped section.
     pub range_text: Option<String>,
     /// The check box that selects the group for stacking.
     pub check: Option<CheckView>,
@@ -591,8 +592,8 @@ pub struct FrameCardView {
     pub name: String,
     /// Whether the frame goes into the stack.
     pub on: bool,
-    /// The reason the frame cannot be decoded, if it cannot.
-    pub broken: Option<String>, /* "Can't decode" */
+    /// The badge `Can't decode` when the file cannot be decoded; `None` otherwise.
+    pub broken: Option<String>,
     /// Whether the switch can be changed.
     pub enabled: bool,
     /// The text for assistive technology.
@@ -716,7 +717,7 @@ pub struct RunRowView {
     pub frames_text: String, // "31 frames in" / "21 of 23 fused"
     /// The photo shown beside the row.
     pub thumbnail: Option<ItemId>,
-    /// Whether the row is drawn quieter, because the group is not running.
+    /// Whether the row is drawn quieter: the group is queued, failed or was cancelled.
     pub dimmed: bool,
     /// The state of the group as a chip.
     pub chip: ChipView,

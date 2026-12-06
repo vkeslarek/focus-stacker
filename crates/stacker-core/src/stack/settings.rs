@@ -395,6 +395,22 @@ mod tests {
     fn align_parameters_live_in_stack_settings_with_documented_defaults() {
         assert_eq!(StackSettings::default().align, AlignParameters::default());
         let ok = AlignParameters::default();
+        // Every tunable is named here, so a new one fails to compile until it is reviewed.
+        let AlignParameters {
+            coarse_iterations: _,
+            full_resolution_iterations: _,
+            projection_rounds: _,
+            full_resolution_rounds: _,
+            convergence_pixels: _,
+            coarsest_side: _,
+            maximum_levels: _,
+            parallel_links: _,
+            skip_links: _,
+            skip_link_minimum_level: _,
+            sparse_from_level: _,
+            sparse_grid: _,
+            sparse_fraction: _,
+        } = ok;
         assert_eq!(
             (ok.sparse_from_level, ok.sparse_grid, ok.sparse_fraction),
             (Some(2), 16, 0.05)

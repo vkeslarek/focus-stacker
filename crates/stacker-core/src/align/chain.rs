@@ -139,7 +139,7 @@ impl ChainSolver {
     /// Least squares over all links in (log scale, angle, translation).
     ///
     /// A similarity is `z -> c z + t` with `c = exp(u)` for the complex `u = log scale + i angle`.
-    /// Frame `frame` has `A_k = (c_k, t_k)` with the origin frame fixed at the identity; a link
+    /// Frame `k` has `A_k = (c_k, t_k)` with the origin frame fixed at the identity; a link
     /// `i -> j` says `u_j - u_i = u_ij` and `t_j - c_ij t_i = t_ij`. The first set is linear in
     /// the logarithms of the scales and the angles; with the `c_ij` it implies, the second is
     /// linear in the `translations`.

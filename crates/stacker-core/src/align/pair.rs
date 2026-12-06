@@ -36,11 +36,12 @@ pub struct PairResult {
     pub rmse: f64,
     /// Cells of the 4 x 4 grid over `a` that hold an inlier.
     pub coverage: usize,
-    /// RMSE of a robust similarity and of a robust homography on the same matches.
+    /// The reprojection RMSE of a robust similarity fit to the same matches; `None` when it could
+    /// not be fitted.
     pub similarity_rmse: Option<f64>,
     /// The error of the robust homography; `None` when it could not be fitted.
     pub perspective_rmse: Option<f64>,
-    /// Scale, rotation (degrees) and centre shift (fraction of the diagonal of `b`).
+    /// The scale of the transform.
     pub scale: f64,
     /// The rotation in degrees.
     pub rotation_degrees: f64,

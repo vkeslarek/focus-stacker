@@ -22,7 +22,7 @@ const RANSAC_ITERATIONS: usize = 2000;
 pub struct Matches {
     /// The matched points of the two planes.
     pub pairs: Vec<(Point, Point)>,
-    /// Size of plane `a`, for the coverage grid.
+    /// The width of plane `a` in pixels, for the coverage grid.
     pub width: u32,
     /// The height of plane `a` in pixels.
     pub height: u32,

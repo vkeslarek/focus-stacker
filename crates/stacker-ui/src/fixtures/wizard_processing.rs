@@ -10,7 +10,7 @@ pub(super) enum Run {
     Running,
     /// The batch finished.
     Done,
-    /// The batch finished, with the toggles of the left-out panel locked.
+    /// The batch finished and Group 1 is being fused again, so its left-out toggles are locked.
     Refusing,
 }
 
