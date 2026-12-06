@@ -12,7 +12,8 @@
 //! - `output_files`: `OutputFiles`, which lists the files a run left in a folder.
 //! - `shell_harness`: `ShellHarness`, which opens the shell on a folder and drives it.
 //! - `synthetic_folder`: `SyntheticFolder`, which writes the synthetic frames a test opens.
-//! - `temporary_folder`: `TemporaryFolder`, the folders a UI test writes under the target temp directory.
+//! - `temporary_folder`: `TemporaryFolder`, the folders a UI test writes under the target temp
+//!   directory.
 //! - `widget_probe`: `WidgetProbe`, which opens the headless windows of the widget tests.
 //! - `wizard_harness`: `WizardHarness`, which drives the wizard of a shell in a headless window.
 //!

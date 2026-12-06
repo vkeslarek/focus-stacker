@@ -24,7 +24,8 @@ mod tests {
     use super::*;
     use std::path::Path;
 
-    /// Every browser line of the specification, from the loading state to the grouping callout, character for character.
+    /// The browser lines of the specification from the loading state to the dialogs, character for
+    /// character.
     #[test]
     fn api_text_lines_match_the_specification_browser_part_one() {
         // Browser AC 3, 4, 6
@@ -188,7 +189,8 @@ mod tests {
         );
     }
 
-    /// The wizard lines of the specification for the Frames step, character for character.
+    /// The wizard title and step names and the Frames and Method lines of the specification
+    /// (Wizard AC 1-9), character for character.
     #[test]
     fn api_text_lines_match_the_specification_wizard_part_one() {
         // Wizard AC 1
@@ -262,7 +264,8 @@ mod tests {
         );
     }
 
-    /// The wizard lines of the specification for the Method step, character for character.
+    /// The Processing lines of the specification for a running batch (Wizard AC 11-15), character
+    /// for character.
     #[test]
     fn api_text_lines_match_the_specification_wizard_part_two() {
         // Wizard AC 11-13
@@ -338,7 +341,8 @@ mod tests {
         );
     }
 
-    /// The wizard lines of the specification for the Processing step, character for character.
+    /// The Processing lines for frames left out and fusing a group again (Wizard AC 16, 17),
+    /// character for character.
     #[test]
     fn api_text_lines_match_the_specification_wizard_part_three() {
         // Wizard AC 16, 17

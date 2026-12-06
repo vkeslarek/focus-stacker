@@ -7,16 +7,21 @@
 //! its types would be a second copy of the unit test's own.
 //!
 //! # Module map
-//! - `classification_run`: `ClassificationRun`, which classifies in-memory frames as the pipeline does.
-//! - `fusion_run`: `FusionRun`, the fusion methods on the shared stack, compared with the ground truth.
-//! - `group_job_builder`: `GroupJobBuilder`, the `GroupJob`s that tests feed to the pipeline and the batch.
+//! - `classification_run`: `ClassificationRun`, which classifies in-memory frames as the pipeline
+//!   does.
+//! - `fusion_run`: `FusionRun`, the fusion methods on the shared stack, compared with the ground
+//!   truth.
+//! - `group_job_builder`: `GroupJobBuilder`, the `GroupJob`s that tests feed to the pipeline and
+//!   the batch.
 //! - `grouping_run`: `GroupingRun`, the automatic grouping.
 //! - `peak_memory`: `PeakMemory`, the resident memory of the test process (real-data targets).
 //! - `real_image_set`: `RealImageSet`, the maintainer's photos (real-data targets).
 //! - `session_driver`: `SessionDriver`, which drives the events of a `Session` or a `Stacker`.
 //! - `stack_frames`: `StackFrames`, the frames of a stack that share the reference geometry.
-//! - `synthetic_bracket`: `SyntheticBracket`, synthetic focus brackets, each frame sharp in one depth band.
-//! - `temporary_folder`: `TemporaryFolder`, the folders and files a test writes under the target temp directory.
+//! - `synthetic_bracket`: `SyntheticBracket`, synthetic focus brackets, each frame sharp in one
+//!   depth band.
+//! - `temporary_folder`: `TemporaryFolder`, the folders and files a test writes under the target
+//!   temp directory.
 //!
 //! # Data path
 //! `SyntheticBracket` writes frames to a `TemporaryFolder` → `GroupingRun`, `GroupJobBuilder`,
