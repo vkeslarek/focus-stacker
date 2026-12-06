@@ -6,17 +6,18 @@ use std::fs::File;
 use std::path::Path;
 
 /// Alignment of direct writes.
-pub const BLOCK: usize = 4096;
+pub(crate) const BLOCK: usize = 4096;
 
 /// An aligned buffer for direct writes.
-pub struct AlignedBuffer {
+pub(crate) struct AlignedBuffer {
     ptr: *mut u8,
     layout: std::alloc::Layout,
 }
 
 impl AlignedBuffer {
     /// A zeroed buffer of `len` bytes, aligned to [`BLOCK`].
-    pub fn new(len: usize) -> Self {
+    pub(crate) fn new(len: usize) -> Self {
+        assert!(len > 0, "an aligned buffer needs a non-zero length");
         let layout = std::alloc::Layout::from_size_align(len, BLOCK).expect("valid layout");
         // SAFETY: the layout has a non-zero size.
         let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
@@ -25,18 +26,18 @@ impl AlignedBuffer {
     }
 
     /// The size of the buffer in bytes.
-    pub fn byte_count(&self) -> usize {
+    pub(crate) fn byte_count(&self) -> usize {
         self.layout.size()
     }
 
     /// The bytes of the buffer, for writing.
-    pub fn as_mut_bytes(&mut self) -> &mut [u8] {
+    pub(crate) fn as_mut_bytes(&mut self) -> &mut [u8] {
         // SAFETY: `ptr` owns `layout.size()` initialised (zeroed) bytes.
         unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
     }
 
     /// The bytes of 16-bit samples, in native byte order.
-    pub fn bytes_of(samples: &[u16]) -> &[u8] {
+    pub(crate) fn bytes_of(samples: &[u16]) -> &[u8] {
         // SAFETY: u16 has no padding and any byte pattern is a valid u8.
         unsafe {
             std::slice::from_raw_parts(samples.as_ptr().cast(), std::mem::size_of_val(samples))
@@ -52,13 +53,13 @@ impl Drop for AlignedBuffer {
 }
 
 /// A read-only memory map of a file.
-pub struct MappedFile {
+pub(crate) struct MappedFile {
     map: Mmap,
 }
 
 impl MappedFile {
     /// Maps the file at `path`. The file must not be modified while it is mapped.
-    pub fn open(path: &Path) -> std::io::Result<Self> {
+    pub(crate) fn open(path: &Path) -> std::io::Result<Self> {
         let f = File::open(path)?;
         // SAFETY: the file is private to this run (a cache file, or a camera original) and is
         // never modified after it is written.
@@ -68,17 +69,17 @@ impl MappedFile {
     }
 
     /// The size of the file in bytes.
-    pub fn byte_count(&self) -> usize {
+    pub(crate) fn byte_count(&self) -> usize {
         self.map.len()
     }
 
     /// The bytes of the file.
-    pub fn bytes(&self) -> &[u8] {
+    pub(crate) fn bytes(&self) -> &[u8] {
         &self.map
     }
 
     /// The `count` bytes from `start` as 16-bit samples.
-    pub fn samples(&self, start: usize, count: usize) -> &[u16] {
+    pub(crate) fn samples(&self, start: usize, count: usize) -> &[u16] {
         // SAFETY: the mapping is page-aligned and the header a whole page.
         let (head, body, tail) = unsafe { self.map[start..start + count].align_to::<u16>() };
         debug_assert!(head.is_empty() && tail.is_empty());
@@ -88,7 +89,7 @@ impl MappedFile {
     /// Asks the kernel to read `length` bytes from `start` in ahead of use, in one large sequential
     /// request, instead of faulting the pages in one by one. It does nothing on Windows, where
     /// page advice does not exist.
-    pub fn read_ahead(&self, start: usize, length: usize) {
+    pub(crate) fn read_ahead(&self, start: usize, length: usize) {
         #[cfg(unix)]
         {
             let _ = self
@@ -105,7 +106,7 @@ impl MappedFile {
     /// Tells the kernel the `length` bytes from `start` (whole pages) are no longer needed; they
     /// are read from the file again if touched.
     #[cfg(unix)]
-    pub fn release(&self, start: usize, length: usize) {
+    pub(crate) fn release(&self, start: usize, length: usize) {
         // SAFETY: the mapping is a read-only view of a file that is never
         // modified; dropping its pages only makes the next access reload
         // them from the file.
@@ -117,14 +118,14 @@ impl MappedFile {
 }
 
 /// Files opened for writing with or without the page cache.
-pub struct DirectFile;
+pub(crate) struct DirectFile;
 
 impl DirectFile {
     /// Opens `path` for writing with `O_DIRECT` (`FILE_FLAG_NO_BUFFERING` on
     /// Windows): the pages never enter the page
     /// cache, so writing 4 GB of frames does not make the kernel reclaim (and
     /// swap) memory the fusion needs.
-    pub fn open_direct(path: &Path) -> std::io::Result<File> {
+    pub(crate) fn open_direct(path: &Path) -> std::io::Result<File> {
         #[cfg(unix)]
         use std::os::unix::fs::OpenOptionsExt;
         #[cfg(windows)]
@@ -142,7 +143,7 @@ impl DirectFile {
     }
 
     /// Opens `path` for writing through the page cache.
-    pub fn open_buffered(path: &Path) -> std::io::Result<File> {
+    pub(crate) fn open_buffered(path: &Path) -> std::io::Result<File> {
         File::create(path)
     }
 }

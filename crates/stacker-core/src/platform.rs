@@ -24,7 +24,7 @@ impl Os {
 
     /// The frame-cache base directory. Linux: `$XDG_CACHE_HOME/focus-stacker`,
     /// else `~/.cache/focus-stacker`. Windows: `%LOCALAPPDATA%\focus-stacker\cache`.
-    pub fn cache_base(self, env: &dyn Fn(&str) -> Option<String>) -> Result<PathBuf> {
+    pub(crate) fn cache_base(self, env: &dyn Fn(&str) -> Option<String>) -> Result<PathBuf> {
         match self {
             Os::Linux => {
                 CacheLocation::base_from(env("XDG_CACHE_HOME").as_deref(), env("HOME").as_deref())
@@ -51,7 +51,7 @@ impl Os {
 
     /// Whether an unbuffered open or write failed because the filesystem refuses
     /// direct I/O: `EINVAL` (22) on Linux, `ERROR_INVALID_PARAMETER` (87) on Windows.
-    pub fn direct_io_refused(self, raw_os_error: Option<i32>) -> bool {
+    pub(crate) fn direct_io_refused(self, raw_os_error: Option<i32>) -> bool {
         match self {
             Os::Linux => raw_os_error == Some(22),
             Os::Windows => raw_os_error == Some(87),

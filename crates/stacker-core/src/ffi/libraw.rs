@@ -86,7 +86,7 @@ pub struct AppliedParams {
 }
 
 /// What LibRaw knows about a file after `open_file`, before any unpacking.
-pub struct RawFacts {
+pub(crate) struct RawFacts {
     /// Camera make and model, joined by a space.
     pub camera: String,
     /// The lens name, empty when LibRaw has none.
@@ -106,7 +106,7 @@ pub struct RawFacts {
 /// Owns a `libraw_data_t` and closes it on drop; every unsafe call into LibRaw is made here.
 /// On Windows it also owns the file mapping the handle reads from; `libraw_open_file` takes an
 /// ANSI path there, so the file is opened from a buffer instead.
-pub struct LibRawHandle {
+pub(crate) struct LibRawHandle {
     ptr: *mut sys::libraw_data_t,
     path: PathBuf,
     #[cfg(windows)]
@@ -153,7 +153,7 @@ impl LibRawHandle {
 
     /// Opens `path` with LibRaw.
     #[cfg(unix)]
-    pub fn open(path: &Path) -> Result<Self> {
+    pub(crate) fn open(path: &Path) -> Result<Self> {
         let c_path = Self::path_to_cstring(path)?;
         let handle = LibRawHandle {
             ptr: Self::init()?,
@@ -167,7 +167,7 @@ impl LibRawHandle {
 
     /// Opens `path` with LibRaw from a memory map of the file.
     #[cfg(windows)]
-    pub fn open(path: &Path) -> Result<Self> {
+    pub(crate) fn open(path: &Path) -> Result<Self> {
         // The file is a camera original that is never modified while it is decoded.
         let map =
             MappedFile::open(path).map_err(|e| Error::Raw(format!("{}: {e}", path.display())))?;
@@ -203,7 +203,7 @@ impl LibRawHandle {
 
     /// Decode to 16-bit RGB in the working encoding. `half_size` skips the
     /// interpolation and halves both sides.
-    pub fn decode(&self, half_size: bool) -> Result<Rgb16> {
+    pub(crate) fn decode(&self, half_size: bool) -> Result<Rgb16> {
         let path = self.path.as_path();
         // SAFETY: every call below receives the valid handle; the processed image
         // pointer is checked for null and freed with libraw_dcraw_clear_mem.
@@ -257,7 +257,7 @@ impl LibRawHandle {
     }
 
     /// The parameters LibRaw holds after `configure(false)`.
-    pub fn applied_params(&self) -> AppliedParams {
+    pub(crate) fn applied_params(&self) -> AppliedParams {
         self.configure(false);
         // SAFETY: the handle is valid; `params` is plain data.
         let p = unsafe { &(*self.ptr).params };
@@ -273,7 +273,7 @@ impl LibRawHandle {
     }
 
     /// What LibRaw knows after `open_file`; no unpack.
-    pub fn facts(&self) -> RawFacts {
+    pub(crate) fn facts(&self) -> RawFacts {
         // SAFETY: the handle is valid after open_file.
         let (idata, sizes, other, lens) = unsafe {
             let d = &*self.ptr;
@@ -297,7 +297,7 @@ impl LibRawHandle {
     }
 
     /// The embedded JPEG preview, as JPEG bytes.
-    pub fn embedded_preview(&self) -> Result<Vec<u8>> {
+    pub(crate) fn embedded_preview(&self) -> Result<Vec<u8>> {
         let path = self.path.as_path();
         // SAFETY: the handle is valid; the thumbnail image is checked for null and
         // freed with libraw_dcraw_clear_mem.
