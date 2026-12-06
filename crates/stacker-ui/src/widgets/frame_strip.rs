@@ -110,7 +110,7 @@ impl Render for FrameStrip {
             actions = actions.child(
                 Button::new((id, group.0), action.label.clone())
                     .variant(ButtonVariant::Secondary)
-                    .size(ButtonSize::Sm)
+                    .size(ButtonSize::Small)
                     .disabled(!action.enabled)
                     .on_click(move |_, window, cx| {
                         dispatch(

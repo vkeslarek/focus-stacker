@@ -74,13 +74,13 @@ impl FloatingBars {
             .running(running)
             .action(
                 Button::new("show", "Show")
-                    .size(ButtonSize::Sm)
+                    .size(ButtonSize::Small)
                     .on_click(Self::click(log, "show")),
             )
             .action(
                 Button::new("cancel", "Cancel")
                     .variant(ButtonVariant::Ghost)
-                    .size(ButtonSize::Sm)
+                    .size(ButtonSize::Small)
                     .on_click(Self::click(log, "cancel")),
             )
     }

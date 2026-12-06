@@ -17,7 +17,7 @@ use ui_kit::{
     Button, ButtonSize, ButtonVariant, Checkbox, ChoiceOption, IconButton, IconName, ImageTile,
     RadioCardGroup, ReviewRow, Segment, SegmentedControl, Slider, Switch,
 };
-use ui_kit_fixtures::{ColourHex, ProbeWindow};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// Fill, border and text of each variant, as `Components.dc.html` "Controls"
 /// draws them in the dark theme.
@@ -27,42 +27,42 @@ fn button_variant_colours_match_the_controls_sheet() {
     let colours_of = |variant: ButtonVariant| variant.colors(&palette, false);
     // "Focus stacking": #3A62DE, white text.
     assert_eq!(
-        ColourHex::hex(colours_of(ButtonVariant::Primary).bg),
+        ColourCode::of(colours_of(ButtonVariant::Primary).background),
         "#3A62DE"
     );
     assert_eq!(
-        ColourHex::hex(colours_of(ButtonVariant::Primary).fg),
+        ColourCode::of(colours_of(ButtonVariant::Primary).foreground),
         "#FFFFFF"
     );
     // "Open folder…": #1B1D21 with a #272A30 border, #E9EBEE text.
     let secondary = colours_of(ButtonVariant::Secondary);
-    assert_eq!(ColourHex::hex(secondary.bg), "#1B1D21");
-    assert_eq!(ColourHex::hex(secondary.border), "#272A30");
-    assert_eq!(ColourHex::hex(secondary.fg), "#E9EBEE");
+    assert_eq!(ColourCode::of(secondary.background), "#1B1D21");
+    assert_eq!(ColourCode::of(secondary.border), "#272A30");
+    assert_eq!(ColourCode::of(secondary.foreground), "#E9EBEE");
     // "Delete group": transparent, #A7ADB6 text.
     let ghost = colours_of(ButtonVariant::Ghost);
-    assert_eq!(ghost.bg.a, 0.0);
-    assert_eq!(ColourHex::hex(ghost.fg), "#A7ADB6");
+    assert_eq!(ghost.background.a, 0.0);
+    assert_eq!(ColourCode::of(ghost.foreground), "#A7ADB6");
     // "Regroup": #C43D36, white text.
     assert_eq!(
-        ColourHex::hex(colours_of(ButtonVariant::Danger).bg),
+        ColourCode::of(colours_of(ButtonVariant::Danger).background),
         "#C43D36"
     );
     assert_eq!(
-        ColourHex::hex(colours_of(ButtonVariant::Danger).fg),
+        ColourCode::of(colours_of(ButtonVariant::Danger).foreground),
         "#FFFFFF"
     );
     // Danger text: transparent with the danger colour.
-    assert_eq!(colours_of(ButtonVariant::DangerText).bg.a, 0.0);
+    assert_eq!(colours_of(ButtonVariant::DangerText).background.a, 0.0);
     assert_eq!(
-        ColourHex::hex(colours_of(ButtonVariant::DangerText).fg),
+        ColourCode::of(colours_of(ButtonVariant::DangerText).foreground),
         "#F47A73"
     );
     // "Next" disabled: #23262B, #272A30 border, #7F8690 text.
     let off = ButtonVariant::Primary.colors(&palette, true);
-    assert_eq!(ColourHex::hex(off.bg), "#23262B");
-    assert_eq!(ColourHex::hex(off.border), "#272A30");
-    assert_eq!(ColourHex::hex(off.fg), "#7F8690");
+    assert_eq!(ColourCode::of(off.background), "#23262B");
+    assert_eq!(ColourCode::of(off.border), "#272A30");
+    assert_eq!(ColourCode::of(off.foreground), "#7F8690");
 }
 
 /// Every button variant is drawn, labelled and as tall as its size says; a disabled one reports it.
@@ -82,11 +82,11 @@ fn button_draws_each_variant(cx: &mut TestAppContext) {
             .child(
                 Button::new("ghost", "Delete group")
                     .variant(ButtonVariant::Ghost)
-                    .size(ButtonSize::Sm),
+                    .size(ButtonSize::Small),
             )
             .child(Button::new("danger", "Regroup").variant(ButtonVariant::Danger))
             .child(Button::new("danger-text", "Remove").variant(ButtonVariant::DangerText))
-            .child(Button::new("large", "Big").size(ButtonSize::Lg))
+            .child(Button::new("large", "Big").size(ButtonSize::Large))
             .child(
                 Button::new("next", "Next")
                     .variant(ButtonVariant::Primary)

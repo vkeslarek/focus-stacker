@@ -83,7 +83,7 @@ impl RunList {
             ),
             RunDetail::Progress(p) => body.child(
                 ProgressBar::new(("run-progress", group), p.fraction)
-                    .size(ProgressSize::Sm)
+                    .size(ProgressSize::Small)
                     .label_row(p.label.clone(), p.value_text.clone()),
             ),
             RunDetail::Output { path_text } => {
@@ -135,7 +135,7 @@ impl RenderOnce for RunList {
                 item = item.action(
                     Button::new(("show-in-folder", group.0), reveal.label.clone())
                         .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
+                        .size(ButtonSize::Small)
                         .disabled(!reveal.enabled)
                         .on_click(move |_, window, cx| {
                             dispatch(Command::RevealOutput(group), window, cx)

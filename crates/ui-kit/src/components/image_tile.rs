@@ -34,7 +34,7 @@ pub struct ActionTile {
     id: ElementId,
     icon: IconName,
     title: SharedString,
-    meta: SharedString,
+    details: SharedString,
     on_click: Option<ClickHandler>,
 }
 
@@ -44,13 +44,13 @@ impl ActionTile {
         id: impl Into<ElementId>,
         icon: IconName,
         title: impl Into<SharedString>,
-        meta: impl Into<SharedString>,
+        details: impl Into<SharedString>,
     ) -> Self {
         Self {
             id: id.into(),
             icon,
             title: title.into(),
-            meta: meta.into(),
+            details: details.into(),
             on_click: None,
         }
     }
@@ -68,7 +68,7 @@ impl ActionTile {
 impl RenderOnce for ActionTile {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let p = tokens.palette;
+        let palette = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let row = div()
             .w_full()
@@ -84,9 +84,9 @@ impl RenderOnce for ActionTile {
                     .justify_center()
                     .flex_shrink_0()
                     .size(px(32.0))
-                    .rounded(tokens.radius.md)
-                    .bg(p.hover)
-                    .child(Icon::new(self.icon).color(p.text_secondary)),
+                    .rounded(tokens.radius.medium)
+                    .bg(palette.hover)
+                    .child(Icon::new(self.icon).color(palette.text_secondary)),
             )
             .child(
                 div()
@@ -102,10 +102,10 @@ impl RenderOnce for ActionTile {
                         div()
                             .id(part("meta"))
                             .test_support()
-                            .aria_label(self.meta.clone())
+                            .aria_label(self.details.clone())
                             .text_size(px(12.0))
-                            .text_color(p.text_tertiary)
-                            .child(self.meta),
+                            .text_color(palette.text_tertiary)
+                            .child(self.details),
                     ),
             );
         let mut tile = BaseButton::new(self.id.clone())
@@ -113,11 +113,11 @@ impl RenderOnce for ActionTile {
             .h(px(52.0))
             .pl(px(10.0))
             .pr(px(14.0))
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
-            .border_color(p.line_soft)
-            .bg(p.panel)
-            .hover(|s| s.bg(p.hover))
+            .border_color(palette.line_soft)
+            .bg(palette.panel)
+            .hover(|style| style.bg(palette.hover))
             .child(row);
         if let Some(handler) = self.on_click {
             tile = tile.on_click(move |event, window, cx| handler(event, window, cx));
@@ -250,7 +250,7 @@ impl ImageTile {
             .relative()
             .w_full()
             .aspect_ratio(1.5)
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .overflow_hidden();
         match (&self.state, image) {
             (TileState::Loading, _) => area.bg(palette.skeleton),
@@ -289,7 +289,7 @@ impl ImageTile {
                 .border_1()
                 .border_dashed()
                 .border_color(palette.line)
-                .rounded(tokens.radius.sm)
+                .rounded(tokens.radius.small)
                 .child(
                     Icon::new(IconName::ImageOff)
                         .size(px(22.0))
@@ -365,7 +365,7 @@ impl ImageTile {
             .flex_col()
             .gap(px(6.0))
             .p(px(4.0))
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
             .border_color(gpui_kit::transparent_black())
             .opacity(ImageTile::opacity(self.dragging, self.disabled))

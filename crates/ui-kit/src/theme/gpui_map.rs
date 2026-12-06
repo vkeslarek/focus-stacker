@@ -84,7 +84,7 @@ impl Theme {
             theme.mono_font_family = mono.into();
             theme.font_size = tokens.text.body.size;
             theme.mono_font_size = tokens.text.mono.size;
-            theme.radius = tokens.radius.md;
+            theme.radius = tokens.radius.medium;
             theme.radius_lg = tokens.radius.dialog;
             theme.shadow = true;
         });
@@ -107,7 +107,7 @@ impl ComponentColors {
     fn apply(theme: &mut ComponentTheme, palette: &Palette) {
         let white = Palette::dark().on_fill;
         let colors = &mut theme.colors;
-        colors.background = palette.bg;
+        colors.background = palette.background;
         colors.foreground = palette.text;
         colors.muted = palette.hover;
         colors.muted_foreground = palette.text_secondary;

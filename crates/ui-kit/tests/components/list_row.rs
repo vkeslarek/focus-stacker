@@ -122,7 +122,7 @@ impl ProcessingRows {
                                 .trailing("1 excluded · 2 suspect"),
                         ),
                 )
-                .action(Button::new("done-show", "Show in folder").size(ButtonSize::Sm)),
+                .action(Button::new("done-show", "Show in folder").size(ButtonSize::Small)),
         )
     }
 

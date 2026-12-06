@@ -63,7 +63,7 @@ pub struct TileGrid {
     state: TileGridState,
     count: usize,
     width: Pixels,
-    min_tile: Pixels,
+    minimum_tile: Pixels,
     tile_height: Pixels,
     item: ItemBuilder,
 }
@@ -75,7 +75,7 @@ impl TileGrid {
         state: &TileGridState,
         count: usize,
         width: Pixels,
-        min_tile: Pixels,
+        minimum_tile: Pixels,
         tile_height: Pixels,
         item: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
@@ -84,7 +84,7 @@ impl TileGrid {
             state: state.clone(),
             count,
             width,
-            min_tile,
+            minimum_tile,
             tile_height,
             item: Rc::new(item),
         }
@@ -103,7 +103,7 @@ impl TileGrid {
 impl RenderOnce for TileGrid {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let gap = px(TILE_GAP_X);
-        let columns = TileGrid::columns_for(self.width, self.min_tile, gap);
+        let columns = TileGrid::columns_for(self.width, self.minimum_tile, gap);
         let previous = self.state.columns.replace(columns);
         if previous != 0 && previous != columns {
             let row = self.state.first_item.get() / columns;

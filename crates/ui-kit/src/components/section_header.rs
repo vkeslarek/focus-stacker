@@ -21,7 +21,7 @@ pub const LOCKED_OPACITY: f32 = 0.35;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeaderSurface {
     /// The fill.
-    pub bg: Hsla,
+    pub background: Hsla,
     /// The border.
     pub line: Hsla,
     /// A dashed border marks a drop target.
@@ -29,19 +29,19 @@ pub struct HeaderSurface {
 }
 
 impl HeaderSurface {
-    /// The surface of a header in `p`: the panel with a soft line, or the
+    /// The surface of a header in `palette`: the panel with a soft line, or the
     /// accent wash with a dashed accent line while it is a drop target.
-    pub fn of(drop_target: bool, p: &Palette) -> Self {
+    pub fn of(drop_target: bool, palette: &Palette) -> Self {
         if drop_target {
             Self {
-                bg: p.accent_soft,
-                line: p.accent_line,
+                background: palette.accent_soft,
+                line: palette.accent_line,
                 dashed: true,
             }
         } else {
             Self {
-                bg: p.panel,
-                line: p.line_soft,
+                background: palette.panel,
+                line: palette.line_soft,
                 dashed: false,
             }
         }
@@ -65,7 +65,7 @@ pub struct SectionHeader {
     id: ElementId,
     title: SharedString,
     count: SharedString,
-    meta: Option<SharedString>,
+    details: Option<SharedString>,
     chip: Option<(SharedString, Tone)>,
     note: Option<SharedString>,
     drop_hint: Option<SharedString>,
@@ -86,7 +86,7 @@ impl SectionHeader {
             id: id.into(),
             title: title.into(),
             count: count.into(),
-            meta: None,
+            details: None,
             chip: None,
             note: None,
             drop_hint: None,
@@ -98,8 +98,8 @@ impl SectionHeader {
     }
 
     /// Adds a mono meta text after the count.
-    pub fn meta(mut self, meta: impl Into<SharedString>) -> Self {
-        self.meta = Some(meta.into());
+    pub fn details(mut self, details: impl Into<SharedString>) -> Self {
+        self.details = Some(details.into());
         self
     }
 
@@ -184,7 +184,7 @@ impl SectionHeader {
         mut row: ObservedElement<Stateful<Div>>,
         palette: &Palette,
     ) -> ObservedElement<Stateful<Div>> {
-        if let Some(detail_text) = self.meta.take() {
+        if let Some(detail_text) = self.details.take() {
             row = row.child(
                 self.text("meta", detail_text)
                     .font_family(MONO_FAMILY)
@@ -197,7 +197,7 @@ impl SectionHeader {
                 Tag::new(label)
                     .tone(tone)
                     .dot(true)
-                    .size(TagSize::Md)
+                    .size(TagSize::Medium)
                     .id(self.part("chip")),
             );
         }
@@ -234,10 +234,10 @@ impl RenderOnce for SectionHeader {
             .gap(px(12.0))
             .min_h(px(44.0))
             .px(px(10.0))
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
             .border_color(surface.line)
-            .bg(surface.bg)
+            .bg(surface.background)
             .child(checkbox)
             .child(
                 self.text("title", self.title.clone())

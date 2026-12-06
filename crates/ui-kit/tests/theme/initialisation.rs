@@ -56,7 +56,7 @@ fn initialisation_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) 
         let theme = cx.theme();
         assert_eq!(theme.font_family.as_ref(), TEXT_FAMILY);
         assert_eq!(theme.mono_font_family.as_ref(), MONO_FAMILY);
-        assert_eq!(theme.background, palette.bg);
+        assert_eq!(theme.background, palette.background);
         assert_eq!(theme.foreground, palette.text);
         assert_eq!(theme.border, palette.line);
         assert_eq!(theme.ring, palette.accent);
@@ -78,7 +78,7 @@ fn initialisation_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) 
     cx.update(|cx| {
         let palette = Palette::light();
         assert_eq!(Tokens::active(cx).mode, Mode::Light);
-        assert_eq!(cx.theme().background, palette.bg);
+        assert_eq!(cx.theme().background, palette.background);
         assert_eq!(cx.theme().primary, palette.accent_fill);
         assert_eq!(cx.theme().skeleton, palette.skeleton);
     });

@@ -51,7 +51,7 @@ impl Tooltip {
 impl Render for Tooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let p = tokens.palette;
+        let palette = tokens.palette;
         let title = self.title.clone().map(|title| {
             div()
                 .id(TOOLTIP_TITLE_ID)
@@ -67,9 +67,9 @@ impl Render for Tooltip {
                 .max_w(px(320.0))
                 .px(px(12.0))
                 .py(px(10.0))
-                .rounded(tokens.radius.md)
-                .bg(p.tooltip)
-                .text_color(p.tooltip_text)
+                .rounded(tokens.radius.medium)
+                .bg(palette.tooltip)
+                .text_color(palette.tooltip_text)
                 .text_size(px(12.0))
                 .line_height(relative(1.45))
                 .shadow(tokens.elevation.floating.clone())

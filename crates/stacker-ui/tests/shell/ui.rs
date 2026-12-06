@@ -97,14 +97,14 @@ fn light_theme_applies_light_palette(cx: &mut TestAppContext) {
     let (window, shell) = ShellHarness::open(cx, &folder);
     ShellHarness::with_window(cx, window, |_, cx| {
         assert_eq!(Tokens::active(cx).mode, Mode::Dark);
-        assert_eq!(cx.theme().background, Palette::dark().bg);
+        assert_eq!(cx.theme().background, Palette::dark().background);
     });
 
     ShellHarness::command(cx, &shell, Command::SetTheme(ThemeChoice::Light))
         .expect("the theme changes");
     ShellHarness::with_window(cx, window, |window, cx| {
         assert_eq!(Tokens::active(cx).mode, Mode::Light);
-        assert_eq!(cx.theme().background, Palette::light().bg);
+        assert_eq!(cx.theme().background, Palette::light().background);
         // The screen redrew in the new variant and kept its content.
         assert!(window.try_find("toolbar").is_some());
         assert!(window.try_find(("item", 0u32)).is_some());

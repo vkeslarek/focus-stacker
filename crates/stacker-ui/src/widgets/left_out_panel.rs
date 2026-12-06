@@ -76,7 +76,7 @@ impl LeftOutPanel {
             let dispatch = self.dispatch.clone();
             Button::new(("refuse", group.0), view.refuse.label.clone())
                 .variant(ButtonVariant::Primary)
-                .size(ButtonSize::Sm)
+                .size(ButtonSize::Small)
                 .disabled(!view.refuse.enabled)
                 .on_click(move |_, window, cx| dispatch(Command::Refuse(group), window, cx))
         };

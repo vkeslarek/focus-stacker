@@ -299,7 +299,7 @@ impl RenderOnce for BrowserScreen {
             .flex()
             .flex_col()
             .size_full()
-            .bg(p.bg)
+            .bg(p.background)
             .text_color(p.text)
             .child(toolbar)
             .child(body);

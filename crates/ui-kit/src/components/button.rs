@@ -32,21 +32,21 @@ pub enum ButtonVariant {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonSize {
     /// 28 px.
-    Sm,
+    Small,
     /// 32 px.
     #[default]
-    Md,
+    Medium,
     /// 34 px.
-    Lg,
+    Large,
 }
 
 impl ButtonSize {
     /// The button's height.
     pub fn height(self) -> Pixels {
         match self {
-            ButtonSize::Sm => px(28.0),
-            ButtonSize::Md => px(32.0),
-            ButtonSize::Lg => px(34.0),
+            ButtonSize::Small => px(28.0),
+            ButtonSize::Medium => px(32.0),
+            ButtonSize::Large => px(34.0),
         }
     }
 }
@@ -55,49 +55,49 @@ impl ButtonSize {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ButtonColors {
     /// Fill.
-    pub bg: Hsla,
+    pub background: Hsla,
     /// Border.
     pub border: Hsla,
     /// Label and icon.
-    pub fg: Hsla,
+    pub foreground: Hsla,
 }
 
 impl ButtonVariant {
     /// The resting colours of this variant, or the disabled colours.
-    pub fn colors(self, p: &Palette, disabled: bool) -> ButtonColors {
+    pub fn colors(self, palette: &Palette, disabled: bool) -> ButtonColors {
         let clear = hsla(0.0, 0.0, 0.0, 0.0);
         if disabled {
             return ButtonColors {
-                bg: p.hover,
-                border: p.line,
-                fg: p.text_tertiary,
+                background: palette.hover,
+                border: palette.line,
+                foreground: palette.text_tertiary,
             };
         }
         match self {
             ButtonVariant::Primary => ButtonColors {
-                bg: p.accent_fill,
+                background: palette.accent_fill,
                 border: clear,
-                fg: p.on_fill,
+                foreground: palette.on_fill,
             },
             ButtonVariant::Secondary => ButtonColors {
-                bg: p.raised,
-                border: p.line,
-                fg: p.text,
+                background: palette.raised,
+                border: palette.line,
+                foreground: palette.text,
             },
             ButtonVariant::Ghost => ButtonColors {
-                bg: clear,
+                background: clear,
                 border: clear,
-                fg: p.text_secondary,
+                foreground: palette.text_secondary,
             },
             ButtonVariant::Danger => ButtonColors {
-                bg: p.danger_fill,
+                background: palette.danger_fill,
                 border: clear,
-                fg: p.on_fill,
+                foreground: palette.on_fill,
             },
             ButtonVariant::DangerText => ButtonColors {
-                bg: clear,
+                background: clear,
                 border: clear,
-                fg: p.danger,
+                foreground: palette.danger,
             },
         }
     }
@@ -111,11 +111,11 @@ impl ButtonVariant {
 
     fn padding(self, size: ButtonSize) -> Pixels {
         match (size, self) {
-            (ButtonSize::Sm, ButtonVariant::Ghost | ButtonVariant::DangerText) => px(8.0),
-            (ButtonSize::Sm, _) => px(10.0),
-            (ButtonSize::Md, ButtonVariant::Primary | ButtonVariant::Danger) => px(14.0),
-            (ButtonSize::Md, _) => px(12.0),
-            (ButtonSize::Lg, _) => px(16.0),
+            (ButtonSize::Small, ButtonVariant::Ghost | ButtonVariant::DangerText) => px(8.0),
+            (ButtonSize::Small, _) => px(10.0),
+            (ButtonSize::Medium, ButtonVariant::Primary | ButtonVariant::Danger) => px(14.0),
+            (ButtonSize::Medium, _) => px(12.0),
+            (ButtonSize::Large, _) => px(16.0),
         }
     }
 }
@@ -151,7 +151,7 @@ impl Button {
             id: id.into(),
             label: label.into(),
             variant: ButtonVariant::Secondary,
-            size: ButtonSize::Md,
+            size: ButtonSize::Medium,
             icon: None,
             badge: None,
             progress: None,
@@ -262,19 +262,19 @@ impl Button {
     ) -> BaseButton {
         let tokens = Tokens::active(cx);
         let colors = variant.colors(&tokens.palette, disabled);
-        let radius = if size == ButtonSize::Sm {
+        let radius = if size == ButtonSize::Small {
             px(7.0)
         } else {
-            tokens.radius.md
+            tokens.radius.medium
         };
         // The default variant carries the 1 px border the design draws.
         BaseButton::new(id)
             .disabled(disabled)
             .h(size.height())
             .rounded(radius)
-            .bg(colors.bg)
+            .bg(colors.background)
             .border_color(colors.border)
-            .text_color(colors.fg)
+            .text_color(colors.foreground)
     }
 }
 
@@ -302,14 +302,14 @@ impl RenderOnce for Button {
         if let Some(handler) = self.on_click.filter(|_| !disabled && !self.loading) {
             button = button.on_click(move |event, window, cx| handler(event, window, cx));
         }
-        let text_size = if self.size == ButtonSize::Sm {
+        let text_size = if self.size == ButtonSize::Small {
             px(12.0)
         } else {
             tokens.text.body.size
         };
         button
             .when_some(self.icon, |button, name| {
-                button.child(Icon::new(name).color(colors.fg))
+                button.child(Icon::new(name).color(colors.foreground))
             })
             .child(
                 div()
@@ -317,11 +317,9 @@ impl RenderOnce for Button {
                     .font_weight(self.variant.weight())
                     .child(label),
             )
-            .children(
-                self.badge.map(|count| {
-                    Button::count_pill(count, colors.fg, filled && !disabled, &palette)
-                }),
-            )
+            .children(self.badge.map(|count| {
+                Button::count_pill(count, colors.foreground, filled && !disabled, &palette)
+            }))
             .children(self.progress.map(|fraction| {
                 div()
                     .absolute()
@@ -375,13 +373,13 @@ impl IconButton {
     /// The colours of an icon button: a hover-grey well and secondary ink.
     pub fn colors(palette: &Palette, disabled: bool) -> ButtonColors {
         ButtonColors {
-            bg: palette.hover,
+            background: palette.hover,
             border: if disabled {
                 palette.line
             } else {
                 hsla(0.0, 0.0, 0.0, 0.0)
             },
-            fg: if disabled {
+            foreground: if disabled {
                 palette.text_tertiary
             } else {
                 palette.text_secondary
@@ -397,20 +395,20 @@ impl RenderOnce for IconButton {
         let mut button = Button::styled_base(
             self.id,
             ButtonVariant::Secondary,
-            ButtonSize::Md,
+            ButtonSize::Medium,
             self.disabled,
             cx,
         )
         .w(px(32.0))
         .p_0()
-        .bg(colors.bg)
+        .bg(colors.background)
         .border_color(colors.border)
-        .text_color(colors.fg)
+        .text_color(colors.foreground)
         .accessibility_label(self.label.clone())
         .tooltip(self.label.clone());
         if let Some(handler) = self.on_click.filter(|_| !self.disabled) {
             button = button.on_click(move |event, window, cx| handler(event, window, cx));
         }
-        button.child(Icon::new(self.icon).color(colors.fg))
+        button.child(Icon::new(self.icon).color(colors.foreground))
     }
 }

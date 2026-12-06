@@ -14,24 +14,27 @@ use crate::theme::{MONO_FAMILY, Palette, Tokens, Tone};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TagColors {
     /// The pill's wash.
-    pub bg: Hsla,
+    pub background: Hsla,
     /// The text and dot.
-    pub fg: Hsla,
+    pub foreground: Hsla,
 }
 
 impl TagColors {
     /// The colours of `tone`: a soft wash with the tone's own ink; neutral and
     /// muted sit on the hover grey.
-    pub fn of(tone: Tone, p: &Palette) -> Self {
-        let (bg, fg) = match tone {
-            Tone::Neutral => (p.hover, p.text),
-            Tone::Muted => (p.hover, p.text_secondary),
-            Tone::Accent => (p.accent_soft, p.accent),
-            Tone::Success => (p.success_soft, p.success),
-            Tone::Warning => (p.warning_soft, p.warning),
-            Tone::Danger => (p.danger_soft, p.danger),
+    pub fn of(tone: Tone, palette: &Palette) -> Self {
+        let (background, foreground) = match tone {
+            Tone::Neutral => (palette.hover, palette.text),
+            Tone::Muted => (palette.hover, palette.text_secondary),
+            Tone::Accent => (palette.accent_soft, palette.accent),
+            Tone::Success => (palette.success_soft, palette.success),
+            Tone::Warning => (palette.warning_soft, palette.warning),
+            Tone::Danger => (palette.danger_soft, palette.danger),
         };
-        Self { bg, fg }
+        Self {
+            background,
+            foreground,
+        }
     }
 }
 
@@ -40,25 +43,25 @@ impl TagColors {
 pub enum TagSize {
     /// 20 px.
     #[default]
-    Sm,
+    Small,
     /// 22 px.
-    Md,
+    Medium,
 }
 
 impl TagSize {
     /// The pill's height.
     pub fn height(self) -> Pixels {
         match self {
-            TagSize::Sm => px(20.0),
-            TagSize::Md => px(22.0),
+            TagSize::Small => px(20.0),
+            TagSize::Medium => px(22.0),
         }
     }
 }
 
 /// A small labelled pill.
 ///
-/// Props: the label, a tone, `dot` (a 6 px dot before the label), a size (Sm
-/// 20 px or Md 22 px), `mono` and an optional element ID. With an ID the tag
+/// Props: the label, a tone, `dot` (a 6 px dot before the label), a size (Small
+/// 20 px or Medium 22 px), `mono` and an optional element ID. With an ID the tag
 /// reports its label to the accessibility tree.
 #[derive(IntoElement)]
 pub struct Tag {
@@ -77,7 +80,7 @@ impl Tag {
             label: label.into(),
             tone: Tone::Neutral,
             dot: false,
-            size: TagSize::Sm,
+            size: TagSize::Small,
             mono: false,
             id: None,
         }
@@ -119,8 +122,8 @@ impl RenderOnce for Tag {
         let colors = TagColors::of(self.tone, &Tokens::active(cx).palette);
         let height = self.size.height();
         let (size, padding) = match self.size {
-            TagSize::Sm => (px(11.0), px(7.0)),
-            TagSize::Md => (px(11.5), px(9.0)),
+            TagSize::Small => (px(11.0), px(7.0)),
+            TagSize::Medium => (px(11.5), px(9.0)),
         };
         let pill = div()
             .flex()
@@ -130,13 +133,13 @@ impl RenderOnce for Tag {
             .h(height)
             .px(padding)
             .rounded(height / 2.0)
-            .bg(colors.bg)
-            .text_color(colors.fg)
+            .bg(colors.background)
+            .text_color(colors.foreground)
             .text_size(size)
             .font_weight(FontWeight::SEMIBOLD)
             .whitespace_nowrap()
             .when(self.mono, |pill| pill.font_family(MONO_FAMILY))
-            .children(self.dot.then(|| Indicator::dot(colors.fg)))
+            .children(self.dot.then(|| Indicator::dot(colors.foreground)))
             .child(self.label.clone());
         match self.id {
             Some(id) => pill
@@ -164,17 +167,17 @@ pub enum BadgeTone {
 pub enum BadgeSize {
     /// 18 px.
     #[default]
-    Sm,
+    Small,
     /// 24 px.
-    Md,
+    Medium,
 }
 
 impl BadgeSize {
     /// The pill's height.
     pub fn height(self) -> Pixels {
         match self {
-            BadgeSize::Sm => px(18.0),
-            BadgeSize::Md => px(24.0),
+            BadgeSize::Small => px(18.0),
+            BadgeSize::Medium => px(24.0),
         }
     }
 }
@@ -197,7 +200,7 @@ impl Badge {
         Self {
             count,
             tone: BadgeTone::OnFill,
-            size: BadgeSize::Sm,
+            size: BadgeSize::Small,
             id: None,
         }
     }
@@ -223,10 +226,10 @@ impl Badge {
 
 impl RenderOnce for Badge {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
-        let (bg, fg, weight) = match self.tone {
-            BadgeTone::OnFill => (hsla(0.0, 0.0, 1.0, 0.22), p.on_fill, FontWeight::BOLD),
-            BadgeTone::Neutral => (p.hover, p.text_secondary, FontWeight::SEMIBOLD),
+        let palette = Tokens::active(cx).palette;
+        let (background, foreground, weight) = match self.tone {
+            BadgeTone::OnFill => (hsla(0.0, 0.0, 1.0, 0.22), palette.on_fill, FontWeight::BOLD),
+            BadgeTone::Neutral => (palette.hover, palette.text_secondary, FontWeight::SEMIBOLD),
         };
         let height = self.size.height();
         let text = self.count.to_string();
@@ -239,8 +242,8 @@ impl RenderOnce for Badge {
             .h(height)
             .px(px(5.0))
             .rounded(height / 2.0)
-            .bg(bg)
-            .text_color(fg)
+            .bg(background)
+            .text_color(foreground)
             .text_size(px(11.0))
             .font_weight(weight)
             .child(text.clone());

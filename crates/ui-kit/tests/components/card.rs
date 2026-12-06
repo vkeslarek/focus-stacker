@@ -12,7 +12,7 @@ use gpui_kit::{
 
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Alert, Button, ButtonVariant, Callout, Card, EmptyState, IconName};
-use ui_kit_fixtures::{ColourHex, ProbeWindow};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// The panels and notices of the card sheet, drawn in one column.
 struct CardColumn;
@@ -68,11 +68,11 @@ fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
     // Card borders: the soft line, and the danger line for a failed panel.
     let palette = Palette::dark();
     assert_eq!(
-        ColourHex::hex(Card::border_color(None, &palette)),
+        ColourCode::of(Card::border_color(None, &palette)),
         "#1E2125"
     );
     assert_eq!(
-        ColourHex::hex(Card::border_color(Some(Tone::Danger), &palette)),
+        ColourCode::of(Card::border_color(Some(Tone::Danger), &palette)),
         "#F47A73"
     );
     assert_ne!(

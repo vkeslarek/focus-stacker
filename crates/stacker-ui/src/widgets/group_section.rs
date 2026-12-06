@@ -131,7 +131,7 @@ impl GroupSection {
     ) -> impl IntoElement {
         let button = Button::new(id.clone(), action.label.clone())
             .variant(ButtonVariant::Ghost)
-            .size(ButtonSize::Sm)
+            .size(ButtonSize::Small)
             .disabled(!action.enabled)
             .on_click(move |_, window, cx| on_click(window, cx));
         // The tooltip sits on a wrapper, so a disabled button still explains itself.
@@ -195,7 +195,7 @@ impl GroupSection {
         )
         .locked(locked);
         if let Some(range) = &view.range_text {
-            header = header.meta(range.clone());
+            header = header.details(range.clone());
         }
         if let Some(chip) = &view.chip {
             header = header.chip(chip.label.clone(), ToneMap::of(chip.tone));

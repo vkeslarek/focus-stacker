@@ -191,7 +191,7 @@ impl MethodStep {
             Button::new("reset-defaults", view.reset.label.clone())
                 .icon(IconName::Reset)
                 .variant(ButtonVariant::Secondary)
-                .size(ButtonSize::Sm)
+                .size(ButtonSize::Small)
                 .disabled(!view.reset.enabled)
                 .on_click(move |_, window, cx| dispatch(Command::ResetParameters, window, cx))
         };

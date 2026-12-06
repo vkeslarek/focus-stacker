@@ -8,36 +8,39 @@ use gpui_kit::{
 };
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Badge, BadgeSize, BadgeTone, Indicator, Tag, TagColors, TagSize};
-use ui_kit_fixtures::{ColourHex, ProbeWindow};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// Each tone is the pill of the sheet: the chip wash and text colours, and the six tones differ.
 #[test]
 fn tag_tone_colours_match_the_chips() {
     let palette = Palette::dark();
-    let rgba = |colour: gpui_kit::Hsla| (ColourHex::hex(colour), (colour.a * 100.0).round() as u32);
+    let rgba = |colour: gpui_kit::Hsla| (ColourCode::of(colour), (colour.a * 100.0).round() as u32);
     // "Queued": #23262B wash, #A7ADB6 text.
     let queued = TagColors::of(Tone::Muted, &palette);
     assert_eq!(
-        (ColourHex::hex(queued.bg), ColourHex::hex(queued.fg)),
+        (
+            ColourCode::of(queued.background),
+            ColourCode::of(queued.foreground)
+        ),
         ("#23262B".into(), "#A7ADB6".into())
     );
     // "Checking frames" / "Aligning": 13% #86A4FF wash, #86A4FF text.
     let blue = TagColors::of(Tone::Accent, &palette);
-    assert_eq!(rgba(blue.bg), ("#86A4FF".to_string(), 13));
-    assert_eq!(ColourHex::hex(blue.fg), "#86A4FF");
+    assert_eq!(rgba(blue.background), ("#86A4FF".to_string(), 13));
+    assert_eq!(ColourCode::of(blue.foreground), "#86A4FF");
     // "Stacked": 13% #52C98F wash, #52C98F text.
     let green = TagColors::of(Tone::Success, &palette);
-    assert_eq!(rgba(green.bg), ("#52C98F".to_string(), 13));
-    assert_eq!(ColourHex::hex(green.fg), "#52C98F");
+    assert_eq!(rgba(green.background), ("#52C98F".to_string(), 13));
+    assert_eq!(ColourCode::of(green.foreground), "#52C98F");
     // "Suspect": 13% #F1B34D; "Excluded": 13% #F47A73.
     let amber = TagColors::of(Tone::Warning, &palette);
     assert_eq!(
-        (rgba(amber.bg), ColourHex::hex(amber.fg)),
+        (rgba(amber.background), ColourCode::of(amber.foreground)),
         (("#F1B34D".to_string(), 13), "#F1B34D".to_string())
     );
     let red = TagColors::of(Tone::Danger, &palette);
     assert_eq!(
-        (rgba(red.bg), ColourHex::hex(red.fg)),
+        (rgba(red.background), ColourCode::of(red.foreground)),
         (("#F47A73".to_string(), 13), "#F47A73".to_string())
     );
     // The six tones are six different pills.
@@ -73,7 +76,7 @@ fn tag_badge_indicator_tones(cx: &mut TestAppContext) {
             .child(
                 Tag::new("Checking frames")
                     .tone(Tone::Accent)
-                    .size(TagSize::Md)
+                    .size(TagSize::Medium)
                     .dot(true)
                     .id("checking"),
             )
@@ -81,7 +84,7 @@ fn tag_badge_indicator_tones(cx: &mut TestAppContext) {
             .child(Badge::new(3).id("count"))
             .child(
                 Badge::new(12)
-                    .size(BadgeSize::Md)
+                    .size(BadgeSize::Medium)
                     .tone(BadgeTone::Neutral)
                     .id("big"),
             )

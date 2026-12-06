@@ -12,7 +12,7 @@ use gpui_kit::{
 use ui_kit::components::HeaderSurface;
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Button, ButtonSize, ButtonVariant, IconName, SectionHeader};
-use ui_kit_fixtures::{ColourHex, ProbeWindow};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// The state of the section headers of the sheet: what their checkboxes and delete buttons did.
 struct HeaderLog {
@@ -34,7 +34,7 @@ impl HeaderLog {
         let deleted = self.deleted.clone();
         Button::new(id, "Delete group")
             .variant(ButtonVariant::Ghost)
-            .size(ButtonSize::Sm)
+            .size(ButtonSize::Small)
             .icon(IconName::Trash)
             .on_click(move |_, _, _| *deleted.borrow_mut() += 1)
     }
@@ -79,7 +79,7 @@ impl HeaderLog {
                 .locked(true)
                 .action(self.delete_button("del-processing")),
             SectionHeader::new("done", "Group 1", "24 frames")
-                .meta("stacked/Group 1.tif")
+                .details("stacked/Group 1.tif")
                 .chip("Stacked", Tone::Success)
                 .action(self.delete_button("del-done")),
         )
@@ -123,15 +123,15 @@ fn section_header_surfaces() {
     let normal = HeaderSurface::of(false, &palette);
     assert_eq!(
         (
-            ColourHex::hex(normal.bg),
-            ColourHex::hex(normal.line),
+            ColourCode::of(normal.background),
+            ColourCode::of(normal.line),
             normal.dashed
         ),
         ("#141518".to_string(), "#1E2125".to_string(), false)
     );
     let drop = HeaderSurface::of(true, &palette);
-    assert_eq!(ColourHex::hex(drop.bg), "#86A4FF");
-    assert!((drop.bg.a - 0.13).abs() < 0.001, "the wash is 13%");
+    assert_eq!(ColourCode::of(drop.background), "#86A4FF");
+    assert!((drop.background.a - 0.13).abs() < 0.001, "the wash is 13%");
     assert!((drop.line.a - 0.6).abs() < 0.001, "the dashed line is 60%");
     assert!(drop.dashed);
 }

@@ -11,7 +11,7 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{AppContext as _, ElementId, TestAppContext, px, size};
 use ui_kit::IconName;
 use ui_kit::theme::{Mode, Palette, Tokens};
-use ui_kit_fixtures::{ColourHex, ProbeWindow};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// design.md "Component catalogue": every component the kit provides.
 const CATALOGUE: [&str; 42] = [
@@ -150,8 +150,8 @@ fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(
-            ColourHex::hex(cx.global::<Tokens>().palette.bg),
-            ColourHex::hex(Palette::dark().bg)
+            ColourCode::of(cx.global::<Tokens>().palette.background),
+            ColourCode::of(Palette::dark().background)
         );
         // The header switch turns the light theme on.
         window.click("theme-switch", cx);
@@ -160,8 +160,8 @@ fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     check(cx, "light");
     cx.update_window(window, |_, _, cx| {
         assert_eq!(
-            ColourHex::hex(cx.global::<Tokens>().palette.bg),
-            ColourHex::hex(Palette::light().bg)
+            ColourCode::of(cx.global::<Tokens>().palette.background),
+            ColourCode::of(Palette::light().background)
         );
     })
     .unwrap();

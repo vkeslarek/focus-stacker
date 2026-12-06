@@ -65,8 +65,8 @@ pub struct SliderField {
     label: SharedString,
     value_text: SharedString,
     modified: bool,
-    min_text: Option<SharedString>,
-    max_text: Option<SharedString>,
+    minimum_text: Option<SharedString>,
+    maximum_text: Option<SharedString>,
     help: Option<SharedString>,
     disabled: bool,
 }
@@ -85,8 +85,8 @@ impl SliderField {
             label: label.into(),
             value_text: value_text.into(),
             modified: false,
-            min_text: None,
-            max_text: None,
+            minimum_text: None,
+            maximum_text: None,
             help: None,
             disabled: false,
         }
@@ -99,9 +99,13 @@ impl SliderField {
     }
 
     /// Sets the captions under the two ends of the track.
-    pub fn range(mut self, min: impl Into<SharedString>, max: impl Into<SharedString>) -> Self {
-        self.min_text = Some(min.into());
-        self.max_text = Some(max.into());
+    pub fn range(
+        mut self,
+        minimum: impl Into<SharedString>,
+        maximum: impl Into<SharedString>,
+    ) -> Self {
+        self.minimum_text = Some(minimum.into());
+        self.maximum_text = Some(maximum.into());
         self
     }
 
@@ -145,7 +149,7 @@ impl SliderField {
             .aria_label(self.value_text.clone())
             .px(px(8.0))
             .py(px(4.0))
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .bg(palette.hover)
             .text_color(palette.text)
             .text_size(px(12.0))
@@ -173,9 +177,9 @@ impl SliderField {
 
     /// The minimum and maximum texts under the slider, when both are set.
     fn range_ends(&self) -> Option<Div> {
-        self.min_text
+        self.minimum_text
             .clone()
-            .zip(self.max_text.clone())
+            .zip(self.maximum_text.clone())
             .map(|(minimum, maximum)| {
                 div()
                     .flex()

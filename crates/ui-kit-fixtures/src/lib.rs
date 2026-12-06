@@ -6,8 +6,8 @@
 
 #![deny(missing_docs)]
 
-mod colour_hex;
+mod colour_code;
 mod probe_window;
 
-pub use colour_hex::ColourHex;
+pub use colour_code::ColourCode;
 pub use probe_window::{Probe, ProbeWindow};

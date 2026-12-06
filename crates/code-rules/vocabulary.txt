@@ -99,6 +99,7 @@ available
 averages
 away
 back
+background
 bad
 badge
 badges
@@ -297,6 +298,7 @@ comparison
 compensated
 compile
 compiled
+complement
 component
 components
 compose
@@ -639,6 +641,7 @@ footer
 footprint
 for
 forbidden
+foreground
 foreign
 forget
 format
@@ -926,6 +929,7 @@ measure
 measured
 media
 median
+medium
 megabytes
 member
 members
@@ -1652,6 +1656,7 @@ trees
 triangle
 trigger
 trimmed
+triple
 true
 truncate
 truncated

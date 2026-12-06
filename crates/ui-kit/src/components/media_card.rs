@@ -116,7 +116,7 @@ impl MediaCard {
             .border_1()
             .border_dashed()
             .border_color(palette.line)
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .child(
                 Icon::new(IconName::ImageOff)
                     .size(px(20.0))
@@ -156,7 +156,7 @@ impl MediaCard {
             .relative()
             .w_full()
             .h(px(MEDIA_CARD_IMAGE_HEIGHT))
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .overflow_hidden()
             .opacity(MediaCard::thumbnail_opacity(self.on, self.broken));
         let thumbnail = match (self.broken, image) {
@@ -240,7 +240,7 @@ impl RenderOnce for MediaCard {
             .px(px(6.0))
             .pt(px(6.0))
             .pb(px(8.0))
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
             .border_color(palette.line_soft)
             .bg(palette.raised)

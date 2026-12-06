@@ -1,11 +1,11 @@
 //! Colours as the `#RRGGBB` text the tests compare.
 
 /// Formats colours for assertions.
-pub struct ColourHex;
+pub struct ColourCode;
 
-impl ColourHex {
+impl ColourCode {
     /// `#RRGGBB` of a colour, ignoring alpha.
-    pub fn hex(colour: gpui_kit::Hsla) -> String {
+    pub fn of(colour: gpui_kit::Hsla) -> String {
         let colour: gpui_kit::Rgba = colour.into();
         let byte = |value: f32| (value * 255.0).round() as u8;
         format!(

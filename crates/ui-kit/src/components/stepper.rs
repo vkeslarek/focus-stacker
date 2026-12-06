@@ -36,31 +36,31 @@ impl StepState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DotColors {
     /// The dot's fill.
-    pub bg: Hsla,
+    pub background: Hsla,
     /// The number, check, cross or inner dot.
-    pub fg: Hsla,
+    pub foreground: Hsla,
     /// The ring.
     pub line: Hsla,
 }
 
 impl StepState {
     /// The colours of a stepper dot in this state.
-    pub fn colors(self, p: &Palette) -> DotColors {
+    pub fn colors(self, palette: &Palette) -> DotColors {
         match self {
             StepState::Done => DotColors {
-                bg: p.accent_fill,
-                fg: p.on_fill,
-                line: p.accent_fill,
+                background: palette.accent_fill,
+                foreground: palette.on_fill,
+                line: palette.accent_fill,
             },
             StepState::Current => DotColors {
-                bg: p.accent_soft,
-                fg: p.accent,
-                line: p.accent,
+                background: palette.accent_soft,
+                foreground: palette.accent,
+                line: palette.accent,
             },
             StepState::Upcoming => DotColors {
-                bg: gpui_kit::transparent_black(),
-                fg: p.text_tertiary,
-                line: p.line,
+                background: gpui_kit::transparent_black(),
+                foreground: palette.text_tertiary,
+                line: palette.line,
             },
         }
     }
@@ -151,15 +151,15 @@ impl Stepper {
             .size(px(24.0))
             .rounded(px(12.0))
             .border_1()
-            .bg(colors.bg)
+            .bg(colors.background)
             .border_color(colors.line)
-            .text_color(colors.fg)
+            .text_color(colors.foreground)
             .text_size(px(12.0))
             .font_weight(FontWeight::SEMIBOLD)
             .child(match state {
                 StepState::Done => Icon::new(IconName::Check)
                     .size(px(12.0))
-                    .color(colors.fg)
+                    .color(colors.foreground)
                     .into_any_element(),
                 _ => (index + 1).to_string().into_any_element(),
             })
@@ -243,38 +243,38 @@ impl PhaseState {
     }
 
     /// The colours of a track dot in this state.
-    pub fn colors(self, p: &Palette) -> DotColors {
+    pub fn colors(self, palette: &Palette) -> DotColors {
         match self {
             PhaseState::Pending => DotColors {
-                bg: gpui_kit::transparent_black(),
-                fg: p.text_tertiary,
-                line: p.line,
+                background: gpui_kit::transparent_black(),
+                foreground: palette.text_tertiary,
+                line: palette.line,
             },
             PhaseState::Current => DotColors {
-                bg: p.accent_soft,
-                fg: p.accent,
-                line: p.accent,
+                background: palette.accent_soft,
+                foreground: palette.accent,
+                line: palette.accent,
             },
             PhaseState::Done => DotColors {
-                bg: p.success_soft,
-                fg: p.success,
-                line: p.success,
+                background: palette.success_soft,
+                foreground: palette.success,
+                line: palette.success,
             },
             PhaseState::Failed => DotColors {
-                bg: p.danger_soft,
-                fg: p.danger,
-                line: p.danger,
+                background: palette.danger_soft,
+                foreground: palette.danger,
+                line: palette.danger,
             },
         }
     }
 
     /// The label's colour.
-    pub fn label_color(self, p: &Palette) -> Hsla {
+    pub fn label_color(self, palette: &Palette) -> Hsla {
         match self {
-            PhaseState::Pending => p.text_tertiary,
-            PhaseState::Current => p.text,
-            PhaseState::Done => p.text_secondary,
-            PhaseState::Failed => p.danger,
+            PhaseState::Pending => palette.text_tertiary,
+            PhaseState::Current => palette.text,
+            PhaseState::Done => palette.text_secondary,
+            PhaseState::Failed => palette.danger,
         }
     }
 }
@@ -299,7 +299,10 @@ impl PhaseTrack {
     ) -> Self {
         Self {
             id: id.into(),
-            phases: phases.into_iter().map(|(l, s)| (l.into(), s)).collect(),
+            phases: phases
+                .into_iter()
+                .map(|(label, state)| (label.into(), state))
+                .collect(),
         }
     }
 }
@@ -332,7 +335,7 @@ impl PhaseTrack {
             .size(px(14.0))
             .rounded(px(7.0))
             .border_1()
-            .bg(colors.bg)
+            .bg(colors.background)
             .border_color(colors.line)
             .children(state.mark(colors))
     }
@@ -376,20 +379,20 @@ impl PhaseState {
             PhaseState::Done => Some(
                 Icon::new(IconName::Check)
                     .size(px(8.0))
-                    .color(colors.fg)
+                    .color(colors.foreground)
                     .into_any_element(),
             ),
             PhaseState::Failed => Some(
                 Icon::new(IconName::Close)
                     .size(px(8.0))
-                    .color(colors.fg)
+                    .color(colors.foreground)
                     .into_any_element(),
             ),
             PhaseState::Current => Some(
                 div()
                     .size(px(6.0))
                     .rounded(px(3.0))
-                    .bg(colors.fg)
+                    .bg(colors.foreground)
                     .into_any_element(),
             ),
             PhaseState::Pending => None,

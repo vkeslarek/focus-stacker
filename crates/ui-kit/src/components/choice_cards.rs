@@ -232,7 +232,7 @@ impl RadioCardGroup {
 impl RenderOnce for RadioCardGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let (p, radius) = (tokens.palette, tokens.radius.lg);
+        let (palette, radius) = (tokens.palette, tokens.radius.large);
         let clear = hsla(0.0, 0.0, 0.0, 0.0);
         let id = self.cards.id.clone();
         let rows = self.cards.radios(
@@ -246,11 +246,15 @@ impl RenderOnce for RadioCardGroup {
                     .py(px(10.0))
                     .rounded(radius)
                     .border_1()
-                    .border_color(if on { p.accent_line } else { p.line_soft })
-                    .bg(if on { p.accent_soft } else { clear })
+                    .border_color(if on {
+                        palette.accent_line
+                    } else {
+                        palette.line_soft
+                    })
+                    .bg(if on { palette.accent_soft } else { clear })
             },
             |option, on| {
-                let ring = if on { p.accent } else { p.text_tertiary };
+                let ring = [palette.text_tertiary, palette.accent][usize::from(on)];
                 div()
                     .flex()
                     .items_start()
@@ -267,7 +271,7 @@ impl RenderOnce for RadioCardGroup {
                             .items_center()
                             .justify_center()
                             .child(div().size(px(8.0)).rounded(px(4.0)).bg(if on {
-                                p.accent
+                                palette.accent
                             } else {
                                 clear
                             })),
@@ -361,7 +365,7 @@ impl ChoiceCardGroup {
 impl RenderOnce for ChoiceCardGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let (p, radius) = (tokens.palette, tokens.radius.lg);
+        let (palette, radius) = (tokens.palette, tokens.radius.large);
         let id = self.cards.id.clone();
         let cards = self.cards.radios(
             |radio, on| {
@@ -370,8 +374,16 @@ impl RenderOnce for ChoiceCardGroup {
                     .p(px(12.0))
                     .rounded(radius)
                     .border(px(1.5))
-                    .border_color(if on { p.accent } else { p.line_soft })
-                    .bg(if on { p.accent_soft } else { p.raised })
+                    .border_color(if on {
+                        palette.accent
+                    } else {
+                        palette.line_soft
+                    })
+                    .bg(if on {
+                        palette.accent_soft
+                    } else {
+                        palette.raised
+                    })
             },
             |option, _| {
                 // The name of a card is semibold, unlike a row's.

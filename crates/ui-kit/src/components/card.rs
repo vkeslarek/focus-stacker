@@ -68,14 +68,14 @@ impl ParentElement for Card {
 impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let p = tokens.palette;
+        let palette = tokens.palette;
         div()
             .id(self.id)
             .test_support()
-            .rounded(tokens.radius.xl)
+            .rounded(tokens.radius.extra_large)
             .border_1()
-            .border_color(Card::border_color(self.outline, &p))
-            .bg(p.panel)
+            .border_color(Card::border_color(self.outline, &palette))
+            .bg(palette.panel)
             .p(self.padding)
             .children(self.children)
     }
@@ -131,7 +131,7 @@ impl Callout {
 
 impl RenderOnce for Callout {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let title_row = div()
             .flex()
@@ -177,8 +177,8 @@ impl RenderOnce for Callout {
             .flex_shrink_0()
             .size(px(36.0))
             .rounded(px(10.0))
-            .bg(p.accent_soft)
-            .child(Icon::new(self.icon).size(px(18.0)).color(p.accent));
+            .bg(palette.accent_soft)
+            .child(Icon::new(self.icon).size(px(18.0)).color(palette.accent));
         Card::new(self.id).padding(px(14.0)).child(
             div()
                 .flex()
@@ -229,8 +229,8 @@ impl Alert {
 impl RenderOnce for Alert {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let p = tokens.palette;
-        let ink = p.tone(self.tone);
+        let palette = tokens.palette;
+        let tone_colour = palette.tone(self.tone);
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let icon = if self.tone == Tone::Danger {
             IconName::AlertCircle
@@ -247,11 +247,11 @@ impl RenderOnce for Alert {
             .gap(px(10.0))
             .px(px(14.0))
             .py(px(12.0))
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
-            .border_color(Card::border_color(Some(self.tone), &p))
-            .bg(p.soft_tone(self.tone))
-            .child(Icon::new(icon).size(px(16.0)).color(ink))
+            .border_color(Card::border_color(Some(self.tone), &palette))
+            .bg(palette.soft_tone(self.tone))
+            .child(Icon::new(icon).size(px(16.0)).color(tone_colour))
             .child(
                 div()
                     .flex()
@@ -263,7 +263,7 @@ impl RenderOnce for Alert {
                             .test_support()
                             .text_size(px(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(ink)
+                            .text_color(tone_colour)
                             .child(self.title),
                     )
                     .child(
@@ -315,7 +315,7 @@ impl EmptyState {
 
 impl RenderOnce for EmptyState {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         div()
             .id(self.id.clone())
@@ -336,10 +336,14 @@ impl RenderOnce for EmptyState {
                     .justify_center()
                     .size(px(64.0))
                     .rounded(px(32.0))
-                    .bg(p.panel)
+                    .bg(palette.panel)
                     .border_1()
-                    .border_color(p.line)
-                    .child(Icon::new(self.icon).size(px(28.0)).color(p.text_tertiary)),
+                    .border_color(palette.line)
+                    .child(
+                        Icon::new(self.icon)
+                            .size(px(28.0))
+                            .color(palette.text_tertiary),
+                    ),
             )
             .child(
                 div()
@@ -353,6 +357,6 @@ impl RenderOnce for EmptyState {
                         .id(part("body")),
                 ),
             )
-            .children(self.action.map(|a| div().mt(px(6.0)).child(a)))
+            .children(self.action.map(|action| div().mt(px(6.0)).child(action)))
     }
 }

@@ -10,32 +10,32 @@ use super::Mode;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Space {
     /// 4 px: icon to label, inside chips.
-    pub xs: Pixels,
+    pub extra_small: Pixels,
     /// 8 px: button gaps, toolbar items.
-    pub sm: Pixels,
+    pub small: Pixels,
     /// 12 px: grid column gap.
-    pub md: Pixels,
+    pub medium: Pixels,
     /// 16 px: card padding, dialog gaps.
-    pub lg: Pixels,
+    pub large: Pixels,
     /// 20 px: content top padding.
-    pub xl: Pixels,
+    pub extra_large: Pixels,
     /// 28 px: content sides, between sections.
-    pub xxl: Pixels,
+    pub double_extra_large: Pixels,
     /// 40 px: large empty-state spacing.
-    pub xxxl: Pixels,
+    pub triple_extra_large: Pixels,
 }
 
 impl Space {
     /// The spacing scale.
     pub const fn standard() -> Self {
         Self {
-            xs: px(4.0),
-            sm: px(8.0),
-            md: px(12.0),
-            lg: px(16.0),
-            xl: px(20.0),
-            xxl: px(28.0),
-            xxxl: px(40.0),
+            extra_small: px(4.0),
+            small: px(8.0),
+            medium: px(12.0),
+            large: px(16.0),
+            extra_large: px(20.0),
+            double_extra_large: px(28.0),
+            triple_extra_large: px(40.0),
         }
     }
 }
@@ -44,15 +44,15 @@ impl Space {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Radius {
     /// 5 px: checkbox, small badges.
-    pub xs: Pixels,
+    pub extra_small: Pixels,
     /// 6 px: image inside a tile.
-    pub sm: Pixels,
+    pub small: Pixels,
     /// 8 px: buttons, inputs.
-    pub md: Pixels,
+    pub medium: Pixels,
     /// 10 px: tiles, cards of media.
-    pub lg: Pixels,
+    pub large: Pixels,
     /// 12 px: cards, floating bars, strips.
-    pub xl: Pixels,
+    pub extra_large: Pixels,
     /// 14 px: dialogs.
     pub dialog: Pixels,
     /// 16 px: modals.
@@ -63,11 +63,11 @@ impl Radius {
     /// The radius scale.
     pub const fn standard() -> Self {
         Self {
-            xs: px(5.0),
-            sm: px(6.0),
-            md: px(8.0),
-            lg: px(10.0),
-            xl: px(12.0),
+            extra_small: px(5.0),
+            small: px(6.0),
+            medium: px(8.0),
+            large: px(10.0),
+            extra_large: px(12.0),
             dialog: px(14.0),
             modal: px(16.0),
         }
@@ -101,18 +101,18 @@ impl Elevation {
 
     /// The elevations of a mode; the floating shadow is the same in both.
     pub fn of(mode: Mode) -> Self {
-        let black = |a: f32| hsla(0.0, 0.0, 0.0, a);
-        let ink = |a: f32| {
+        let black = |alpha: f32| hsla(0.0, 0.0, 0.0, alpha);
+        let shadow_colour = |alpha: f32| {
             // rgb(16, 20, 28), the light theme's shadow colour.
-            let mut c: Hsla = gpui_kit::Rgba {
+            let mut colour: Hsla = gpui_kit::Rgba {
                 r: 16.0 / 255.0,
                 g: 20.0 / 255.0,
                 b: 28.0 / 255.0,
-                a,
+                a: alpha,
             }
             .into();
-            c.a = a;
-            c
+            colour.a = alpha;
+            colour
         };
         let modal = match mode {
             Mode::Dark => vec![
@@ -120,8 +120,8 @@ impl Elevation {
                 Self::shadow(2.0, 8.0, black(0.35)),
             ],
             Mode::Light => vec![
-                Self::shadow(18.0, 48.0, ink(0.16)),
-                Self::shadow(2.0, 6.0, ink(0.08)),
+                Self::shadow(18.0, 48.0, shadow_colour(0.16)),
+                Self::shadow(2.0, 6.0, shadow_colour(0.08)),
             ],
         };
         Self {
@@ -141,26 +141,28 @@ pub enum Easing {
 }
 
 impl Easing {
-    /// Maps linear progress `t` in `0.0..=1.0` to eased progress.
-    pub fn apply(self, t: f32) -> f32 {
+    /// Maps linear progress `progress` in `0.0..=1.0` to eased progress.
+    pub fn apply(self, progress: f32) -> f32 {
         match self {
             Easing::EaseOut => {
-                let t = t.clamp(0.0, 1.0);
+                let progress = progress.clamp(0.0, 1.0);
                 // Solve x(s) = t for the bezier parameter s, then read y(s).
-                let bezier = |a: f32, b: f32, s: f32| {
-                    let u = 1.0 - s;
-                    3.0 * u * u * s * a + 3.0 * u * s * s * b + s * s * s
+                let bezier = |first: f32, second: f32, parameter: f32| {
+                    let complement = 1.0 - parameter;
+                    3.0 * complement * complement * parameter * first
+                        + 3.0 * complement * parameter * parameter * second
+                        + parameter * parameter * parameter
                 };
-                let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+                let (mut lower, mut upper) = (0.0_f32, 1.0_f32);
                 for _ in 0..32 {
-                    let mid = (lo + hi) / 2.0;
-                    if bezier(0.0, 0.58, mid) < t {
-                        lo = mid;
+                    let mid = (lower + upper) / 2.0;
+                    if bezier(0.0, 0.58, mid) < progress {
+                        lower = mid;
                     } else {
-                        hi = mid;
+                        upper = mid;
                     }
                 }
-                bezier(0.0, 1.0, (lo + hi) / 2.0)
+                bezier(0.0, 1.0, (lower + upper) / 2.0)
             }
         }
     }

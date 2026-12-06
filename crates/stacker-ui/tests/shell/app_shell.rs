@@ -16,7 +16,7 @@ fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
     ShellHarness::draw(cx, window);
     cx.update(|cx| {
         assert_eq!(Tokens::active(cx).mode, Mode::Dark);
-        assert_eq!(cx.theme().background, Palette::dark().bg);
+        assert_eq!(cx.theme().background, Palette::dark().background);
     });
     assert_eq!(
         shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
@@ -43,7 +43,7 @@ fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
     ShellHarness::draw(cx, second);
     cx.update(|cx| {
         assert_eq!(Tokens::active(cx).mode, Mode::Light);
-        assert_eq!(cx.theme().background, Palette::light().bg);
+        assert_eq!(cx.theme().background, Palette::light().background);
     });
     assert_eq!(
         shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),

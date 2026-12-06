@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use ui_kit::theme::{Mode, Palette, Tone};
 use ui_kit::{Button, ButtonSize, ButtonVariant, Disclosure, ReviewRow};
-use ui_kit_fixtures::{ColourHex, ProbeWindow};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// The three "Frames left out" sections of the review sheet: collapsed, changed and busy.
 struct LeftOutSections;
@@ -94,7 +94,7 @@ impl LeftOutSections {
                             .child(
                                 Button::new("go", "Re-fuse group")
                                     .variant(ButtonVariant::Primary)
-                                    .size(ButtonSize::Sm)
+                                    .size(ButtonSize::Small)
                                     .on_click(move |_, _, _| *refused.borrow_mut() += 1),
                             ),
                     ),
@@ -106,7 +106,7 @@ impl LeftOutSections {
                     .footer(
                         Button::new("busy-go", "Re-fusing…")
                             .variant(ButtonVariant::Primary)
-                            .size(ButtonSize::Sm)
+                            .size(ButtonSize::Small)
                             .disabled(true),
                     ),
             )
@@ -149,11 +149,11 @@ impl SectionLog {
 fn disclosure_review_row_content(cx: &mut TestAppContext) {
     let palette = Palette::dark();
     assert_eq!(
-        ColourHex::hex(ReviewRow::toggle_label_color(true, &palette)),
+        ColourCode::of(ReviewRow::toggle_label_color(true, &palette)),
         "#86A4FF"
     );
     assert_eq!(
-        ColourHex::hex(ReviewRow::toggle_label_color(false, &palette)),
+        ColourCode::of(ReviewRow::toggle_label_color(false, &palette)),
         "#A7ADB6"
     );
 

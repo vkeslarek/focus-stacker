@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gpui_kit::{FontWeight, Hsla, px};
 use ui_kit::theme::{Easing, Elevation, Mode, Motion, Palette, Radius, Space, Tokens, TypeScale};
-use ui_kit_fixtures::ColourHex;
+use ui_kit_fixtures::ColourCode;
 
 /// Assertions on the colour tokens.
 struct TokenChecks;
@@ -18,7 +18,7 @@ impl TokenChecks {
 
     /// Asserts that `colour` is the opaque colour `expected` (`#RRGGBB`), named `label`.
     fn assert_hex(label: &str, colour: Hsla, expected: &str) {
-        assert_eq!(ColourHex::hex(colour), expected, "{label}");
+        assert_eq!(ColourCode::of(colour), expected, "{label}");
         assert!(
             (Self::alpha(colour) - 1.0).abs() < 1e-4,
             "{label} must be opaque"
@@ -27,7 +27,7 @@ impl TokenChecks {
 
     /// Asserts that `colour` is `expected` (`#RRGGBB`) with alpha `expected_alpha`, named `label`.
     fn assert_rgba(label: &str, colour: Hsla, expected: &str, expected_alpha: f32) {
-        assert_eq!(ColourHex::hex(colour), expected, "{label}");
+        assert_eq!(ColourCode::of(colour), expected, "{label}");
         assert!(
             (Self::alpha(colour) - expected_alpha).abs() < 0.005,
             "{label} alpha {} != {expected_alpha}",
@@ -41,7 +41,7 @@ impl TokenChecks {
 #[test]
 fn tokens_match_foundations_palette_both_variants() {
     let dark = Palette::dark();
-    TokenChecks::assert_hex("dark bg", dark.bg, "#0D0E10");
+    TokenChecks::assert_hex("dark bg", dark.background, "#0D0E10");
     TokenChecks::assert_hex("dark panel", dark.panel, "#141518");
     TokenChecks::assert_hex("dark raised", dark.raised, "#1B1D21");
     TokenChecks::assert_hex("dark sunken", dark.sunken, "#09090B");
@@ -72,7 +72,7 @@ fn tokens_match_foundations_palette_both_variants() {
     TokenChecks::assert_hex("dark track_off", dark.track_off, "#3A3E45");
 
     let light = Palette::light();
-    TokenChecks::assert_hex("light bg", light.bg, "#F3F4F6");
+    TokenChecks::assert_hex("light bg", light.background, "#F3F4F6");
     TokenChecks::assert_hex("light panel", light.panel, "#FFFFFF");
     TokenChecks::assert_hex("light raised", light.raised, "#FFFFFF");
     TokenChecks::assert_hex("light sunken", light.sunken, "#E9EBEF");
@@ -148,7 +148,13 @@ fn spacing_and_radii_tokens() {
     let space = Space::standard();
     assert_eq!(
         [
-            space.xs, space.sm, space.md, space.lg, space.xl, space.xxl, space.xxxl
+            space.extra_small,
+            space.small,
+            space.medium,
+            space.large,
+            space.extra_large,
+            space.double_extra_large,
+            space.triple_extra_large
         ],
         [
             px(4.0),
@@ -163,11 +169,11 @@ fn spacing_and_radii_tokens() {
     let radius = Radius::standard();
     assert_eq!(
         [
-            radius.xs,
-            radius.sm,
-            radius.md,
-            radius.lg,
-            radius.xl,
+            radius.extra_small,
+            radius.small,
+            radius.medium,
+            radius.large,
+            radius.extra_large,
             radius.dialog,
             radius.modal
         ],
@@ -224,7 +230,7 @@ fn elevation_and_scrim_tokens() {
         (light.modal[1].offset.y, light.modal[1].blur_radius),
         (px(2.0), px(6.0))
     );
-    assert_eq!(ColourHex::hex(light.modal[0].color), "#10141C");
+    assert_eq!(ColourCode::of(light.modal[0].color), "#10141C");
 
     assert!(
         (Palette::dark().scrim.a - 0.66).abs() < 0.005,

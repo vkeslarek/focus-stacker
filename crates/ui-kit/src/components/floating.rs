@@ -60,7 +60,7 @@ impl ActionBar {
 impl RenderOnce for ActionBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let tokens = Tokens::active(cx);
-        let p = tokens.palette;
+        let palette = tokens.palette;
         let bar = div()
             .id(self.id.clone())
             .test_support()
@@ -70,10 +70,10 @@ impl RenderOnce for ActionBar {
             .py(px(6.0))
             .pr(px(6.0))
             .pl(px(14.0))
-            .rounded(tokens.radius.xl)
-            .bg(p.raised)
+            .rounded(tokens.radius.extra_large)
+            .bg(palette.raised)
             .border_1()
-            .border_color(p.line)
+            .border_color(palette.line)
             .shadow(tokens.elevation.floating.clone())
             .child(
                 div()
@@ -163,7 +163,7 @@ impl ActivityBar {
 
 impl RenderOnce for ActivityBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let state = if self.running { "Running" } else { "Finished" };
         let mark = if self.running {
@@ -171,7 +171,7 @@ impl RenderOnce for ActivityBar {
         } else {
             Icon::new(IconName::Check)
                 .size(px(16.0))
-                .color(p.success)
+                .color(palette.success)
                 .into_any_element()
         };
         let text = |name: &'static str, value: SharedString| {
@@ -193,9 +193,9 @@ impl RenderOnce for ActivityBar {
             .h(px(44.0))
             .pl(px(16.0))
             .pr(px(12.0))
-            .bg(p.panel)
+            .bg(palette.panel)
             .border_t_1()
-            .border_color(p.line)
+            .border_color(palette.line)
             .child(
                 div()
                     .id(part("state"))
@@ -205,7 +205,7 @@ impl RenderOnce for ActivityBar {
                     .child(mark),
             )
             .child(text("title", self.title).font_weight(FontWeight::SEMIBOLD))
-            .child(text("detail", self.detail).text_color(p.text_secondary))
+            .child(text("detail", self.detail).text_color(palette.text_secondary))
             .child(
                 div()
                     .flex_1()
@@ -216,7 +216,7 @@ impl RenderOnce for ActivityBar {
                 text("value", self.value)
                     .font_family(MONO_FAMILY)
                     .text_size(px(12.0))
-                    .text_color(p.text_secondary),
+                    .text_color(palette.text_secondary),
             )
             .children(self.actions)
     }
@@ -277,7 +277,7 @@ impl DragPreview {
             .left(px(offset_x))
             .top(px(offset_y))
             .size_full()
-            .rounded(tokens.radius.md)
+            .rounded(tokens.radius.medium)
             .overflow_hidden()
             .bg(palette.sunken)
             .opacity(GHOST_OPACITY[index]);
@@ -336,7 +336,7 @@ impl DragPreview {
             .mt(px(14.0))
             .px(px(9.0))
             .py(px(5.0))
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .bg(palette.tooltip)
             .text_color(palette.tooltip_text)
             .text_size(px(12.0))

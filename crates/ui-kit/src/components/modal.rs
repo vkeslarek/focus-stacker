@@ -180,7 +180,11 @@ impl Modal {
             .min_h_0()
             .overflow_hidden()
             .child(content);
-        if chrome { body.bg(palette.bg) } else { body }
+        if chrome {
+            body.bg(palette.background)
+        } else {
+            body
+        }
     }
 
     /// The footer strip around `content`.

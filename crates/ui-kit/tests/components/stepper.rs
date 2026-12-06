@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use ui_kit::theme::{Mode, Palette};
 use ui_kit::{PhaseState, PhaseTrack, StepState, Stepper};
-use ui_kit_fixtures::{ColourHex, ProbeWindow};
+use ui_kit_fixtures::{ColourCode, ProbeWindow};
 
 /// The step and phase colours of the dark theme, from the two sheets.
 #[test]
@@ -18,57 +18,63 @@ fn stepper_and_phase_track_colours() {
     let done = StepState::Done.colors(&palette);
     assert_eq!(
         (
-            ColourHex::hex(done.bg),
-            ColourHex::hex(done.fg),
-            ColourHex::hex(done.line)
+            ColourCode::of(done.background),
+            ColourCode::of(done.foreground),
+            ColourCode::of(done.line)
         ),
         ("#3A62DE".into(), "#FFFFFF".into(), "#3A62DE".into())
     );
     let current = StepState::Current.colors(&palette);
     assert_eq!(
         (
-            ColourHex::hex(current.bg),
-            current.bg.a > 0.0 && current.bg.a < 0.2
+            ColourCode::of(current.background),
+            current.background.a > 0.0 && current.background.a < 0.2
         ),
         ("#86A4FF".into(), true)
     );
     assert_eq!(
-        (ColourHex::hex(current.fg), ColourHex::hex(current.line)),
+        (
+            ColourCode::of(current.foreground),
+            ColourCode::of(current.line)
+        ),
         ("#86A4FF".into(), "#86A4FF".into())
     );
     let upcoming = StepState::Upcoming.colors(&palette);
-    assert_eq!(upcoming.bg.a, 0.0);
+    assert_eq!(upcoming.background.a, 0.0);
     assert_eq!(
-        (ColourHex::hex(upcoming.fg), ColourHex::hex(upcoming.line)),
+        (
+            ColourCode::of(upcoming.foreground),
+            ColourCode::of(upcoming.line)
+        ),
         ("#7F8690".into(), "#272A30".into())
     );
     let ok = PhaseState::Done.colors(&palette);
     assert_eq!(
-        (ColourHex::hex(ok.fg), ColourHex::hex(ok.line)),
+        (ColourCode::of(ok.foreground), ColourCode::of(ok.line)),
         ("#52C98F".into(), "#52C98F".into())
     );
     let bad = PhaseState::Failed.colors(&palette);
     assert_eq!(
-        (ColourHex::hex(bad.fg), ColourHex::hex(bad.line)),
+        (ColourCode::of(bad.foreground), ColourCode::of(bad.line)),
         ("#F47A73".into(), "#F47A73".into())
     );
     let now = PhaseState::Current.colors(&palette);
-    assert_eq!(ColourHex::hex(now.line), "#86A4FF");
-    assert_eq!(PhaseState::Pending.colors(&palette).bg.a, 0.0);
+    assert_eq!(ColourCode::of(now.line), "#86A4FF");
+    assert_eq!(PhaseState::Pending.colors(&palette).background.a, 0.0);
     assert_eq!(
-        ColourHex::hex(PhaseState::Failed.label_color(&palette)),
+        ColourCode::of(PhaseState::Failed.label_color(&palette)),
         "#F47A73"
     );
     assert_eq!(
-        ColourHex::hex(PhaseState::Current.label_color(&palette)),
+        ColourCode::of(PhaseState::Current.label_color(&palette)),
         "#E9EBEE"
     );
     assert_eq!(
-        ColourHex::hex(PhaseState::Done.label_color(&palette)),
+        ColourCode::of(PhaseState::Done.label_color(&palette)),
         "#A7ADB6"
     );
     assert_eq!(
-        ColourHex::hex(PhaseState::Pending.label_color(&palette)),
+        ColourCode::of(PhaseState::Pending.label_color(&palette)),
         "#7F8690"
     );
 }

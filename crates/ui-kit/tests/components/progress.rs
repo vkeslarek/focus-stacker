@@ -40,8 +40,8 @@ fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
         gpui_kit::div()
             .w(px(400.0))
             .child(ProgressBar::new("bar", fraction_clone.get()).label_row("Progress", "62%"))
-            .child(ProgressBar::new("thin", 1.0).size(ProgressSize::Sm))
-            .child(ProgressBar::new("thick", 0.0).size(ProgressSize::Lg))
+            .child(ProgressBar::new("thin", 1.0).size(ProgressSize::Small))
+            .child(ProgressBar::new("thick", 0.0).size(ProgressSize::Large))
             .into_any_element()
     });
     cx.update_window(window, |_, window, cx| {

@@ -83,7 +83,7 @@ impl Render for Gallery {
             .test_support()
             .size_full()
             .overflow_y_scroll()
-            .bg(palette.bg)
+            .bg(palette.background)
             .text_color(palette.text)
             .p(px(32.0))
             .flex()
@@ -231,7 +231,7 @@ impl Gallery {
             .child(
                 Button::new("button-ghost", "Delete group")
                     .variant(ButtonVariant::Ghost)
-                    .size(ButtonSize::Sm),
+                    .size(ButtonSize::Small),
             )
             .child(Button::new("button-danger", "Regroup").variant(ButtonVariant::Danger))
             .child(Button::new("button-disabled", "Next").disabled(true))
@@ -371,7 +371,7 @@ impl Gallery {
                     ("Warning", Tone::Warning),
                     ("Danger", Tone::Danger),
                 ]
-                .map(|(label, tone)| Tag::new(label).tone(tone).dot(true).size(TagSize::Md)),
+                .map(|(label, tone)| Tag::new(label).tone(tone).dot(true).size(TagSize::Medium)),
             ),
         )
     }
@@ -383,7 +383,7 @@ impl Gallery {
             .gap(px(8.0))
             .child(Badge::new(3))
             .child(Badge::new(12).tone(BadgeTone::Neutral))
-            .child(Badge::new(7).size(BadgeSize::Md))
+            .child(Badge::new(7).size(BadgeSize::Medium))
     }
 
     /// Progress bars in each size and tone.
@@ -394,10 +394,10 @@ impl Gallery {
             .flex_col()
             .gap(px(12.0))
             .child(ProgressBar::new("progress-62", 0.62).label_row("Progress", "62%"))
-            .child(ProgressBar::new("progress-thin", 0.3).size(ProgressSize::Sm))
+            .child(ProgressBar::new("progress-thin", 0.3).size(ProgressSize::Small))
             .child(
                 ProgressBar::new("progress-thick", 0.8)
-                    .size(ProgressSize::Lg)
+                    .size(ProgressSize::Large)
                     .tone(Tone::Success),
             )
     }
@@ -684,7 +684,7 @@ impl Gallery {
                 Self::section_header("header-default", "Group 3", "4 frames").action(
                     Button::new("header-delete", "Delete group")
                         .variant(ButtonVariant::Ghost)
-                        .size(ButtonSize::Sm),
+                        .size(ButtonSize::Small),
                 ),
             )
             .child(Self::section_header("header-selected", "Group 3", "4 frames").checked(true))
@@ -790,7 +790,7 @@ impl Gallery {
                             .trailing("1 excluded · 2 suspect"),
                     ),
             )
-            .action(Button::new("row-show", "Show in folder").size(ButtonSize::Sm))
+            .action(Button::new("row-show", "Show in folder").size(ButtonSize::Small))
     }
 
     /// The `row-failed` list row.
@@ -904,7 +904,7 @@ impl Gallery {
                     if busy { "Running again…" } else { "Apply" },
                 )
                 .variant(ButtonVariant::Primary)
-                .size(ButtonSize::Sm)
+                .size(ButtonSize::Small)
                 .disabled(busy),
             )
     }
@@ -1016,11 +1016,11 @@ impl Gallery {
                     .detail("Group 2 · Checking frames…")
                     .fraction(0.45)
                     .value("1 of 3 done")
-                    .action(Button::new("activity-show", "Show").size(ButtonSize::Sm))
+                    .action(Button::new("activity-show", "Show").size(ButtonSize::Small))
                     .action(
                         Button::new("activity-cancel", "Cancel")
                             .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Sm),
+                            .size(ButtonSize::Small),
                     ),
             )
             .child(

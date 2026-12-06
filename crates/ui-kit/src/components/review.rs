@@ -159,7 +159,7 @@ impl ReviewRow {
             .w(px(56.0))
             .h(px(37.0))
             .flex_shrink_0()
-            .rounded(tokens.radius.xs)
+            .rounded(tokens.radius.extra_small)
             .overflow_hidden()
             .bg(palette.sunken)
             .children(thumbnail.map(|source| img(source).size_full().object_fit(ObjectFit::Cover)))
@@ -198,7 +198,7 @@ impl ReviewRow {
         div().w(px(76.0)).flex_shrink_0().child(
             Tag::new(self.badge.0.clone())
                 .tone(self.badge.1)
-                .size(TagSize::Sm)
+                .size(TagSize::Small)
                 .id(self.part("badge")),
         )
     }
@@ -398,7 +398,7 @@ impl Disclosure {
             .h(px(24.0))
             .pl(px(4.0))
             .pr(px(8.0))
-            .rounded(tokens.radius.sm)
+            .rounded(tokens.radius.small)
             .gap(px(6.0))
             .text_size(px(12.0))
             .font_weight(FontWeight::MEDIUM)
@@ -423,7 +423,7 @@ impl Disclosure {
         let mut panel = div()
             .id(self.part("body"))
             .test_support()
-            .rounded(tokens.radius.lg)
+            .rounded(tokens.radius.large)
             .border_1()
             .border_color(palette.line_soft)
             .bg(palette.raised)

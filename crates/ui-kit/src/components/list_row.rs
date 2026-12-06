@@ -124,7 +124,7 @@ impl ListRow {
             .w(px(64.0))
             .h(px(42.0))
             .flex_shrink_0()
-            .rounded(tokens.radius.xs)
+            .rounded(tokens.radius.extra_small)
             .overflow_hidden()
             .bg(if image.is_some() {
                 palette.sunken
@@ -180,7 +180,7 @@ impl ListRow {
             Tag::new(self.status.0.clone())
                 .tone(self.status.1)
                 .dot(true)
-                .size(TagSize::Md)
+                .size(TagSize::Medium)
                 .id(self.part("status")),
         )
     }

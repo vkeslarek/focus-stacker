@@ -86,8 +86,8 @@ impl Checkbox {
 
 impl RenderOnce for Checkbox {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
-        let radius = Tokens::active(cx).radius.xs;
+        let palette = Tokens::active(cx).palette;
+        let radius = Tokens::active(cx).radius.extra_small;
         let state = if self.checked {
             CheckboxState::Checked
         } else {
@@ -97,17 +97,21 @@ impl RenderOnce for Checkbox {
             div()
                 .size(px(18.0))
                 .rounded(radius)
-                .bg(p.accent_fill)
+                .bg(palette.accent_fill)
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(Icon::new(IconName::Check).size(px(12.0)).color(p.on_fill))
+                .child(
+                    Icon::new(IconName::Check)
+                        .size(px(12.0))
+                        .color(palette.on_fill),
+                )
         } else {
             div()
                 .size(px(18.0))
                 .rounded(radius)
                 .border_1()
-                .border_color(p.text_tertiary)
+                .border_color(palette.text_tertiary)
         };
         let mut root = gpui_kit::base::Checkbox::new(self.id)
             .state(state)
@@ -201,7 +205,7 @@ impl Switch {
 
 impl RenderOnce for Switch {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let track = div()
             .relative()
             .flex_shrink_0()
@@ -209,9 +213,9 @@ impl RenderOnce for Switch {
             .h(px(18.0))
             .rounded(px(9.0))
             .bg(if self.checked {
-                p.accent_fill
+                palette.accent_fill
             } else {
-                p.track_off
+                palette.track_off
             })
             .child(
                 div()
@@ -220,7 +224,7 @@ impl RenderOnce for Switch {
                     .left(px(if self.checked { 16.0 } else { 2.0 }))
                     .size(px(14.0))
                     .rounded(px(7.0))
-                    .bg(p.on_fill),
+                    .bg(palette.on_fill),
             );
         let name = self.accessibility_label.or_else(|| self.label.clone());
         let mut root = BaseSwitch::new(self.id)
