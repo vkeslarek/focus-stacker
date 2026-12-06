@@ -2,9 +2,9 @@
 //! forwards `Command`s to it and pumps its worker events into view updates.
 //! It adds no rules of its own (AD-002). Views are cached per `revision()`.
 
-use crate::app::AppShell;
+use crate::application::ApplicationShell;
 use crate::dispatch::EffectRouter;
-use crate::thumbnails::ThumbCache;
+use crate::thumbnails::ThumbnailCache;
 use gpui_kit::{Context, EventEmitter, RenderImage, Task};
 use stacker_core::api::{
     ApiError, BatchBarView, BrowserView, Command, Confirmation, DragPreview, GroupId, ItemId,
@@ -28,7 +28,7 @@ struct ViewCache {
 
 impl ViewCache {
     /// Drops every view unless it was built for `revision`.
-    fn sync(&mut self, revision: u64) {
+    fn synchronise(&mut self, revision: u64) {
         if self.revision != Some(revision) {
             *self = ViewCache {
                 revision: Some(revision),
@@ -40,7 +40,7 @@ impl ViewCache {
 
 pub struct CoreHandle {
     stacker: Stacker,
-    thumbs: ThumbCache,
+    thumbnails: ThumbnailCache,
     cache: ViewCache,
     /// Awaits the core's waker; dropped with the handle.
     _pump: Task<()>,
@@ -70,7 +70,7 @@ impl CoreHandle {
         });
         CoreHandle {
             stacker,
-            thumbs: ThumbCache::default(),
+            thumbnails: ThumbnailCache::default(),
             cache: ViewCache::default(),
             _pump: pump,
         }
@@ -97,7 +97,7 @@ impl CoreHandle {
         );
         let result = self.stacker.execute(command);
         if result.is_ok() && navigates {
-            self.thumbs.clear();
+            self.thumbnails.clear();
         }
         if result.is_err() {
             // A refused command leaves the revision alone, but a folder that
@@ -105,7 +105,7 @@ impl CoreHandle {
             self.cache = ViewCache::default();
         }
         if let (Ok(_), Some(choice)) = (&result, theme) {
-            AppShell::apply_theme(choice, cx);
+            ApplicationShell::apply_theme(choice, cx);
         }
         cx.emit(CoreChanged);
         cx.notify();
@@ -126,7 +126,7 @@ impl CoreHandle {
     }
 
     fn fresh(&mut self) {
-        self.cache.sync(self.stacker.revision());
+        self.cache.synchronise(self.stacker.revision());
     }
 
     pub fn browser(&mut self) -> &BrowserView {
@@ -177,6 +177,7 @@ impl CoreHandle {
     /// The gpui image of a ready thumbnail, converted once per item.
     pub fn image(&mut self, item: ItemId) -> Option<Arc<RenderImage>> {
         let stacker = &self.stacker;
-        self.thumbs.get_or_load(item, || stacker.thumbnail(item))
+        self.thumbnails
+            .get_or_load(item, || stacker.thumbnail(item))
     }
 }

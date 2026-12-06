@@ -13,7 +13,7 @@ use crate::components::{Text, TextStyle};
 use crate::theme::{Palette, Tokens, Tone};
 
 /// A slider over a [`SliderState`]: a 4 px track, an accent fill and a 16 px
-/// white thumb.
+/// white thumbnail.
 ///
 /// The state owns the range, the step and the value; read the value from it
 /// or subscribe to its `SliderEvent`s. A disabled slider ignores the pointer

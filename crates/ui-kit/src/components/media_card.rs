@@ -30,7 +30,7 @@ type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 /// `#NN` over the image, an optional image, `on`, `broken` (dashed
 /// placeholder, a danger "Can't decode" line, the switch off and disabled)
 /// and a handler that receives the next value of the switch. With no image
-/// and not broken the card draws a skeleton. IDs: `(id, "thumb")`,
+/// and not broken the card draws a skeleton. IDs: `(id, "thumbnail")`,
 /// `(id, "index")`, `(id, "name")`, `(id, "note")`, `(id, "skeleton")` and the
 /// switch `(id, "switch")`, labelled "Use <name>".
 #[derive(IntoElement)]

@@ -1,7 +1,7 @@
 //! The Windows console: a GUI-subsystem process attaches to its parent's console so the
 //! command line can print.
 
-/// The console of the process that started the app.
+/// The console of the process that started the application.
 pub struct WindowsConsole;
 
 impl WindowsConsole {

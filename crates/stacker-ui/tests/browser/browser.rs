@@ -1,5 +1,5 @@
 //! T56: the browser screen (SCRB-01, SCRB-02, SCRB-03). Ported from the
-//! browser view's tests: same names and outcomes, now through `AppShell`.
+//! browser view's tests: same names and outcomes, now through `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::TestAppContext;

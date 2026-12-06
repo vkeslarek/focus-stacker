@@ -4,14 +4,14 @@
 use gpui_kit::TestAppContext;
 use gpui_kit::component::ActiveTheme;
 use stacker_core::api::{Command, ThemeChoice};
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 use stacker_ui_fixtures::ShellHarness;
 use ui_kit::theme::{Mode, Palette, Tokens};
 
 /// The shell installs the dark theme and draws in it.
 #[gpui_kit::test]
-fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
-    cx.update(AppShell::install);
+fn application_starts_in_dark_theme(cx: &mut TestAppContext) {
+    cx.update(ApplicationShell::install);
     let (window, shell) = ShellHarness::open_on_working_folder(cx);
     ShellHarness::draw(cx, window);
     cx.update(|cx| {
@@ -19,7 +19,7 @@ fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
         assert_eq!(cx.theme().background, Palette::dark().background);
     });
     assert_eq!(
-        shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        shell.read_with(cx, |application_shell, _| application_shell.drawn_mode()),
         Mode::Dark
     );
 }
@@ -27,13 +27,15 @@ fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
 /// Setting the theme redraws every open window in the new variant.
 #[gpui_kit::test]
 fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
-    cx.update(AppShell::install);
+    cx.update(ApplicationShell::install);
     let (first, shell) = ShellHarness::open_on_working_folder(cx);
     let (second, other) = ShellHarness::open_on_working_folder(cx);
     ShellHarness::draw(cx, first);
     ShellHarness::draw(cx, second);
 
-    let handle = shell.read_with(cx, |app_shell, _| app_shell.handle().clone());
+    let handle = shell.read_with(cx, |application_shell, _| {
+        application_shell.handle().clone()
+    });
     handle.update(cx, |core_handle, cx| {
         core_handle
             .dispatch(Command::SetTheme(ThemeChoice::Light), cx)
@@ -46,11 +48,11 @@ fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
         assert_eq!(cx.theme().background, Palette::light().background);
     });
     assert_eq!(
-        shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        shell.read_with(cx, |application_shell, _| application_shell.drawn_mode()),
         Mode::Light
     );
     assert_eq!(
-        other.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        other.read_with(cx, |application_shell, _| application_shell.drawn_mode()),
         Mode::Light
     );
 
@@ -62,11 +64,11 @@ fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
     ShellHarness::draw(cx, first);
     ShellHarness::draw(cx, second);
     assert_eq!(
-        shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        shell.read_with(cx, |application_shell, _| application_shell.drawn_mode()),
         Mode::Dark
     );
     assert_eq!(
-        other.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        other.read_with(cx, |application_shell, _| application_shell.drawn_mode()),
         Mode::Dark
     );
 }

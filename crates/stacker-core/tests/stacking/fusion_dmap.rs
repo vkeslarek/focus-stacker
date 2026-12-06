@@ -105,7 +105,7 @@ fn depth_map_is_strip_size_invariant() {
         width: 301,
         height: 203,
     };
-    let small = SyntheticStack::build(&SyntheticBracket::spec(size, 4));
+    let small = SyntheticStack::build(&SyntheticBracket::description(size, 4));
     let frames = StackFrames::of(&small);
     let reference = FusionRun::fuse(&DepthMap::default(), &frames, size);
     for rows in [2u32, 16, 50, 128] {

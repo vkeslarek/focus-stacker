@@ -24,16 +24,16 @@ pub enum Artboard {
     Drag,
     Regroup,
     Locked,
-    NavConfirm,
+    NavigationConfirm,
     Light,
     Wizard,
-    WizFrames,
-    WizError,
-    WizMethod,
-    WizPyramid,
-    WizProcessing,
-    WizDone,
-    WizRefuse,
+    WizardFrames,
+    WizardError,
+    WizardMethod,
+    WizardPyramid,
+    WizardProcessing,
+    WizardDone,
+    WizardRefuse,
 }
 
 impl Artboard {
@@ -46,16 +46,16 @@ impl Artboard {
         Artboard::Drag,
         Artboard::Regroup,
         Artboard::Locked,
-        Artboard::NavConfirm,
+        Artboard::NavigationConfirm,
         Artboard::Light,
         Artboard::Wizard,
-        Artboard::WizFrames,
-        Artboard::WizError,
-        Artboard::WizMethod,
-        Artboard::WizPyramid,
-        Artboard::WizProcessing,
-        Artboard::WizDone,
-        Artboard::WizRefuse,
+        Artboard::WizardFrames,
+        Artboard::WizardError,
+        Artboard::WizardMethod,
+        Artboard::WizardPyramid,
+        Artboard::WizardProcessing,
+        Artboard::WizardDone,
+        Artboard::WizardRefuse,
     ];
 
     /// The artboard's file stem, as `--state` names it.
@@ -68,16 +68,16 @@ impl Artboard {
             Artboard::Drag => "Drag",
             Artboard::Regroup => "Regroup",
             Artboard::Locked => "Locked",
-            Artboard::NavConfirm => "NavConfirm",
+            Artboard::NavigationConfirm => "NavConfirm",
             Artboard::Light => "Light",
             Artboard::Wizard => "Wizard",
-            Artboard::WizFrames => "WizFrames",
-            Artboard::WizError => "WizError",
-            Artboard::WizMethod => "WizMethod",
-            Artboard::WizPyramid => "WizPyramid",
-            Artboard::WizProcessing => "WizProcessing",
-            Artboard::WizDone => "WizDone",
-            Artboard::WizRefuse => "WizRefuse",
+            Artboard::WizardFrames => "WizFrames",
+            Artboard::WizardError => "WizError",
+            Artboard::WizardMethod => "WizMethod",
+            Artboard::WizardPyramid => "WizPyramid",
+            Artboard::WizardProcessing => "WizProcessing",
+            Artboard::WizardDone => "WizDone",
+            Artboard::WizardRefuse => "WizRefuse",
         }
     }
 
@@ -85,7 +85,7 @@ impl Artboard {
     pub fn from_name(name: &str) -> Option<Artboard> {
         Artboard::ALL
             .into_iter()
-            .find(|a| a.name().eq_ignore_ascii_case(name))
+            .find(|artboard| artboard.name().eq_ignore_ascii_case(name))
     }
 
     /// The window size the canvas draws it at.
@@ -96,15 +96,15 @@ impl Artboard {
             | Artboard::Locked
             | Artboard::Regroup
             | Artboard::Light
-            | Artboard::WizMethod
-            | Artboard::WizProcessing
-            | Artboard::WizDone => (1440, 900),
+            | Artboard::WizardMethod
+            | Artboard::WizardProcessing
+            | Artboard::WizardDone => (1440, 900),
             _ => (1280, 800),
         }
     }
 }
 
-/// Everything the app shows in one state: what the core's views would hold.
+/// Everything the application shows in one state: what the core's views would hold.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fixture {
     pub artboard: Artboard,
@@ -129,24 +129,24 @@ impl Artboard {
             Artboard::Drag => fixture.drag_over_group(),
             Artboard::Regroup => fixture.ask_to_regroup(),
             Artboard::Locked => fixture.lock(),
-            Artboard::NavConfirm => {
+            Artboard::NavigationConfirm => {
                 fixture.lock();
                 fixture.ask_to_leave();
             }
             Artboard::Light => fixture.theme = ThemeChoice::Light,
-            Artboard::Wizard | Artboard::WizFrames => {
+            Artboard::Wizard | Artboard::WizardFrames => {
                 fixture.wizard = Some(FramesFixtures::wizard(&[5, 5, 5], None));
             }
-            Artboard::WizError => {
+            Artboard::WizardError => {
                 fixture.wizard = Some(FramesFixtures::wizard(&[5, 1, 5], Some(1)));
             }
-            Artboard::WizMethod => fixture.wizard = Some(MethodFixtures::wizard(false)),
-            Artboard::WizPyramid => fixture.wizard = Some(MethodFixtures::wizard(true)),
-            Artboard::WizProcessing => {
+            Artboard::WizardMethod => fixture.wizard = Some(MethodFixtures::wizard(false)),
+            Artboard::WizardPyramid => fixture.wizard = Some(MethodFixtures::wizard(true)),
+            Artboard::WizardProcessing => {
                 fixture.wizard = Some(ProcessingFixtures::wizard(Run::Running));
             }
-            Artboard::WizDone => fixture.wizard = Some(ProcessingFixtures::wizard(Run::Done)),
-            Artboard::WizRefuse => {
+            Artboard::WizardDone => fixture.wizard = Some(ProcessingFixtures::wizard(Run::Done)),
+            Artboard::WizardRefuse => {
                 fixture.wizard = Some(ProcessingFixtures::wizard(Run::Refusing));
             }
         }

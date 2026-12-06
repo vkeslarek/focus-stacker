@@ -27,7 +27,7 @@ impl FrameStripFixture {
 /// The quick actions of a frame strip send their commands: all on, all off and invert.
 #[gpui_kit::test]
 fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
-    let view = FrameStripFixture::group(Artboard::WizFrames);
+    let view = FrameStripFixture::group(Artboard::WizardFrames);
     let group = view.group;
     let (dispatch, log) = CommandRecorder::recording();
     let slot: Rc<RefCell<Option<Entity<FrameStrip>>>> = Rc::default();
@@ -76,7 +76,7 @@ fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
 
 /// Switching a frame off dims its card and updates the counts of the strip.
 #[gpui_kit::test]
-fn frame_switch_off_dims_and_updates_counts(cx: &mut TestAppContext) {
+fn frame_switch_off_marks_the_card_dimmed_and_updates_counts(cx: &mut TestAppContext) {
     // A real core over four frames in one group; the strip reads its view.
     let folder = TemporaryFolder::create("frame_strip_switch");
     SyntheticFolder::write_bracket(&folder, "f", 4, 1_000);

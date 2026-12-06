@@ -104,7 +104,7 @@ impl BoundaryScan {
     }
 }
 
-/// Neither the app, its tests nor the fixtures crate name a `stacker_core` module other than `api` (and `testkit` in test code).
+/// Neither the application, its tests nor the fixtures crate name a `stacker_core` module other than `api` (and `testkit` in test code).
 #[test]
 fn ui_uses_only_stacker_core_api() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

@@ -20,7 +20,7 @@ use std::path::Path;
 use std::rc::Rc;
 use ui_kit::theme::{Mode, Tokens};
 
-pub struct AppShell {
+pub struct ApplicationShell {
     handle: Entity<CoreHandle>,
     browser: Option<BrowserState>,
     /// The wizard modal, kept while a wizard exists so minimizing keeps its state.
@@ -38,15 +38,15 @@ pub struct AppShell {
     drawn_mode: Cell<Mode>,
 }
 
-impl AppShell {
-    /// Opens `start_dir` right away.
-    pub fn new(start_dir: &Path, cx: &mut Context<Self>) -> Self {
+impl ApplicationShell {
+    /// Opens `start_directory` right away.
+    pub fn new(start_directory: &Path, cx: &mut Context<Self>) -> Self {
         let handle = cx.new(CoreHandle::new);
         cx.observe(&handle, |_, _, cx| cx.notify()).detach();
-        handle.update(cx, |h, cx| {
-            let _ = h.dispatch(Command::OpenFolder(start_dir.to_path_buf()), cx);
+        handle.update(cx, |handle_state, cx| {
+            let _ = handle_state.dispatch(Command::OpenFolder(start_directory.to_path_buf()), cx);
         });
-        AppShell {
+        ApplicationShell {
             handle,
             browser: None,
             wizard: None,
@@ -92,15 +92,17 @@ impl AppShell {
     fn dispatch(&self) -> Dispatch {
         let handle = self.handle.clone();
         Rc::new(move |command, _: &mut Window, cx: &mut App| {
-            handle.update(cx, |h, cx| {
-                let _ = h.dispatch(command, cx);
+            handle.update(cx, |handle_state, cx| {
+                let _ = handle_state.dispatch(command, cx);
             });
         })
     }
 
     fn images(&self) -> Images {
         let handle = self.handle.clone();
-        Rc::new(move |item, cx: &mut App| handle.update(cx, |h, _| h.image(item)))
+        Rc::new(move |item, cx: &mut App| {
+            handle.update(cx, |handle_state, _| handle_state.image(item))
+        })
     }
 
     /// Opens or closes the Preferences modal; opening gives it the keyboard.
@@ -130,7 +132,7 @@ impl AppShell {
     }
 }
 
-impl AppShell {
+impl ApplicationShell {
     /// The browser screen over `browser`, with its drag and Preferences hooks.
     fn browser_screen(
         &mut self,
@@ -238,7 +240,7 @@ impl AppShell {
     }
 }
 
-impl Render for AppShell {
+impl Render for ApplicationShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drawn_mode.set(Tokens::active(cx).mode);
         // A drag that has ended leaves no ghost and no drop hint.

@@ -44,8 +44,8 @@ impl FramesStepProbe {
 /// The Frames step renders each group of its view-data: card, title, summary and error.
 #[gpui_kit::test]
 fn frames_step_renders_groups_from_view(cx: &mut TestAppContext) {
-    // WizFrames: the intro and three panels with every frame on.
-    let view = FramesStepProbe::view_of(Artboard::WizFrames);
+    // WizardFrames: the intro and three panels with every frame on.
+    let view = FramesStepProbe::view_of(Artboard::WizardFrames);
     let window = FramesStepProbe::open(cx, view.clone());
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
@@ -80,8 +80,8 @@ fn frames_step_renders_groups_from_view(cx: &mut TestAppContext) {
     })
     .unwrap();
 
-    // WizError: the group with one frame shows its error and an outline.
-    let view = FramesStepProbe::view_of(Artboard::WizError);
+    // WizardError: the group with one frame shows its error and an outline.
+    let view = FramesStepProbe::view_of(Artboard::WizardError);
     let bad = view
         .groups
         .iter()

@@ -1,13 +1,13 @@
 //! T56: group sections and editing gestures (EDIT-01, STK-01, SCRB-02,
 //! SCRB-03). Ported from the group view's tests: same names and outcomes, now
-//! through `AppShell`.
+//! through `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, Modifiers, TestAppContext};
 use stacker_core::api::{Command, GroupId, ItemId, SelectMode};
 use stacker_core::testkit::files::TestFiles;
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 use stacker_ui_fixtures::{ShellHarness, SyntheticFolder, TemporaryFolder};
 
 /// Shells with groups to edit.
@@ -23,7 +23,7 @@ impl GroupedShell {
     fn with_one_group(
         cx: &mut TestAppContext,
         name: &str,
-    ) -> (AnyWindowHandle, Entity<AppShell>, GroupId) {
+    ) -> (AnyWindowHandle, Entity<ApplicationShell>, GroupId) {
         let folder = TemporaryFolder::create(name);
         SyntheticFolder::write_bracket(&folder, "f", 4, 1_000);
         let (window, shell) = ShellHarness::open(cx, &folder);
@@ -46,7 +46,10 @@ impl GroupedShell {
 
     /// A group of four 480 x 320 frames, item 0 selected, whose batch runs while
     /// the wizard is minimized: the group is locked. Another folder to leave for.
-    fn locked(cx: &mut TestAppContext, name: &str) -> (AnyWindowHandle, Entity<AppShell>, GroupId) {
+    fn locked(
+        cx: &mut TestAppContext,
+        name: &str,
+    ) -> (AnyWindowHandle, Entity<ApplicationShell>, GroupId) {
         let folder = TemporaryFolder::create(name);
         for group in 0..6u32 {
             for frame in 0..4u32 {

@@ -18,7 +18,7 @@ impl SessionProbe {
     }
 
     /// Whether every thumbnail of the listing has arrived, ready or failed.
-    fn all_thumbs_settled(session: &Session) -> bool {
+    fn all_thumbnails_settled(session: &Session) -> bool {
         session
             .library()
             .items()
@@ -53,7 +53,11 @@ fn thumbnails_arrive_for_every_listed_item() {
         session.open_directory(&directory),
         NavigationOutcome::Opened
     );
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
 
     let items = session.library().items();
     assert_eq!(items.len(), 4);
@@ -93,7 +97,11 @@ fn thumbnails_pending_until_worker_delivers() {
         .unwrap();
     assert_eq!(session.library().groups().len(), 1);
 
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     assert!(
         session
             .library()
@@ -119,7 +127,11 @@ fn undecodable_file_keeps_error_and_is_never_grouped() {
     TestFiles::set_modified_time(&bad, 1_000_001).unwrap(); // sorts inside the bracket
     let mut session = SessionProbe::new_session();
     session.open_directory(&directory);
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     assert_eq!(session.group_automatically(), GroupOutcome::Started);
     SessionDriver::pump_session_until(&mut session, "grouping", |session| {
         !session.grouping_running()
@@ -161,7 +173,11 @@ fn navigation_replaces_listing_and_discards_groups() {
 
     let mut session = SessionProbe::new_session();
     session.open_directory(&directory);
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     session.group_automatically();
     SessionDriver::pump_session_until(&mut session, "grouping", |session| {
         !session.grouping_running()
@@ -186,7 +202,11 @@ fn navigation_replaces_listing_and_discards_groups() {
         .collect();
     assert_eq!(names, ["deep0.png", "deep1.png"]);
     assert!(session.library().groups().is_empty());
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     assert!(session.library().groups().is_empty());
 
     // Back to the parent: its images again, no groups.
@@ -199,7 +219,11 @@ fn navigation_replaces_listing_and_discards_groups() {
         .collect();
     assert_eq!(names, ["top0.png", "top1.png", "top2.png"]);
     assert!(session.library().groups().is_empty());
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     assert!(session.library().groups().is_empty());
 
     // A directory that cannot be read leaves the listing alone.
@@ -215,7 +239,11 @@ fn regroup_after_manual_edit_requires_confirmation() {
     SyntheticBracket::write_identical_frames(&directory, "f", 4, 1_000_000);
     let mut session = SessionProbe::new_session();
     session.open_directory(&directory);
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     assert_eq!(session.group_automatically(), GroupOutcome::Started);
     SessionDriver::pump_session_until(&mut session, "grouping", |session| {
         !session.grouping_running()
@@ -259,7 +287,11 @@ fn grouping_reports_progress_and_session_stays_usable() {
     SyntheticBracket::write_identical_frames(&directory, "f", 10, 1_000_000);
     let mut session = SessionProbe::new_session();
     session.open_directory(&directory);
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     assert_eq!(session.grouping_progress(), None);
 
     session.group_automatically();
@@ -306,7 +338,11 @@ fn stop_grouping_keeps_groups() {
     assert!(session.grouping_running());
     session.stop_grouping();
     assert!(!session.grouping_running());
-    SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
+    SessionDriver::pump_session_until(
+        &mut session,
+        "thumbnails",
+        SessionProbe::all_thumbnails_settled,
+    );
     std::thread::sleep(Duration::from_millis(300));
     session.pump();
     assert!(

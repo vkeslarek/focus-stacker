@@ -34,7 +34,7 @@ impl ProcessingStep {
 
 impl RenderOnce for ProcessingStep {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let view = self.view;
         div()
             .id("processing-step")
@@ -64,7 +64,7 @@ impl RenderOnce for ProcessingStep {
                     .child(
                         Icon::new(IconName::Folder)
                             .size(px(14.0))
-                            .color(p.text_tertiary),
+                            .color(palette.text_tertiary),
                     )
                     .child(Text::mono(view.output_directory.clone()).id("processing-output")),
             )

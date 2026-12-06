@@ -1,6 +1,6 @@
 //! T56: the toolbar in the browser screen (SCRB-01, SCRB-02, STK-01). Ported
 //! from the toolbar view's tests: same names and outcomes, now through
-//! `AppShell`.
+//! `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;

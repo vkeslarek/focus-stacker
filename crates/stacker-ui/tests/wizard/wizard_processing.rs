@@ -1,11 +1,11 @@
 //! T63: the Processing step on small synthetic stacks (SCRW-03, Wizard AC
-//! 11-18; STK-01). Ported: same names, now through `AppShell`.
+//! 11-18; STK-01). Ported: same names, now through `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
 use stacker_core::api::{GroupId, RunDetail, RunRowView};
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 use stacker_ui_fixtures::{OutputFiles, ProbeWindow, ShellHarness, TemporaryFolder, WizardHarness};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -21,7 +21,12 @@ impl ProcessingWizard {
         name: &str,
         groups: usize,
         corrupt: Option<usize>,
-    ) -> (AnyWindowHandle, Entity<AppShell>, PathBuf, Vec<GroupId>) {
+    ) -> (
+        AnyWindowHandle,
+        Entity<ApplicationShell>,
+        PathBuf,
+        Vec<GroupId>,
+    ) {
         let (window, shell, folder, ids) = ShellHarness::with_big_groups(cx, name, groups, corrupt);
         WizardHarness::open(cx, window, &shell, &ids);
         WizardHarness::switch_all_frames_on(cx, &shell);
@@ -30,7 +35,7 @@ impl ProcessingWizard {
     }
 
     /// The run rows of the Processing step, or none when the wizard is not there.
-    fn rows(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> Vec<RunRowView> {
+    fn rows(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> Vec<RunRowView> {
         WizardHarness::processing_view(cx, shell)
             .map(|processing| processing.rows)
             .unwrap_or_default()
@@ -52,7 +57,7 @@ impl ProcessingWizard {
     fn outlier_setup(
         cx: &mut TestAppContext,
         name: &str,
-    ) -> (AnyWindowHandle, Entity<AppShell>, PathBuf, GroupId) {
+    ) -> (AnyWindowHandle, Entity<ApplicationShell>, PathBuf, GroupId) {
         let folder = TemporaryFolder::create(name);
         stacker_core::testkit::synthetic::SyntheticStack::drifting_with_foreign_frame()
             .write_as_numbered_tiffs(&folder)

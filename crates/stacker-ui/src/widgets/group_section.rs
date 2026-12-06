@@ -110,8 +110,8 @@ impl GroupSection {
         }
         view.tiles
             .iter()
-            .filter(|t| t.selected)
-            .map(|t| t.item)
+            .filter(|tile| tile.selected)
+            .map(|tile| tile.item)
             .collect()
     }
 
@@ -144,10 +144,10 @@ impl GroupSection {
 
     /// How a click on a tile changes the selection: Shift ranges, Ctrl or Cmd toggles.
     fn select_mode(event: &gpui_kit::ClickEvent, cx: &App) -> SelectMode {
-        let m = event.modifiers();
-        if m.shift {
+        let modifiers = event.modifiers();
+        if modifiers.shift {
             SelectMode::Range
-        } else if m.secondary(cx) {
+        } else if modifiers.secondary(cx) {
             SelectMode::Toggle
         } else {
             SelectMode::Single
@@ -186,8 +186,8 @@ impl GroupSection {
         let hint = self
             .drag
             .as_ref()
-            .filter(|d| d.allowed && view.accepts_drop)
-            .map(|d| d.drop_hint.clone());
+            .filter(|drop_target| drop_target.allowed && view.accepts_drop)
+            .map(|drop_target| drop_target.drop_hint.clone());
         let mut header = SectionHeader::new(
             (section.clone(), "header"),
             view.title.clone(),
@@ -261,8 +261,8 @@ impl GroupSection {
         // The grid shares the width out, so a tile is a little wider than the minimum.
         let actual_width =
             (f32::from(self.width) - TILE_GAP_X * (columns - 1) as f32) / columns as f32;
-        let tile_h = Self::tile_height(actual_width);
-        let row_height = tile_h + TILE_GAP_Y;
+        let tile_height = Self::tile_height(actual_width);
+        let row_height = tile_height + TILE_GAP_Y;
         let tiles = self.view.tiles.clone();
         let images = self.images.clone();
         let tile_dispatch = self.dispatch.clone();
@@ -272,9 +272,9 @@ impl GroupSection {
             tiles.len(),
             self.width,
             px(self.tile_width),
-            px(tile_h),
-            move |i, _, cx| {
-                let tile = &tiles[i];
+            px(tile_height),
+            move |index, _, cx| {
+                let tile = &tiles[index];
                 let item = tile.item;
                 let mut image_tile = ImageTile::new(("item", item.0), tile.name.clone())
                     .state(Self::tile_state(&tile.state))

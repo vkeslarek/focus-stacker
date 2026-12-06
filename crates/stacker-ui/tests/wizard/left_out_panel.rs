@@ -32,8 +32,8 @@ impl LeftOutFixture {
 #[gpui_kit::test]
 fn left_out_panel_toggle_and_refuse(cx: &mut TestAppContext) {
     let at = ProbeWindow::at_element;
-    // WizDone: Group 1 has an excluded frame (switchable) and a suspect one (on, locked).
-    let mut view = LeftOutFixture::panel_of(Artboard::WizDone);
+    // WizardDone: Group 1 has an excluded frame (switchable) and a suspect one (on, locked).
+    let mut view = LeftOutFixture::panel_of(Artboard::WizardDone);
     assert!(view.expanded);
     assert!(!view.refuse.enabled);
     let (dispatch, log) = CommandRecorder::recording();
@@ -112,7 +112,7 @@ fn left_out_panel_toggle_and_refuse(cx: &mut TestAppContext) {
     assert_eq!(log.borrow().last(), Some(&Command::Refuse(GroupId(1))));
 
     // A collapsed panel draws no rows.
-    let mut collapsed = LeftOutFixture::panel_of(Artboard::WizDone);
+    let mut collapsed = LeftOutFixture::panel_of(Artboard::WizardDone);
     collapsed.expanded = false;
     *shown.borrow_mut() = collapsed;
     cx.update_window(window, |_, window, cx| {

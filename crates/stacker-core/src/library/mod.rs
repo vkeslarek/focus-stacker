@@ -221,11 +221,11 @@ impl Library {
     }
 
     /// A failure marks the item `Error(msg)` and removes it from its group.
-    pub fn set_thumb(&mut self, id: ItemId, thumb: std::result::Result<Rgba8, String>) {
+    pub fn set_thumbnail(&mut self, id: ItemId, thumbnail: std::result::Result<Rgba8, String>) {
         let Some(item) = self.items.get_mut(id.0 as usize) else {
             return;
         };
-        match thumb {
+        match thumbnail {
             Ok(image) => {
                 if item.metadata.is_some() {
                     item.state = ItemState::Ready(Arc::new(image));

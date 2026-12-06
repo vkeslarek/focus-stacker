@@ -8,7 +8,7 @@ use stacker_core::api::{
     Command, FooterAction, FrameCardView, FramesView, GroupId, ItemId, MethodView, ProcessingView,
     WizardBody, WizardView,
 };
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 
 use ui_kit_fixtures::ProbeWindow;
 
@@ -22,7 +22,7 @@ impl WizardHarness {
     pub fn open(
         cx: &mut TestAppContext,
         window: AnyWindowHandle,
-        shell: &Entity<AppShell>,
+        shell: &Entity<ApplicationShell>,
         groups: &[GroupId],
     ) {
         for &group in groups {
@@ -41,14 +41,14 @@ impl WizardHarness {
     }
 
     /// The wizard the shell draws, if any.
-    pub fn view(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> Option<WizardView> {
+    pub fn view(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> Option<WizardView> {
         let handle = shell.read_with(cx, |shell, _| shell.handle().clone());
         handle.update(cx, |handle, _| handle.wizard().cloned())
     }
 
     /// Switches every decodable frame on, so Next never depends on a toggle a
     /// test left off.
-    pub fn switch_all_frames_on(cx: &mut TestAppContext, shell: &Entity<AppShell>) {
+    pub fn switch_all_frames_on(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) {
         let Some(WizardView {
             body: WizardBody::Frames(frames),
             ..
@@ -75,7 +75,7 @@ impl WizardHarness {
     }
 
     /// The Method step of the wizard.
-    pub fn method_view(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> MethodView {
+    pub fn method_view(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> MethodView {
         let Some(WizardView {
             body: WizardBody::Method(method),
             ..
@@ -87,7 +87,7 @@ impl WizardHarness {
     }
 
     /// The Frames step of the wizard.
-    pub fn frames_view(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> FramesView {
+    pub fn frames_view(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> FramesView {
         let Some(WizardView {
             body: WizardBody::Frames(frames),
             ..
@@ -112,7 +112,7 @@ impl WizardHarness {
     /// The frames of the wizard's first group, as the Frames step lists them.
     pub fn first_group_frames(
         cx: &mut TestAppContext,
-        shell: &Entity<AppShell>,
+        shell: &Entity<ApplicationShell>,
     ) -> (GroupId, Vec<FrameCardView>) {
         let Some(WizardView {
             body: WizardBody::Frames(frames),
@@ -135,7 +135,7 @@ impl WizardHarness {
     /// The Processing view, if the wizard is there.
     pub fn processing_view(
         cx: &mut TestAppContext,
-        shell: &Entity<AppShell>,
+        shell: &Entity<ApplicationShell>,
     ) -> Option<ProcessingView> {
         match Self::view(cx, shell)?.body {
             WizardBody::Processing(processing) => Some(processing),
@@ -144,7 +144,7 @@ impl WizardHarness {
     }
 
     /// The batch is over: the footer offers Close.
-    pub fn batch_finished(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> bool {
+    pub fn batch_finished(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> bool {
         Self::view(cx, shell).is_some_and(|wizard| {
             matches!(wizard.body, WizardBody::Processing(_))
                 && wizard

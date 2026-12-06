@@ -70,15 +70,21 @@ impl MethodStep {
         else {
             return;
         };
-        match self.sliders.iter().find(|(k, _)| k == key) {
+        match self
+            .sliders
+            .iter()
+            .find(|(slider_key, _)| slider_key == key)
+        {
             Some((_, state)) => {
                 let current = match state.read(cx).value() {
-                    SliderValue::Single(v) => v,
+                    SliderValue::Single(value_as_float) => value_as_float,
                     SliderValue::Range(_, end) => end,
                 };
                 if (f64::from(current) - value).abs() > 1e-6 {
-                    let v = *value as f32;
-                    state.update(cx, |s, cx| s.set_value(v, window, cx));
+                    let value_as_float = *value as f32;
+                    state.update(cx, |slider, cx| {
+                        slider.set_value(value_as_float, window, cx)
+                    });
                 }
             }
             None => {
@@ -108,15 +114,15 @@ impl MethodStep {
             state,
             window,
             move |_: &mut Self, _, event: &SliderEvent, window, cx| {
-                if let SliderEvent::Change(v) = event {
-                    let v = match v {
-                        SliderValue::Single(v) => *v,
+                if let SliderEvent::Change(value) = event {
+                    let value = match value {
+                        SliderValue::Single(value) => *value,
                         SliderValue::Range(_, end) => *end,
                     };
                     dispatch(
                         Command::SetParameter {
                             key,
-                            value: f64::from(v),
+                            value: f64::from(value),
                         },
                         window,
                         cx,
@@ -127,7 +133,7 @@ impl MethodStep {
     }
 
     /// The element ID of a parameter's control.
-    fn param_id(key: ParameterKey) -> &'static str {
+    fn parameter_id(key: ParameterKey) -> &'static str {
         match key {
             ParameterKey::SmoothingRadius => "param-smoothing-radius",
             ParameterKey::TransitionWidth => "param-transition-width",
@@ -141,13 +147,13 @@ impl MethodStep {
         group
             .options
             .iter()
-            .map(|o| {
+            .map(|choice| {
                 let option = ChoiceOption::new(
-                    format!("{:?}", o.key),
-                    o.label.clone(),
-                    o.description.clone(),
+                    format!("{:?}", choice.key),
+                    choice.label.clone(),
+                    choice.description.clone(),
                 );
-                match &o.default_label {
+                match &choice.default_label {
                     Some(word) => option.default_label(word.clone()),
                     None => option,
                 }
@@ -160,8 +166,8 @@ impl MethodStep {
         group
             .options
             .iter()
-            .find(|o| o.selected)
-            .map(|o| format!("{:?}", o.key).into())
+            .find(|choice| choice.selected)
+            .map(|choice| format!("{:?}", choice.key).into())
     }
 
     /// The option of `group` whose key is written `value`.
@@ -169,8 +175,8 @@ impl MethodStep {
         group
             .options
             .iter()
-            .find(|o| format!("{:?}", o.key) == value)
-            .map(|o| o.key.clone())
+            .find(|choice| format!("{:?}", choice.key) == value)
+            .map(|choice| choice.key.clone())
     }
 
     /// A titled section over `choices`.
@@ -241,14 +247,14 @@ impl MethodStep {
         let mut body = Self::section(&view.fusion.title, &view.fusion.description, choices)
             .child(Divider::horizontal());
         for parameter in &view.parameters {
-            body = body.child(self.param(parameter));
+            body = body.child(self.parameter_control(parameter));
         }
         Card::new("fusion-card").child(body)
     }
 
-    /// The control of `param`.
-    fn param(&self, param: &ParameterView) -> gpui_kit::AnyElement {
-        match param {
+    /// The control of `parameter`.
+    fn parameter_control(&self, parameter: &ParameterView) -> gpui_kit::AnyElement {
+        match parameter {
             ParameterView::Slider {
                 key,
                 label,
@@ -258,9 +264,13 @@ impl MethodStep {
                 help,
                 modified,
                 ..
-            } => match self.sliders.iter().find(|(k, _)| k == key) {
+            } => match self
+                .sliders
+                .iter()
+                .find(|(slider_key, _)| slider_key == key)
+            {
                 Some((_, state)) => SliderField::new(
-                    Self::param_id(*key),
+                    Self::parameter_id(*key),
                     state,
                     label.clone(),
                     value_text.clone(),
@@ -291,13 +301,13 @@ impl MethodStep {
         modified: bool,
     ) -> gpui_kit::AnyElement {
         let dispatch = self.dispatch.clone();
-        let mut control = SegmentedControl::new(Self::param_id(key)).options(
+        let mut control = SegmentedControl::new(Self::parameter_id(key)).options(
             options
                 .iter()
-                .map(|o| Segment::new(format!("{}", o.value), o.label.clone())),
+                .map(|segment| Segment::new(format!("{}", segment.value), segment.label.clone())),
         );
-        if let Some(o) = options.iter().find(|o| o.selected) {
-            control = control.selected(format!("{}", o.value));
+        if let Some(segment) = options.iter().find(|segment| segment.selected) {
+            control = control.selected(format!("{}", segment.value));
         }
         let control = control.on_change(move |value, window, cx| {
             if let Ok(value) = value.parse::<f64>() {

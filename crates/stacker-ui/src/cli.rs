@@ -58,8 +58,9 @@ mod tests {
         }
     }
 
+    /// The version text names the application and three library versions.
     #[test]
-    fn version_prints_app_and_three_library_versions() {
+    fn version_prints_application_and_three_library_versions() {
         let mut out = Vec::new();
         let code = CommandLine::run(&Arguments::of(&["--version"]), &mut out);
         assert_eq!(code, Some(0));
@@ -107,8 +108,9 @@ mod tests {
         assert!(!embedded.is_empty());
     }
 
+    /// Other arguments fall through to the window.
     #[test]
-    fn other_args_fall_through_to_gui() {
+    fn other_arguments_fall_through_to_the_window() {
         for arguments in [
             Arguments::of(&[]),
             Arguments::of(&["/some/folder"]),

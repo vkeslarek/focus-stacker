@@ -45,10 +45,12 @@ impl FocusMeasure {
                 let row = |row_index: isize| {
                     &plane.data[row_index.clamp(0, height as isize - 1) as usize * width..][..width]
                 };
-                let (up, mid, down) = (row(y as isize - 1), row(y as isize), row(y as isize + 1));
+                let (up, middle, down) =
+                    (row(y as isize - 1), row(y as isize), row(y as isize + 1));
                 for (x, output_value) in out.iter_mut().enumerate() {
                     let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
-                    *output_value = up[x] + down[x] + mid[left] + mid[right] - 4.0 * mid[x];
+                    *output_value =
+                        up[x] + down[x] + middle[left] + middle[right] - 4.0 * middle[x];
                 }
             });
         }
@@ -102,8 +104,8 @@ impl FocusMeasure {
         if values.is_empty() {
             return 0.0;
         }
-        let mid = values.len() / 2;
-        *values.select_nth_unstable_by(mid, f32::total_cmp).1
+        let middle = values.len() / 2;
+        *values.select_nth_unstable_by(middle, f32::total_cmp).1
     }
 
     /// The noise floor of a focus measure: the median absolute deviation of the

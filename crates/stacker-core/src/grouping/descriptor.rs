@@ -20,17 +20,17 @@ pub struct Descriptor {
 }
 
 impl Descriptor {
-    /// The descriptor of `thumb`: luma and the two chroma planes, blurred, reduced to
+    /// The descriptor of `thumbnail`: luma and the two chroma planes, blurred, reduced to
     /// 32 x 32 and normalised.
-    pub fn of(thumb: &Rgba8) -> Descriptor {
-        let (width, height) = (thumb.width, thumb.height);
+    pub fn of(thumbnail: &Rgba8) -> Descriptor {
+        let (width, height) = (thumbnail.width, thumbnail.height);
         let count = width as usize * height as usize;
         let mut raw = [
             vec![0.0f32; count],
             vec![0.0f32; count],
             vec![0.0f32; count],
         ];
-        for (index, pixel) in thumb.data.as_chunks::<4>().0.iter().enumerate() {
+        for (index, pixel) in thumbnail.data.as_chunks::<4>().0.iter().enumerate() {
             let rgb = [pixel[0], pixel[1], pixel[2]].map(|channel| channel as f32 / 255.0);
             let y = Rgb16::luma(rgb);
             raw[0][index] = y;
@@ -143,8 +143,8 @@ mod tests {
     fn zncc_is_one_for_identical_and_gain_invariant() {
         let reference = Descriptor::of(&Thumbnails::of(1, 0.0, 1.0));
         assert!((reference.correlation(&reference) - 1.0).abs() < 1e-4);
-        let dim = Descriptor::of(&Thumbnails::of(1, 0.0, 0.7));
-        let correlation = reference.correlation(&dim);
+        let dimension = Descriptor::of(&Thumbnails::of(1, 0.0, 0.7));
+        let correlation = reference.correlation(&dimension);
         assert!(
             correlation > 0.995,
             "gain change gave ZNCC {z}",

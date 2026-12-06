@@ -1,5 +1,5 @@
 //! T63: the Frames step inside the wizard (SCRW-01, Wizard AC 2-4, OUT-01).
-//! Ported: same names, now through `AppShell`.
+//! Ported: same names, now through `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::TestAppContext;

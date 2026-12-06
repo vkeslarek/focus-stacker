@@ -1,7 +1,7 @@
 //! One fixture state in a window of a given size, for the running pictures.
 //!
 //! `cargo run -p stacker-ui --features fixtures --example screens -- --state
-//! WizFrames --size 1440x900 --theme dark`. `--state` is an artboard name
+//! WizardFrames --size 1440x900 --theme dark`. `--state` is an artboard name
 //! (see `Artboard::name`), `--size` defaults to the artboard's canvas size,
 //! `--theme` to the artboard's theme.
 
@@ -10,7 +10,7 @@ use gpui_kit::{
     Styled as _, Window, WindowBounds, WindowOptions, div, point, px, size,
 };
 use stacker_core::api::{GroupId, ThemeChoice};
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 use stacker_ui::dispatch::{Dispatch, Images};
 use stacker_ui::fixtures::{Artboard, Fixture};
 use stacker_ui::screens::{BrowserScreen, BrowserState, ConfirmDialog, DragState, StackingWizard};
@@ -28,25 +28,26 @@ impl Render for Screens {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let dispatch: Dispatch = Rc::new(|_, _, _| {});
         let images: Images = Rc::new(|_, _| None);
-        let f = self.fixture.clone();
+        let fixture = self.fixture.clone();
         let state = match &self.state {
             Some(state) => state.clone(),
             None => {
-                let state = BrowserState::new(&f.browser.status, dispatch.clone(), window, cx);
+                let state =
+                    BrowserState::new(&fixture.browser.status, dispatch.clone(), window, cx);
                 self.state = Some(state.clone());
                 state
             }
         };
-        let drag = f.drag.clone().map(|preview| DragState {
+        let drag = fixture.drag.clone().map(|preview| DragState {
             preview,
             group: GroupId(2),
             position: point(px(600.0), px(300.0)),
         });
-        let screen = BrowserScreen::new(&f.browser, &state, images.clone(), dispatch.clone())
-            .batch_bar(f.batch_bar.as_ref())
+        let screen = BrowserScreen::new(&fixture.browser, &state, images.clone(), dispatch.clone())
+            .batch_bar(fixture.batch_bar.as_ref())
             .drag(drag.as_ref());
         let mut root = div().relative().size_full().child(screen);
-        if let Some(view) = f.wizard.as_ref().filter(|w| !w.minimized) {
+        if let Some(view) = fixture.wizard.as_ref().filter(|wizard| !wizard.minimized) {
             let modal = match &self.wizard {
                 Some(modal) => modal.clone(),
                 None => {
@@ -58,7 +59,7 @@ impl Render for Screens {
             modal.update(cx, |modal, cx| modal.set_view(view, window, cx));
             root = root.child(modal);
         }
-        if let Some(asked) = &f.confirmation {
+        if let Some(asked) = &fixture.confirmation {
             root = root.child(ConfirmDialog::new(asked, dispatch));
         }
         root
@@ -116,14 +117,14 @@ fn main() {
         None => fixture.theme,
     };
     gpui_kit::application().run(move |cx| {
-        AppShell::install(cx);
-        AppShell::apply_theme(theme, cx);
+        ApplicationShell::install(cx);
+        ApplicationShell::apply_theme(theme, cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
                 size: size(px(width as f32), px(height as f32)),
             })),
-            ..stacker_ui::AppWindow::options()
+            ..stacker_ui::ApplicationWindow::options()
         };
         gpui_kit::open_window(options, cx, move |_, cx| {
             cx.new(|_| Screens {

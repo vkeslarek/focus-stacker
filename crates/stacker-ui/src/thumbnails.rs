@@ -9,11 +9,11 @@ use std::sync::Arc;
 /// One converted image per item, so a tile redrawn on every frame does not
 /// convert (and upload) its thumbnail again.
 #[derive(Default)]
-pub struct ThumbCache {
+pub struct ThumbnailCache {
     images: HashMap<ItemId, Arc<RenderImage>>,
 }
 
-impl ThumbCache {
+impl ThumbnailCache {
     /// The cached image of `id`, else the converted thumbnail `load` yields.
     pub fn get_or_load(
         &mut self,

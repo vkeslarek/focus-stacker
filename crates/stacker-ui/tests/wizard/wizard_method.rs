@@ -1,11 +1,11 @@
 //! T63: the Method step inside the wizard (SCRW-02, Wizard AC 7-10). Ported:
-//! same names, now through `AppShell`.
+//! same names, now through `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AnyWindowHandle, Entity, Role, ScrollDelta, TestAppContext, point, px};
 use stacker_core::api::{FusionChoice, MethodView, ParameterKey, ParameterView, TransformChoice};
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 use stacker_ui_fixtures::{ProbeWindow, ShellHarness, WizardHarness};
 
 /// The five alignment modes, by element name.
@@ -66,7 +66,7 @@ impl MethodWizard {
         name: &str,
     ) -> (
         AnyWindowHandle,
-        Entity<AppShell>,
+        Entity<ApplicationShell>,
         stacker_core::api::GroupId,
     ) {
         let (window, shell, _dir, ids) = ShellHarness::with_groups(cx, name, 1, 3);

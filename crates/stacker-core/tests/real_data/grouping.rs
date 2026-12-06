@@ -6,7 +6,7 @@ use stacker_core::grouping::AutomaticGrouping;
 use stacker_core::grouping::GroupingItem;
 use stacker_core::grouping::verify::SiftVerifier;
 use stacker_core::io::metadata::FrameMetadata;
-use stacker_core::io::thumb::ThumbnailLoader;
+use stacker_core::io::thumbnail::ThumbnailLoader;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::ItemId;
 use stacker_core_fixtures::RealImageSet;
@@ -45,7 +45,7 @@ fn real_grouping_matches_ground_truth() {
             path: path.clone(),
             metadata: FrameMetadata::read(path)
                 .unwrap_or_else(|error| panic!("{}: {error}", path.display())),
-            thumb: Arc::new(
+            thumbnail: Arc::new(
                 ThumbnailLoader::load(path, 256)
                     .unwrap_or_else(|error| panic!("{}: {error}", path.display())),
             ),

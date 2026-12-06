@@ -36,7 +36,7 @@ fn pyramid_is_strip_size_invariant() {
         width: 301,
         height: 203,
     };
-    let small = SyntheticStack::build(&SyntheticBracket::spec(size, 4));
+    let small = SyntheticStack::build(&SyntheticBracket::description(size, 4));
     let frames = StackFrames::of(&small);
     for parameters in [
         PyramidParameters::default(),

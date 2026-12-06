@@ -10,7 +10,7 @@ use gpui_kit::{
 use stacker_core::api::{ApiError, Command, Stacker, StatusView};
 use stacker_ui::dispatch::Dispatch;
 use stacker_ui::fixtures::Artboard;
-use stacker_ui::widgets::{AppStatusBar, GroupSection};
+use stacker_ui::widgets::{ApplicationStatusBar, GroupSection};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui_kit::TileGridState;
@@ -22,7 +22,7 @@ const WIDTH: f32 = 1384.0;
 /// A status bar over a grid of tiles, both drawn from the core's views.
 struct Host {
     core: Rc<RefCell<Stacker>>,
-    status: Entity<AppStatusBar>,
+    status: Entity<ApplicationStatusBar>,
     grid: TileGridState,
     dispatch: Dispatch,
 }
@@ -92,7 +92,8 @@ impl SliderWindow {
                 move |window, cx| {
                     let initial = host_core.borrow().browser().status;
                     let bar_dispatch = host_dispatch.clone();
-                    let status = cx.new(|cx| AppStatusBar::new(&initial, bar_dispatch, window, cx));
+                    let status =
+                        cx.new(|cx| ApplicationStatusBar::new(&initial, bar_dispatch, window, cx));
                     cx.new(|_| Host {
                         core: host_core,
                         status,
@@ -121,7 +122,7 @@ impl SliderWindow {
         .unwrap()
     }
 
-    /// Drags the slider thumb from the `from` fraction of the track to the `to` fraction.
+    /// Drags the slider thumbnail from the `from` fraction of the track to the `to` fraction.
     fn drag_to(&self, cx: &mut TestAppContext, from: f32, to: f32) {
         let track = self.slider_bounds(cx);
         let y = track.origin.y + track.size.height / 2.0;

@@ -41,7 +41,7 @@ Boundary rules, enforced by tests (`stacker-ui/tests/boundary.rs`, `ui-kit/tests
 ```text
 folder
   → io::source        lists supported files (RAW extensions + jpg/jpeg/tif/tiff/png)
-  → io::thumb, io::meta   thumbnails and capture metadata, on worker threads
+  → io::thumbnail, io::meta   thumbnails and capture metadata, on worker threads
   → grouping          descriptors per frame → rules → verification → focus brackets
   → library           groups, selection, manual edits (the model the UI shows)
   → wizard            Frames → Method → Processing: toggles and settings, as a state machine

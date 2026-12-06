@@ -1,5 +1,5 @@
-//! T56: the application window (SCRB-01, MIG-01). Ported from the app view's
-//! smoke tests: same names and outcomes, now through `AppShell`.
+//! T56: the application window (SCRB-01, MIG-01). Ported from the application view's
+//! smoke tests: same names and outcomes, now through `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::component::ActiveTheme;
@@ -11,7 +11,7 @@ use ui_kit::theme::{Mode, Palette, Tokens};
 
 /// The application window opens headless and shows the browser screen.
 #[gpui_kit::test]
-fn app_window_opens_headless(cx: &mut TestAppContext) {
+fn application_window_opens_headless(cx: &mut TestAppContext) {
     let (window, _shell) = ShellHarness::open(cx, std::path::Path::new("."));
     ShellHarness::with_window(cx, window, |window, _| {
         assert!(window.find("browser-screen").visible());
@@ -22,14 +22,14 @@ fn app_window_opens_headless(cx: &mut TestAppContext) {
 #[test]
 fn window_minimum_size_is_1024_by_700() {
     assert_eq!(
-        stacker_ui::AppWindow::options().window_min_size,
+        stacker_ui::ApplicationWindow::options().window_min_size,
         Some(size(px(1024.), px(700.)))
     );
 }
 
 /// The shell mounts the toolbar, the browser tiles, the group sections and the status bar.
 #[gpui_kit::test]
-fn app_view_mounts_toolbar_browser_and_groups(cx: &mut TestAppContext) {
+fn application_view_mounts_toolbar_browser_and_groups(cx: &mut TestAppContext) {
     let folder = TemporaryFolder::create("app_smoke");
     SyntheticFolder::write_bracket(&folder, "f", 3, 1_000);
     let (window, shell) = ShellHarness::open(cx, &folder);
@@ -110,7 +110,7 @@ fn light_theme_applies_light_palette(cx: &mut TestAppContext) {
         assert!(window.try_find(("item", 0u32)).is_some());
     });
     assert_eq!(
-        shell.read_with(cx, |app_shell, _| app_shell.drawn_mode()),
+        shell.read_with(cx, |application_shell, _| application_shell.drawn_mode()),
         Mode::Light
     );
 }

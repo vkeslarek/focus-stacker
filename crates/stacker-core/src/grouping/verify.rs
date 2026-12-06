@@ -3,7 +3,7 @@
 
 use super::GroupingItem;
 use super::rules::Thresholds;
-use crate::io::thumb::ThumbnailLoader;
+use crate::io::thumbnail::ThumbnailLoader;
 use crate::library::ItemId;
 use crate::{Error, Result};
 use opencv::core::{DMatch, KeyPoint, Mat, MatTraitConst, Vector, no_array};

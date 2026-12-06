@@ -155,11 +155,11 @@ impl Easing {
                 };
                 let (mut lower, mut upper) = (0.0_f32, 1.0_f32);
                 for _ in 0..32 {
-                    let mid = (lower + upper) / 2.0;
-                    if bezier(0.0, 0.58, mid) < progress {
-                        lower = mid;
+                    let middle = (lower + upper) / 2.0;
+                    if bezier(0.0, 0.58, middle) < progress {
+                        lower = middle;
                     } else {
-                        upper = mid;
+                        upper = middle;
                     }
                 }
                 bezier(0.0, 1.0, (lower + upper) / 2.0)

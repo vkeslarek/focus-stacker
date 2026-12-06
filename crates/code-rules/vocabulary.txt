@@ -64,8 +64,8 @@ animation
 anonymous
 any
 apart
-app
 append
+application
 applied
 applies
 apply
@@ -440,10 +440,9 @@ different
 differs
 digit
 digits
-dim
+dimension
 dimensions
 dimmed
-dims
 direct
 directory
 disabled
@@ -725,7 +724,6 @@ help
 helper
 helpers
 hessian
-hex
 hidden
 hides
 high
@@ -914,6 +912,7 @@ margin
 mark
 marked
 marker
+marks
 mask
 match
 matched
@@ -941,7 +940,7 @@ method
 methods
 metric
 metrics
-mid
+middle
 millimetres
 milliseconds
 minimize
@@ -960,6 +959,7 @@ models
 modes
 modification
 modified
+modifiers
 module
 modules
 moments
@@ -1559,6 +1559,7 @@ sweep
 switch
 switchable
 switches
+synchronise
 synthetic
 system
 table
@@ -1602,10 +1603,8 @@ three
 threshold
 thresholds
 through
-thumb
 thumbnail
 thumbnails
-thumbs
 tie
 tiffs
 tilde

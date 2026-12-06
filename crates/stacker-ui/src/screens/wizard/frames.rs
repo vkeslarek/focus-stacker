@@ -44,8 +44,11 @@ impl FramesStep {
                 }
             }
         }
-        self.strips
-            .retain(|(id, _)| view.groups.iter().any(|g| g.group == *id));
+        self.strips.retain(|(id, _)| {
+            view.groups
+                .iter()
+                .any(|frames_group| frames_group.group == *id)
+        });
         if self.view.as_ref() != Some(view) {
             self.view = Some(view.clone());
             cx.notify();

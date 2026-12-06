@@ -1,5 +1,5 @@
 //! T71: the application (BROW-01, BROW-02, STK-01). The first two tests run
-//! through `AppShell` (T56), and so does the full flow (T63).
+//! through `ApplicationShell` (T56), and so does the full flow (T63).
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
@@ -15,12 +15,16 @@ struct BatchShell;
 
 impl BatchShell {
     /// `groups` brackets of four 480 x 320 frames, one library group each, in an
-    /// `AppShell` window, thumbnails ready.
+    /// `ApplicationShell` window, thumbnails ready.
     fn open(
         cx: &mut TestAppContext,
         name: &str,
         groups: u32,
-    ) -> (AnyWindowHandle, Entity<stacker_ui::app::AppShell>, PathBuf) {
+    ) -> (
+        AnyWindowHandle,
+        Entity<stacker_ui::application::ApplicationShell>,
+        PathBuf,
+    ) {
         let folder = TemporaryFolder::create(name);
         for group in 0..groups {
             for frame in 0..4 {
@@ -42,7 +46,7 @@ impl BatchShell {
     }
 
     /// Checks every group, opens the wizard and starts the batch.
-    fn start(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) {
+    fn start(cx: &mut TestAppContext, shell: &Entity<stacker_ui::application::ApplicationShell>) {
         use stacker_core::api::Command;
         for group in ShellHarness::group_ids(&ShellHarness::browser_view(cx, shell)) {
             ShellHarness::command(
@@ -61,8 +65,13 @@ impl BatchShell {
     }
 
     /// Whether the wizard shows the batch stacking.
-    fn is_running(cx: &mut TestAppContext, shell: &Entity<stacker_ui::app::AppShell>) -> bool {
-        let handle = shell.read_with(cx, |app_shell, _| app_shell.handle().clone());
+    fn is_running(
+        cx: &mut TestAppContext,
+        shell: &Entity<stacker_ui::application::ApplicationShell>,
+    ) -> bool {
+        let handle = shell.read_with(cx, |application_shell, _| {
+            application_shell.handle().clone()
+        });
         handle.update(cx, |core_handle, _| {
             core_handle.wizard().is_some_and(|wizard| {
                 matches!(
@@ -76,7 +85,7 @@ impl BatchShell {
 
 /// The shell opens the start folder it is given and lists its images as ready tiles.
 #[gpui_kit::test]
-async fn app_opens_start_directory_and_lists_images(cx: &mut TestAppContext) {
+async fn application_opens_start_directory_and_lists_images(cx: &mut TestAppContext) {
     let folder = TemporaryFolder::create("app_start");
     SyntheticFolder::write_bracket(&folder, "shot", 3, 1_000);
     // The window is built the way `main` builds it: from the start directory.
@@ -170,7 +179,9 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
         ShellHarness::current_folder_of(cx, &shell) == other
     });
     assert!(!BatchShell::is_running(cx, &shell));
-    let handle = shell.read_with(cx, |app_shell, _| app_shell.handle().clone());
+    let handle = shell.read_with(cx, |application_shell, _| {
+        application_shell.handle().clone()
+    });
     assert!(handle.update(cx, |core_handle, _| core_handle.wizard().is_none()));
     // The worker stops after the current frame operation: wait for it, then
     // the batch has not stacked every group.

@@ -57,10 +57,12 @@ impl StackingWizard {
     /// Shows `view`.
     pub fn set_view(&mut self, view: &WizardView, window: &mut Window, cx: &mut Context<Self>) {
         match &view.body {
-            WizardBody::Frames(frames) => self.frames.update(cx, |s, cx| s.set_view(frames, cx)),
+            WizardBody::Frames(frames) => {
+                self.frames.update(cx, |step, cx| step.set_view(frames, cx))
+            }
             WizardBody::Method(method) => self
                 .method
-                .update(cx, |s, cx| s.set_view(method, window, cx)),
+                .update(cx, |step, cx| step.set_view(method, window, cx)),
             WizardBody::Processing(_) => {}
         }
         if self.view.as_ref() != Some(view) {
@@ -110,16 +112,16 @@ impl StackingWizard {
 
     /// The footer message: a spinner or an icon, then the text.
     fn message(message: &MessageView, cx: &gpui_kit::App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let icon = match message.kind {
             MessageKind::Busy => Spinner::new().into_any_element(),
             MessageKind::Information => Icon::new(IconName::AlertCircle)
                 .size(px(16.0))
-                .color(p.text_tertiary)
+                .color(palette.text_tertiary)
                 .into_any_element(),
             MessageKind::Warning | MessageKind::Error => Icon::new(IconName::AlertTriangle)
                 .size(px(16.0))
-                .color(p.tone(ToneMap::of(message.tone)))
+                .color(palette.tone(ToneMap::of(message.tone)))
                 .into_any_element(),
         };
         let id = if message.kind == MessageKind::Error {
@@ -139,18 +141,21 @@ impl StackingWizard {
         let current = view
             .steps
             .iter()
-            .position(|s| s.state == StepState::Current)
+            .position(|step| step.state == StepState::Current)
             .unwrap_or(0);
         let done: Vec<usize> = view
             .steps
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.state == StepState::Done)
-            .map(|(i, _)| i)
+            .filter(|(_, step)| step.state == StepState::Done)
+            .map(|(position, _)| position)
             .collect();
-        Stepper::new("wizard-stepper", view.steps.iter().map(|s| s.label.clone()))
-            .current(current)
-            .done(done)
+        Stepper::new(
+            "wizard-stepper",
+            view.steps.iter().map(|step| step.label.clone()),
+        )
+        .current(current)
+        .done(done)
     }
 
     /// The header button: Close or Minimize.
@@ -219,7 +224,7 @@ impl StackingWizard {
             .justify_between()
             .w_full()
             .child(match &view.footer.message {
-                Some(m) => Self::message(m, cx).into_any_element(),
+                Some(message) => Self::message(message, cx).into_any_element(),
                 None => div().into_any_element(),
             })
             .child(buttons)

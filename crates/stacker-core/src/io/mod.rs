@@ -5,5 +5,5 @@ pub mod output_path;
 pub mod raster;
 pub mod raw;
 pub mod source;
-pub mod thumb;
+pub mod thumbnail;
 pub mod tiff;

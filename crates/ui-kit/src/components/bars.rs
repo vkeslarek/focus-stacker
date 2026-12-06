@@ -142,7 +142,7 @@ impl RenderOnce for Breadcrumb {
     }
 }
 
-/// The top app bar, 52 px high.
+/// The top application bar, 52 px high.
 ///
 /// Props: element ID and three slots: leading and trailing keep their size,
 /// the centre takes the rest and clips first when the window is narrow.

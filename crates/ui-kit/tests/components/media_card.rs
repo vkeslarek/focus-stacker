@@ -51,8 +51,8 @@ fn media_card_states(cx: &mut TestAppContext) {
         ] {
             let card = window.find(id).bounds().size;
             assert_eq!(card.width, px(124.0), "{id} width");
-            let thumb = window.find(ProbeWindow::at(id, "thumb")).bounds().size;
-            assert_eq!(thumb.height, px(80.0), "{id} image height");
+            let thumbnail = window.find(ProbeWindow::at(id, "thumb")).bounds().size;
+            assert_eq!(thumbnail.height, px(80.0), "{id} image height");
             assert_eq!(
                 window.find(ProbeWindow::at(id, "index")).label(),
                 Some(index)

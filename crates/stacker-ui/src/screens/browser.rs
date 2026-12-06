@@ -1,12 +1,12 @@
 //! `BrowserScreen`: the browse window over the core's `BrowserView` (SCRB-01
 //! to SCRB-03, Browser AC 1, 2, 16, 25, 26). The toolbar, the content with its
 //! sections, the batch strip, the floating selection bar, the status bar and
-//! the drag ghost, composed from the app widgets.
+//! the drag ghost, composed from the application widgets.
 
 use crate::dispatch::{Dispatch, Images};
 use crate::widgets::{
-    AppStatusBar, AppToolbar, BatchBar, DragGhost, FolderGrid, GroupSection, GroupingCallout,
-    SelectionBar,
+    ApplicationStatusBar, ApplicationToolbar, BatchBar, DragGhost, FolderGrid, GroupSection,
+    GroupingCallout, SelectionBar,
 };
 use gpui_kit::base::ObservedElement;
 use gpui_kit::{
@@ -43,7 +43,7 @@ pub struct DragState {
 /// and hands it to each render; clones share the memory.
 #[derive(Clone)]
 pub struct BrowserState {
-    status: Entity<AppStatusBar>,
+    status: Entity<ApplicationStatusBar>,
     folders: TileGridState,
     sections: Rc<RefCell<Vec<(SectionKey, TileGridState)>>>,
 }
@@ -51,7 +51,7 @@ pub struct BrowserState {
 impl BrowserState {
     /// The state of a screen whose status bar shows `status`.
     pub fn new(status: &StatusView, dispatch: Dispatch, window: &Window, cx: &mut App) -> Self {
-        let bar = cx.new(|cx| AppStatusBar::new(status, dispatch, window, cx));
+        let bar = cx.new(|cx| ApplicationStatusBar::new(status, dispatch, window, cx));
         Self {
             status: bar,
             folders: TileGridState::new(),
@@ -60,14 +60,14 @@ impl BrowserState {
     }
 
     /// The status bar view.
-    pub fn status(&self) -> &Entity<AppStatusBar> {
+    pub fn status(&self) -> &Entity<ApplicationStatusBar> {
         &self.status
     }
 
     /// The grid state of the section `key`.
     fn grid(&self, key: &SectionKey) -> TileGridState {
         let mut sections = self.sections.borrow_mut();
-        if let Some((_, grid)) = sections.iter().find(|(k, _)| k == key) {
+        if let Some((_, grid)) = sections.iter().find(|(section_key, _)| section_key == key) {
             return grid.clone();
         }
         let grid = TileGridState::new();
@@ -203,7 +203,7 @@ impl ContentParts<'_> {
                     Button::new("empty-open-folder", empty.action_label.clone())
                         .variant(ui_kit::ButtonVariant::Primary)
                         .on_click(move |_, window, cx| {
-                            AppToolbar::pick_folder(open.clone(), window, cx)
+                            ApplicationToolbar::pick_folder(open.clone(), window, cx)
                         }),
                 ),
             );
@@ -218,7 +218,7 @@ impl ContentParts<'_> {
         drag: Option<&DragState>,
         on_drag_hover: Option<&HoverHandler>,
     ) -> Content {
-        let hovered = drag.map(|d| d.group);
+        let hovered = drag.map(|dragged| dragged.group);
         for section in &self.view.sections {
             let group = match section.key {
                 SectionKey::Group(group) => Some(group),
@@ -254,8 +254,8 @@ impl BrowserScreen {
         view: &BrowserView,
         dispatch: &Dispatch,
         on_preferences: Option<Handler>,
-    ) -> AppToolbar {
-        let mut toolbar = AppToolbar::new(&view.toolbar, dispatch.clone());
+    ) -> ApplicationToolbar {
+        let mut toolbar = ApplicationToolbar::new(&view.toolbar, dispatch.clone());
         if let Some(handler) = on_preferences {
             toolbar = toolbar.on_preferences(move |window, cx| handler(window, cx));
         }
@@ -265,7 +265,7 @@ impl BrowserScreen {
 
 impl RenderOnce for BrowserScreen {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let (view, state, dispatch, images) = (self.view, self.state, self.dispatch, self.images);
         let width = window.viewport_size().width - px(2.0 * CONTENT_MARGIN);
         state
@@ -299,8 +299,8 @@ impl RenderOnce for BrowserScreen {
             .flex()
             .flex_col()
             .size_full()
-            .bg(p.background)
-            .text_color(p.text)
+            .bg(palette.background)
+            .text_color(palette.text)
             .child(toolbar)
             .child(body);
         if let Some(batch) = &self.batch {

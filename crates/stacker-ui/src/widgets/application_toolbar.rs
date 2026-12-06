@@ -1,4 +1,4 @@
-//! `AppToolbar`: Up, the path, Open folder…, Group Automatically with its
+//! `ApplicationToolbar`: Up, the path, Open folder…, Group Automatically with its
 //! progress, Focus stacking with its badge, and Preferences (SCRB-01, Browser
 //! AC 24, 27).
 
@@ -19,13 +19,13 @@ type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 /// IDs: `toolbar`, `up`, `path` (crumbs `(path, "crumb-i")`), `open-folder`,
 /// `group-automatically`, `focus-stacking`, `preferences`.
 #[derive(IntoElement)]
-pub struct AppToolbar {
+pub struct ApplicationToolbar {
     view: ToolbarView,
     dispatch: Dispatch,
     on_preferences: Option<Handler>,
 }
 
-impl AppToolbar {
+impl ApplicationToolbar {
     /// A toolbar over `view`.
     pub fn new(view: &ToolbarView, dispatch: Dispatch) -> Self {
         Self {
@@ -42,7 +42,7 @@ impl AppToolbar {
     }
 }
 
-impl AppToolbar {
+impl ApplicationToolbar {
     /// Asks for a folder and dispatches `OpenFolder` with the one chosen. A
     /// cancelled picker changes nothing.
     pub fn pick_folder(dispatch: Dispatch, window: &mut Window, cx: &mut App) {
@@ -55,19 +55,19 @@ impl AppToolbar {
         let handle = window.window_handle();
         cx.spawn(async move |cx| {
             if let Ok(Ok(Some(paths))) = chosen.await
-                && let Some(dir) = paths.into_iter().next()
+                && let Some(directory) = paths.into_iter().next()
             {
                 let _ = cx.update_window(handle, |_, window, cx| {
-                    dispatch(Command::OpenFolder(dir), window, cx);
+                    dispatch(Command::OpenFolder(directory), window, cx);
                 });
             }
         })
         .detach();
     }
 
-    /// The app logo at the left end.
+    /// The application logo at the left end.
     fn logo(cx: &App) -> gpui_kit::Div {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         div()
             .flex()
             .items_center()
@@ -75,8 +75,8 @@ impl AppToolbar {
             .flex_shrink_0()
             .size(px(32.0))
             .rounded(px(9.0))
-            .bg(p.accent_fill)
-            .child(Icon::new(IconName::Layers).color(p.on_fill))
+            .bg(palette.accent_fill)
+            .child(Icon::new(IconName::Layers).color(palette.on_fill))
     }
 
     /// The Up button.
@@ -89,11 +89,11 @@ impl AppToolbar {
 
     /// The path, one crumb per folder.
     fn crumbs(view: &ToolbarView, dispatch: &Dispatch) -> Breadcrumb {
-        let paths: Vec<_> = view.crumbs.iter().map(|c| c.path.clone()).collect();
+        let paths: Vec<_> = view.crumbs.iter().map(|crumb| crumb.path.clone()).collect();
         let dispatch = dispatch.clone();
-        Breadcrumb::new("path", view.crumbs.iter().map(|c| c.label.clone())).on_navigate(
-            move |i, window, cx| {
-                if let Some(path) = paths.get(i) {
+        Breadcrumb::new("path", view.crumbs.iter().map(|crumb| crumb.label.clone())).on_navigate(
+            move |position, window, cx| {
+                if let Some(path) = paths.get(position) {
                     dispatch(Command::OpenFolder(path.clone()), window, cx);
                 }
             },
@@ -162,7 +162,7 @@ impl AppToolbar {
     }
 }
 
-impl RenderOnce for AppToolbar {
+impl RenderOnce for ApplicationToolbar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let view = self.view;
         let dispatch = self.dispatch;

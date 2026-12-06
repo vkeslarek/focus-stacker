@@ -34,17 +34,17 @@ impl TemporaryFolder {
 
     /// An empty directory called `name` under the target temp dir.
     pub fn create(name: &str) -> PathBuf {
-        let dir = Self::root().join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+        let directory = Self::root().join(name);
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        directory
     }
 
-    /// Writes the frames of `stack` as `<prefix>NN.tif` into `dir`, one second
+    /// Writes the frames of `stack` as `<prefix>NN.tif` into `directory`, one second
     /// apart from `base_time` on; returns the paths in frame order.
     pub fn write_group_files(
         stack: &SyntheticStack,
-        dir: &Path,
+        directory: &Path,
         prefix: &str,
         base_time: i64,
     ) -> Vec<PathBuf> {
@@ -52,10 +52,10 @@ impl TemporaryFolder {
             .frames
             .iter()
             .enumerate()
-            .map(|(k, f)| {
-                let path = dir.join(format!("{prefix}{k:02}.tif"));
-                TestFiles::write_tiff(&path, &f.image, true, None).unwrap();
-                TestFiles::set_modified_time(&path, base_time + k as i64).unwrap();
+            .map(|(index, frame)| {
+                let path = directory.join(format!("{prefix}{k:02}.tif", k = index));
+                TestFiles::write_tiff(&path, &frame.image, true, None).unwrap();
+                TestFiles::set_modified_time(&path, base_time + index as i64).unwrap();
                 path
             })
             .collect()
@@ -65,18 +65,18 @@ impl TemporaryFolder {
     pub fn file_sources(paths: &[PathBuf]) -> Vec<Arc<dyn FrameSource>> {
         paths
             .iter()
-            .map(|p| Arc::new(FileSource::new(p)) as Arc<dyn FrameSource>)
+            .map(|path| Arc::new(FileSource::new(path)) as Arc<dyn FrameSource>)
             .collect()
     }
 
     /// Every file name under `dir/stacked` ending in `.tif` or `.partial`.
-    pub fn stacked_outputs(dir: &Path) -> Vec<String> {
-        let Ok(entries) = std::fs::read_dir(dir.join("stacked")) else {
+    pub fn stacked_outputs(directory: &Path) -> Vec<String> {
+        let Ok(entries) = std::fs::read_dir(directory.join("stacked")) else {
             return Vec::new();
         };
         let mut names: Vec<String> = entries
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|n| n.ends_with(".tif") || n.ends_with(".partial"))
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tif") || name.ends_with(".partial"))
             .collect();
         names.sort();
         names

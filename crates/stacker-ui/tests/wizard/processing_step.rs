@@ -35,8 +35,8 @@ impl ProcessingStepProbe {
 /// The Processing step renders the rows of its view-data.
 #[gpui_kit::test]
 fn processing_step_renders_rows(cx: &mut TestAppContext) {
-    // WizProcessing: heading, summary, folder, bar and one row per group.
-    let view = ProcessingStepProbe::view_of(Artboard::WizProcessing);
+    // WizardProcessing: heading, summary, folder, bar and one row per group.
+    let view = ProcessingStepProbe::view_of(Artboard::WizardProcessing);
     let window = ProcessingStepProbe::draw(cx, view.clone());
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
@@ -71,8 +71,8 @@ fn processing_step_renders_rows(cx: &mut TestAppContext) {
     })
     .unwrap();
 
-    // WizDone: the finished batch, with the panel under the first done row.
-    let view = ProcessingStepProbe::view_of(Artboard::WizDone);
+    // WizardDone: the finished batch, with the panel under the first done row.
+    let view = ProcessingStepProbe::view_of(Artboard::WizardDone);
     let window = ProcessingStepProbe::draw(cx, view.clone());
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);

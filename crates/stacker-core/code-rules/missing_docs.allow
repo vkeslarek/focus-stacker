@@ -783,7 +783,7 @@ src/io/source.rs testkit_sources::MappedSource::map
 src/io/source.rs testkit_sources::MemorySource::image
 src/io/source.rs testkit_sources::MemorySource::metadata
 src/io/source.rs testkit_sources::MemorySource::name
-src/io/thumb.rs FORMAT_UNSIGNED_SHORT
+src/io/thumbnail.rs FORMAT_UNSIGNED_SHORT
 src/jobs.rs CancelToken::cancel
 src/jobs.rs CancelToken::is_cancelled
 src/jobs.rs CancelToken::new
@@ -854,7 +854,6 @@ src/outlier/classify.rs LinkMetrics::metrics
 src/outlier/classify.rs LinkMetrics::to
 src/outlier/classify.rs tests::all_good_links_make_all_included
 src/outlier/classify.rs tests::bad_first_or_last_frame_is_attributed_correctly
-src/outlier/classify.rs tests::single_bad_frame_mid_stack_is_excluded_and_neighbours_kept
 src/outlier/classify.rs tests::two_consecutive_bad_frames_are_both_excluded
 src/outlier/classify.rs tests::weak_links_make_frames_suspect
 src/outlier/geometric.rs tests::geometric_levels_follow_threshold_table
@@ -916,7 +915,7 @@ src/session.rs Event
 src/session.rs Event::Batch
 src/session.rs Event::GroupingDone
 src/session.rs Event::GroupingProgress
-src/session.rs Event::Thumb
+src/session.rs Event::Thumbnail
 src/session.rs GroupOutcome::Started
 src/session.rs NavigationOutcome::Opened
 src/session.rs Session

@@ -1,11 +1,11 @@
-//! T48: the app toolbar (SCRB-01, Browser AC 24 and 27).
+//! T48: the application toolbar (SCRB-01, Browser AC 24 and 27).
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, IntoElement, ParentElement as _, TestAppContext, div, px};
 use stacker_core::api::{Command, ToolbarView};
 use stacker_ui::fixtures::Artboard;
-use stacker_ui::widgets::{AppToolbar, FolderGrid};
+use stacker_ui::widgets::{ApplicationToolbar, FolderGrid};
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::path::PathBuf;
 use ui_kit::TileGridState;
@@ -29,7 +29,7 @@ fn up_breadcrumb_and_folder_tile_open_folder(cx: &mut TestAppContext) {
     let state = TileGridState::new();
     let (window, _) = WidgetProbe::open(cx, 1440.0, 200.0, move |_, _| {
         div()
-            .child(AppToolbar::new(&view, dispatch.clone()))
+            .child(ApplicationToolbar::new(&view, dispatch.clone()))
             .child(FolderGrid::new(
                 &folders,
                 &state,
@@ -79,7 +79,7 @@ fn toolbar_hides_focus_stacking_during_batch(cx: &mut TestAppContext) {
     let view = ArtboardToolbar::of(Artboard::Main);
     assert!(view.stack_action.is_some());
     let (window, _) = WidgetProbe::open(cx, 1440.0, 120.0, move |_, _| {
-        AppToolbar::new(&view, dispatch.clone()).into_any_element()
+        ApplicationToolbar::new(&view, dispatch.clone()).into_any_element()
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);
@@ -97,7 +97,7 @@ fn toolbar_hides_focus_stacking_during_batch(cx: &mut TestAppContext) {
     let view = ArtboardToolbar::of(Artboard::Locked);
     assert!(view.stack_action.is_none());
     let (window, _) = WidgetProbe::open(cx, 1440.0, 120.0, move |_, _| {
-        AppToolbar::new(&view, dispatch.clone()).into_any_element()
+        ApplicationToolbar::new(&view, dispatch.clone()).into_any_element()
     });
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);

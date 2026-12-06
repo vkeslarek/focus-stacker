@@ -105,7 +105,7 @@ impl ConfirmationDialogs {
 /// The dialogs show the copy the core gives and send the dismiss or confirm command.
 #[gpui_kit::test]
 fn dialogs_show_the_core_copy_and_send_dismiss_or_confirm(cx: &mut TestAppContext) {
-    for artboard in [Artboard::Regroup, Artboard::NavConfirm] {
+    for artboard in [Artboard::Regroup, Artboard::NavigationConfirm] {
         let view = artboard.fixture().confirmation.expect("a confirmation");
         let (dispatch, log) = CommandRecorder::recording();
         let shown = view.clone();

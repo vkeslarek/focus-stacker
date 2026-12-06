@@ -62,7 +62,7 @@ fn testkit_writes_tiff_png_jpeg() {
     }
 }
 
-/// Every RAW and raster extension the app lists is recognised in lower and upper case, and other extensions and files without one are not frames.
+/// Every RAW and raster extension the application lists is recognised in lower and upper case, and other extensions and files without one are not frames.
 #[test]
 fn supported_extensions_are_case_insensitive() {
     use stacker_core::io::metadata::FileKind;
@@ -335,7 +335,7 @@ fn memory_source_returns_its_image() {
 /// A thumbnail of a JPEG, PNG or TIFF fits the requested longest side in both orientations, is opaque, and is never enlarged beyond the image.
 #[test]
 fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
-    use stacker_core::io::thumb::ThumbnailLoader;
+    use stacker_core::io::thumbnail::ThumbnailLoader;
     let directory = TemporaryFolder::create("t13_fit");
     for extension in ["jpg", "png", "tif"] {
         let landscape = directory.join(format!("l.{extension}"));
@@ -375,7 +375,7 @@ fn thumbnail_fits_maximum_side_for_jpeg_png_tiff() {
 #[test]
 fn corrupt_file_yields_decoder_message() {
     use stacker_core::Error;
-    use stacker_core::io::thumb::ThumbnailLoader;
+    use stacker_core::io::thumbnail::ThumbnailLoader;
     let directory = TemporaryFolder::create("t13_corrupt");
     let jpg = directory.join("bad.jpg");
     let cr3 = directory.join("bad.cr3");

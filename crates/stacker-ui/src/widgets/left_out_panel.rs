@@ -39,7 +39,7 @@ impl LeftOutPanel {
     fn review_rows(&self, cx: &mut App) -> gpui_kit::Div {
         let (group, dispatch) = (self.group, &self.dispatch);
         let mut body = div().flex().flex_col();
-        for (i, row) in self.view.rows.iter().enumerate() {
+        for (index, row) in self.view.rows.iter().enumerate() {
             let item = row.item;
             let mut review = ReviewRow::new(
                 ("left-out-row", item.0),
@@ -53,7 +53,7 @@ impl LeftOutPanel {
             .toggle_label(row.toggle_label.clone(), row.changed)
             .on(row.used)
             .disabled(!row.enabled)
-            .first(i == 0);
+            .first(index == 0);
             if let Some(warning) = &row.warning {
                 review = review.warning(warning.clone());
             }
@@ -70,7 +70,7 @@ impl LeftOutPanel {
 
     /// The footer: the note on the left, Re-fuse group on the right.
     fn footer(&self, cx: &App) -> gpui_kit::Div {
-        let p = Tokens::active(cx).palette;
+        let palette = Tokens::active(cx).palette;
         let (group, view) = (self.group, &self.view);
         let refuse = {
             let dispatch = self.dispatch.clone();
@@ -97,7 +97,7 @@ impl LeftOutPanel {
                     .child(
                         Icon::new(IconName::AlertCircle)
                             .size(px(14.0))
-                            .color(p.text_tertiary),
+                            .color(palette.text_tertiary),
                     )
                     .child(
                         Text::new(TextStyle::Caption, view.note.clone())

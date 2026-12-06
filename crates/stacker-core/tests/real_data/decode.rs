@@ -76,17 +76,18 @@ fn real_cr3_metadata_has_camera_lens_and_capture_time() {
 /// The embedded thumbnail of a real CR3 loads at 256 pixels and is not a flat colour.
 #[test]
 fn real_cr3_embedded_thumbnail_loads() {
-    let thumb = stacker_core::io::thumb::ThumbnailLoader::load(&RealImageSet::first_cr3(), 256)
-        .expect("thumbnail");
-    assert_eq!(thumb.width.max(thumb.height), 256);
-    assert!(thumb.width > 0 && thumb.height > 0);
+    let thumbnail =
+        stacker_core::io::thumbnail::ThumbnailLoader::load(&RealImageSet::first_cr3(), 256)
+            .expect("thumbnail");
+    assert_eq!(thumbnail.width.max(thumbnail.height), 256);
+    assert!(thumbnail.width > 0 && thumbnail.height > 0);
     assert_eq!(
-        thumb.data.len(),
-        thumb.width as usize * thumb.height as usize * 4
+        thumbnail.data.len(),
+        thumbnail.width as usize * thumbnail.height as usize * 4
     );
-    let first = &thumb.data[..3];
+    let first = &thumbnail.data[..3];
     assert!(
-        thumb.data.chunks(4).any(|pixel| &pixel[..3] != first),
+        thumbnail.data.chunks(4).any(|pixel| &pixel[..3] != first),
         "thumbnail is a flat colour"
     );
 }

@@ -2,13 +2,13 @@
 
 use gpui_kit::{AppContext, Bounds, Point, WindowBounds, px, size};
 use stacker_core::api::{Os, ThemeChoice};
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 use std::path::PathBuf;
 
 #[cfg(windows)]
 mod console;
 
-/// The command line of the app: its flags, its start folder and where the CLI prints.
+/// The command line of the application: its flags, its start folder and where the CLI prints.
 struct Launch;
 
 impl Launch {
@@ -77,11 +77,11 @@ fn main() {
     let start = Launch::start_folder();
     let light = Launch::flag("--theme").is_some_and(|theme| theme == "light");
     gpui_kit::application().run(move |cx| {
-        AppShell::install(cx);
+        ApplicationShell::install(cx);
         if light {
-            AppShell::apply_theme(ThemeChoice::Light, cx);
+            ApplicationShell::apply_theme(ThemeChoice::Light, cx);
         }
-        let mut options = stacker_ui::AppWindow::options();
+        let mut options = stacker_ui::ApplicationWindow::options();
         if let Some((width, height)) = Launch::window_size() {
             options.window_bounds = Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
@@ -89,7 +89,7 @@ fn main() {
             }));
         }
         gpui_kit::open_window(options, cx, move |_, cx| {
-            cx.new(|cx| AppShell::new(&start, cx))
+            cx.new(|cx| ApplicationShell::new(&start, cx))
         })
         .expect("failed to open window");
     });

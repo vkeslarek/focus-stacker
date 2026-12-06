@@ -133,7 +133,7 @@ fn main_window_fixtures_show_state_data() {
         Some("Locked while stacking")
     );
 
-    let navigation = Artboard::NavConfirm.fixture();
+    let navigation = Artboard::NavigationConfirm.fixture();
     assert_eq!(
         navigation.confirmation.expect("a question").kind,
         ConfirmKind::LeaveDuringBatch
@@ -146,7 +146,7 @@ fn main_window_fixtures_show_state_data() {
 /// The fixtures of the Frames step hold its view-data.
 #[test]
 fn wizard_frames_fixtures_show_step_data() {
-    for artboard in [Artboard::Wizard, Artboard::WizFrames] {
+    for artboard in [Artboard::Wizard, Artboard::WizardFrames] {
         let window = artboard.fixture().wizard.expect("a wizard");
         assert_eq!(window.step, WizardStep::Frames);
         assert!(matches!(&window.body, WizardBody::Frames(v) if v.groups.len() == 3));
@@ -159,7 +159,7 @@ fn wizard_frames_fixtures_show_step_data() {
         );
     }
 
-    let window = Artboard::WizError.fixture().wizard.expect("a wizard");
+    let window = Artboard::WizardError.fixture().wizard.expect("a wizard");
     let WizardBody::Frames(frames) = &window.body else {
         panic!("frames")
     };
@@ -183,10 +183,10 @@ fn wizard_frames_fixtures_show_step_data() {
 /// The fixtures of the Method and Processing steps hold their view-data.
 #[test]
 fn wizard_method_and_processing_fixtures_show_step_data() {
-    let depth = Artboard::WizMethod.fixture();
+    let depth = Artboard::WizardMethod.fixture();
     assert!(WizardFixture::method_view(&depth).fusion.options[0].selected);
     assert_eq!(WizardFixture::method_view(&depth).parameters.len(), 2);
-    let pyramid = Artboard::WizPyramid.fixture();
+    let pyramid = Artboard::WizardPyramid.fixture();
     assert!(WizardFixture::method_view(&pyramid).fusion.options[1].selected);
     assert!(matches!(
         &WizardFixture::method_view(&pyramid).parameters[0],
@@ -199,7 +199,7 @@ fn wizard_method_and_processing_fixtures_show_step_data() {
         matches!(&WizardFixture::method_view(&pyramid).parameters[1], ParameterView::Segmented { options, .. } if options.len() == 3)
     );
 
-    let running = Artboard::WizProcessing.fixture();
+    let running = Artboard::WizardProcessing.fixture();
     assert_eq!(
         WizardFixture::processing_view(&running).summary,
         "1 of 3 done · Group 2 checking frames"
@@ -209,7 +209,7 @@ fn wizard_method_and_processing_fixtures_show_step_data() {
         RunDetail::Progress(_)
     ));
 
-    let done = Artboard::WizDone.fixture();
+    let done = Artboard::WizardDone.fixture();
     assert_eq!(
         WizardFixture::processing_view(&done).heading,
         "Batch finished"
@@ -231,7 +231,7 @@ fn wizard_method_and_processing_fixtures_show_step_data() {
         RunDetail::Failure { .. }
     ));
 
-    let refuse = Artboard::WizRefuse.fixture();
+    let refuse = Artboard::WizardRefuse.fixture();
     assert_eq!(
         WizardFixture::processing_view(&refuse).summary,
         "2 stacked · 1 failed · re-fusing Group 1"

@@ -20,9 +20,9 @@ use ui_kit_fixtures::ProbeWindow;
 struct NestedId;
 
 impl NestedId {
-    /// The id of `leaf` inside `mid` inside `root`.
-    fn of(root: &'static str, mid: &'static str, leaf: &'static str) -> ElementId {
-        let inner: ElementId = (ElementId::from(root), mid).into();
+    /// The id of `leaf` inside `middle` inside `root`.
+    fn of(root: &'static str, middle: &'static str, leaf: &'static str) -> ElementId {
+        let inner: ElementId = (ElementId::from(root), middle).into();
         (inner, leaf).into()
     }
 }

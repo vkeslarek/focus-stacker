@@ -141,7 +141,7 @@ impl RenderOnce for Checkbox {
     }
 }
 
-/// An on/off toggle drawn as a 32 × 18 track with a 14 px thumb.
+/// An on/off toggle drawn as a 32 × 18 track with a 14 px thumbnail.
 ///
 /// Props: element ID, checked, an optional visible label (also the
 /// accessibility label), disabled (drawn at 40%) and a handler that receives

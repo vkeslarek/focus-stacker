@@ -9,7 +9,7 @@ use gpui_kit::{
 use stacker_core::api::{
     ApiError, BrowserView, Command, GroupId, ItemId, Outcome, SectionKey, SelectMode, TileState,
 };
-use stacker_ui::app::AppShell;
+use stacker_ui::application::ApplicationShell;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -20,8 +20,11 @@ pub struct ShellHarness;
 
 impl ShellHarness {
     /// Opens the shell on `folder` in a headless 1024 x 700 window, dark theme.
-    pub fn open(cx: &mut TestAppContext, folder: &Path) -> (AnyWindowHandle, Entity<AppShell>) {
-        cx.update(AppShell::install);
+    pub fn open(
+        cx: &mut TestAppContext,
+        folder: &Path,
+    ) -> (AnyWindowHandle, Entity<ApplicationShell>) {
+        cx.update(ApplicationShell::install);
         // Worker threads are real; the test scheduler must wait for them.
         cx.executor().allow_parking();
         let folder = folder.to_path_buf();
@@ -33,11 +36,11 @@ impl ShellHarness {
                         origin: Point::default(),
                         size: size(px(1024.), px(700.)),
                     })),
-                    ..stacker_ui::AppWindow::options()
+                    ..stacker_ui::ApplicationWindow::options()
                 },
                 cx,
                 |_, cx| {
-                    let entity = cx.new(|cx| AppShell::new(&folder, cx));
+                    let entity = cx.new(|cx| ApplicationShell::new(&folder, cx));
                     shell = Some(entity.clone());
                     entity
                 },
@@ -48,19 +51,21 @@ impl ShellHarness {
     }
 
     /// Opens the shell on the working folder in a headless 1024 x 700 window. Unlike `open`, it
-    /// does not install the app first and does not wait for the worker threads.
-    pub fn open_on_working_folder(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<AppShell>) {
+    /// does not install the application first and does not wait for the worker threads.
+    pub fn open_on_working_folder(
+        cx: &mut TestAppContext,
+    ) -> (AnyWindowHandle, Entity<ApplicationShell>) {
         cx.update(|cx| {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
                     origin: Point::default(),
                     size: size(px(1024.), px(700.)),
                 })),
-                ..stacker_ui::AppWindow::options()
+                ..stacker_ui::ApplicationWindow::options()
             };
             let mut shell = None;
             let (window, _) = gpui_kit::open_window(options, cx, |_, cx| {
-                let entity = cx.new(|cx| AppShell::new(Path::new("."), cx));
+                let entity = cx.new(|cx| ApplicationShell::new(Path::new("."), cx));
                 shell = Some(entity.clone());
                 entity
             })
@@ -86,7 +91,7 @@ impl ShellHarness {
     }
 
     /// The folder the shell shows as the current crumb.
-    pub fn current_folder_of(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> PathBuf {
+    pub fn current_folder_of(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> PathBuf {
         Self::current_folder(&Self::browser_view(cx, shell))
     }
 
@@ -120,7 +125,7 @@ impl ShellHarness {
     }
 
     /// The browser view the shell draws from.
-    pub fn browser_view(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> BrowserView {
+    pub fn browser_view(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> BrowserView {
         let handle = shell.read_with(cx, |shell, _| shell.handle().clone());
         handle.update(cx, |handle, _| handle.browser().clone())
     }
@@ -128,7 +133,7 @@ impl ShellHarness {
     /// Sends `command` as a gesture would and returns the core's answer.
     pub fn command(
         cx: &mut TestAppContext,
-        shell: &Entity<AppShell>,
+        shell: &Entity<ApplicationShell>,
         command: Command,
     ) -> Result<Outcome, ApiError> {
         let handle = shell.read_with(cx, |shell, _| shell.handle().clone());
@@ -136,7 +141,7 @@ impl ShellHarness {
     }
 
     /// No tile is loading.
-    pub fn thumbnails_ready(cx: &mut TestAppContext, shell: &Entity<AppShell>) -> bool {
+    pub fn thumbnails_ready(cx: &mut TestAppContext, shell: &Entity<ApplicationShell>) -> bool {
         Self::browser_view(cx, shell)
             .sections
             .iter()
@@ -174,7 +179,12 @@ impl ShellHarness {
     }
 
     /// Groups the items `first..=last` through the shell's core.
-    pub fn group_items(cx: &mut TestAppContext, shell: &Entity<AppShell>, first: u32, last: u32) {
+    pub fn group_items(
+        cx: &mut TestAppContext,
+        shell: &Entity<ApplicationShell>,
+        first: u32,
+        last: u32,
+    ) {
         for (item, mode) in [(first, SelectMode::Single), (last, SelectMode::Range)] {
             Self::command(
                 cx,
@@ -196,7 +206,12 @@ impl ShellHarness {
         name: &str,
         groups: usize,
         frames: usize,
-    ) -> (AnyWindowHandle, Entity<AppShell>, PathBuf, Vec<GroupId>) {
+    ) -> (
+        AnyWindowHandle,
+        Entity<ApplicationShell>,
+        PathBuf,
+        Vec<GroupId>,
+    ) {
         let folder = TemporaryFolder::create(name);
         for group in 0..groups {
             SyntheticFolder::write_bracket(
@@ -228,7 +243,12 @@ impl ShellHarness {
         name: &str,
         groups: usize,
         corrupt: Option<usize>,
-    ) -> (AnyWindowHandle, Entity<AppShell>, PathBuf, Vec<GroupId>) {
+    ) -> (
+        AnyWindowHandle,
+        Entity<ApplicationShell>,
+        PathBuf,
+        Vec<GroupId>,
+    ) {
         let folder = TemporaryFolder::create(name);
         SyntheticFolder::write_big_groups(&folder, groups);
         let (window, shell) = Self::open(cx, &folder);

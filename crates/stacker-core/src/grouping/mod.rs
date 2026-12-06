@@ -17,7 +17,7 @@ pub struct GroupingItem {
     pub path: PathBuf,
     pub metadata: FrameMetadata,
     /// The thumbnail the descriptor is computed from.
-    pub thumb: Arc<Rgba8>,
+    pub thumbnail: Arc<Rgba8>,
 }
 
 use self::descriptor::Descriptor;
@@ -86,7 +86,7 @@ impl<'run> AutomaticGrouping<'run> {
         });
         let descriptors: Vec<Descriptor> = order
             .iter()
-            .map(|item| Descriptor::of(&item.thumb))
+            .map(|item| Descriptor::of(&item.thumbnail))
             .collect();
         Self {
             order,

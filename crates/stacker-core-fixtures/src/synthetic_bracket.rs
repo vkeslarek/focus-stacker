@@ -23,7 +23,7 @@ impl SyntheticBracket {
     pub const BANDS: usize = 6;
 
     /// The spec of a stack of `frames` frames of `size` with diagonal depth bands.
-    pub fn spec(size: Size, frames: usize) -> StackDescription {
+    pub fn description(size: Size, frames: usize) -> StackDescription {
         StackDescription {
             size,
             frames,
@@ -37,7 +37,7 @@ impl SyntheticBracket {
     /// The 640 x 427 stack with 6 diagonal depth bands (identity geometry).
     pub fn stack() -> &'static SyntheticStack {
         static STACK: OnceLock<SyntheticStack> = OnceLock::new();
-        STACK.get_or_init(|| SyntheticStack::build(&Self::spec(Self::SIZE, Self::BANDS)))
+        STACK.get_or_init(|| SyntheticStack::build(&Self::description(Self::SIZE, Self::BANDS)))
     }
 
     /// The size of the stacks of `from_seed`. Light tests: 480 x 360 instead of 800 x 600.

@@ -40,8 +40,8 @@ impl RunListFixture {
 /// The run list renders each row with its chip, phases and detail.
 #[gpui_kit::test]
 fn run_list_rows_and_phase_track(cx: &mut TestAppContext) {
-    // WizProcessing: a done row, one checking frames, one queued.
-    let rows = RunListFixture::rows_of(Artboard::WizProcessing);
+    // WizardProcessing: a done row, one checking frames, one queued.
+    let rows = RunListFixture::rows_of(Artboard::WizardProcessing);
     let (dispatch, _log) = CommandRecorder::recording();
     let shown = rows.clone();
     let (window, _) = WidgetProbe::open(cx, 1280.0, 700.0, move |_, _| {

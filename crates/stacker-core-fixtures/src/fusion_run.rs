@@ -51,25 +51,31 @@ impl FusionRun {
     /// Mean absolute error against `truth` over the samples within 16 px of a band
     /// boundary and over all other samples: `(near, far)`.
     pub fn seam_errors(out: &Rgb16, truth: &Rgb16, bands: usize) -> (f64, f64) {
-        let (w, h) = (out.width as usize, out.height as usize);
-        let step = (w + h) as f64 / bands as f64;
+        let (width, height) = (out.width as usize, out.height as usize);
+        let step = (width + height) as f64 / bands as f64;
         let (mut near, mut far) = ((0.0f64, 0usize), (0.0f64, 0usize));
-        for y in 0..h {
-            for x in 0..w {
+        for y in 0..height {
+            for x in 0..width {
                 // Diagonal bands: the boundary j is the line x + y = j * step.
-                let s = x as f64 + y as f64 + 1.0;
-                let dist = (1..bands)
-                    .map(|j| (s - j as f64 * step).abs() / std::f64::consts::SQRT_2)
+                let diagonal = x as f64 + y as f64 + 1.0;
+                let distance = (1..bands)
+                    .map(|boundary| {
+                        (diagonal - boundary as f64 * step).abs() / std::f64::consts::SQRT_2
+                    })
                     .fold(f64::INFINITY, f64::min);
-                let e: f64 = (0..3)
-                    .map(|c| {
-                        (out.data[(y * w + x) * 3 + c] as f64
-                            - truth.data[(y * w + x) * 3 + c] as f64)
+                let error: f64 = (0..3)
+                    .map(|channel| {
+                        (out.data[(y * width + x) * 3 + channel] as f64
+                            - truth.data[(y * width + x) * 3 + channel] as f64)
                             .abs()
                     })
                     .sum();
-                let slot = if dist <= 16.0 { &mut near } else { &mut far };
-                slot.0 += e;
+                let slot = if distance <= 16.0 {
+                    &mut near
+                } else {
+                    &mut far
+                };
+                slot.0 += error;
                 slot.1 += 3;
             }
         }
@@ -78,11 +84,11 @@ impl FusionRun {
 
     /// The ground truth as the pipeline sees a frame file: written as a TIFF and
     /// decoded to the working encoding (A5), which is what the output is in.
-    pub fn truth_as_decoded(truth: &Rgb16, dir: &Path) -> Rgb16 {
+    pub fn truth_as_decoded(truth: &Rgb16, directory: &Path) -> Rgb16 {
         // A fresh name per call: libvips caches loads by file name.
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let path = dir.join(format!("truth_probe_{n}.tif"));
+        let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let path = directory.join(format!("truth_probe_{n}.tif", n = number));
         TestFiles::write_tiff(&path, truth, true, None).unwrap();
         let decoded = stacker_core::io::raster::RasterDecoder::decode(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
@@ -92,18 +98,23 @@ impl FusionRun {
     /// The best PSNR of `out` against any placement inside `truth`, since the
     /// crop's offset is the alignment's business.
     pub fn best_psnr_in(truth: &Rgb16, out: &Rgb16) -> f64 {
-        let (tw, th) = (truth.width as usize, truth.height as usize);
-        let (ow, oh) = (out.width as usize, out.height as usize);
-        assert!(ow <= tw && oh <= th && tw - ow <= 8 && th - oh <= 8);
+        let (truth_width, truth_height) = (truth.width as usize, truth.height as usize);
+        let (output_width, output_height) = (out.width as usize, out.height as usize);
+        assert!(
+            output_width <= truth_width
+                && output_height <= truth_height
+                && truth_width - output_width <= 8
+                && truth_height - output_height <= 8
+        );
         let mut best = 0.0f64;
-        for oy in 0..=th - oh {
-            for ox in 0..=tw - ow {
-                let mut data = Vec::with_capacity(ow * oh * 3);
-                for y in 0..oh {
-                    let from = ((oy + y) * tw + ox) * 3;
-                    data.extend_from_slice(&truth.data[from..from + ow * 3]);
+        for offset_y in 0..=truth_height - output_height {
+            for offset_x in 0..=truth_width - output_width {
+                let mut data = Vec::with_capacity(output_width * output_height * 3);
+                for y in 0..output_height {
+                    let from = ((offset_y + y) * truth_width + offset_x) * 3;
+                    data.extend_from_slice(&truth.data[from..from + output_width * 3]);
                 }
-                let cut = Rgb16::new(ow as u32, oh as u32, data).unwrap();
+                let cut = Rgb16::new(output_width as u32, output_height as u32, data).unwrap();
                 best = best.max(
                     stacker_core::testkit::synthetic::ImageMetrics::peak_signal_to_noise(out, &cut),
                 );

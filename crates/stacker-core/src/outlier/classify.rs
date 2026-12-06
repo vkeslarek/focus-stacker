@@ -291,8 +291,9 @@ mod tests {
         );
     }
 
+    /// A single bad frame in the middle of the stack is excluded and its neighbours are kept.
     #[test]
-    fn single_bad_frame_mid_stack_is_excluded_and_neighbours_kept() {
+    fn single_bad_frame_in_the_middle_of_the_stack_is_excluded_and_neighbours_kept() {
         let verdicts =
             FrameClassifier::classify(&Scenarios::links(7, Scenarios::with_bad(&[3])), 7);
         assert_eq!(Scenarios::classes(&verdicts), vec![I, I, I, X, I, I, I]);

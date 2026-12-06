@@ -17,7 +17,7 @@ impl TokenChecks {
     }
 
     /// Asserts that `colour` is the opaque colour `expected` (`#RRGGBB`), named `label`.
-    fn assert_hex(label: &str, colour: Hsla, expected: &str) {
+    fn assert_colour_code(label: &str, colour: Hsla, expected: &str) {
         assert_eq!(ColourCode::of(colour), expected, "{label}");
         assert!(
             (Self::alpha(colour) - 1.0).abs() < 1e-4,
@@ -41,66 +41,66 @@ impl TokenChecks {
 #[test]
 fn tokens_match_foundations_palette_both_variants() {
     let dark = Palette::dark();
-    TokenChecks::assert_hex("dark bg", dark.background, "#0D0E10");
-    TokenChecks::assert_hex("dark panel", dark.panel, "#141518");
-    TokenChecks::assert_hex("dark raised", dark.raised, "#1B1D21");
-    TokenChecks::assert_hex("dark sunken", dark.sunken, "#09090B");
-    TokenChecks::assert_hex("dark hover", dark.hover, "#23262B");
-    TokenChecks::assert_hex("dark line", dark.line, "#272A30");
-    TokenChecks::assert_hex("dark line_soft", dark.line_soft, "#1E2125");
-    TokenChecks::assert_hex("dark text", dark.text, "#E9EBEE");
-    TokenChecks::assert_hex("dark text_secondary", dark.text_secondary, "#A7ADB6");
-    TokenChecks::assert_hex("dark text_tertiary", dark.text_tertiary, "#7F8690");
-    TokenChecks::assert_hex("dark on_fill", dark.on_fill, "#FFFFFF");
-    TokenChecks::assert_hex("dark accent", dark.accent, "#86A4FF");
-    TokenChecks::assert_hex("dark accent_fill", dark.accent_fill, "#3A62DE");
+    TokenChecks::assert_colour_code("dark bg", dark.background, "#0D0E10");
+    TokenChecks::assert_colour_code("dark panel", dark.panel, "#141518");
+    TokenChecks::assert_colour_code("dark raised", dark.raised, "#1B1D21");
+    TokenChecks::assert_colour_code("dark sunken", dark.sunken, "#09090B");
+    TokenChecks::assert_colour_code("dark hover", dark.hover, "#23262B");
+    TokenChecks::assert_colour_code("dark line", dark.line, "#272A30");
+    TokenChecks::assert_colour_code("dark line_soft", dark.line_soft, "#1E2125");
+    TokenChecks::assert_colour_code("dark text", dark.text, "#E9EBEE");
+    TokenChecks::assert_colour_code("dark text_secondary", dark.text_secondary, "#A7ADB6");
+    TokenChecks::assert_colour_code("dark text_tertiary", dark.text_tertiary, "#7F8690");
+    TokenChecks::assert_colour_code("dark on_fill", dark.on_fill, "#FFFFFF");
+    TokenChecks::assert_colour_code("dark accent", dark.accent, "#86A4FF");
+    TokenChecks::assert_colour_code("dark accent_fill", dark.accent_fill, "#3A62DE");
     TokenChecks::assert_rgba("dark accent_soft", dark.accent_soft, "#86A4FF", 0.13);
     TokenChecks::assert_rgba("dark accent_line", dark.accent_line, "#86A4FF", 0.6);
-    TokenChecks::assert_hex("dark success", dark.success, "#52C98F");
+    TokenChecks::assert_colour_code("dark success", dark.success, "#52C98F");
     TokenChecks::assert_rgba("dark success_soft", dark.success_soft, "#52C98F", 0.13);
-    TokenChecks::assert_hex("dark warning", dark.warning, "#F1B34D");
+    TokenChecks::assert_colour_code("dark warning", dark.warning, "#F1B34D");
     TokenChecks::assert_rgba("dark warning_soft", dark.warning_soft, "#F1B34D", 0.13);
     TokenChecks::assert_rgba("dark warning_line", dark.warning_line, "#F1B34D", 0.5);
-    TokenChecks::assert_hex("dark danger", dark.danger, "#F47A73");
+    TokenChecks::assert_colour_code("dark danger", dark.danger, "#F47A73");
     TokenChecks::assert_rgba("dark danger_soft", dark.danger_soft, "#F47A73", 0.13);
     TokenChecks::assert_rgba("dark danger_line", dark.danger_line, "#F47A73", 0.6);
-    TokenChecks::assert_hex("dark danger_fill", dark.danger_fill, "#C43D36");
+    TokenChecks::assert_colour_code("dark danger_fill", dark.danger_fill, "#C43D36");
     TokenChecks::assert_rgba("dark scrim", dark.scrim, "#030406", 0.66);
-    TokenChecks::assert_hex("dark tooltip", dark.tooltip, "#EDEFF2");
-    TokenChecks::assert_hex("dark tooltip_text", dark.tooltip_text, "#111317");
-    TokenChecks::assert_hex("dark skeleton", dark.skeleton, "#1F2226");
-    TokenChecks::assert_hex("dark track_off", dark.track_off, "#3A3E45");
+    TokenChecks::assert_colour_code("dark tooltip", dark.tooltip, "#EDEFF2");
+    TokenChecks::assert_colour_code("dark tooltip_text", dark.tooltip_text, "#111317");
+    TokenChecks::assert_colour_code("dark skeleton", dark.skeleton, "#1F2226");
+    TokenChecks::assert_colour_code("dark track_off", dark.track_off, "#3A3E45");
 
     let light = Palette::light();
-    TokenChecks::assert_hex("light bg", light.background, "#F3F4F6");
-    TokenChecks::assert_hex("light panel", light.panel, "#FFFFFF");
-    TokenChecks::assert_hex("light raised", light.raised, "#FFFFFF");
-    TokenChecks::assert_hex("light sunken", light.sunken, "#E9EBEF");
-    TokenChecks::assert_hex("light hover", light.hover, "#ECEEF1");
-    TokenChecks::assert_hex("light line", light.line, "#DCDFE4");
-    TokenChecks::assert_hex("light line_soft", light.line_soft, "#E6E8EC");
-    TokenChecks::assert_hex("light text", light.text, "#15171B");
-    TokenChecks::assert_hex("light text_secondary", light.text_secondary, "#4B525C");
-    TokenChecks::assert_hex("light text_tertiary", light.text_tertiary, "#666E78");
-    TokenChecks::assert_hex("light on_fill", light.on_fill, "#FFFFFF");
-    TokenChecks::assert_hex("light accent", light.accent, "#2E5BD6");
-    TokenChecks::assert_hex("light accent_fill", light.accent_fill, "#2E5BD6");
+    TokenChecks::assert_colour_code("light bg", light.background, "#F3F4F6");
+    TokenChecks::assert_colour_code("light panel", light.panel, "#FFFFFF");
+    TokenChecks::assert_colour_code("light raised", light.raised, "#FFFFFF");
+    TokenChecks::assert_colour_code("light sunken", light.sunken, "#E9EBEF");
+    TokenChecks::assert_colour_code("light hover", light.hover, "#ECEEF1");
+    TokenChecks::assert_colour_code("light line", light.line, "#DCDFE4");
+    TokenChecks::assert_colour_code("light line_soft", light.line_soft, "#E6E8EC");
+    TokenChecks::assert_colour_code("light text", light.text, "#15171B");
+    TokenChecks::assert_colour_code("light text_secondary", light.text_secondary, "#4B525C");
+    TokenChecks::assert_colour_code("light text_tertiary", light.text_tertiary, "#666E78");
+    TokenChecks::assert_colour_code("light on_fill", light.on_fill, "#FFFFFF");
+    TokenChecks::assert_colour_code("light accent", light.accent, "#2E5BD6");
+    TokenChecks::assert_colour_code("light accent_fill", light.accent_fill, "#2E5BD6");
     TokenChecks::assert_rgba("light accent_soft", light.accent_soft, "#2E5BD6", 0.10);
     TokenChecks::assert_rgba("light accent_line", light.accent_line, "#2E5BD6", 0.55);
-    TokenChecks::assert_hex("light success", light.success, "#16804D");
+    TokenChecks::assert_colour_code("light success", light.success, "#16804D");
     TokenChecks::assert_rgba("light success_soft", light.success_soft, "#16804D", 0.11);
-    TokenChecks::assert_hex("light warning", light.warning, "#955800");
+    TokenChecks::assert_colour_code("light warning", light.warning, "#955800");
     TokenChecks::assert_rgba("light warning_soft", light.warning_soft, "#D68C14", 0.15);
     TokenChecks::assert_rgba("light warning_line", light.warning_line, "#D68C14", 0.55);
-    TokenChecks::assert_hex("light danger", light.danger, "#C2382F");
+    TokenChecks::assert_colour_code("light danger", light.danger, "#C2382F");
     TokenChecks::assert_rgba("light danger_soft", light.danger_soft, "#C2382F", 0.10);
     TokenChecks::assert_rgba("light danger_line", light.danger_line, "#C2382F", 0.6);
-    TokenChecks::assert_hex("light danger_fill", light.danger_fill, "#C2382F");
+    TokenChecks::assert_colour_code("light danger_fill", light.danger_fill, "#C2382F");
     TokenChecks::assert_rgba("light scrim", light.scrim, "#121418", 0.36);
-    TokenChecks::assert_hex("light tooltip", light.tooltip, "#1B1D22");
-    TokenChecks::assert_hex("light tooltip_text", light.tooltip_text, "#F2F3F5");
-    TokenChecks::assert_hex("light skeleton", light.skeleton, "#E1E4E8");
-    TokenChecks::assert_hex("light track_off", light.track_off, "#C8CCD2");
+    TokenChecks::assert_colour_code("light tooltip", light.tooltip, "#1B1D22");
+    TokenChecks::assert_colour_code("light tooltip_text", light.tooltip_text, "#F2F3F5");
+    TokenChecks::assert_colour_code("light skeleton", light.skeleton, "#E1E4E8");
+    TokenChecks::assert_colour_code("light track_off", light.track_off, "#C8CCD2");
 
     assert_eq!(Tokens::new(Mode::Dark).palette, dark);
     assert_eq!(Tokens::new(Mode::Light).palette, light);

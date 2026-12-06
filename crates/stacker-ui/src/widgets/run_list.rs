@@ -76,15 +76,15 @@ impl RunList {
             .flex_col()
             .gap(px(6.0));
         body = match &row.detail {
-            RunDetail::Text { text, tone: t } => body.child(
+            RunDetail::Text { text, tone } => body.child(
                 Text::new(TextStyle::Caption, text.clone())
-                    .tone(ToneMap::of(*t))
+                    .tone(ToneMap::of(*tone))
                     .id(("run-text", group)),
             ),
-            RunDetail::Progress(p) => body.child(
-                ProgressBar::new(("run-progress", group), p.fraction)
+            RunDetail::Progress(progress) => body.child(
+                ProgressBar::new(("run-progress", group), progress.fraction)
                     .size(ProgressSize::Small)
-                    .label_row(p.label.clone(), p.value_text.clone()),
+                    .label_row(progress.label.clone(), progress.value_text.clone()),
             ),
             RunDetail::Output { path_text } => {
                 body.child(Text::mono(path_text.clone()).id(("run-output", group)))
@@ -109,7 +109,7 @@ impl RunList {
 impl RenderOnce for RunList {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let mut list = div().flex().flex_col();
-        for (i, row) in self.rows.iter().enumerate() {
+        for (index, row) in self.rows.iter().enumerate() {
             let group = row.group;
             let mut item = ListRow::new(
                 ("run", group.0),
@@ -119,12 +119,12 @@ impl RenderOnce for RunList {
             )
             .subtitle(row.frames_text.clone())
             .dimmed(row.dimmed)
-            .first(i == 0)
+            .first(index == 0)
             .track(PhaseTrack::new(
                 ("phases", group.0),
                 row.phases
                     .iter()
-                    .map(|p| (p.label.clone(), Self::phase_state(p.state))),
+                    .map(|phase| (phase.label.clone(), Self::phase_state(phase.state))),
             ))
             .body(Self::detail(row));
             if let Some(image) = row.thumbnail.and_then(|item| (self.images)(item, cx)) {

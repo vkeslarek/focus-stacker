@@ -43,14 +43,14 @@ impl FrameStrip {
                 view.frames.len(),
                 px(ui_kit::components::media_card::MEDIA_CARD_WIDTH),
                 px(CARD_HEIGHT),
-                move |i, _, cx| {
+                move |card_index, _, cx| {
                     let cards = cards.borrow();
-                    let Some(card) = cards.frames.get(i) else {
+                    let Some(card) = cards.frames.get(card_index) else {
                         return div().into_any_element();
                     };
                     let item = card.item;
                     let toggle = toggle.clone();
-                    let index = i + 1;
+                    let index = card_index + 1;
                     let mut media =
                         ui_kit::MediaCard::new(("frame", item.0), card.name.clone(), index)
                             .on(card.on)
@@ -87,7 +87,7 @@ impl FrameStrip {
 
 impl FrameStrip {
     /// The operation and element ID of the quick action named `label`.
-    fn op_of(label: &str) -> Option<(FramesOperation, &'static str)> {
+    fn operation_of(label: &str) -> Option<(FramesOperation, &'static str)> {
         match label {
             "All on" => Some((FramesOperation::AllOn, "frames-all-on")),
             "All off" => Some((FramesOperation::AllOff, "frames-all-off")),
@@ -103,7 +103,7 @@ impl Render for FrameStrip {
         let group: GroupId = view.group;
         let mut actions = div().flex().items_center().gap(px(6.0));
         for action in &view.quick_actions {
-            let Some((op, id)) = Self::op_of(&action.label) else {
+            let Some((operation, id)) = Self::operation_of(&action.label) else {
                 continue;
             };
             let dispatch = self.dispatch.clone();
@@ -113,14 +113,7 @@ impl Render for FrameStrip {
                     .size(ButtonSize::Small)
                     .disabled(!action.enabled)
                     .on_click(move |_, window, cx| {
-                        dispatch(
-                            Command::SetGroupFrames {
-                                group,
-                                operation: op,
-                            },
-                            window,
-                            cx,
-                        )
+                        dispatch(Command::SetGroupFrames { group, operation }, window, cx)
                     }),
             );
         }

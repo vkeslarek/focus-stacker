@@ -5,7 +5,7 @@ use stacker_core::grouping::verify::SiftVerifier;
 use stacker_core::grouping::{AutomaticGrouping, GroupingItem};
 use stacker_core::image::Size;
 use stacker_core::io::metadata::FrameMetadata;
-use stacker_core::io::thumb::ThumbnailLoader;
+use stacker_core::io::thumbnail::ThumbnailLoader;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::ItemId;
 use stacker_core::testkit::files::TestFiles;
@@ -49,7 +49,7 @@ impl SceneFiles {
             id: ItemId(id),
             path: path.to_path_buf(),
             metadata: FrameMetadata::read(path).unwrap(),
-            thumb: Arc::new(ThumbnailLoader::load(path, 256).unwrap()),
+            thumbnail: Arc::new(ThumbnailLoader::load(path, 256).unwrap()),
         }
     }
 

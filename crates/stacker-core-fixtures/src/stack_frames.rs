@@ -35,7 +35,13 @@ pub struct StackFrames(pub Vec<Arc<Rgb16>>);
 impl StackFrames {
     /// The frames of `stack`.
     pub fn of(stack: &SyntheticStack) -> Self {
-        Self(stack.frames.iter().map(|f| f.image.clone()).collect())
+        Self(
+            stack
+                .frames
+                .iter()
+                .map(|frame| frame.image.clone())
+                .collect(),
+        )
     }
 
     /// How many samples of `output` lie outside the range the frames span at the same position,
@@ -65,7 +71,7 @@ impl AlignedFrames for StackFrames {
         self.0.len()
     }
 
-    fn open(&self, k: usize) -> Result<Box<dyn AlignedFrame>> {
-        Ok(Box::new(Frame(self.0[k].clone())))
+    fn open(&self, frame: usize) -> Result<Box<dyn AlignedFrame>> {
+        Ok(Box::new(Frame(self.0[frame].clone())))
     }
 }

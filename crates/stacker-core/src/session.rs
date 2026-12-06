@@ -6,7 +6,7 @@ use crate::grouping::verify::SiftVerifier;
 use crate::grouping::{AutomaticGrouping, GroupingItem};
 use crate::image::Rgba8;
 use crate::io::source::{FileSource, FrameSource};
-use crate::io::thumb::ThumbnailLoader;
+use crate::io::thumbnail::ThumbnailLoader;
 use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
 use crate::library::{
     EditError, EditOperation, GroupId, ItemId, ItemState, Library, Listing, SelectMode,
@@ -77,7 +77,7 @@ pub enum GroupOutcome {
 }
 
 enum Event {
-    Thumb(ItemId, Result<Rgba8, String>),
+    Thumbnail(ItemId, Result<Rgba8, String>),
     GroupingProgress(u64, Progress),
     GroupingDone(u64, Result<Vec<Vec<ItemId>>, String>),
     Batch {
@@ -106,7 +106,7 @@ pub struct Session {
     generation: u64,
     /// Cancels the thumbnail and grouping workers of the current directory.
     cancel: CancelToken,
-    pending_thumbs: usize,
+    pending_thumbnails: usize,
     /// Grouping was asked for and waits for the thumbnails.
     grouping_wanted: bool,
     grouping_running: bool,
@@ -137,7 +137,7 @@ impl Session {
             receiver,
             generation: 0,
             cancel: CancelToken::new(),
-            pending_thumbs: 0,
+            pending_thumbnails: 0,
             grouping_wanted: false,
             grouping_running: false,
             grouping_progress: None,
@@ -170,9 +170,9 @@ impl Session {
             }
             changed = true;
             match event {
-                Event::Thumb(id, thumb) => {
-                    self.library.set_thumb(id, thumb);
-                    self.pending_thumbs = self.pending_thumbs.saturating_sub(1);
+                Event::Thumbnail(id, thumbnail) => {
+                    self.library.set_thumbnail(id, thumbnail);
+                    self.pending_thumbnails = self.pending_thumbnails.saturating_sub(1);
                     self.start_grouping_when_ready();
                 }
                 Event::GroupingProgress(run, _) | Event::GroupingDone(run, _)
@@ -574,7 +574,7 @@ impl Session {
             .filter(|item| matches!(item.state, ItemState::Pending))
             .map(|item| (item.id, item.path.clone()))
             .collect();
-        self.pending_thumbs = jobs.len();
+        self.pending_thumbnails = jobs.len();
         if jobs.is_empty() {
             return;
         }
@@ -584,18 +584,18 @@ impl Session {
                 if cancel.is_cancelled() {
                     return;
                 }
-                let thumb = ThumbnailLoader::load(path, THUMBNAIL_PIXELS)
+                let thumbnail = ThumbnailLoader::load(path, THUMBNAIL_PIXELS)
                     .map_err(|error| error.to_string());
                 sink.send(Tagged {
                     generation,
-                    event: Event::Thumb(*id, thumb),
+                    event: Event::Thumbnail(*id, thumbnail),
                 });
             });
         });
     }
 
     fn start_grouping_when_ready(&mut self) {
-        if !self.grouping_wanted || self.pending_thumbs > 0 {
+        if !self.grouping_wanted || self.pending_thumbnails > 0 {
             return;
         }
         self.grouping_wanted = false;
@@ -608,11 +608,11 @@ impl Session {
             .items()
             .iter()
             .filter_map(|item| match (&item.state, &item.metadata) {
-                (ItemState::Ready(thumb), Some(metadata)) => Some(GroupingItem {
+                (ItemState::Ready(thumbnail), Some(metadata)) => Some(GroupingItem {
                     id: item.id,
                     path: item.path.clone(),
                     metadata: metadata.clone(),
-                    thumb: thumb.clone(),
+                    thumbnail: thumbnail.clone(),
                 }),
                 _ => None,
             })

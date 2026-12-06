@@ -46,8 +46,8 @@ impl MethodStepProbe {
 #[gpui_kit::test]
 fn method_step_dispatches_choices_and_parameters(cx: &mut TestAppContext) {
     let at = ProbeWindow::at;
-    // WizMethod at defaults: Reset is disabled, Auto and Depth map are chosen.
-    let mut view = MethodStepProbe::view_of(Artboard::WizMethod);
+    // WizardMethod at defaults: Reset is disabled, Auto and Depth map are chosen.
+    let mut view = MethodStepProbe::view_of(Artboard::WizardMethod);
     assert!(!view.reset.enabled);
     let (window, log) = MethodStepProbe::open(cx, view.clone());
     cx.update_window(window, |_, window, cx| {
@@ -112,7 +112,7 @@ fn method_step_dispatches_choices_and_parameters(cx: &mut TestAppContext) {
     assert_eq!(*log.borrow(), vec![Command::ResetParameters]);
 
     // Pyramid: its levels slider, and the activity window as a segmented control.
-    let view = MethodStepProbe::view_of(Artboard::WizPyramid);
+    let view = MethodStepProbe::view_of(Artboard::WizardPyramid);
     let (window, log) = MethodStepProbe::open(cx, view);
     cx.update_window(window, |_, window, cx| {
         window.render_frame(cx);

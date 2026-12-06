@@ -1,5 +1,5 @@
 //! T63: the wizard dialog shell (SCRW-01, Wizard AC 1, 13, 19, 20; STK-01).
-//! Ported from the old shell tests: same names, now through `AppShell`.
+//! Ported from the old shell tests: same names, now through `ApplicationShell`.
 #![cfg(feature = "fixtures")]
 
 use gpui_kit::TestAppContext;

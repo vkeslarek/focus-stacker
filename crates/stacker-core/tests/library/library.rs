@@ -148,12 +148,12 @@ fn undecodable_file_keeps_error_state_with_message() {
         library.items()[ok.0 as usize].state,
         ItemState::Pending
     ));
-    library.set_thumb(ok, Ok(Rgba8::new(1, 1, vec![0; 4]).unwrap()));
+    library.set_thumbnail(ok, Ok(Rgba8::new(1, 1, vec![0; 4]).unwrap()));
     assert!(matches!(
         library.items()[ok.0 as usize].state,
         ItemState::Ready(_)
     ));
-    library.set_thumb(ok, Err("decoder said no".into()));
+    library.set_thumbnail(ok, Err("decoder said no".into()));
     match &library.items()[ok.0 as usize].state {
         ItemState::Error(message) => assert_eq!(message, "decoder said no"),
         other => panic!("expected the error state, got {other:?}"),

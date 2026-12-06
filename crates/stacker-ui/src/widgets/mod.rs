@@ -2,8 +2,8 @@
 //! view-data. Each takes its view-data and a `Dispatch`; none reads
 //! `CoreHandle` internals.
 
-pub mod app_status_bar;
-pub mod app_toolbar;
+pub mod application_status_bar;
+pub mod application_toolbar;
 pub mod batch_bar;
 pub mod folder_grid;
 pub mod frame_strip;
@@ -13,8 +13,8 @@ pub mod left_out_panel;
 pub mod run_list;
 pub mod selection_bar;
 
-pub use app_status_bar::AppStatusBar;
-pub use app_toolbar::AppToolbar;
+pub use application_status_bar::ApplicationStatusBar;
+pub use application_toolbar::ApplicationToolbar;
 pub use batch_bar::BatchBar;
 pub use folder_grid::FolderGrid;
 pub use frame_strip::FrameStrip;
