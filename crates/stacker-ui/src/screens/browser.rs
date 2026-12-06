@@ -5,20 +5,20 @@
 
 use crate::dispatch::{Dispatch, Images};
 use crate::widgets::{
-    ApplicationStatusBar, ApplicationToolbar, BatchBar, DragGhost, FolderGrid, GroupSection,
-    GroupingCallout, SelectionBar,
+    ApplicationStatusBar, ApplicationToolbar, BatchBar, DragGhost, DraggedTile, FolderGrid,
+    GroupSection, GroupingCallout, SelectionBar,
 };
 use gpui_kit::base::ObservedElement;
 use gpui_kit::{
     App, AppContext as _, Div, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, Point, RenderOnce, Stateful, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Window, div, px,
+    Pixels, Point, RenderOnce, ScrollHandle, Stateful, StatefulInteractiveElement as _,
+    Styled as _, TestSupportExt as _, Window, div, px,
 };
 use stacker_core::api::{self, BatchBarView, BrowserView, GroupId, ItemId, SectionKey, StatusView};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui_kit::theme::Tokens;
-use ui_kit::{Alert, Button, EmptyState, IconName, TileGridState};
+use ui_kit::{Alert, Button, DragAutoScroll, EmptyState, IconName, TileGridState};
 
 /// The margins of the content: 28 px at the sides.
 const CONTENT_MARGIN: f32 = 28.0;
@@ -49,6 +49,8 @@ pub struct BrowserState {
     status: Entity<ApplicationStatusBar>,
     folders: TileGridState,
     sections: Rc<RefCell<Vec<(SectionKey, TileGridState)>>>,
+    /// The scroll position of the content, which scrolls while a tile is dragged to its edge.
+    scroll: ScrollHandle,
 }
 
 impl BrowserState {
@@ -59,6 +61,7 @@ impl BrowserState {
             status: bar,
             folders: TileGridState::new(),
             sections: Rc::default(),
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -156,9 +159,10 @@ struct ContentParts<'a> {
 }
 
 impl ContentParts<'_> {
-    /// The scrolling container, with nothing in it yet.
-    fn content_area() -> Content {
-        div()
+    /// The scrolling container, with nothing in it yet; it scrolls while a tile is dragged to
+    /// its top or bottom edge, so a group that is off screen can be reached.
+    fn content_area(scroll: &ScrollHandle) -> Content {
+        let area = div()
             .id("browser-content")
             .test_support()
             .flex()
@@ -169,7 +173,8 @@ impl ContentParts<'_> {
             .gap(px(28.0))
             .pt(px(20.0))
             .px(px(CONTENT_MARGIN))
-            .pb(px(120.0))
+            .pb(px(120.0));
+        DragAutoScroll::new(scroll).attach::<DraggedTile, _>(area)
     }
 
     /// `content` with the alert, the callout, the folders and the empty state.
@@ -284,7 +289,7 @@ impl RenderOnce for BrowserScreen {
             dispatch: &dispatch,
         };
         let content = parts.sections(
-            parts.header_cards(ContentParts::content_area()),
+            parts.header_cards(ContentParts::content_area(&state.scroll)),
             self.drag.as_ref(),
             self.on_drag_hover.as_ref(),
         );

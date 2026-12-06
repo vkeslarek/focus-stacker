@@ -329,6 +329,7 @@ constant
 constants
 constructors
 consumed
+container
 contains
 content
 continues
@@ -706,6 +707,7 @@ grouped
 grouping
 groups
 grown
+grows
 guard
 guarded
 guide
@@ -1392,6 +1394,8 @@ score
 screen
 screens
 scrim
+scroll
+scrolls
 seam
 second
 secondary
@@ -1653,6 +1657,7 @@ tooltips
 top
 total
 totals
+toward
 trace
 track
 tracks
