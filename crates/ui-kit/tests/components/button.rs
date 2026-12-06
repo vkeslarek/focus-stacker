@@ -14,8 +14,8 @@ use gpui_kit::{
 use ui_kit::theme::Tone;
 use ui_kit::theme::{Mode, Palette};
 use ui_kit::{
-    Button, ButtonSize, ButtonVariant, Checkbox, ChoiceCards, ChoiceOption, IconButton, IconName,
-    ImageTile, RadioCardGroup, ReviewRow, Segment, SegmentedControl, Slider, Switch,
+    Button, ButtonSize, ButtonVariant, Checkbox, ChoiceOption, IconButton, IconName, ImageTile,
+    RadioCardGroup, ReviewRow, Segment, SegmentedControl, Slider, Switch,
 };
 use ui_kit_fixtures::{ColourHex, ProbeWindow};
 

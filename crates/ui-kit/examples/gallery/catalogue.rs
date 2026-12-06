@@ -12,12 +12,12 @@ use ui_kit::PhaseState::{Current, Done, Failed, Pending};
 use ui_kit::theme::{Mode, Tone};
 use ui_kit::{
     ActionBar, ActionTile, ActivityBar, Alert, Badge, BadgeSize, BadgeTone, Breadcrumb, Button,
-    ButtonSize, ButtonVariant, Callout, Card, Checkbox, ChoiceCardGroup, ChoiceCards, ChoiceOption,
-    Dialog, Disclosure, Divider, DragPreview, EmptyState, IconButton, IconName, ImageTile,
-    Indicator, ListRow, MediaCard, Modal, PhaseState, PhaseTrack, ProgressBar, ProgressSize,
-    RadioCardGroup, ReviewRow, SectionHeader, Segment, SegmentedControl, Skeleton, Slider,
-    SliderField, Spinner, StatusBar, Stepper, Strip, Switch, Tag, TagSize, Text, TextStyle,
-    TileGrid, TileGridState, TileState, Toolbar, Tooltip,
+    ButtonSize, ButtonVariant, Callout, Card, Checkbox, ChoiceCardGroup, ChoiceOption, Dialog,
+    Disclosure, Divider, DragPreview, EmptyState, IconButton, IconName, ImageTile, Indicator,
+    ListRow, MediaCard, Modal, PhaseState, PhaseTrack, ProgressBar, ProgressSize, RadioCardGroup,
+    ReviewRow, SectionHeader, Segment, SegmentedControl, Skeleton, Slider, SliderField, Spinner,
+    StatusBar, Stepper, Strip, Switch, Tag, TagSize, Text, TextStyle, TileGrid, TileGridState,
+    TileState, Toolbar, Tooltip,
 };
 
 /// The gallery window: a header with the theme switch and one section per

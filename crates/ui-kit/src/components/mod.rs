@@ -24,7 +24,7 @@ pub mod tooltip;
 pub use bars::{Breadcrumb, Divider, StatusBar, Toolbar};
 pub use button::{Button, ButtonColors, ButtonSize, ButtonVariant, IconButton};
 pub use card::{Alert, Callout, Card, EmptyState};
-pub use choice_cards::{ChoiceCardGroup, ChoiceCards, ChoiceOption, RadioCardGroup};
+pub use choice_cards::{ChoiceCardGroup, ChoiceOption, RadioCardGroup};
 pub use floating::{ActionBar, ActivityBar, DragPreview};
 pub use image_tile::{ActionTile, ImageTile, TileState};
 pub use layout::{Strip, TileGrid, TileGridState};

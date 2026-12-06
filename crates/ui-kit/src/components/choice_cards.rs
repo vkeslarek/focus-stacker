@@ -87,7 +87,7 @@ impl ChoiceOption {
 }
 
 /// Shared props of both groups.
-pub struct Cards {
+struct Cards {
     id: ElementId,
     options: Vec<ChoiceOption>,
     selected: Option<SharedString>,
@@ -105,6 +105,39 @@ impl Cards {
             disabled: false,
             on_change: None,
         }
+    }
+
+    /// Adds an option.
+    fn option(mut self, option: ChoiceOption) -> Self {
+        self.options.push(option);
+        self
+    }
+
+    /// Adds options.
+    fn options(mut self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
+        self.options.extend(options);
+        self
+    }
+
+    /// Marks the option with this value as selected.
+    fn selected(mut self, value: impl Into<SharedString>) -> Self {
+        self.selected = Some(value.into());
+        self
+    }
+
+    /// Disables the group.
+    fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Calls `handler` with the value of a newly chosen option.
+    fn on_change(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_change = Some(Rc::new(handler));
+        self
     }
 
     /// One radio per option; `style` shapes the card.
@@ -135,46 +168,6 @@ impl Cards {
     }
 }
 
-/// The props both card groups share, as chained setters over their [`Cards`].
-pub trait ChoiceCards: Sized {
-    /// The state the setters write to.
-    fn shared_state(&mut self) -> &mut Cards;
-
-    /// Adds an option.
-    fn option(mut self, option: ChoiceOption) -> Self {
-        self.shared_state().options.push(option);
-        self
-    }
-
-    /// Adds options.
-    fn options(mut self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
-        self.shared_state().options.extend(options);
-        self
-    }
-
-    /// Marks the option with this value as selected.
-    fn selected(mut self, value: impl Into<SharedString>) -> Self {
-        self.shared_state().selected = Some(value.into());
-        self
-    }
-
-    /// Disables the group.
-    fn disabled(mut self, disabled: bool) -> Self {
-        self.shared_state().disabled = disabled;
-        self
-    }
-
-    /// Calls `handler` with the value of a newly chosen option; choosing
-    /// the selected option emits nothing.
-    fn on_change(
-        mut self,
-        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.shared_state().on_change = Some(Rc::new(handler));
-        self
-    }
-}
-
 /// Vertical option rows with a radio mark, a description and an optional
 /// "Default" word.
 ///
@@ -195,11 +188,44 @@ impl RadioCardGroup {
             cards: Cards::new(id.into()),
         }
     }
-}
 
-impl ChoiceCards for RadioCardGroup {
-    fn shared_state(&mut self) -> &mut Cards {
-        &mut self.cards
+    /// Adds an option.
+    pub fn option(self, option: ChoiceOption) -> Self {
+        Self {
+            cards: self.cards.option(option),
+        }
+    }
+
+    /// Adds options.
+    pub fn options(self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
+        Self {
+            cards: self.cards.options(options),
+        }
+    }
+
+    /// Marks the option with this value as selected.
+    pub fn selected(self, value: impl Into<SharedString>) -> Self {
+        Self {
+            cards: self.cards.selected(value),
+        }
+    }
+
+    /// Disables the group.
+    pub fn disabled(self, disabled: bool) -> Self {
+        Self {
+            cards: self.cards.disabled(disabled),
+        }
+    }
+
+    /// Calls `handler` with the value of a newly chosen option; choosing the selected option
+    /// emits nothing.
+    pub fn on_change(
+        self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            cards: self.cards.on_change(handler),
+        }
     }
 }
 
@@ -286,11 +312,49 @@ impl ChoiceCardGroup {
         self.columns = columns.max(1);
         self
     }
-}
 
-impl ChoiceCards for ChoiceCardGroup {
-    fn shared_state(&mut self) -> &mut Cards {
-        &mut self.cards
+    /// Adds an option.
+    pub fn option(self, option: ChoiceOption) -> Self {
+        Self {
+            cards: self.cards.option(option),
+            ..self
+        }
+    }
+
+    /// Adds options.
+    pub fn options(self, options: impl IntoIterator<Item = ChoiceOption>) -> Self {
+        Self {
+            cards: self.cards.options(options),
+            ..self
+        }
+    }
+
+    /// Marks the option with this value as selected.
+    pub fn selected(self, value: impl Into<SharedString>) -> Self {
+        Self {
+            cards: self.cards.selected(value),
+            ..self
+        }
+    }
+
+    /// Disables the group.
+    pub fn disabled(self, disabled: bool) -> Self {
+        Self {
+            cards: self.cards.disabled(disabled),
+            ..self
+        }
+    }
+
+    /// Calls `handler` with the value of a newly chosen option; choosing the selected option
+    /// emits nothing.
+    pub fn on_change(
+        self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            cards: self.cards.on_change(handler),
+            ..self
+        }
     }
 }
 
