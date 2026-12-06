@@ -1,4 +1,4 @@
 # panics_in_production - stacker-ui
-examples/screens.rs main[expect]
-src/main.rs main[expect]
-src/thumbnails.rs ThumbCache::bgra_image[expect]
+examples/screens.rs main[expect]  # language: main has no caller to return an error to; a screen that cannot open ends the example
+src/main.rs main[expect]  # language: main has no caller to return an error to; a window that cannot open ends the app
+src/thumbnails.rs ThumbCache::bgra_image[expect]  # invariant: a facade Thumbnail holds width * height * 4 RGBA bytes

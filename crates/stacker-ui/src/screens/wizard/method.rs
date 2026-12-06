@@ -43,8 +43,8 @@ impl MethodStep {
 
     /// Shows `view`: each slider moves to the value the core settled on.
     pub fn set_view(&mut self, view: &MethodView, window: &mut Window, cx: &mut Context<Self>) {
-        for param in &view.params {
-            self.adjust_slider(param, window, cx);
+        for parameter in &view.params {
+            self.adjust_slider(parameter, window, cx);
         }
         if self.view.as_ref() != Some(view) {
             self.view = Some(view.clone());
@@ -52,8 +52,13 @@ impl MethodStep {
         }
     }
 
-    /// Moves the slider of `param` to the core's value, creating it the first time.
-    fn adjust_slider(&mut self, param: &ParamView, window: &mut Window, cx: &mut Context<Self>) {
+    /// Moves the slider of `parameter` to the core's value, creating it the first time.
+    fn adjust_slider(
+        &mut self,
+        parameter: &ParamView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let ParamView::Slider {
             key,
             value,
@@ -61,7 +66,7 @@ impl MethodStep {
             max,
             step,
             ..
-        } = param
+        } = parameter
         else {
             return;
         };

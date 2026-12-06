@@ -26,7 +26,6 @@ src/screens/wizard/method.rs MethodStep::param::k
 src/screens/wizard/method.rs MethodStep::param::max_text
 src/screens/wizard/method.rs MethodStep::param::min_text
 src/screens/wizard/method.rs MethodStep::param::param
-src/screens/wizard/method.rs MethodStep::set_view::param
 src/screens/wizard/mod.rs StackingWizard::set_view::s
 src/screens/wizard/mod.rs StackingWizard::set_view::s
 src/screens/wizard/processing.rs ProcessingStep::render::p
@@ -37,13 +36,12 @@ src/widgets/frame_strip.rs FrameStrip::new::i
 src/widgets/frame_strip.rs FrameStrip::render::op
 src/widgets/run_list.rs RunList::render::i
 src/widgets/run_list.rs RunList::render::p
-src/console.rs WindowsConsole::output::STD_OUTPUT_HANDLE
-src/console.rs WindowsConsole::output::extern::GetStdHandle
+src/console.rs WindowsConsole::output::STD_OUTPUT_HANDLE  # language: Win32 API name, kept as the system declares it
+src/console.rs WindowsConsole::output::extern::GetStdHandle  # language: Win32 API name, kept as the system declares it
 src/screens/browser.rs ContentParts::sections::d
 src/screens/wizard/method.rs MethodStep::adjust_slider::k
 src/screens/wizard/method.rs MethodStep::adjust_slider::max
 src/screens/wizard/method.rs MethodStep::adjust_slider::min
-src/screens/wizard/method.rs MethodStep::adjust_slider::param
 src/screens/wizard/method.rs MethodStep::adjust_slider::s
 src/screens/wizard/method.rs MethodStep::adjust_slider::v
 src/screens/wizard/method.rs MethodStep::adjust_slider::v

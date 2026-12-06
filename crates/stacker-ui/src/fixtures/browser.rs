@@ -1,4 +1,4 @@
-//! The picture-list states: browse, loading, grouping, empty and locked.
+//! The picture-list states: browse, loading, grouping and empty (the locked state is `Fixture::lock`).
 
 use super::shared::ViewParts;
 use stacker_core::api::*;
@@ -191,15 +191,15 @@ impl BrowserFixtures {
             fraction: 9.0 / 21.0,
         });
         BrowserView {
-        toolbar: Self::toolbar(Self::idle(true), None),
-        callout: Some(CalloutView::Info {
-            title: "21 photos, nothing grouped yet".into(),
-            body: "Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards.".into(),
-        }),
-        sections: vec![section],
-        status: Self::status("21 photos · not grouped yet", None),
-        ..Self::nothing_empty()
-    }
+            toolbar: Self::toolbar(Self::idle(true), None),
+            callout: Some(CalloutView::Info {
+                title: "21 photos, nothing grouped yet".into(),
+                body: "Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards.".into(),
+            }),
+            sections: vec![section],
+            status: Self::status("21 photos · not grouped yet", None),
+            ..Self::nothing_empty()
+        }
     }
 
     /// A folder being grouped: every frame ungrouped, the grouping card at 46%.
@@ -208,43 +208,43 @@ impl BrowserFixtures {
             .map(|number| Self::tile(number, false, TileState::Ready, true))
             .collect();
         BrowserView {
-        toolbar: Self::toolbar(
-            GroupButtonView::Running {
-                label: "Grouping…".into(),
+            toolbar: Self::toolbar(
+                GroupButtonView::Running {
+                    label: "Grouping…".into(),
+                    value_text: "46%".into(),
+                    fraction: 0.46,
+                },
+                None,
+            ),
+            callout: Some(CalloutView::Progress {
+                title: "Grouping 21 photos…".into(),
+                body: "Comparing capture times and framing. Keep browsing while the folder is grouped."
+                    .into(),
                 value_text: "46%".into(),
                 fraction: 0.46,
-            },
-            None,
-        ),
-        callout: Some(CalloutView::Progress {
-            title: "Grouping 21 photos…".into(),
-            body: "Comparing capture times and framing. Keep browsing while the folder is grouped."
-                .into(),
-            value_text: "46%".into(),
-            fraction: 0.46,
-            stop_label: "Stop".into(),
-        }),
-        sections: vec![Self::base_section(SectionKey::Ungrouped, "Ungrouped", tiles)],
-        status: Self::status("21 photos · grouping…", None),
-        ..Self::nothing_empty()
-    }
+                stop_label: "Stop".into(),
+            }),
+            sections: vec![Self::base_section(SectionKey::Ungrouped, "Ungrouped", tiles)],
+            status: Self::status("21 photos · grouping…", None),
+            ..Self::nothing_empty()
+        }
     }
 
     /// A folder with no images, only a subfolder.
     pub(super) fn empty() -> BrowserView {
         BrowserView {
-        toolbar: Self::toolbar(Self::idle(false), None),
-        folders: vec![FolderTileView {
-            name: "RAW".into(),
-            meta: Self::photos_text(48),
-        }],
-        empty: Some(EmptyView {
-            title: "No images in this folder".into(),
-            body: "Focus Stacker shows the RAW photos in the folder you open. Open the subfolder above, or choose another folder.".into(),
-            action_label: "Open folder…".into(),
-        }),
-        status: Self::status("No images · 1 folder", None),
-        ..Self::nothing_empty()
-    }
+            toolbar: Self::toolbar(Self::idle(false), None),
+            folders: vec![FolderTileView {
+                name: "RAW".into(),
+                meta: Self::photos_text(48),
+            }],
+            empty: Some(EmptyView {
+                title: "No images in this folder".into(),
+                body: "Focus Stacker shows the RAW photos in the folder you open. Open the subfolder above, or choose another folder.".into(),
+                action_label: "Open folder…".into(),
+            }),
+            status: Self::status("No images · 1 folder", None),
+            ..Self::nothing_empty()
+        }
     }
 }

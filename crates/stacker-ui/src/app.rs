@@ -200,7 +200,7 @@ impl AppShell {
     fn with_confirmation(
         &mut self,
         root: Div,
-        confirmation: &Option<Confirmation>,
+        confirmation: Option<&Confirmation>,
         dispatch: Dispatch,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -257,7 +257,7 @@ impl Render for AppShell {
         let screen = self.browser_screen(&browser, batch.as_ref(), &dispatch, window, cx);
         let root = div().relative().size_full().child(screen);
         let root = self.with_wizard(root, wizard, &dispatch, window, cx);
-        let root = self.with_confirmation(root, &confirmation, dispatch, window, cx);
+        let root = self.with_confirmation(root, confirmation.as_ref(), dispatch, window, cx);
         self.with_preferences(root, cx)
     }
 }

@@ -86,16 +86,16 @@ impl MethodFixtures {
     /// The alignment choices, with Auto selected.
     fn alignment() -> ChoiceGroupView<TransformChoice> {
         ChoiceGroupView {
-        title: "Alignment".into(),
-        description: "How frames are lined up before fusing. Refocusing makes each frame slightly larger or smaller, so some correction is almost always needed.".into(),
-        options: vec![
-            Self::choice(TransformChoice::Auto, "Auto", "Starts with the simplest model and steps up only when frames don’t line up.", true, true),
-            Self::choice(TransformChoice::Reposition, "Reposition", "Shift only. For a rail or stage that moves without any focus breathing.", false, false),
-            Self::choice(TransformChoice::ScaleTranslation, "Scale + translation", "Shift and zoom. Corrects focus breathing on a still subject; the usual pick for macro.", false, false),
-            Self::choice(TransformChoice::Similarity, "Similarity", "Adds rotation. For handheld sequences or a stage that twists slightly.", false, false),
-            Self::choice(TransformChoice::Perspective, "Perspective", "Full perspective correction for tilted setups. Slowest, and can bend the edges.", false, false),
-        ],
-    }
+            title: "Alignment".into(),
+            description: "How frames are lined up before fusing. Refocusing makes each frame slightly larger or smaller, so some correction is almost always needed.".into(),
+            options: vec![
+                Self::choice(TransformChoice::Auto, "Auto", "Starts with the simplest model and steps up only when frames don’t line up.", true, true),
+                Self::choice(TransformChoice::Reposition, "Reposition", "Shift only. For a rail or stage that moves without any focus breathing.", false, false),
+                Self::choice(TransformChoice::ScaleTranslation, "Scale + translation", "Shift and zoom. Corrects focus breathing on a still subject; the usual pick for macro.", false, false),
+                Self::choice(TransformChoice::Similarity, "Similarity", "Adds rotation. For handheld sequences or a stage that twists slightly.", false, false),
+                Self::choice(TransformChoice::Perspective, "Perspective", "Full perspective correction for tilted setups. Slowest, and can bend the edges.", false, false),
+            ],
+        }
     }
 
     /// The fusion choices, with the pyramid selected when `pyramid` is set.
@@ -126,22 +126,22 @@ impl MethodFixtures {
     fn parameters(pyramid: bool) -> Vec<ParamView> {
         if pyramid {
             vec![
-            Self::slider(ParamKey::PyramidLevels, "Levels", 6.0, (1.0, 8.0, 1.0), ["6 levels", "1 level", "8 levels"], "How many scales each frame is split into. More levels cope with large out-of-focus areas; fewer are faster."),
-            ParamView::Segmented {
-                key: ParamKey::ActivityWindow,
-                label: "Activity window".into(),
-                options: [3.0, 5.0, 7.0]
-                    .iter()
-                    .map(|&side| SegmentView {
-                        label: format!("{side} × {side}"),
-                        value: side,
-                        selected: side == 5.0,
-                    })
-                    .collect(),
-                help: "The area used to judge which frame is sharpest at each point. Larger is steadier on noisy frames; smaller keeps the finest texture.".into(),
-                modified: false,
-            },
-        ]
+                Self::slider(ParamKey::PyramidLevels, "Levels", 6.0, (1.0, 8.0, 1.0), ["6 levels", "1 level", "8 levels"], "How many scales each frame is split into. More levels cope with large out-of-focus areas; fewer are faster."),
+                ParamView::Segmented {
+                    key: ParamKey::ActivityWindow,
+                    label: "Activity window".into(),
+                    options: [3.0, 5.0, 7.0]
+                        .iter()
+                        .map(|&side| SegmentView {
+                            label: format!("{side} × {side}"),
+                            value: side,
+                            selected: side == 5.0,
+                        })
+                        .collect(),
+                    help: "The area used to judge which frame is sharpest at each point. Larger is steadier on noisy frames; smaller keeps the finest texture.".into(),
+                    modified: false,
+                },
+            ]
         } else {
             vec![
                 Self::slider(
