@@ -9,7 +9,7 @@ use crate::io::cache::FrameCache;
 use crate::jobs::{CancelToken, Progress};
 use crate::stack::settings::AlignParams;
 use crate::{Error, Result};
-use classify::{FrameClass, LinkMetrics, MAX_SPAN, classify};
+use classify::{FrameClass, FrameClassifier, LinkMetrics, MAX_SPAN};
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -237,64 +237,9 @@ pub struct GroupAnalysis {
     pub links: Vec<LinkMetrics>,
 }
 
-/// `b` seen in the coordinates of a plane of `size`: pixel `p` of the result
-/// is `b` at `t(p)` (`t` maps `a` to `b`), bilinear; NaN outside `b`.
-fn warp_to(size: &Plane, b: &Plane, t: &Transform) -> Plane {
-    let (w, h) = (size.width as usize, size.height as usize);
-    let (bw, bh) = (b.width as usize, b.height as usize);
-    let mut data = vec![f32::NAN; w * h];
-    if w > 0 {
-        data.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-            for (x, out) in row.iter_mut().enumerate() {
-                let s = t.apply(Point::new(x as f64 + 0.5, y as f64 + 0.5));
-                // Pixel centres sit at half-integer coordinates.
-                let (u, v) = (s.x - 0.5, s.y - 0.5);
-                if u < 0.0 || v < 0.0 || u > (bw - 1) as f64 || v > (bh - 1) as f64 {
-                    continue;
-                }
-                let (x0, y0) = (u.floor() as usize, v.floor() as usize);
-                let (x1, y1) = ((x0 + 1).min(bw - 1), (y0 + 1).min(bh - 1));
-                let (fx, fy) = ((u - x0 as f64) as f32, (v - y0 as f64) as f32);
-                let at = |x: usize, y: usize| b.data[y * bw + x];
-                let top = at(x0, y0) * (1.0 - fx) + at(x1, y0) * fx;
-                let bottom = at(x0, y1) * (1.0 - fx) + at(x1, y1) * fx;
-                *out = top * (1.0 - fy) + bottom * fy;
-            }
-        });
-    }
-    Plane {
-        width: size.width,
-        height: size.height,
-        data,
-    }
-}
-
-fn link_metrics(a: &Plane, b: &Plane, pair: &PairResult) -> Result<Vec<MetricValue>> {
-    let aligned = warp_to(a, b, &pair.transform);
-    let mut metrics = geometric::GeometricMetrics::of(pair);
-    metrics.extend(photometric::PhotometricMetrics::of(a, &aligned));
-    metrics.extend(tiles::TileResiduals::of(a, &aligned)?);
-    Ok(metrics)
-}
-
-/// `t`, a transform between planes of `from_full` and `to_full` pixels, for
-/// the same planes reduced to `from` and `to` pixels.
-fn rescaled(t: &Transform, from: (&Plane, (u32, u32)), to: (&Plane, (u32, u32))) -> Transform {
-    let scale = |p: &Plane, full: (u32, u32)| {
-        Transform([
-            [p.width as f64 / full.0 as f64, 0.0, 0.0],
-            [0.0, p.height as f64 / full.1 as f64, 0.0],
-            [0.0, 0.0, 1.0],
-        ])
-    };
-    scale(to.0, to.1)
-        .compose(t)
-        .compose(&scale(from.0, from.1).inverse())
-}
-
-/// The window of reduced planes and the links measured so far, for
-/// [`classify_aligned`].
-struct AlignedAnalysis<'a> {
+/// The window of reduced planes and the links measured so far while a group
+/// is classified (OUT-01, design.md "Pipeline order per group").
+pub struct OutlierAnalysis<'a> {
     cache: &'a FrameCache,
     aligned: &'a GroupAlignment,
     planes: Vec<Option<Plane>>,
@@ -304,13 +249,79 @@ struct AlignedAnalysis<'a> {
     cancel: &'a CancelToken,
 }
 
-impl AlignedAnalysis<'_> {
+impl OutlierAnalysis<'_> {
+    /// `b` seen in the coordinates of a plane of `size`: pixel `p` of the result
+    /// is `b` at `t(p)` (`t` maps `a` to `b`), bilinear; NaN outside `b`.
+    fn warp_to(size: &Plane, b: &Plane, t: &Transform) -> Plane {
+        let (w, h) = (size.width as usize, size.height as usize);
+        let (bw, bh) = (b.width as usize, b.height as usize);
+        let mut data = vec![f32::NAN; w * h];
+        if w > 0 {
+            data.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+                for (x, out) in row.iter_mut().enumerate() {
+                    let s = t.apply(Point::new(x as f64 + 0.5, y as f64 + 0.5));
+                    // Pixel centres sit at half-integer coordinates.
+                    let (u, v) = (s.x - 0.5, s.y - 0.5);
+                    if u < 0.0 || v < 0.0 || u > (bw - 1) as f64 || v > (bh - 1) as f64 {
+                        continue;
+                    }
+                    let (x0, y0) = (u.floor() as usize, v.floor() as usize);
+                    let (x1, y1) = ((x0 + 1).min(bw - 1), (y0 + 1).min(bh - 1));
+                    let (fx, fy) = ((u - x0 as f64) as f32, (v - y0 as f64) as f32);
+                    let at = |x: usize, y: usize| b.data[y * bw + x];
+                    let top = at(x0, y0) * (1.0 - fx) + at(x1, y0) * fx;
+                    let bottom = at(x0, y1) * (1.0 - fx) + at(x1, y1) * fx;
+                    *out = top * (1.0 - fy) + bottom * fy;
+                }
+            });
+        }
+        Plane {
+            width: size.width,
+            height: size.height,
+            data,
+        }
+    }
+
+    /// The geometric, photometric and tile metrics of the link from `a` to `b`
+    /// whose measured pair is `pair`.
+    fn link_metrics(a: &Plane, b: &Plane, pair: &PairResult) -> Result<Vec<MetricValue>> {
+        let aligned = Self::warp_to(a, b, &pair.transform);
+        let mut metrics = geometric::GeometricMetrics::of(pair);
+        metrics.extend(photometric::PhotometricMetrics::of(a, &aligned));
+        metrics.extend(tiles::TileResiduals::of(a, &aligned)?);
+        Ok(metrics)
+    }
+
+    /// `t`, a transform between planes of `from_full` and `to_full` pixels, for
+    /// the same planes reduced to `from` and `to` pixels.
+    fn rescaled(t: &Transform, from: (&Plane, (u32, u32)), to: (&Plane, (u32, u32))) -> Transform {
+        let scale = |p: &Plane, full: (u32, u32)| {
+            Transform([
+                [p.width as f64 / full.0 as f64, 0.0, 0.0],
+                [0.0, p.height as f64 / full.1 as f64, 0.0],
+                [0.0, 0.0, 1.0],
+            ])
+        };
+        scale(to.0, to.1)
+            .compose(t)
+            .compose(&scale(from.0, from.1).inverse())
+    }
+
+    /// The reduced plane `index`, or an error when it was not loaded.
+    fn plane(planes: &[Option<Plane>], index: usize) -> Result<&Plane> {
+        planes[index]
+            .as_ref()
+            .ok_or_else(|| Error::Invalid(format!("plane {index} was not loaded")))
+    }
+
+    /// Reduces frame `k` of the cache into its plane, unless it is loaded.
     fn load(&mut self, k: usize) {
         if self.planes[k].is_none() {
             self.planes[k] = Some(self.cache.luma_reduced(k, ANALYSIS_LONG_SIDE));
         }
     }
 
+    /// The single exclude-level metric of a link that could not be aligned.
     fn failed() -> Vec<MetricValue> {
         vec![MetricValue {
             metric: Metric::AlignmentFailed,
@@ -329,17 +340,17 @@ impl AlignedAnalysis<'_> {
         let metrics = match &self.aligned.alignment.pairs[i] {
             Some(pair) => {
                 let (a, b) = (
-                    self.planes[i].as_ref().expect("loaded"),
-                    self.planes[i + 1].as_ref().expect("loaded"),
+                    Self::plane(&self.planes, i)?,
+                    Self::plane(&self.planes, i + 1)?,
                 );
                 let sizes = &self.aligned.alignment.sizes;
                 let mut at_scale = pair.clone();
-                at_scale.transform = rescaled(
+                at_scale.transform = Self::rescaled(
                     &pair.transform,
                     (a, (sizes[i].width, sizes[i].height)),
                     (b, (sizes[i + 1].width, sizes[i + 1].height)),
                 );
-                link_metrics(a, b, &at_scale)?
+                Self::link_metrics(a, b, &at_scale)?
             }
             None => Self::failed(),
         };
@@ -361,10 +372,7 @@ impl AlignedAnalysis<'_> {
             return Ok(());
         }
         self.cancel.check()?;
-        let (a, b) = (
-            self.planes[i].as_ref().expect("loaded"),
-            self.planes[j].as_ref().expect("loaded"),
-        );
+        let (a, b) = (Self::plane(&self.planes, i)?, Self::plane(&self.planes, j)?);
         let metrics = match StackAligner::link(
             a,
             b,
@@ -377,7 +385,7 @@ impl AlignedAnalysis<'_> {
                 if pair.model == Model::Similarity {
                     self.prior = Some(pair.transform);
                 }
-                link_metrics(a, b, &pair)?
+                Self::link_metrics(a, b, &pair)?
             }
             Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(_) => Self::failed(),
@@ -393,6 +401,7 @@ impl AlignedAnalysis<'_> {
         Ok(())
     }
 
+    /// Whether the neighbour link `(i, j)` is missing or has an exclude-level metric.
     fn blocked(&self, i: usize, j: usize) -> bool {
         self.links
             .get(&(i, j))
@@ -400,97 +409,120 @@ impl AlignedAnalysis<'_> {
     }
 }
 
-/// Classifies every frame of a cache from the alignment that was computed for
-/// processing (OUT-01, design.md "Pipeline order per group").
-///
-/// The metric families are those of the earlier analysis pass, measured at the
-/// analysis scale (2000 px long side) so the calibrated thresholds keep their
-/// meaning: each neighbour link uses the transform the alignment found,
-/// rescaled, on planes reduced from the cache. A link that skips one or two
-/// frames is measured only where a neighbour link on the way is bad, which is
-/// where the chain needs it to bridge a bad frame (design.md "Attribution").
-/// A frame the alignment could not reach has only failed links and is `Excluded`.
-pub fn classify_aligned(
-    cache: &FrameCache,
-    aligned: &GroupAlignment,
-    cancel: &CancelToken,
-) -> Result<GroupAnalysis> {
-    classify_aligned_reporting(cache, aligned, &|_| {}, cancel)
-}
-
-/// [`classify_aligned`] that reports how many of the `n - 1` neighbour pairs
-/// are measured: once with 0 before the first, then after each (AD-009).
-pub fn classify_aligned_reporting(
-    cache: &FrameCache,
-    aligned: &GroupAlignment,
-    progress: &dyn Fn(Progress),
-    cancel: &CancelToken,
-) -> Result<GroupAnalysis> {
-    let n = cache.len();
-    let pairs = n.saturating_sub(1);
-    progress(Progress::new(0, pairs));
-    let mut measured = 0;
-    let mut st = AlignedAnalysis {
-        cache,
-        aligned,
-        planes: (0..n).map(|_| None).collect(),
-        links: HashMap::new(),
-        prior: None,
-        cancel,
-    };
-    for k in 0..n {
-        let last = (k + MAX_SPAN).min(n - 1);
-        for j in k..=last {
-            st.load(j);
-        }
-        for i in k..last {
-            st.neighbour(i)?;
-            // The window revisits earlier pairs; the count never falls back.
-            if i + 1 > measured {
-                measured = i + 1;
-                progress(Progress::new(measured, pairs));
-            }
-        }
-        for j in k + 2..=last {
-            if (k..j).any(|i| st.blocked(i, i + 1)) {
-                st.bridge(k, j)?;
-            }
-        }
-        if k > 0 {
-            st.planes[k - 1] = None;
-        }
+impl<'a> OutlierAnalysis<'a> {
+    /// Classifies every frame of a cache from the alignment that was computed for
+    /// processing (OUT-01, design.md "Pipeline order per group").
+    ///
+    /// The metric families are those of the earlier analysis pass, measured at the
+    /// analysis scale (2000 px long side) so the calibrated thresholds keep their
+    /// meaning: each neighbour link uses the transform the alignment found,
+    /// rescaled, on planes reduced from the cache. A link that skips one or two
+    /// frames is measured only where a neighbour link on the way is bad, which is
+    /// where the chain needs it to bridge a bad frame (design.md "Attribution").
+    /// A frame the alignment could not reach has only failed links and is `Excluded`.
+    pub fn run(
+        cache: &'a FrameCache,
+        aligned: &'a GroupAlignment,
+        cancel: &'a CancelToken,
+    ) -> Result<GroupAnalysis> {
+        Self::run_reporting(cache, aligned, &|_| {}, cancel)
     }
-    let mut links: Vec<LinkMetrics> = st.links.into_values().collect();
-    links.sort_by_key(|l| (l.from, l.to));
-    let verdicts = classify(&links, n);
-    let frames = verdicts
-        .into_iter()
-        .map(|v| FrameAnalysis {
-            class: v.class,
-            deciding: v.deciding,
-            decode_error: None,
-        })
-        .collect();
-    Ok(GroupAnalysis { frames, links })
+
+    /// [`OutlierAnalysis::run`] that reports how many of the `n - 1` neighbour pairs
+    /// are measured: once with 0 before the first, then after each (AD-009).
+    pub fn run_reporting(
+        cache: &'a FrameCache,
+        aligned: &'a GroupAlignment,
+        progress: &dyn Fn(Progress),
+        cancel: &'a CancelToken,
+    ) -> Result<GroupAnalysis> {
+        let frame_count = cache.len();
+        progress(Progress::new(0, frame_count.saturating_sub(1)));
+        let mut analysis = OutlierAnalysis {
+            cache,
+            aligned,
+            planes: (0..frame_count).map(|_| None).collect(),
+            links: HashMap::new(),
+            prior: None,
+            cancel,
+        };
+        analysis.measure_links(progress)?;
+        Ok(analysis.finish())
+    }
+
+    /// Slides a window of `MAX_SPAN + 1` frames over the cache and measures the
+    /// neighbour links in it, then the bridging links where a neighbour is bad.
+    fn measure_links(&mut self, progress: &dyn Fn(Progress)) -> Result<()> {
+        let frame_count = self.cache.len();
+        let pairs = frame_count.saturating_sub(1);
+        let mut measured = 0;
+        for k in 0..frame_count {
+            let last = (k + MAX_SPAN).min(frame_count - 1);
+            for j in k..=last {
+                self.load(j);
+            }
+            for i in k..last {
+                self.neighbour(i)?;
+                // The window revisits earlier pairs; the count never falls back.
+                if i + 1 > measured {
+                    measured = i + 1;
+                    progress(Progress::new(measured, pairs));
+                }
+            }
+            for j in k + 2..=last {
+                if (k..j).any(|i| self.blocked(i, i + 1)) {
+                    self.bridge(k, j)?;
+                }
+            }
+            if k > 0 {
+                self.planes[k - 1] = None;
+            }
+        }
+        Ok(())
+    }
+
+    /// The classes of the frames decided by the links measured, with those links.
+    fn finish(self) -> GroupAnalysis {
+        let frame_count = self.cache.len();
+        let mut links: Vec<LinkMetrics> = self.links.into_values().collect();
+        links.sort_by_key(|l| (l.from, l.to));
+        let verdicts = FrameClassifier::classify(&links, frame_count);
+        let frames = verdicts
+            .into_iter()
+            .map(|v| FrameAnalysis {
+                class: v.class,
+                deciding: v.deciding,
+                decode_error: None,
+            })
+            .collect();
+        GroupAnalysis { frames, links }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn value(metric: Metric, level: Level) -> MetricValue {
-        MetricValue {
-            metric,
-            value: 0.5,
-            level,
-        }
-    }
+    /// Builders of the values and analyses the label tests use.
+    struct Samples;
 
-    fn frame(class: FrameClass, deciding: Vec<MetricValue>) -> FrameAnalysis {
-        FrameAnalysis {
-            class,
-            deciding,
-            decode_error: None,
+    impl Samples {
+        /// A value of `metric` at `level`.
+        fn value(metric: Metric, level: Level) -> MetricValue {
+            MetricValue {
+                metric,
+                value: 0.5,
+                level,
+            }
+        }
+
+        /// A frame analysis of `class` decided by `deciding`.
+        fn frame(class: FrameClass, deciding: Vec<MetricValue>) -> FrameAnalysis {
+            FrameAnalysis {
+                class,
+                deciding,
+                decode_error: None,
+            }
         }
     }
 
@@ -503,30 +535,30 @@ mod tests {
         assert_eq!(Metric::InlierRmse.short_label(), "residual");
         assert_eq!(Metric::InlierCoverage.short_label(), "overlap");
 
-        let failed = frame(
+        let failed = Samples::frame(
             FrameClass::Excluded,
-            vec![value(Metric::AlignmentFailed, Level::Exclude)],
+            vec![Samples::value(Metric::AlignmentFailed, Level::Exclude)],
         );
         assert_eq!(failed.plain_reason(), "Could not be aligned");
 
-        let scene = frame(
+        let scene = Samples::frame(
             FrameClass::Excluded,
-            vec![value(Metric::Zncc, Level::Exclude)],
+            vec![Samples::value(Metric::Zncc, Level::Exclude)],
         );
         assert_eq!(scene.plain_reason(), "Does not match the scene");
 
-        let moved = frame(
+        let moved = Samples::frame(
             FrameClass::Suspect,
-            vec![value(Metric::TileCoherentCluster, Level::Suspect)],
+            vec![Samples::value(Metric::TileCoherentCluster, Level::Suspect)],
         );
         assert_eq!(moved.plain_reason(), "Subject moved in part of the frame");
 
         // The worst level decides, not the first listed.
-        let mixed = frame(
+        let mixed = Samples::frame(
             FrameClass::Excluded,
             vec![
-                value(Metric::TileOutlierFraction, Level::Suspect),
-                value(Metric::Zncc, Level::Exclude),
+                Samples::value(Metric::TileOutlierFraction, Level::Suspect),
+                Samples::value(Metric::Zncc, Level::Exclude),
             ],
         );
         assert_eq!(mixed.plain_reason(), "Does not match the scene");
@@ -537,7 +569,10 @@ mod tests {
             decode_error: Some("bad header".to_owned()),
         };
         assert_eq!(undecoded.plain_reason(), "Could not be decoded");
-        assert_eq!(frame(FrameClass::Included, vec![]).plain_reason(), "");
+        assert_eq!(
+            Samples::frame(FrameClass::Included, vec![]).plain_reason(),
+            ""
+        );
 
         // AD-014: every metric has a label and a reason, none about exposure
         // or new detail.

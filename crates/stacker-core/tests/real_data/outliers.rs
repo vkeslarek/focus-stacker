@@ -20,7 +20,7 @@ struct RealOutliers;
 
 impl RealOutliers {
     /// Classifies through the path processing takes: frame cache, full-resolution
-    /// alignment with the default settings, `classify_aligned`.
+    /// alignment with the default settings, `OutlierAnalysis::run`.
     fn analyze(frames: Vec<Arc<dyn FrameSource>>) -> GroupAnalysis {
         let job = GroupJob {
             group: GroupId(1),

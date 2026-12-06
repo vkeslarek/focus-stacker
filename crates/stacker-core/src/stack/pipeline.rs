@@ -20,9 +20,7 @@ use crate::io::tiff::TiffWriter;
 use crate::jobs::{CancelToken, EventSink, Progress};
 use crate::library::GroupId;
 use crate::outlier::classify::{FrameClass, LinkMetrics};
-use crate::outlier::{
-    FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue, classify_aligned_reporting,
-};
+use crate::outlier::{FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue, OutlierAnalysis};
 use crate::{Error, Result};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -231,7 +229,7 @@ fn prepare(
         ));
     }
     let checking = |p: Progress| sink.send(GroupEvent::Checking(p));
-    let mut verdicts = classify_aligned_reporting(&cache, &aligned, &checking, cancel)?;
+    let mut verdicts = OutlierAnalysis::run_reporting(&cache, &aligned, &checking, cancel)?;
     // A frame no link reaches is excluded whatever the chain says.
     for &k in &aligned.unreached {
         let f = &mut verdicts.frames[k];

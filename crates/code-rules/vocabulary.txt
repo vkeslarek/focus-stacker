@@ -108,6 +108,7 @@ base
 baseline
 batch
 be
+beats
 become
 before
 began
@@ -235,6 +236,7 @@ class
 classes
 classification
 classified
+classifier
 classify
 clean
 cleaned
@@ -1288,6 +1290,7 @@ scan
 scanned
 scanner
 scattered
+scenarios
 scene
 scenes
 scope

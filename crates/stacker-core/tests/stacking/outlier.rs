@@ -1,5 +1,5 @@
 //! Outlier detection on synthetic data (OUT-01), through the path processing
-//! takes: frame cache, full-resolution alignment, `classify_aligned`.
+//! takes: frame cache, full-resolution alignment, `OutlierAnalysis::run`.
 
 use stacker_core::Error;
 use stacker_core::align::features::FeatureDetector;
