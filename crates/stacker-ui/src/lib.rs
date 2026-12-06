@@ -1,5 +1,7 @@
 //! Presentation layer for the focus stacker. All rules live in `stacker-core`.
 
+#![deny(missing_docs)]
+
 pub mod application;
 pub mod cli;
 pub mod core_handle;
@@ -14,6 +16,7 @@ use gpui_kit::{WindowOptions, px, size};
 
 /// Smallest window the layout supports (A12).
 pub const MINIMUM_WIDTH: f32 = 1024.0;
+/// The smallest window height the layout supports, in logical pixels.
 pub const MINIMUM_HEIGHT: f32 = 700.0;
 
 /// The application window.

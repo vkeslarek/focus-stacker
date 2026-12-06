@@ -89,6 +89,7 @@ mod tests {
         assert!(lines[3].starts_with("OpenCV 4."), "{}", lines[3]);
     }
 
+    /// `--licenses` prints the embedded notices and returns exit code 0.
     #[test]
     fn licenses_prints_embedded_notices() {
         let mut out = Vec::new();

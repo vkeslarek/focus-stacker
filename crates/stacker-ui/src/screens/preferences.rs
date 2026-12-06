@@ -9,6 +9,7 @@ use stacker_core::api::PreferencesView;
 use std::rc::Rc;
 use ui_kit::{Button, ButtonVariant, Modal, Text, TextStyle};
 
+/// The callback of the Close button.
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The modal over the content. IDs: the modal is `preferences-dialog` (parts

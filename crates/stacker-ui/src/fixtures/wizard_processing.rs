@@ -6,8 +6,11 @@ use stacker_core::api::*;
 /// Which state of the Processing step to build.
 #[derive(Clone, Copy)]
 pub(super) enum Run {
+    /// The batch is running.
     Running,
+    /// The batch finished.
     Done,
+    /// The batch finished, with the toggles of the left-out panel locked.
     Refusing,
 }
 

@@ -17,22 +17,39 @@ use wizard_processing::{ProcessingFixtures, Run};
 /// One state of the Claude Design canvas this feature keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Artboard {
+    /// The browse state: a folder grouped into sections, in the dark theme.
     Main,
+    /// A folder whose photos are still loading.
     Loading,
+    /// Grouping in progress.
     Grouping,
+    /// A folder with no photos.
     Empty,
+    /// The browse state with two frames dragged over a group.
     Drag,
+    /// The confirmation that Group Automatically replaces the manual edits.
     Regroup,
+    /// A batch is running, so the groups in it are locked.
     Locked,
+    /// The confirmation that leaving the folder cancels the running batch.
     NavigationConfirm,
+    /// The browse state in the light theme.
     Light,
+    /// The wizard on its Frames step; the same state as `WizardFrames`.
     Wizard,
+    /// The wizard on its Frames step with three groups of five frames.
     WizardFrames,
+    /// The wizard's Frames step with the middle group left with a single frame.
     WizardError,
+    /// The wizard's Method step with the pyramid fusion not selected.
     WizardMethod,
+    /// The wizard's Method step with the pyramid fusion selected.
     WizardPyramid,
+    /// The wizard's Processing step while the batch runs.
     WizardProcessing,
+    /// The wizard's Processing step after the batch finished, with the left-out panel open.
     WizardDone,
+    /// The wizard's Processing step finished, with the toggles of the left-out panel locked.
     WizardRefuse,
 }
 
@@ -107,11 +124,17 @@ impl Artboard {
 /// Everything the application shows in one state: what the core's views would hold.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fixture {
+    /// The artboard this state belongs to.
     pub artboard: Artboard,
+    /// The theme choice the state is drawn in.
     pub theme: ThemeChoice,
+    /// The picture list the browser draws.
     pub browser: BrowserView,
+    /// The wizard modal, if one is open.
     pub wizard: Option<WizardView>,
+    /// The batch bar, while a batch runs.
     pub batch_bar: Option<BatchBarView>,
+    /// The confirmation dialog the core would ask for, if any.
     pub confirmation: Option<Confirmation>,
     /// The drag ghost while frames are dragged over a group.
     pub drag: Option<DragPreview>,

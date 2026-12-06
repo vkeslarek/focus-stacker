@@ -3,6 +3,7 @@
 
 use std::{env, fs, path::PathBuf};
 
+/// Writes the third-party notices text into `OUT_DIR/notices.txt` for the binary to embed.
 fn main() {
     println!("cargo:rerun-if-env-changed=FOCUS_STACKER_NOTICES");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("notices.txt");

@@ -33,6 +33,8 @@ impl Render for NoGhost {
     }
 }
 
+/// The callback of a drag over the section: it receives the dragged item, the group and the pointer
+/// position.
 type HoverHandler = Rc<dyn Fn(ItemId, GroupId, Point<Pixels>, &mut Window, &mut App)>;
 
 /// One section of the browser.

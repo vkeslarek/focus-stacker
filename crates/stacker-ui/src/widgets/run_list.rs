@@ -15,6 +15,7 @@ use ui_kit::{
     TextStyle,
 };
 
+/// Builds the extra content drawn under a run row, or `None` for no extra.
 type Below = Rc<dyn Fn(&RunRowView) -> Option<AnyElement>>;
 
 /// The rows of a batch. IDs: a row is `("run", group)` (parts per `ListRow`),

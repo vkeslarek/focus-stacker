@@ -93,6 +93,8 @@ impl Arguments {
     }
 }
 
+/// Opens one fixture artboard in a window and renders it, as the flags `--state`, `--size` and
+/// `--theme` say.
 fn main() {
     let artboard = Arguments::flag("--state")
         .map(|name| {

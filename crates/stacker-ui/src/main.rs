@@ -1,3 +1,7 @@
+//! The `focus-stacker` binary: the command line (`--version`, `--licenses`, `--theme`,
+//! `--window-size`, the start folder) and the start of the application window.
+
+#![deny(missing_docs)]
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use gpui_kit::{AppContext, Bounds, Point, WindowBounds, px, size};
@@ -64,6 +68,8 @@ impl Launch {
     }
 }
 
+/// Answers `--version` and `--licenses` on the command line, or else opens the application window
+/// on the start folder.
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if matches!(

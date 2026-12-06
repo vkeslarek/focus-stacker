@@ -12,6 +12,7 @@ use std::rc::Rc;
 use ui_kit::theme::Tokens;
 use ui_kit::{Breadcrumb, Button, ButtonVariant, Divider, Icon, IconButton, IconName, Toolbar};
 
+/// The callback of the Preferences button.
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The top bar of the browser.

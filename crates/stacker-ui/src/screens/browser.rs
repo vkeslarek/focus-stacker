@@ -23,7 +23,10 @@ use ui_kit::{Alert, Button, EmptyState, IconName, TileGridState};
 /// The margins of the content: 28 px at the sides.
 const CONTENT_MARGIN: f32 = 28.0;
 
+/// The callback of a drag over a group: it receives the dragged item, the group and the pointer
+/// position.
 type HoverHandler = Rc<dyn Fn(ItemId, GroupId, Point<Pixels>, &mut Window, &mut App)>;
+/// The callback of a browser action that needs only the window and the app.
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The drag in progress: the core's preview for the group under the pointer

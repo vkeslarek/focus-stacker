@@ -20,6 +20,8 @@ use std::path::Path;
 use std::rc::Rc;
 use ui_kit::theme::{Mode, Tokens};
 
+/// The root view of the app: owns the core handle and the screen state, and draws the browser with
+/// the wizard, confirmation and Preferences modals over it.
 pub struct ApplicationShell {
     handle: Entity<CoreHandle>,
     browser: Option<BrowserState>,
@@ -98,6 +100,7 @@ impl ApplicationShell {
         })
     }
 
+    /// The thumbnail source the screens use: it reads the image of an item through the core handle.
     fn images(&self) -> Images {
         let handle = self.handle.clone();
         Rc::new(move |item, cx: &mut App| {
