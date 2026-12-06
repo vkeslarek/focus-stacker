@@ -3,63 +3,162 @@
 use gpui_kit::component::Icon as SvgIcon;
 use gpui_kit::{App, Hsla, IntoElement, Pixels, RenderOnce, Styled, Window, px};
 
-macro_rules! icons {
-    ($($variant:ident => $file:literal),+ $(,)?) => {
-        /// Every icon of the set.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        pub enum IconName {
-            $(
-                #[doc = concat!("The `", $file, "` icon.")]
-                $variant,
-            )+
-        }
-
-        impl IconName {
-            /// Every name, in declaration order.
-            pub const ALL: &'static [IconName] = &[$(IconName::$variant),+];
-
-            /// The embedded SVG source.
-            pub fn svg(self) -> &'static [u8] {
-                match self {
-                    $(IconName::$variant => {
-                        include_bytes!(concat!("../assets/icons/", $file, ".svg"))
-                    })+
-                }
-            }
-
-            /// The icon's file name without extension.
-            pub fn file_stem(self) -> &'static str {
-                match self {
-                    $(IconName::$variant => $file,)+
-                }
-            }
-        }
-    };
+/// Every icon of the set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum IconName {
+    /// The `layers` icon.
+    Layers,
+    /// The `arrow-up` icon.
+    ArrowUp,
+    /// The `chevron-right` icon.
+    ChevronRight,
+    /// The `folder` icon.
+    Folder,
+    /// The `grid-auto` icon.
+    GridAuto,
+    /// The `list-queue` icon.
+    ListQueue,
+    /// The `sliders` icon.
+    Sliders,
+    /// The `lock` icon.
+    Lock,
+    /// The `trash` icon.
+    Trash,
+    /// The `arrow-down` icon.
+    ArrowDown,
+    /// The `plus` icon.
+    Plus,
+    /// The `minus` icon.
+    Minus,
+    /// The `close` icon.
+    Close,
+    /// The `check` icon.
+    Check,
+    /// The `alert-circle` icon.
+    AlertCircle,
+    /// The `alert-triangle` icon.
+    AlertTriangle,
+    /// The `image-off` icon.
+    ImageOff,
+    /// The `image-frame` icon.
+    ImageFrame,
+    /// The `reset` icon.
+    Reset,
+    /// The `minimize-down` icon.
+    MinimizeDown,
+    /// The `split-arrows` icon.
+    SplitArrows,
+    /// The `arc` icon.
+    Arc,
 }
 
-icons! {
-    Layers => "layers",
-    ArrowUp => "arrow-up",
-    ChevronRight => "chevron-right",
-    Folder => "folder",
-    GridAuto => "grid-auto",
-    ListQueue => "list-queue",
-    Sliders => "sliders",
-    Lock => "lock",
-    Trash => "trash",
-    ArrowDown => "arrow-down",
-    Plus => "plus",
-    Minus => "minus",
-    Close => "close",
-    Check => "check",
-    AlertCircle => "alert-circle",
-    AlertTriangle => "alert-triangle",
-    ImageOff => "image-off",
-    ImageFrame => "image-frame",
-    Reset => "reset",
-    MinimizeDown => "minimize-down",
-    SplitArrows => "split-arrows",
-    Arc => "arc",
+/// One row of the icon table: the file stem and its embedded SVG source.
+struct IconEntry {
+    /// The icon's file name without extension.
+    file_stem: &'static str,
+    /// The embedded SVG source.
+    svg: &'static [u8],
+}
+
+impl IconEntry {
+    /// A table row for the icon with `file_stem` and SVG source `svg`.
+    const fn new(file_stem: &'static str, svg: &'static [u8]) -> Self {
+        Self { file_stem, svg }
+    }
+}
+
+/// The icon table, one row per variant in declaration order; `svg` and `file_stem` read it.
+const ICON_TABLE: [IconEntry; 22] = [
+    IconEntry::new("layers", include_bytes!("../assets/icons/layers.svg")),
+    IconEntry::new("arrow-up", include_bytes!("../assets/icons/arrow-up.svg")),
+    IconEntry::new(
+        "chevron-right",
+        include_bytes!("../assets/icons/chevron-right.svg"),
+    ),
+    IconEntry::new("folder", include_bytes!("../assets/icons/folder.svg")),
+    IconEntry::new("grid-auto", include_bytes!("../assets/icons/grid-auto.svg")),
+    IconEntry::new(
+        "list-queue",
+        include_bytes!("../assets/icons/list-queue.svg"),
+    ),
+    IconEntry::new("sliders", include_bytes!("../assets/icons/sliders.svg")),
+    IconEntry::new("lock", include_bytes!("../assets/icons/lock.svg")),
+    IconEntry::new("trash", include_bytes!("../assets/icons/trash.svg")),
+    IconEntry::new(
+        "arrow-down",
+        include_bytes!("../assets/icons/arrow-down.svg"),
+    ),
+    IconEntry::new("plus", include_bytes!("../assets/icons/plus.svg")),
+    IconEntry::new("minus", include_bytes!("../assets/icons/minus.svg")),
+    IconEntry::new("close", include_bytes!("../assets/icons/close.svg")),
+    IconEntry::new("check", include_bytes!("../assets/icons/check.svg")),
+    IconEntry::new(
+        "alert-circle",
+        include_bytes!("../assets/icons/alert-circle.svg"),
+    ),
+    IconEntry::new(
+        "alert-triangle",
+        include_bytes!("../assets/icons/alert-triangle.svg"),
+    ),
+    IconEntry::new("image-off", include_bytes!("../assets/icons/image-off.svg")),
+    IconEntry::new(
+        "image-frame",
+        include_bytes!("../assets/icons/image-frame.svg"),
+    ),
+    IconEntry::new("reset", include_bytes!("../assets/icons/reset.svg")),
+    IconEntry::new(
+        "minimize-down",
+        include_bytes!("../assets/icons/minimize-down.svg"),
+    ),
+    IconEntry::new(
+        "split-arrows",
+        include_bytes!("../assets/icons/split-arrows.svg"),
+    ),
+    IconEntry::new("arc", include_bytes!("../assets/icons/arc.svg")),
+];
+
+impl IconName {
+    /// Every name, in declaration order.
+    pub const ALL: &'static [IconName] = &[
+        IconName::Layers,
+        IconName::ArrowUp,
+        IconName::ChevronRight,
+        IconName::Folder,
+        IconName::GridAuto,
+        IconName::ListQueue,
+        IconName::Sliders,
+        IconName::Lock,
+        IconName::Trash,
+        IconName::ArrowDown,
+        IconName::Plus,
+        IconName::Minus,
+        IconName::Close,
+        IconName::Check,
+        IconName::AlertCircle,
+        IconName::AlertTriangle,
+        IconName::ImageOff,
+        IconName::ImageFrame,
+        IconName::Reset,
+        IconName::MinimizeDown,
+        IconName::SplitArrows,
+        IconName::Arc,
+    ];
+
+    /// The table row of this name; the table lists the variants in declaration order, so the
+    /// discriminant is the row index.
+    fn entry(self) -> &'static IconEntry {
+        &ICON_TABLE[self as usize]
+    }
+
+    /// The embedded SVG source.
+    pub fn svg(self) -> &'static [u8] {
+        self.entry().svg
+    }
+
+    /// The icon's file name without extension.
+    pub fn file_stem(self) -> &'static str {
+        self.entry().file_stem
+    }
 }
 
 /// A stroke icon drawn in the current text colour unless `color` is set.

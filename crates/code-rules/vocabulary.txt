@@ -65,6 +65,7 @@ append
 applied
 applies
 apply
+arc
 architecture
 are
 area
@@ -221,6 +222,7 @@ checkbox
 checked
 checking
 checks
+chevron
 child
 children
 chip
@@ -231,6 +233,7 @@ choose
 chosen
 chrome
 chunk
+circle
 clamp
 clamped
 clang
@@ -1572,8 +1575,10 @@ translation
 translations
 transpose
 transposed
+trash
 tree
 trees
+triangle
 trigger
 trimmed
 true
