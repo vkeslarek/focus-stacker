@@ -3,7 +3,7 @@
 //! the single source of the numbers in design.md's parameter table.
 
 use crate::align::model::TransformMode;
-pub use crate::fusion::pmax::PyramidParams;
+pub use crate::fusion::pmax::PyramidParameters;
 use crate::{Error, Result};
 use std::ops::RangeInclusive;
 
@@ -16,14 +16,14 @@ pub enum MethodChoice {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DepthMapParams {
+pub struct DepthMapParameters {
     /// Smoothing radius of the depth map in pixels at full resolution.
     pub smoothing_radius: u32,
     /// Transition width between neighbouring frames, in frames.
     pub transition_width: f32,
 }
 
-impl DepthMapParams {
+impl DepthMapParameters {
     pub const RADIUS_RANGE: RangeInclusive<u32> = 2..=64;
     pub const TRANSITION_RANGE: RangeInclusive<f32> = 1.0..=4.0;
 
@@ -44,7 +44,7 @@ impl DepthMapParams {
     }
 }
 
-impl Default for DepthMapParams {
+impl Default for DepthMapParameters {
     fn default() -> Self {
         Self {
             smoothing_radius: 16,
@@ -66,7 +66,7 @@ pub enum SkipLinks {
 /// Tuning of the alignment search (A16). Every number the alignment reads
 /// lives here; the defaults are the values measured on real stacks.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct AlignParams {
+pub struct AlignParameters {
     /// ECC iterations per coarse pyramid level (every level but full resolution).
     pub coarse_iterations: u32,
     /// ECC iterations at full resolution, the last pyramid level.
@@ -76,7 +76,7 @@ pub struct AlignParams {
     /// Most rounds of the projection at full resolution, where one ECC run is costly.
     pub full_res_rounds: u32,
     /// The projection rounds stop once no frame corner moves more than this many pixels.
-    pub convergence_px: f64,
+    pub convergence_pixels: f64,
     /// Smallest long side the coarsest pyramid level may have, in pixels.
     pub coarsest_side: u32,
     /// Most pyramid levels, full resolution included.
@@ -101,7 +101,7 @@ pub struct AlignParams {
     pub sparse_fraction: f64,
 }
 
-impl AlignParams {
+impl AlignParameters {
     pub const ITERATIONS_RANGE: RangeInclusive<u32> = 1..=200;
     pub const ROUNDS_RANGE: RangeInclusive<u32> = 1..=10;
     pub const CONVERGENCE_RANGE: RangeInclusive<f64> = 0.001..=1.0;
@@ -148,7 +148,7 @@ impl AlignParams {
         )?;
         Self::check(
             "convergence_px",
-            self.convergence_px,
+            self.convergence_pixels,
             &Self::CONVERGENCE_RANGE,
         )?;
         Self::check(
@@ -175,14 +175,14 @@ impl AlignParams {
     }
 }
 
-impl Default for AlignParams {
+impl Default for AlignParameters {
     fn default() -> Self {
         Self {
             coarse_iterations: 15,
             full_res_iterations: 8,
             projection_rounds: 1,
             full_res_rounds: 1,
-            convergence_px: 0.05,
+            convergence_pixels: 0.05,
             coarsest_side: 400,
             max_levels: 4,
             // Planes are views of the frame cache and samples are small: four
@@ -201,9 +201,9 @@ impl Default for AlignParams {
 pub struct StackSettings {
     pub transform: TransformMode,
     pub method: MethodChoice,
-    pub depth_map: DepthMapParams,
-    pub pyramid: PyramidParams,
-    pub align: AlignParams,
+    pub depth_map: DepthMapParameters,
+    pub pyramid: PyramidParameters,
+    pub align: AlignParameters,
 }
 
 impl Default for StackSettings {
@@ -211,9 +211,9 @@ impl Default for StackSettings {
         Self {
             transform: TransformMode::Auto,
             method: MethodChoice::DepthMap,
-            depth_map: DepthMapParams::default(),
-            pyramid: PyramidParams::default(),
-            align: AlignParams::default(),
+            depth_map: DepthMapParameters::default(),
+            pyramid: PyramidParameters::default(),
+            align: AlignParameters::default(),
         }
     }
 }
@@ -222,8 +222,8 @@ impl StackSettings {
     /// Puts both methods' parameters back to their defaults; the transform
     /// mode and the method choice stay.
     pub fn reset_method_params(&mut self) {
-        self.depth_map = DepthMapParams::default();
-        self.pyramid = PyramidParams::default();
+        self.depth_map = DepthMapParameters::default();
+        self.pyramid = PyramidParameters::default();
     }
 
     /// Checks the parameters of every method against their ranges.
@@ -255,19 +255,19 @@ mod tests {
         let mut s = StackSettings {
             transform: TransformMode::Perspective,
             method: MethodChoice::Pyramid,
-            depth_map: DepthMapParams {
+            depth_map: DepthMapParameters {
                 smoothing_radius: 40,
                 transition_width: 2.5,
             },
-            pyramid: PyramidParams {
+            pyramid: PyramidParameters {
                 levels: 4,
                 activity_window: 7,
             },
-            align: AlignParams::default(),
+            align: AlignParameters::default(),
         };
         s.reset_method_params();
-        assert_eq!(s.depth_map, DepthMapParams::default());
-        assert_eq!(s.pyramid, PyramidParams::default());
+        assert_eq!(s.depth_map, DepthMapParameters::default());
+        assert_eq!(s.pyramid, PyramidParameters::default());
         assert_eq!(s.transform, TransformMode::Perspective);
         assert_eq!(s.method, MethodChoice::Pyramid);
     }
@@ -301,11 +301,11 @@ mod tests {
         }
         // The range ends themselves are valid.
         let mut edge = ok;
-        edge.depth_map = DepthMapParams {
+        edge.depth_map = DepthMapParameters {
             smoothing_radius: 64,
             transition_width: 4.0,
         };
-        edge.pyramid = PyramidParams {
+        edge.pyramid = PyramidParameters {
             levels: 8,
             activity_window: 7,
         };
@@ -320,12 +320,12 @@ mod tests {
     struct AlignSource;
 
     impl AlignSource {
-        /// Reads this file's own source and counts the `pub` fields of `AlignParams`,
+        /// Reads this file's own source and counts the `pub` fields of `AlignParameters`,
         /// failing when one lacks a doc comment.
         fn documented_align_fields() -> usize {
             let src = include_str!("settings.rs");
             let body = src
-                .split("pub struct AlignParams {")
+                .split("pub struct AlignParameters {")
                 .nth(1)
                 .and_then(|s| s.split("\n}\n").next())
                 .unwrap();
@@ -348,16 +348,18 @@ mod tests {
         }
 
         /// Parameters that are each out of range in one field, with that field's name.
-        fn out_of_range(ok: AlignParams) -> Vec<(&'static str, AlignParams)> {
-            type Edit = fn(&mut AlignParams);
+        fn out_of_range(ok: AlignParameters) -> Vec<(&'static str, AlignParameters)> {
+            type Edit = fn(&mut AlignParameters);
             let edits: [(&'static str, Edit); 13] = [
                 ("coarse_iterations", |align| align.coarse_iterations = 0),
                 ("full_res_iterations", |align| {
                     align.full_res_iterations = 201
                 }),
                 ("projection_rounds", |align| align.projection_rounds = 0),
-                ("convergence_px", |align| align.convergence_px = 0.0),
-                ("convergence_px", |align| align.convergence_px = f64::NAN),
+                ("convergence_px", |align| align.convergence_pixels = 0.0),
+                ("convergence_px", |align| {
+                    align.convergence_pixels = f64::NAN
+                }),
                 ("coarsest_side", |align| align.coarsest_side = 50),
                 ("max_levels", |align| align.max_levels = 7),
                 ("parallel_links", |align| align.parallel_links = 0),
@@ -380,12 +382,13 @@ mod tests {
         }
     }
 
+    /// Align parameters live in stack settings with documented defaults.
     #[test]
-    fn align_params_live_in_stack_settings_with_documented_defaults() {
-        assert_eq!(StackSettings::default().align, AlignParams::default());
+    fn align_parameters_live_in_stack_settings_with_documented_defaults() {
+        assert_eq!(StackSettings::default().align, AlignParameters::default());
         // Every field carries a doc comment.
         assert_eq!(AlignSource::documented_align_fields(), 13);
-        let ok = AlignParams::default();
+        let ok = AlignParameters::default();
         assert_eq!(
             (ok.sparse_from_level, ok.sparse_grid, ok.sparse_fraction),
             (Some(2), 16, 0.05)
@@ -393,14 +396,14 @@ mod tests {
         assert_eq!(ok.parallel_links, 4);
         assert!(ok.validate().is_ok());
         let cases = AlignSource::out_of_range(ok);
-        for (name, p) in cases {
-            let msg = p.validate().unwrap_err().to_string();
-            assert!(msg.contains(name), "{name}: {msg}");
-            let s = StackSettings {
-                align: p,
+        for (name, parameters) in cases {
+            let message = parameters.validate().unwrap_err().to_string();
+            assert!(message.contains(name), "{name}: {msg}", msg = message);
+            let settings = StackSettings {
+                align: parameters,
                 ..StackSettings::default()
             };
-            assert!(s.validate().is_err());
+            assert!(settings.validate().is_err());
         }
     }
 }

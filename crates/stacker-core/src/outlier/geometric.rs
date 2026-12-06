@@ -52,11 +52,15 @@ impl GeometricMetrics {
         let scale = Level::outside(p.scale, SCALE_SUSPECT, SCALE_EXCLUDE);
         out.push(Self::row(Metric::Scale, p.scale, scale));
         let rotation = Level::above(
-            p.rotation_deg.abs(),
+            p.rotation_degrees.abs(),
             ROTATION_SUSPECT_DEG,
             ROTATION_EXCLUDE_DEG,
         );
-        out.push(Self::row(Metric::Rotation, p.rotation_deg.abs(), rotation));
+        out.push(Self::row(
+            Metric::Rotation,
+            p.rotation_degrees.abs(),
+            rotation,
+        ));
         let translation = Level::above(p.translation, TRANSLATION_SUSPECT, TRANSLATION_EXCLUDE);
         out.push(Self::row(Metric::Translation, p.translation, translation));
         if let (Some(sim), Some(persp)) = (p.similarity_rmse, p.perspective_rmse)
@@ -96,7 +100,7 @@ mod tests {
                 similarity_rmse: Some(0.3),
                 perspective_rmse: Some(0.28),
                 scale: 1.0,
-                rotation_deg: 0.1,
+                rotation_degrees: 0.1,
                 translation: 0.005,
                 ecc_converged: true,
                 ecc_correlation: 0.95,
@@ -153,9 +157,9 @@ mod tests {
             ),
             (
                 Metric::Rotation,
-                |p| p.rotation_deg = -0.5,
-                |p| p.rotation_deg = -0.6,
-                Some(|p| p.rotation_deg = -5.1),
+                |p| p.rotation_degrees = -0.5,
+                |p| p.rotation_degrees = -0.6,
+                Some(|p| p.rotation_degrees = -5.1),
             ),
             (
                 Metric::Translation,

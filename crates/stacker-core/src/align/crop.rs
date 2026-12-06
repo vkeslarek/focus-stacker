@@ -16,17 +16,22 @@ impl CommonCrop {
     pub fn of(frames: &[(Size, Transform)], reference: Size) -> Result<Rectangle> {
         let (mut left, mut top) = (0.0f64, 0.0f64);
         let (mut right, mut bottom) = (reference.width as f64, reference.height as f64);
-        for (size, t) in frames {
-            let inv = t
+        for (size, transform) in frames {
+            let inverse = transform
                 .try_inverse()
                 .ok_or_else(|| Error::Invalid("singular frame transform".into()))?;
-            let (w, h) = (size.width as f64, size.height as f64);
-            let at = |x: f64, y: f64| inv.apply(Point::new(x, y));
-            let (tl, tr, br, bl) = (at(0.0, 0.0), at(w, 0.0), at(w, h), at(0.0, h));
-            left = left.max(tl.x).max(bl.x);
-            right = right.min(tr.x).min(br.x);
-            top = top.max(tl.y).max(tr.y);
-            bottom = bottom.min(bl.y).min(br.y);
+            let (width, height) = (size.width as f64, size.height as f64);
+            let at = |x: f64, y: f64| inverse.apply(Point::new(x, y));
+            let (top_left, top_right, bottom_right, bottom_left) = (
+                at(0.0, 0.0),
+                at(width, 0.0),
+                at(width, height),
+                at(0.0, height),
+            );
+            left = left.max(top_left.x).max(bottom_left.x);
+            right = right.min(top_right.x).min(bottom_right.x);
+            top = top.max(top_left.y).max(top_right.y);
+            bottom = bottom.min(bottom_left.y).min(bottom_right.y);
         }
         // Rounding inwards, with a margin against floating-point noise on exact integers.
         let (x0, y0) = ((left - 1e-9).ceil(), (top - 1e-9).ceil());
@@ -58,22 +63,26 @@ mod tests {
     #[test]
     fn crop_is_inside_every_warped_frame() {
         for seed in 1..=5 {
-            let mut ts = RandomTransforms::similarities(8, seed, 1.0..=1.05, 1.0, 50.0, SIZE);
-            ts[0] = Transform::identity();
-            let frames: Vec<(Size, Transform)> = ts.iter().map(|t| (SIZE, *t)).collect();
+            let mut transforms =
+                RandomTransforms::similarities(8, seed, 1.0..=1.05, 1.0, 50.0, SIZE);
+            transforms[0] = Transform::identity();
+            let frames: Vec<(Size, Transform)> = transforms
+                .iter()
+                .map(|transform| (SIZE, *transform))
+                .collect();
             let crop = CommonCrop::of(&frames, SIZE).unwrap();
             assert!(crop.width < SIZE.width && crop.height < SIZE.height);
             let (x0, y0) = (crop.x as f64, crop.y as f64);
             let (x1, y1) = (x0 + crop.width as f64, y0 + crop.height as f64);
-            for t in &ts {
+            for transform in &transforms {
                 for (x, y) in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)] {
-                    let p = t.apply(Point::new(x, y));
+                    let point = transform.apply(Point::new(x, y));
                     assert!(
-                        (-1e-9..=SIZE.width as f64 + 1e-9).contains(&p.x)
-                            && (-1e-9..=SIZE.height as f64 + 1e-9).contains(&p.y),
+                        (-1e-9..=SIZE.width as f64 + 1e-9).contains(&point.x)
+                            && (-1e-9..=SIZE.height as f64 + 1e-9).contains(&point.y),
                         "seed {seed}: crop corner ({x}, {y}) maps to ({}, {})",
-                        p.x,
-                        p.y
+                        point.x,
+                        point.y
                     );
                 }
             }

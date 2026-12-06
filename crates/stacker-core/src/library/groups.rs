@@ -15,7 +15,7 @@ pub struct Group {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum EditOp {
+pub enum EditOperation {
     MoveToGroup {
         /// The items to move.
         items: Vec<ItemId>,
@@ -49,13 +49,15 @@ pub enum EditError {
 }
 
 impl std::fmt::Display for EditError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            EditError::ItemNotDecodable(_) => write!(f, "an undecodable file cannot be grouped"),
-            EditError::UnknownItem(_) => write!(f, "unknown item"),
-            EditError::UnknownGroup(_) => write!(f, "unknown group"),
-            EditError::NoItems => write!(f, "no items selected"),
-            EditError::GroupLocked(_) => write!(f, "the group is being processed"),
+            EditError::ItemNotDecodable(_) => {
+                write!(formatter, "an undecodable file cannot be grouped")
+            }
+            EditError::UnknownItem(_) => write!(formatter, "unknown item"),
+            EditError::UnknownGroup(_) => write!(formatter, "unknown group"),
+            EditError::NoItems => write!(formatter, "no items selected"),
+            EditError::GroupLocked(_) => write!(formatter, "the group is being processed"),
         }
     }
 }
@@ -68,13 +70,13 @@ impl Library {
     }
 
     pub fn group(&self, id: GroupId) -> Option<&Group> {
-        self.groups.iter().find(|g| g.id == id)
+        self.groups.iter().find(|candidate| candidate.id == id)
     }
 
     /// Applies one edit. A refused edit changes nothing.
-    pub fn apply(&mut self, op: EditOp) -> Result<(), EditError> {
-        match op {
-            EditOp::MoveToGroup { items, group } => {
+    pub fn apply(&mut self, operation: EditOperation) -> Result<(), EditError> {
+        match operation {
+            EditOperation::MoveToGroup { items, group } => {
                 self.group(group).ok_or(EditError::UnknownGroup(group))?;
                 self.check_items(&items)?;
                 self.check_unlocked(&items)?;
@@ -82,12 +84,12 @@ impl Library {
                 self.ungroup_items(&items);
                 self.add_to_group(group, &items);
             }
-            EditOp::RemoveFromGroup { items } => {
+            EditOperation::RemoveFromGroup { items } => {
                 self.check_items(&items)?;
                 self.check_unlocked(&items)?;
                 self.ungroup_items(&items);
             }
-            EditOp::CreateGroup { items } => {
+            EditOperation::CreateGroup { items } => {
                 if items.is_empty() {
                     return Err(EditError::NoItems);
                 }
@@ -97,10 +99,12 @@ impl Library {
                 let id = self.new_group();
                 self.add_to_group(id, &items);
             }
-            EditOp::DeleteGroup { group } => {
+            EditOperation::DeleteGroup { group } => {
                 self.group(group).ok_or(EditError::UnknownGroup(group))?;
                 self.check_group_unlocked(group)?;
-                let members = self.group(group).map(|g| g.members.clone());
+                let members = self
+                    .group(group)
+                    .map(|group_entry| group_entry.members.clone());
                 self.ungroup_items(&members.unwrap_or_default());
             }
         }
@@ -120,7 +124,7 @@ impl Library {
                 .into_iter()
                 .filter(|&id| {
                     self.item(id)
-                        .is_some_and(|i| !matches!(i.state, ItemState::Error(_)))
+                        .is_some_and(|entry| !matches!(entry.state, ItemState::Error(_)))
                 })
                 .collect();
             if !ok.is_empty() {
@@ -135,7 +139,7 @@ impl Library {
         for &id in items {
             match self.item(id) {
                 None => return Err(EditError::UnknownItem(id)),
-                Some(i) if matches!(i.state, ItemState::Error(_)) => {
+                Some(item) if matches!(item.state, ItemState::Error(_)) => {
                     return Err(EditError::ItemNotDecodable(id));
                 }
                 Some(_) => {}
@@ -147,8 +151,8 @@ impl Library {
     /// Refuses when any item currently sits in a locked group.
     fn check_unlocked(&self, items: &[ItemId]) -> Result<(), EditError> {
         for &id in items {
-            if let Some(g) = self.item(id).and_then(|i| i.group) {
-                self.check_group_unlocked(g)?;
+            if let Some(group) = self.item(id).and_then(|item| item.group) {
+                self.check_group_unlocked(group)?;
             }
         }
         Ok(())
@@ -156,7 +160,7 @@ impl Library {
 
     fn check_group_unlocked(&self, id: GroupId) -> Result<(), EditError> {
         match self.group(id) {
-            Some(g) if g.locked => Err(EditError::GroupLocked(id)),
+            Some(group_entry) if group_entry.locked => Err(EditError::GroupLocked(id)),
             _ => Ok(()),
         }
     }
@@ -181,12 +185,16 @@ impl Library {
         let mut members: Vec<ItemId> = self
             .items
             .iter()
-            .filter(|i| i.group == Some(group))
-            .map(|i| i.id)
+            .filter(|item| item.group == Some(group))
+            .map(|item| item.id)
             .collect();
         members.sort_by_key(|&id| (self.items[id.0 as usize].sort_time, id));
-        if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
-            g.members = members;
+        if let Some(group_entry) = self
+            .groups
+            .iter_mut()
+            .find(|group_entry| group_entry.id == group)
+        {
+            group_entry.members = members;
         }
     }
 
@@ -196,12 +204,12 @@ impl Library {
             let Some(item) = self.items.get_mut(id.0 as usize) else {
                 continue;
             };
-            if let Some(g) = item.group.take()
-                && let Some(group) = self.groups.iter_mut().find(|x| x.id == g)
+            if let Some(group_id) = item.group.take()
+                && let Some(group) = self.groups.iter_mut().find(|x| x.id == group_id)
             {
-                group.members.retain(|&m| m != id);
+                group.members.retain(|&member| member != id);
             }
         }
-        self.groups.retain(|g| !g.members.is_empty());
+        self.groups.retain(|group_id| !group_id.members.is_empty());
     }
 }

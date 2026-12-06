@@ -7,7 +7,7 @@ use crate::align::{ANALYSIS_LONG_SIDE, GroupAlignment, StackAligner};
 use crate::image::Plane;
 use crate::io::cache::FrameCache;
 use crate::jobs::{CancelToken, Progress};
-use crate::stack::settings::AlignParams;
+use crate::stack::settings::AlignParameters;
 use crate::{Error, Result};
 use classify::{FrameClass, FrameClassifier, LinkMetrics, MAX_SPAN};
 use rayon::prelude::*;
@@ -378,7 +378,7 @@ impl OutlierAnalysis<'_> {
             b,
             TransformMode::Similarity,
             self.prior.as_ref(),
-            &AlignParams::default(),
+            &AlignParameters::default(),
             0,
         ) {
             Ok(pair) => {

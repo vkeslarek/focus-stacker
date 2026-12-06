@@ -7,7 +7,7 @@ mod shell;
 pub mod view;
 mod wizard_commands;
 
-use crate::library::{EditError, EditOp, ItemState};
+use crate::library::{EditError, EditOperation, ItemState};
 use crate::session::{GroupOutcome, NavOutcome, Session};
 use crate::stack::batch::GroupRunState;
 use present::text::BrowserText;
@@ -259,7 +259,7 @@ impl Stacker {
             Command::NewGroupFromSelection => self.new_group_from_selection(),
             Command::RemoveSelectionFromGroup => self.remove_selection_from_group(),
             Command::DropOnGroup { dragged, group } => self.drop_on_group(dragged, group),
-            Command::DeleteGroup(group) => self.edit(EditOp::DeleteGroup { group }),
+            Command::DeleteGroup(group) => self.edit(EditOperation::DeleteGroup { group }),
             Command::GroupAutomatically => self.group_automatically(),
             Command::StopGrouping => self.stop_grouping(),
             Command::Confirm => self.confirm(),
@@ -385,7 +385,7 @@ impl Stacker {
         self.shell.confirmation.clone()
     }
 
-    fn edit(&mut self, op: EditOp) -> Result<Outcome, ApiError> {
+    fn edit(&mut self, op: EditOperation) -> Result<Outcome, ApiError> {
         self.session.edit(op)?;
         Ok(Outcome::Done)
     }

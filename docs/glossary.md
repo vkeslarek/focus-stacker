@@ -61,3 +61,9 @@ its expansion, in the commit that first uses it.
 | `cfg` | the `cfg` attribute |
 | `proc` | the `proc-macro` manifest key |
 | `doc`, `docs` | the `doc` attribute and doc comments |
+
+## Domain words
+
+| Word | Reason |
+| --- | --- |
+| `auto` | the name of the alignment mode that fits several models and keeps the simplest; it is the mode's name in the docs and in the screens, so it stays whole |

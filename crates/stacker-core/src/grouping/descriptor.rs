@@ -23,21 +23,25 @@ impl Descriptor {
     /// The descriptor of `thumb`: luma and the two chroma planes, blurred, reduced to
     /// 32 x 32 and normalised.
     pub fn of(thumb: &Rgba8) -> Descriptor {
-        let (w, h) = (thumb.width, thumb.height);
-        let n = w as usize * h as usize;
-        let mut raw = [vec![0.0f32; n], vec![0.0f32; n], vec![0.0f32; n]];
-        for (i, px) in thumb.data.as_chunks::<4>().0.iter().enumerate() {
-            let rgb = [px[0], px[1], px[2]].map(|v| v as f32 / 255.0);
+        let (width, height) = (thumb.width, thumb.height);
+        let count = width as usize * height as usize;
+        let mut raw = [
+            vec![0.0f32; count],
+            vec![0.0f32; count],
+            vec![0.0f32; count],
+        ];
+        for (index, pixel) in thumb.data.as_chunks::<4>().0.iter().enumerate() {
+            let rgb = [pixel[0], pixel[1], pixel[2]].map(|channel| channel as f32 / 255.0);
             let y = Rgb16::luma(rgb);
-            raw[0][i] = y;
-            raw[1][i] = rgb[2] - y;
-            raw[2][i] = rgb[0] - y;
+            raw[0][index] = y;
+            raw[1][index] = rgb[2] - y;
+            raw[2][index] = rgb[0] - y;
         }
-        let sigma = BLUR_FRACTION * w.max(h) as f32;
+        let sigma = BLUR_FRACTION * width.max(height) as f32;
         let planes = raw.map(|data| {
             let plane = Plane {
-                width: w,
-                height: h,
+                width,
+                height,
                 data,
             };
             let small = plane.gaussian_blur(sigma).resize_area(SIDE, SIDE);
@@ -46,17 +50,19 @@ impl Descriptor {
         Descriptor { planes }
     }
 
-    /// `v` shifted to zero mean and scaled to unit variance; all zeros when it has none.
-    fn normalise(mut v: Vec<f32>) -> Vec<f32> {
-        let n = v.len() as f32;
-        let mean = v.iter().sum::<f32>() / n;
-        let var = v.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / n;
-        if var < 1e-10 {
-            return vec![0.0; v.len()];
+    /// `values` shifted to zero mean and scaled to unit variance; all zeros when it has none.
+    fn normalise(mut values: Vec<f32>) -> Vec<f32> {
+        let count = values.len() as f32;
+        let mean = values.iter().sum::<f32>() / count;
+        let variance = values.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / count;
+        if variance < 1e-10 {
+            return vec![0.0; values.len()];
         }
-        let inv = 1.0 / var.sqrt();
-        v.iter_mut().for_each(|x| *x = (*x - mean) * inv);
-        v
+        let inverse_deviation = 1.0 / variance.sqrt();
+        values
+            .iter_mut()
+            .for_each(|x| *x = (*x - mean) * inverse_deviation);
+        values
     }
 
     /// Weighted mean of the zero-normalised cross-correlation of the planes both
@@ -64,14 +70,23 @@ impl Descriptor {
     /// and offset. 0 when neither has any structure to compare.
     pub fn correlation(&self, other: &Descriptor) -> f32 {
         let (mut sum, mut weight) = (0.0f32, 0.0f32);
-        for ((pa, pb), w) in self.planes.iter().zip(&other.planes).zip(WEIGHTS) {
-            let (flat_a, flat_b) = (pa.iter().all(|&v| v == 0.0), pb.iter().all(|&v| v == 0.0));
-            if flat_a || flat_b {
+        for ((first_plane, second_plane), plane_weight) in
+            self.planes.iter().zip(&other.planes).zip(WEIGHTS)
+        {
+            let (flat_a, flat_second) = (
+                first_plane.iter().all(|&value| value == 0.0),
+                second_plane.iter().all(|&value| value == 0.0),
+            );
+            if flat_a || flat_second {
                 continue;
             }
-            let dot: f32 = pa.iter().zip(pb).map(|(x, y)| x * y).sum();
-            sum += w * dot / pa.len() as f32;
-            weight += w;
+            let dot: f32 = first_plane
+                .iter()
+                .zip(second_plane)
+                .map(|(x, y)| x * y)
+                .sum();
+            sum += plane_weight * dot / first_plane.len() as f32;
+            weight += plane_weight;
         }
         if weight == 0.0 { 0.0 } else { sum / weight }
     }
@@ -96,22 +111,27 @@ mod tests {
     impl Thumbnails {
         /// The thumbnail of scene `seed`, blurred by `blur` and scaled by `gain`.
         fn of(seed: u64, blur: f32, gain: f32) -> Rgba8 {
-            let img = Scene::render(&Scene::new(seed), SIZE, &Transform::identity());
-            let n = (SIZE.width * SIZE.height) as usize;
+            let image = Scene::render(&Scene::new(seed), SIZE, &Transform::identity());
+            let count = (SIZE.width * SIZE.height) as usize;
             let mut planes: Vec<Plane> = (0..3)
-                .map(|c| Plane {
+                .map(|channel| Plane {
                     width: SIZE.width,
                     height: SIZE.height,
-                    data: (0..n).map(|i| img.data[i * 3 + c] as f32 / 257.0).collect(),
+                    data: (0..count)
+                        .map(|index| image.data[index * 3 + channel] as f32 / 257.0)
+                        .collect(),
                 })
                 .collect();
             if blur > 0.0 {
-                planes = planes.iter().map(|p| p.gaussian_blur(blur)).collect();
+                planes = planes
+                    .iter()
+                    .map(|plane| plane.gaussian_blur(blur))
+                    .collect();
             }
-            let mut data = Vec::with_capacity(n * 4);
-            for i in 0..n {
-                for p in &planes {
-                    data.push((p.data[i] * gain).round().clamp(0.0, 255.0) as u8);
+            let mut data = Vec::with_capacity(count * 4);
+            for index in 0..count {
+                for plane in &planes {
+                    data.push((plane.data[index] * gain).round().clamp(0.0, 255.0) as u8);
                 }
                 data.push(255);
             }
@@ -121,11 +141,15 @@ mod tests {
 
     #[test]
     fn zncc_is_one_for_identical_and_gain_invariant() {
-        let a = Descriptor::of(&Thumbnails::of(1, 0.0, 1.0));
-        assert!((a.correlation(&a) - 1.0).abs() < 1e-4);
+        let reference = Descriptor::of(&Thumbnails::of(1, 0.0, 1.0));
+        assert!((reference.correlation(&reference) - 1.0).abs() < 1e-4);
         let dim = Descriptor::of(&Thumbnails::of(1, 0.0, 0.7));
-        let z = a.correlation(&dim);
-        assert!(z > 0.995, "gain change gave ZNCC {z}");
+        let correlation = reference.correlation(&dim);
+        assert!(
+            correlation > 0.995,
+            "gain change gave ZNCC {z}",
+            z = correlation
+        );
     }
 
     #[test]
@@ -133,17 +157,26 @@ mod tests {
         let sharp = Descriptor::of(&Thumbnails::of(2, 0.0, 1.0));
         for sigma in [1.5f32, 3.0, 5.0] {
             let blurred = Descriptor::of(&Thumbnails::of(2, sigma, 1.0));
-            let z = sharp.correlation(&blurred);
-            assert!(z > 0.95, "blur {sigma} gave ZNCC {z}");
+            let correlation = sharp.correlation(&blurred);
+            assert!(
+                correlation > 0.95,
+                "blur {sigma} gave ZNCC {z}",
+                z = correlation
+            );
         }
     }
 
     #[test]
     fn zncc_is_low_for_different_scenes() {
-        let a = Descriptor::of(&Thumbnails::of(1, 0.0, 1.0));
+        let reference = Descriptor::of(&Thumbnails::of(1, 0.0, 1.0));
         for seed in [2u64, 3, 4, 1000] {
-            let z = a.correlation(&Descriptor::of(&Thumbnails::of(seed, 0.0, 1.0)));
-            assert!(z < 0.5, "seed 1 vs {seed}: ZNCC {z}");
+            let correlation =
+                reference.correlation(&Descriptor::of(&Thumbnails::of(seed, 0.0, 1.0)));
+            assert!(
+                correlation < 0.5,
+                "seed 1 vs {seed}: ZNCC {z}",
+                z = correlation
+            );
         }
     }
 }

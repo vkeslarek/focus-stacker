@@ -8,7 +8,9 @@ use crate::image::Rgba8;
 use crate::io::source::{FileSource, FrameSource};
 use crate::io::thumb::ThumbnailLoader;
 use crate::jobs::{CancelToken, EventSink, Inbox, Progress};
-use crate::library::{EditError, EditOp, GroupId, ItemId, ItemState, Library, Listing, SelectMode};
+use crate::library::{
+    EditError, EditOperation, GroupId, ItemId, ItemState, Library, Listing, SelectMode,
+};
 use crate::stack::batch::{Batch, BatchEvent, GroupRunState, Records};
 use crate::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline, GroupRecord};
 use crate::stack::settings::StackSettings;
@@ -257,7 +259,7 @@ impl Session {
         &self.library
     }
 
-    pub fn edit(&mut self, op: EditOp) -> Result<(), EditError> {
+    pub fn edit(&mut self, op: EditOperation) -> Result<(), EditError> {
         self.library.apply(op)
     }
 

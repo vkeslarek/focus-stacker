@@ -11,29 +11,29 @@
 use super::model::{Model, Point, Transform};
 use super::refine::EccRefiner;
 use crate::image::Plane;
-use crate::stack::settings::AlignParams;
+use crate::stack::settings::AlignParameters;
 use crate::{Error, Result};
 use rayon::prelude::*;
 
 /// Mean gradient magnitude below which a pixel has no texture to register
 /// (planes hold values in 0..=1).
 const TEXTURE_FLOOR: f32 = 2e-3;
-/// Samples of the final correlation: every `EVAL_STRIDE`-th pixel in both
+/// Samples of the final correlation: every `EVALUATION_STRIDE`-th pixel in both
 /// directions, which makes the value comparable to the whole-image ECC one.
-const EVAL_STRIDE: usize = 8;
+const EVALUATION_STRIDE: usize = 8;
 /// Fixed reduction chunk: the sums do not depend on the thread count.
 const CHUNK: usize = 8192;
 /// Most parameters of any model (perspective).
-const MAX_PARAMS: usize = 8;
+const MAXIMUM_PARAMETERS: usize = 8;
 /// Fewest samples per parameter below which the solve is refused.
-const MIN_SAMPLES_PER_PARAM: usize = 50;
+const MINIMUM_SAMPLES_PER_PARAMETER: usize = 50;
 
 /// One sample of the reference plane: normalised coordinates and its value.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Sample {
-    u: f32,
-    v: f32,
-    a: f32,
+    offset_x: f32,
+    offset_y: f32,
+    reference_value: f32,
 }
 
 pub(crate) struct Samples {
@@ -46,16 +46,16 @@ pub(crate) struct Samples {
 /// parameters are of order one whatever the resolution.
 #[derive(Clone, Copy)]
 struct Frame {
-    cx: f64,
-    cy: f64,
+    centre_x: f64,
+    centre_y: f64,
     scale: f64,
 }
 
 impl Frame {
-    fn of(p: &Plane, scale: f64) -> Self {
+    fn of(plane: &Plane, scale: f64) -> Self {
         Self {
-            cx: (p.width as f64 - 1.0) / 2.0,
-            cy: (p.height as f64 - 1.0) / 2.0,
+            centre_x: (plane.width as f64 - 1.0) / 2.0,
+            centre_y: (plane.height as f64 - 1.0) / 2.0,
             scale,
         }
     }
@@ -63,8 +63,8 @@ impl Frame {
     /// Pixel index coordinates to normalised ones.
     fn normalise(&self) -> Transform {
         Transform([
-            [1.0 / self.scale, 0.0, -self.cx / self.scale],
-            [0.0, 1.0 / self.scale, -self.cy / self.scale],
+            [1.0 / self.scale, 0.0, -self.centre_x / self.scale],
+            [0.0, 1.0 / self.scale, -self.centre_y / self.scale],
             [0.0, 0.0, 1.0],
         ])
     }
@@ -74,27 +74,27 @@ impl Frame {
 pub(crate) struct SampleSelector;
 
 impl SampleSelector {
-    /// Per cell of a `grid` x `grid` grid over `a`, the `fraction` of its pixels
+    /// Per cell of a `grid` x `grid` grid over `plane`, the `fraction` of its pixels
     /// with the largest gradient (those under the texture floor are never taken).
-    /// With `partner` (the plane `b` and the index-coordinate transform from `a`
+    /// With `partner` (the plane `b` and the index-coordinate transform from `plane`
     /// to it) a pixel ranks by the product of its gradient and that of `b` where
     /// it lands, so the samples sit where both frames have detail even when one
     /// is more defocused than the other.
     pub(crate) fn select(
-        a: &Plane,
+        plane: &Plane,
         partner: Option<(&Plane, &Transform)>,
         grid: u32,
         fraction: f64,
         scale: f64,
     ) -> Samples {
         let grid = grid as usize;
-        let frame = Frame::of(a, scale);
+        let frame = Frame::of(plane, scale);
         let cells: Vec<(usize, Vec<Sample>)> = (0..grid * grid)
             .into_par_iter()
-            .map(|c| {
+            .map(|cell| {
                 (
-                    c,
-                    Self::select_in_cell(a, partner, grid, fraction, &frame, c),
+                    cell,
+                    Self::select_in_cell(plane, partner, grid, fraction, &frame, cell),
                 )
             })
             .collect();
@@ -102,9 +102,9 @@ impl SampleSelector {
             samples: Vec::new(),
             per_cell: vec![0; grid * grid],
         };
-        for (c, s) in cells {
-            out.per_cell[c] = s.len();
-            out.samples.extend(s);
+        for (cell, found) in cells {
+            out.per_cell[cell] = found.len();
+            out.samples.extend(found);
         }
         out
     }
@@ -118,15 +118,21 @@ impl SampleSelector {
         frame: &Frame,
         cell: usize,
     ) -> Vec<Sample> {
-        let (w, h) = (plane.width as usize, plane.height as usize);
-        let (gx, gy) = (cell % grid, cell / grid);
-        let (x0, x1) = ((gx * w / grid).max(1), ((gx + 1) * w / grid).min(w - 1));
-        let (y0, y1) = ((gy * h / grid).max(1), ((gy + 1) * h / grid).min(h - 1));
+        let (width, height) = (plane.width as usize, plane.height as usize);
+        let (cell_x, cell_y) = (cell % grid, cell / grid);
+        let (x0, x1) = (
+            (cell_x * width / grid).max(1),
+            ((cell_x + 1) * width / grid).min(width - 1),
+        );
+        let (y0, y1) = (
+            (cell_y * height / grid).max(1),
+            ((cell_y + 1) * height / grid).min(height - 1),
+        );
         let mut found = Self::candidates(plane, partner, (x0, x1), (y0, y1));
         let want =
             (((x1.saturating_sub(x0)) * (y1.saturating_sub(y0))) as f64 * fraction).ceil() as usize;
         if found.len() > want {
-            found.select_nth_unstable_by(want, |p, q| q.0.total_cmp(&p.0));
+            found.select_nth_unstable_by(want, |first, second| second.0.total_cmp(&first.0));
             found.truncate(want);
         }
         // Row-major order within the cell keeps the sums deterministic.
@@ -134,9 +140,9 @@ impl SampleSelector {
         found
             .into_iter()
             .map(|(_, x, y)| Sample {
-                u: ((x as f64 - frame.cx) / frame.scale) as f32,
-                v: ((y as f64 - frame.cy) / frame.scale) as f32,
-                a: plane.data[y as usize * w + x as usize],
+                offset_x: ((x as f64 - frame.centre_x) / frame.scale) as f32,
+                offset_y: ((y as f64 - frame.centre_y) / frame.scale) as f32,
+                reference_value: plane.data[y as usize * width + x as usize],
             })
             .collect()
     }
@@ -152,27 +158,28 @@ impl SampleSelector {
         let mut found: Vec<(f32, u32, u32)> = Vec::new();
         for y in rows.0..rows.1 {
             for x in columns.0..columns.1 {
-                let ga = Self::gradient_magnitude(plane, x, y);
-                if ga <= TEXTURE_FLOOR {
+                let reference_gradient = Self::gradient_magnitude(plane, x, y);
+                if reference_gradient <= TEXTURE_FLOOR {
                     continue;
                 }
                 let score = match partner {
-                    None => ga,
-                    Some((b, t)) => {
-                        let q = t.apply(Point::new(x as f64, y as f64));
-                        let (bx, by) = (q.x.round(), q.y.round());
-                        if !(bx >= 1.0
+                    None => reference_gradient,
+                    Some((target, transform)) => {
+                        let mapped = transform.apply(Point::new(x as f64, y as f64));
+                        let (target_x, by) = (mapped.x.round(), mapped.y.round());
+                        if !(target_x >= 1.0
                             && by >= 1.0
-                            && bx <= b.width as f64 - 2.0
-                            && by <= b.height as f64 - 2.0)
+                            && target_x <= target.width as f64 - 2.0
+                            && by <= target.height as f64 - 2.0)
                         {
                             continue;
                         }
-                        let gb = Self::gradient_magnitude(b, bx as usize, by as usize);
-                        if gb <= 0.5 * TEXTURE_FLOOR {
+                        let target_gradient =
+                            Self::gradient_magnitude(target, target_x as usize, by as usize);
+                        if target_gradient <= 0.5 * TEXTURE_FLOOR {
                             continue;
                         }
-                        ga * gb
+                        reference_gradient * target_gradient
                     }
                 };
                 found.push((score, x as u32, y as u32));
@@ -181,24 +188,24 @@ impl SampleSelector {
         found
     }
 
-    /// The gradient magnitude of `a` at the interior pixel `(x, y)`.
-    fn gradient_magnitude(a: &Plane, x: usize, y: usize) -> f32 {
-        let w = a.width as usize;
-        let at = |x: usize, y: usize| a.data[y * w + x];
-        let gx = at(x + 1, y) - at(x - 1, y);
-        let gy = at(x, y + 1) - at(x, y - 1);
-        0.5 * gx.hypot(gy)
+    /// The gradient magnitude of `plane` at the interior pixel `(x, y)`.
+    fn gradient_magnitude(plane: &Plane, x: usize, y: usize) -> f32 {
+        let width = plane.width as usize;
+        let at = |x: usize, y: usize| plane.data[y * width + x];
+        let gradient_x = at(x + 1, y) - at(x - 1, y);
+        let gradient_y = at(x, y + 1) - at(x, y - 1);
+        0.5 * gradient_x.hypot(gradient_y)
     }
 }
 
-/// Parameters of a model in normalised coordinates, at most [`MAX_PARAMS`].
+/// Parameters of a model in normalised coordinates, at most [`MAXIMUM_PARAMETERS`].
 #[derive(Clone, Copy, Debug)]
-struct Params {
+struct ModelParameters {
     model: Model,
-    p: [f64; MAX_PARAMS],
+    values: [f64; MAXIMUM_PARAMETERS],
 }
 
-impl Params {
+impl ModelParameters {
     fn count(model: Model) -> usize {
         match model {
             Model::Translation => 2,
@@ -208,83 +215,140 @@ impl Params {
         }
     }
 
-    /// Reads the parameters off the normalised transform `f`, a member of `model`.
-    fn from_matrix(model: Model, f: &Transform) -> Self {
-        let m = &f.0;
-        let mut p = [0.0; MAX_PARAMS];
+    /// Reads the parameters off the normalised transform `transform`, a member of `model`.
+    fn from_matrix(model: Model, transform: &Transform) -> Self {
+        let matrix = &transform.0;
+        let mut values = [0.0; MAXIMUM_PARAMETERS];
         match model {
-            Model::Translation => (p[0], p[1]) = (m[0][2], m[1][2]),
-            Model::ScaleTranslation => (p[0], p[1], p[2]) = (m[0][0], m[0][2], m[1][2]),
-            Model::Similarity => (p[0], p[1], p[2], p[3]) = (m[0][0], m[1][0], m[0][2], m[1][2]),
+            Model::Translation => (values[0], values[1]) = (matrix[0][2], matrix[1][2]),
+            Model::ScaleTranslation => {
+                (values[0], values[1], values[2]) = (matrix[0][0], matrix[0][2], matrix[1][2])
+            }
+            Model::Similarity => {
+                (values[0], values[1], values[2], values[3]) =
+                    (matrix[0][0], matrix[1][0], matrix[0][2], matrix[1][2])
+            }
             Model::Perspective => {
-                let n = m[2][2];
-                p = [
-                    m[0][0] / n,
-                    m[0][1] / n,
-                    m[0][2] / n,
-                    m[1][0] / n,
-                    m[1][1] / n,
-                    m[1][2] / n,
-                    m[2][0] / n,
-                    m[2][1] / n,
+                let normaliser = matrix[2][2];
+                values = [
+                    matrix[0][0] / normaliser,
+                    matrix[0][1] / normaliser,
+                    matrix[0][2] / normaliser,
+                    matrix[1][0] / normaliser,
+                    matrix[1][1] / normaliser,
+                    matrix[1][2] / normaliser,
+                    matrix[2][0] / normaliser,
+                    matrix[2][1] / normaliser,
                 ];
             }
         }
-        Self { model, p }
+        Self { model, values }
     }
 
     fn matrix(&self) -> Transform {
-        let p = &self.p;
+        let values = &self.values;
         Transform(match self.model {
-            Model::Translation => [[1.0, 0.0, p[0]], [0.0, 1.0, p[1]], [0.0, 0.0, 1.0]],
-            Model::ScaleTranslation => [[p[0], 0.0, p[1]], [0.0, p[0], p[2]], [0.0, 0.0, 1.0]],
-            Model::Similarity => [[p[0], -p[1], p[2]], [p[1], p[0], p[3]], [0.0, 0.0, 1.0]],
-            Model::Perspective => [[p[0], p[1], p[2]], [p[3], p[4], p[5]], [p[6], p[7], 1.0]],
+            Model::Translation => [
+                [1.0, 0.0, values[0]],
+                [0.0, 1.0, values[1]],
+                [0.0, 0.0, 1.0],
+            ],
+            Model::ScaleTranslation => [
+                [values[0], 0.0, values[1]],
+                [0.0, values[0], values[2]],
+                [0.0, 0.0, 1.0],
+            ],
+            Model::Similarity => [
+                [values[0], -values[1], values[2]],
+                [values[1], values[0], values[3]],
+                [0.0, 0.0, 1.0],
+            ],
+            Model::Perspective => [
+                [values[0], values[1], values[2]],
+                [values[3], values[4], values[5]],
+                [values[6], values[7], 1.0],
+            ],
         })
     }
 
     /// Where `(u, v)` goes, and the derivatives of both coordinates with
     /// respect to the parameters.
-    fn warp(&self, u: f64, v: f64) -> (f64, f64, [f64; MAX_PARAMS], [f64; MAX_PARAMS]) {
-        let p = &self.p;
-        let (mut du, mut dv) = ([0.0; MAX_PARAMS], [0.0; MAX_PARAMS]);
+    fn warp(&self, offset_x: f64, offset_y: f64) -> Warp {
+        let values = &self.values;
+        let (mut derivative_x, mut derivative_y) =
+            ([0.0; MAXIMUM_PARAMETERS], [0.0; MAXIMUM_PARAMETERS]);
         match self.model {
             Model::Translation => {
-                (du[0], dv[1]) = (1.0, 1.0);
-                (u + p[0], v + p[1], du, dv)
-            }
-            Model::ScaleTranslation => {
-                (du[0], du[1], dv[0], dv[2]) = (u, 1.0, v, 1.0);
-                (p[0] * u + p[1], p[0] * v + p[2], du, dv)
-            }
-            Model::Similarity => {
-                (du[0], du[1], du[2]) = (u, -v, 1.0);
-                (dv[0], dv[1], dv[3]) = (v, u, 1.0);
+                (derivative_x[0], derivative_y[1]) = (1.0, 1.0);
                 (
-                    p[0] * u - p[1] * v + p[2],
-                    p[1] * u + p[0] * v + p[3],
-                    du,
-                    dv,
+                    offset_x + values[0],
+                    offset_y + values[1],
+                    derivative_x,
+                    derivative_y,
                 )
             }
-            Model::Perspective => {
-                let w = p[6] * u + p[7] * v + 1.0;
-                let x = (p[0] * u + p[1] * v + p[2]) / w;
-                let y = (p[3] * u + p[4] * v + p[5]) / w;
-                let iw = 1.0 / w;
-                (du[0], du[1], du[2]) = (u * iw, v * iw, iw);
-                (dv[3], dv[4], dv[5]) = (u * iw, v * iw, iw);
-                (du[6], du[7]) = (-x * u * iw, -x * v * iw);
-                (dv[6], dv[7]) = (-y * u * iw, -y * v * iw);
-                (x, y, du, dv)
+            Model::ScaleTranslation => {
+                (
+                    derivative_x[0],
+                    derivative_x[1],
+                    derivative_y[0],
+                    derivative_y[2],
+                ) = (offset_x, 1.0, offset_y, 1.0);
+                (
+                    values[0] * offset_x + values[1],
+                    values[0] * offset_y + values[2],
+                    derivative_x,
+                    derivative_y,
+                )
             }
+            Model::Similarity => {
+                (derivative_x[0], derivative_x[1], derivative_x[2]) = (offset_x, -offset_y, 1.0);
+                (derivative_y[0], derivative_y[1], derivative_y[3]) = (offset_y, offset_x, 1.0);
+                (
+                    values[0] * offset_x - values[1] * offset_y + values[2],
+                    values[1] * offset_x + values[0] * offset_y + values[3],
+                    derivative_x,
+                    derivative_y,
+                )
+            }
+            Model::Perspective => self.warp_perspective(offset_x, offset_y),
         }
     }
 
-    fn plus(&self, delta: &[f64; MAX_PARAMS], k: f64) -> Self {
+    /// The warp of the perspective model: the mapped point and both derivative vectors.
+    fn warp_perspective(&self, offset_x: f64, offset_y: f64) -> Warp {
+        let values = &self.values;
+        let (mut derivative_x, mut derivative_y) =
+            ([0.0; MAXIMUM_PARAMETERS], [0.0; MAXIMUM_PARAMETERS]);
+        let denominator = values[6] * offset_x + values[7] * offset_y + 1.0;
+        let x = (values[0] * offset_x + values[1] * offset_y + values[2]) / denominator;
+        let y = (values[3] * offset_x + values[4] * offset_y + values[5]) / denominator;
+        let inverse_denominator = 1.0 / denominator;
+        (derivative_x[0], derivative_x[1], derivative_x[2]) = (
+            offset_x * inverse_denominator,
+            offset_y * inverse_denominator,
+            inverse_denominator,
+        );
+        (derivative_y[3], derivative_y[4], derivative_y[5]) = (
+            offset_x * inverse_denominator,
+            offset_y * inverse_denominator,
+            inverse_denominator,
+        );
+        (derivative_x[6], derivative_x[7]) = (
+            -x * offset_x * inverse_denominator,
+            -x * offset_y * inverse_denominator,
+        );
+        (derivative_y[6], derivative_y[7]) = (
+            -y * offset_x * inverse_denominator,
+            -y * offset_y * inverse_denominator,
+        );
+        (x, y, derivative_x, derivative_y)
+    }
+
+    fn plus(&self, delta: &[f64; MAXIMUM_PARAMETERS], factor: f64) -> Self {
         let mut out = *self;
-        for (o, d) in out.p.iter_mut().zip(delta) {
-            *o += k * d;
+        for (value, step) in out.values.iter_mut().zip(delta) {
+            *value += factor * step;
         }
         out
     }
@@ -294,46 +358,63 @@ impl Params {
 struct Bilinear;
 
 impl Bilinear {
-    /// Bilinear value of `b` at pixel index coordinates; the caller keeps the
+    /// Bilinear value of `plane` at pixel index coordinates; the caller keeps the
     /// position inside the plane.
-    fn value(b: &Plane, x: f64, y: f64) -> f32 {
-        let w = b.width as usize;
+    fn value(plane: &Plane, x: f64, y: f64) -> f32 {
+        let width = plane.width as usize;
         let (x0, y0) = (x.floor() as usize, y.floor() as usize);
-        let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(b.height as usize - 1));
-        let (fx, fy) = ((x - x0 as f64) as f32, (y - y0 as f64) as f32);
-        let at = |x: usize, y: usize| b.data[y * w + x];
-        let top = at(x0, y0) * (1.0 - fx) + at(x1, y0) * fx;
-        let bottom = at(x0, y1) * (1.0 - fx) + at(x1, y1) * fx;
-        top * (1.0 - fy) + bottom * fy
+        let (x1, y1) = (
+            (x0 + 1).min(width - 1),
+            (y0 + 1).min(plane.height as usize - 1),
+        );
+        let (fraction_x, fraction_y) = ((x - x0 as f64) as f32, (y - y0 as f64) as f32);
+        let at = |x: usize, y: usize| plane.data[y * width + x];
+        let top = at(x0, y0) * (1.0 - fraction_x) + at(x1, y0) * fraction_x;
+        let bottom = at(x0, y1) * (1.0 - fraction_x) + at(x1, y1) * fraction_x;
+        top * (1.0 - fraction_y) + bottom * fraction_y
     }
 }
 
 /// The warped sample of `b` with its parameter derivatives; `None` outside.
-struct Rec {
-    a: f32,
-    b: f32,
-    j: [f32; MAX_PARAMS],
+struct SampleRecord {
+    reference_value: f32,
+    target_value: f32,
+    jacobian: [f32; MAXIMUM_PARAMETERS],
 }
 
-impl Rec {
-    /// The record of sample `s` under `params`, or `None` when it lands outside `b`.
-    fn evaluate(s: &Sample, params: &Params, fb: &Frame, b: &Plane, np: usize) -> Option<Rec> {
-        let (u2, v2, du, dv) = params.warp(s.u as f64, s.v as f64);
-        let (x, y) = (fb.cx + fb.scale * u2, fb.cy + fb.scale * v2);
-        let (w, h) = (b.width as f64, b.height as f64);
-        if !(x >= 1.0 && y >= 1.0 && x <= w - 2.0 && y <= h - 2.0) {
+impl SampleRecord {
+    /// The record of sample `sample` under `parameters`, or `None` when it lands outside `target`.
+    fn evaluate(
+        sample: &Sample,
+        parameters: &ModelParameters,
+        target_frame: &Frame,
+        target: &Plane,
+        parameter_count: usize,
+    ) -> Option<SampleRecord> {
+        let (u2, warped_y, derivative_x, derivative_y) =
+            parameters.warp(sample.offset_x as f64, sample.offset_y as f64);
+        let (x, y) = (
+            target_frame.centre_x + target_frame.scale * u2,
+            target_frame.centre_y + target_frame.scale * warped_y,
+        );
+        let (width, height) = (target.width as f64, target.height as f64);
+        if !(x >= 1.0 && y >= 1.0 && x <= width - 2.0 && y <= height - 2.0) {
             return None;
         }
-        let gx = 0.5 * (Bilinear::value(b, x + 1.0, y) - Bilinear::value(b, x - 1.0, y)) as f64;
-        let gy = 0.5 * (Bilinear::value(b, x, y + 1.0) - Bilinear::value(b, x, y - 1.0)) as f64;
-        let mut j = [0.0f32; MAX_PARAMS];
-        for k in 0..np {
-            j[k] = (fb.scale * (gx * du[k] + gy * dv[k])) as f32;
+        let gradient_x = 0.5
+            * (Bilinear::value(target, x + 1.0, y) - Bilinear::value(target, x - 1.0, y)) as f64;
+        let gradient_y = 0.5
+            * (Bilinear::value(target, x, y + 1.0) - Bilinear::value(target, x, y - 1.0)) as f64;
+        let mut jacobian = [0.0f32; MAXIMUM_PARAMETERS];
+        for parameter in 0..parameter_count {
+            jacobian[parameter] = (target_frame.scale
+                * (gradient_x * derivative_x[parameter] + gradient_y * derivative_y[parameter]))
+                as f32;
         }
-        Some(Rec {
-            a: s.a,
-            b: Bilinear::value(b, x, y),
-            j,
+        Some(SampleRecord {
+            reference_value: sample.reference_value,
+            target_value: Bilinear::value(target, x, y),
+            jacobian,
         })
     }
 }
@@ -341,15 +422,27 @@ impl Rec {
 /// The sums of the first pass over the records of a step.
 #[derive(Clone, Copy, Default)]
 struct Sums {
-    a: f64,
-    aa: f64,
-    b: f64,
-    bb: f64,
-    j: [f64; MAX_PARAMS],
+    reference_sum: f64,
+    reference_square_sum: f64,
+    target_sum: f64,
+    target_square_sum: f64,
+    jacobian_sum: [f64; MAXIMUM_PARAMETERS],
 }
 
+/// The mapped point and the derivatives of both of its coordinates with respect to the
+/// parameters.
+type Warp = (
+    f64,
+    f64,
+    [f64; MAXIMUM_PARAMETERS],
+    [f64; MAXIMUM_PARAMETERS],
+);
+
 /// Normal equations of one step: the matrix and the gradient.
-type Normal = ([[f64; MAX_PARAMS]; MAX_PARAMS], [f64; MAX_PARAMS]);
+type Normal = (
+    [[f64; MAXIMUM_PARAMETERS]; MAXIMUM_PARAMETERS],
+    [f64; MAXIMUM_PARAMETERS],
+);
 
 /// The means and deviations of the samples of both planes and the mean derivatives of the
 /// warp: what the correlation and the normal equations of a step are measured against.
@@ -363,134 +456,152 @@ struct Moments {
 
 impl Moments {
     /// Pass 1: the first and second moments of the `records`, for `parameter_count` parameters.
-    fn of(records: &[Rec], parameter_count: usize) -> Result<Moments> {
+    fn of(records: &[SampleRecord], parameter_count: usize) -> Result<Moments> {
         let sample_count = records.len();
         let parts: Vec<Sums> = records
             .par_chunks(CHUNK)
-            .map(|c| {
-                let mut s = Sums::default();
-                for r in c {
-                    let (a, b) = (r.a as f64, r.b as f64);
-                    s.a += a;
-                    s.aa += a * a;
-                    s.b += b;
-                    s.bb += b * b;
-                    for k in 0..parameter_count {
-                        s.j[k] += r.j[k] as f64;
+            .map(|chunk| {
+                let mut sums = Sums::default();
+                for record in chunk {
+                    let (reference_value, target_value) =
+                        (record.reference_value as f64, record.target_value as f64);
+                    sums.reference_sum += reference_value;
+                    sums.reference_square_sum += reference_value * reference_value;
+                    sums.target_sum += target_value;
+                    sums.target_square_sum += target_value * target_value;
+                    for parameter in 0..parameter_count {
+                        sums.jacobian_sum[parameter] += record.jacobian[parameter] as f64;
                     }
                 }
-                s
+                sums
             })
             .collect();
-        let mut t = Sums::default();
-        for s in &parts {
-            t.a += s.a;
-            t.aa += s.aa;
-            t.b += s.b;
-            t.bb += s.bb;
-            for k in 0..parameter_count {
-                t.j[k] += s.j[k];
+        let mut totals = Sums::default();
+        for sums in &parts {
+            totals.reference_sum += sums.reference_sum;
+            totals.reference_square_sum += sums.reference_square_sum;
+            totals.target_sum += sums.target_sum;
+            totals.target_square_sum += sums.target_square_sum;
+            for parameter in 0..parameter_count {
+                totals.jacobian_sum[parameter] += sums.jacobian_sum[parameter];
             }
         }
-        let nf = sample_count as f64;
-        let (ma, mb) = (t.a / nf, t.b / nf);
-        let (sa, sb) = (
-            (t.aa - nf * ma * ma).max(0.0).sqrt(),
-            (t.bb - nf * mb * mb).max(0.0).sqrt(),
+        let sample_total = sample_count as f64;
+        let (reference_mean, target_mean) = (
+            totals.reference_sum / sample_total,
+            totals.target_sum / sample_total,
         );
-        if sa < 1e-9 || sb < 1e-9 {
+        let (reference_deviation, target_deviation) = (
+            (totals.reference_square_sum - sample_total * reference_mean * reference_mean)
+                .max(0.0)
+                .sqrt(),
+            (totals.target_square_sum - sample_total * target_mean * target_mean)
+                .max(0.0)
+                .sqrt(),
+        );
+        if reference_deviation < 1e-9 || target_deviation < 1e-9 {
             return Err(Error::Invalid("sparse refinement: flat samples".into()));
         }
-        let jbar: Vec<f64> = (0..parameter_count).map(|k| t.j[k] / nf).collect();
+        let mean_derivatives_value: Vec<f64> = (0..parameter_count)
+            .map(|parameter| totals.jacobian_sum[parameter] / sample_total)
+            .collect();
         Ok(Moments {
-            mean_reference: ma,
-            mean_target: mb,
-            deviation_reference: sa,
-            deviation_target: sb,
-            mean_derivatives: jbar,
+            mean_reference: reference_mean,
+            mean_target: target_mean,
+            deviation_reference: reference_deviation,
+            deviation_target: target_deviation,
+            mean_derivatives: mean_derivatives_value,
         })
     }
 
     /// Pass 2: the correlation and `m = sum(bhat * J)`.
     fn correlation_and_slope(
         &self,
-        records: &[Rec],
+        records: &[SampleRecord],
         parameter_count: usize,
-    ) -> (f64, [f64; MAX_PARAMS]) {
-        let parts: Vec<(f64, [f64; MAX_PARAMS])> = records
+    ) -> (f64, [f64; MAXIMUM_PARAMETERS]) {
+        let parts: Vec<(f64, [f64; MAXIMUM_PARAMETERS])> = records
             .par_chunks(CHUNK)
-            .map(|c| {
+            .map(|chunk| {
                 let mut rho = 0.0;
-                let mut m = [0.0; MAX_PARAMS];
-                for r in c {
-                    let ah = (r.a as f64 - self.mean_reference) / self.deviation_reference;
-                    let bh = (r.b as f64 - self.mean_target) / self.deviation_target;
-                    rho += ah * bh;
-                    for k in 0..parameter_count {
-                        m[k] += bh * r.j[k] as f64;
+                let mut slope = [0.0; MAXIMUM_PARAMETERS];
+                for record in chunk {
+                    let reference_normalised = (record.reference_value as f64
+                        - self.mean_reference)
+                        / self.deviation_reference;
+                    let target_normalised =
+                        (record.target_value as f64 - self.mean_target) / self.deviation_target;
+                    rho += reference_normalised * target_normalised;
+                    for parameter in 0..parameter_count {
+                        slope[parameter] += target_normalised * record.jacobian[parameter] as f64;
                     }
                 }
-                (rho, m)
+                (rho, slope)
             })
             .collect();
         let mut rho = 0.0;
-        let mut m = [0.0; MAX_PARAMS];
-        for (r, v) in &parts {
-            rho += r;
-            for k in 0..parameter_count {
-                m[k] += v[k];
+        let mut slope = [0.0; MAXIMUM_PARAMETERS];
+        for (record, chunk_slope) in &parts {
+            rho += record;
+            for parameter in 0..parameter_count {
+                slope[parameter] += chunk_slope[parameter];
             }
         }
-        (rho, m)
+        (rho, slope)
     }
 
     /// Pass 3: the normal equations of the unit-norm residual, given the slope `m`.
     fn normal_system(
         &self,
-        records: &[Rec],
-        slope: &[f64; MAX_PARAMS],
+        records: &[SampleRecord],
+        slope: &[f64; MAXIMUM_PARAMETERS],
         parameter_count: usize,
     ) -> Normal {
         let parts: Vec<Normal> = records
             .par_chunks(CHUNK)
-            .map(|c| {
-                let mut h = [[0.0; MAX_PARAMS]; MAX_PARAMS];
-                let mut g = [0.0; MAX_PARAMS];
-                for r in c {
-                    let ah = (r.a as f64 - self.mean_reference) / self.deviation_reference;
-                    let bh = (r.b as f64 - self.mean_target) / self.deviation_target;
-                    let res = ah - bh;
-                    let mut d = [0.0; MAX_PARAMS];
-                    for k in 0..parameter_count {
-                        d[k] = (r.j[k] as f64 - self.mean_derivatives[k] - bh * slope[k])
+            .map(|chunk| {
+                let mut hessian = [[0.0; MAXIMUM_PARAMETERS]; MAXIMUM_PARAMETERS];
+                let mut gradient_sum = [0.0; MAXIMUM_PARAMETERS];
+                for record in chunk {
+                    let reference_normalised = (record.reference_value as f64
+                        - self.mean_reference)
+                        / self.deviation_reference;
+                    let target_normalised =
+                        (record.target_value as f64 - self.mean_target) / self.deviation_target;
+                    let residual = reference_normalised - target_normalised;
+                    let mut derivative = [0.0; MAXIMUM_PARAMETERS];
+                    for parameter in 0..parameter_count {
+                        derivative[parameter] = (record.jacobian[parameter] as f64
+                            - self.mean_derivatives[parameter]
+                            - target_normalised * slope[parameter])
                             / self.deviation_target;
                     }
-                    for p in 0..parameter_count {
-                        g[p] += d[p] * res;
-                        for q in p..parameter_count {
-                            h[p][q] += d[p] * d[q];
+                    for row in 0..parameter_count {
+                        gradient_sum[row] += derivative[row] * residual;
+                        for column in row..parameter_count {
+                            hessian[row][column] += derivative[row] * derivative[column];
                         }
                     }
                 }
-                (h, g)
+                (hessian, gradient_sum)
             })
             .collect();
-        let mut h = [[0.0; MAX_PARAMS]; MAX_PARAMS];
-        let mut g = [0.0; MAX_PARAMS];
-        for (ph, pg) in &parts {
-            for p in 0..parameter_count {
-                g[p] += pg[p];
-                for q in p..parameter_count {
-                    h[p][q] += ph[p][q];
+        let mut hessian = [[0.0; MAXIMUM_PARAMETERS]; MAXIMUM_PARAMETERS];
+        let mut gradient_sum = [0.0; MAXIMUM_PARAMETERS];
+        for (part_hessian, part_gradient) in &parts {
+            for row in 0..parameter_count {
+                gradient_sum[row] += part_gradient[row];
+                for column in row..parameter_count {
+                    hessian[row][column] += part_hessian[row][column];
                 }
             }
         }
-        for p in 0..parameter_count {
-            for q in 0..p {
-                h[p][q] = h[q][p];
+        for row in 0..parameter_count {
+            for column in 0..row {
+                hessian[row][column] = hessian[column][row];
             }
         }
-        (h, g)
+        (hessian, gradient_sum)
     }
 }
 
@@ -498,68 +609,77 @@ impl Moments {
 /// raises it.
 struct Step {
     correlation: f64,
-    delta: [f64; MAX_PARAMS],
+    delta: [f64; MAXIMUM_PARAMETERS],
 }
 
 impl Step {
-    /// Correlation at `params` and the Gauss-Newton step that raises it.
+    /// Correlation at `parameters` and the Gauss-Newton step that raises it.
     fn gauss_newton(
         samples: &[Sample],
-        params: &Params,
-        fb: &Frame,
-        b: &Plane,
-        np: usize,
+        parameters: &ModelParameters,
+        target_frame: &Frame,
+        target: &Plane,
+        parameter_count: usize,
     ) -> Result<Step> {
-        let recs: Vec<Rec> = samples
+        let records: Vec<SampleRecord> = samples
             .par_iter()
-            .filter_map(|s| Rec::evaluate(s, params, fb, b, np))
+            .filter_map(|sample| {
+                SampleRecord::evaluate(sample, parameters, target_frame, target, parameter_count)
+            })
             .collect();
-        let n = recs.len();
-        if n < MIN_SAMPLES_PER_PARAM * np {
+        let count = records.len();
+        if count < MINIMUM_SAMPLES_PER_PARAMETER * parameter_count {
             return Err(Error::Invalid(format!(
-                "sparse refinement has only {n} samples inside the frame"
+                "sparse refinement has only {n} samples inside the frame",
+                n = count
             )));
         }
-        let moments = Moments::of(&recs, np)?;
-        let (rho, slope) = moments.correlation_and_slope(&recs, np);
-        let (mut matrix, mut gradient) = moments.normal_system(&recs, &slope, np);
+        let moments = Moments::of(&records, parameter_count)?;
+        let (rho, slope) = moments.correlation_and_slope(&records, parameter_count);
+        let (mut matrix, mut gradient) = moments.normal_system(&records, &slope, parameter_count);
         Ok(Step {
             correlation: rho,
-            delta: Self::solve(&mut matrix, &mut gradient, np)?,
+            delta: Self::solve(&mut matrix, &mut gradient, parameter_count)?,
         })
     }
 
     /// Gaussian elimination with partial pivoting and a tiny ridge.
     fn solve(
-        h: &mut [[f64; MAX_PARAMS]; MAX_PARAMS],
-        g: &mut [f64; MAX_PARAMS],
-        n: usize,
-    ) -> Result<[f64; MAX_PARAMS]> {
-        let trace: f64 = (0..n).map(|i| h[i][i]).sum();
-        for (i, row) in h.iter_mut().enumerate().take(n) {
-            row[i] += 1e-9 * trace.max(1e-30);
+        hessian: &mut [[f64; MAXIMUM_PARAMETERS]; MAXIMUM_PARAMETERS],
+        gradient: &mut [f64; MAXIMUM_PARAMETERS],
+        count: usize,
+    ) -> Result<[f64; MAXIMUM_PARAMETERS]> {
+        let trace: f64 = (0..count).map(|index| hessian[index][index]).sum();
+        for (index, row) in hessian.iter_mut().enumerate().take(count) {
+            row[index] += 1e-9 * trace.max(1e-30);
         }
-        for col in 0..n {
-            let pivot = (col..n)
-                .max_by(|&p, &q| h[p][col].abs().total_cmp(&h[q][col].abs()))
-                .unwrap_or(col);
-            if h[pivot][col].abs() < 1e-30 {
+        for column in 0..count {
+            let pivot = (column..count)
+                .max_by(|&first, &second| {
+                    hessian[first][column]
+                        .abs()
+                        .total_cmp(&hessian[second][column].abs())
+                })
+                .unwrap_or(column);
+            if hessian[pivot][column].abs() < 1e-30 {
                 return Err(Error::Invalid("sparse refinement: singular system".into()));
             }
-            h.swap(col, pivot);
-            g.swap(col, pivot);
-            for row in col + 1..n {
-                let f = h[row][col] / h[col][col];
-                for k in col..n {
-                    h[row][k] -= f * h[col][k];
+            hessian.swap(column, pivot);
+            gradient.swap(column, pivot);
+            for row in column + 1..count {
+                let factor = hessian[row][column] / hessian[column][column];
+                for index_inner in column..count {
+                    hessian[row][index_inner] -= factor * hessian[column][index_inner];
                 }
-                g[row] -= f * g[col];
+                gradient[row] -= factor * gradient[column];
             }
         }
-        let mut x = [0.0; MAX_PARAMS];
-        for row in (0..n).rev() {
-            let tail: f64 = (row + 1..n).map(|k| h[row][k] * x[k]).sum();
-            x[row] = (g[row] - tail) / h[row][row];
+        let mut x = [0.0; MAXIMUM_PARAMETERS];
+        for row in (0..count).rev() {
+            let tail: f64 = (row + 1..count)
+                .map(|index_inner| hessian[row][index_inner] * x[index_inner])
+                .sum();
+            x[row] = (gradient[row] - tail) / hessian[row][row];
         }
         Ok(x)
     }
@@ -574,66 +694,74 @@ pub(crate) struct SparseRefiner<'a> {
     reference_frame: Frame,
     target_frame: Frame,
     model: Model,
-    settings: &'a AlignParams,
+    settings: &'a AlignParameters,
     iterations: u32,
 }
 
 impl<'a> SparseRefiner<'a> {
-    /// Refines `init` (a transform from `a` to `b`, a member of `model`) by
-    /// Gauss-Newton on the samples of `a`. Returns the transform and the
+    /// Refines `initial` (a transform from `reference` to `target`, a member of `model`) by
+    /// Gauss-Newton on the samples of `reference`. Returns the transform and the
     /// correlation of the two planes under it. `iterations` bounds the number of
-    /// updates; they stop when no corner of `a` moves more than `convergence_px`.
+    /// updates; they stop when no corner of `reference` moves more than `convergence_pixels`.
     pub(crate) fn refine(
-        a: &Plane,
-        b: &Plane,
-        init: &Transform,
+        reference: &Plane,
+        target: &Plane,
+        initial: &Transform,
         model: Model,
-        params: &AlignParams,
+        parameters: &AlignParameters,
         iterations: u32,
     ) -> Result<(Transform, f64)> {
-        let scale = a.width.max(a.height) as f64 / 2.0;
-        let partner = EccRefiner::to_opencv(init);
+        let scale = reference.width.max(reference.height) as f64 / 2.0;
+        let partner = EccRefiner::to_opencv(initial);
         let samples = SampleSelector::select(
-            a,
-            Some((b, &partner)),
-            params.sparse_grid,
-            params.sparse_fraction,
+            reference,
+            Some((target, &partner)),
+            parameters.sparse_grid,
+            parameters.sparse_fraction,
             scale,
         );
         SparseRefiner {
-            reference: a,
-            target: b,
+            reference,
+            target,
             samples: &samples.samples,
-            reference_frame: Frame::of(a, scale),
-            target_frame: Frame::of(b, scale),
+            reference_frame: Frame::of(reference, scale),
+            target_frame: Frame::of(target, scale),
             model,
-            settings: params,
+            settings: parameters,
             iterations,
         }
-        .run(init)
+        .run(initial)
     }
 
-    /// Gauss-Newton from `init` on the samples: damped steps while the correlation holds,
+    /// Gauss-Newton from `initial` on the samples: damped steps while the correlation holds,
     /// then the result snapped onto the model with its grid correlation.
-    fn run(&self, init: &Transform) -> Result<(Transform, f64)> {
-        let (a, b, samples) = (self.reference, self.target, self.samples);
-        let (fa, fb, model) = (&self.reference_frame, &self.target_frame, self.model);
-        let np = Params::count(model);
+    fn run(&self, initial: &Transform) -> Result<(Transform, f64)> {
+        let (reference, target, samples) = (self.reference, self.target, self.samples);
+        let (reference_frame, target_frame, model) =
+            (&self.reference_frame, &self.target_frame, self.model);
+        let parameter_count = ModelParameters::count(model);
         // Normalised transform: F = Nb * T_index * Na^-1.
-        let na = fa.normalise();
-        let nb = fb.normalise();
-        let to_pixels = |p: &Params| nb.inverse().compose(&p.matrix()).compose(&na);
-        let f = nb
-            .compose(&EccRefiner::to_opencv(init))
-            .compose(&na.inverse());
-        let mut current = Params::from_matrix(model, &f);
-        let mut step = Step::gauss_newton(samples, &current, fb, b, np)?;
+        let reference_normaliser = reference_frame.normalise();
+        let target_normaliser = target_frame.normalise();
+        let to_pixels = |parameters: &ModelParameters| {
+            target_normaliser
+                .inverse()
+                .compose(&parameters.matrix())
+                .compose(&reference_normaliser)
+        };
+        let normalised = target_normaliser
+            .compose(&EccRefiner::to_opencv(initial))
+            .compose(&reference_normaliser.inverse());
+        let mut current = ModelParameters::from_matrix(model, &normalised);
+        let mut step =
+            Step::gauss_newton(samples, &current, target_frame, target, parameter_count)?;
         for _ in 0..self.iterations {
             let mut scale_back = 1.0;
             let mut accepted = None;
             for _ in 0..4 {
                 let candidate = current.plus(&step.delta, scale_back);
-                match Step::gauss_newton(samples, &candidate, fb, b, np) {
+                match Step::gauss_newton(samples, &candidate, target_frame, target, parameter_count)
+                {
                     Ok(next) if next.correlation + 1e-9 >= step.correlation => {
                         accepted = Some((candidate, next));
                         break;
@@ -644,81 +772,100 @@ impl<'a> SparseRefiner<'a> {
             let Some((candidate, next)) = accepted else {
                 break;
             };
-            let moved = EccRefiner::corner_shift(&to_pixels(&current), &to_pixels(&candidate), a);
+            let moved =
+                EccRefiner::corner_shift(&to_pixels(&current), &to_pixels(&candidate), reference);
             current = candidate;
             step = next;
-            if moved < self.settings.convergence_px {
+            if moved < self.settings.convergence_pixels {
                 break;
             }
         }
         let result = Self::snap(model, &EccRefiner::from_opencv(&to_pixels(&current)));
         // `grid_correlation` works in index coordinates.
-        let correlation = Self::grid_correlation(a, b, &to_pixels(&current));
+        let correlation = Self::grid_correlation(reference, target, &to_pixels(&current));
         Ok((result, correlation))
     }
 
     /// Removes the rounding noise of the matrix round trip, so a result is an
     /// exact member of its model.
-    fn snap(model: Model, t: &Transform) -> Transform {
-        let m = &t.0;
+    fn snap(model: Model, transform: &Transform) -> Transform {
+        let matrix = &transform.0;
         match model {
-            Model::Translation => Transform::translation(m[0][2], m[1][2]),
+            Model::Translation => Transform::translation(matrix[0][2], matrix[1][2]),
             Model::ScaleTranslation => {
-                let s = 0.5 * (m[0][0] + m[1][1]);
-                Transform([[s, 0.0, m[0][2]], [0.0, s, m[1][2]], [0.0, 0.0, 1.0]])
+                let scale = 0.5 * (matrix[0][0] + matrix[1][1]);
+                Transform([
+                    [scale, 0.0, matrix[0][2]],
+                    [0.0, scale, matrix[1][2]],
+                    [0.0, 0.0, 1.0],
+                ])
             }
             Model::Similarity => {
-                let (a, b) = (0.5 * (m[0][0] + m[1][1]), 0.5 * (m[1][0] - m[0][1]));
-                Transform([[a, -b, m[0][2]], [b, a, m[1][2]], [0.0, 0.0, 1.0]])
+                let (cosine_part, sine_part) = (
+                    0.5 * (matrix[0][0] + matrix[1][1]),
+                    0.5 * (matrix[1][0] - matrix[0][1]),
+                );
+                Transform([
+                    [cosine_part, -sine_part, matrix[0][2]],
+                    [sine_part, cosine_part, matrix[1][2]],
+                    [0.0, 0.0, 1.0],
+                ])
             }
-            Model::Perspective => *t,
+            Model::Perspective => *transform,
         }
     }
 
-    /// Correlation of `a` and `b` under `t` over a regular grid of pixels of `a`.
-    fn grid_correlation(a: &Plane, b: &Plane, t: &Transform) -> f64 {
-        let (w, h) = (a.width as usize, a.height as usize);
-        let (bw, bh) = (b.width as f64, b.height as f64);
-        let rows: Vec<usize> = (1..h - 1).step_by(EVAL_STRIDE).collect();
+    /// Correlation of `reference` and `target` under `transform` over a regular grid of pixels of `reference`.
+    fn grid_correlation(reference: &Plane, target: &Plane, transform: &Transform) -> f64 {
+        let (width, height) = (reference.width as usize, reference.height as usize);
+        let (target_width, target_height) = (target.width as f64, target.height as f64);
+        let rows: Vec<usize> = (1..height - 1).step_by(EVALUATION_STRIDE).collect();
         let parts: Vec<[f64; 6]> = rows
             .par_iter()
             .map(|&y| {
-                let mut s = [0.0f64; 6];
-                for x in (1..w - 1).step_by(EVAL_STRIDE) {
-                    let q = t.apply(Point::new(x as f64, y as f64));
-                    if !(q.x >= 1.0 && q.y >= 1.0 && q.x <= bw - 2.0 && q.y <= bh - 2.0) {
+                let mut sums = [0.0f64; 6];
+                for x in (1..width - 1).step_by(EVALUATION_STRIDE) {
+                    let mapped = transform.apply(Point::new(x as f64, y as f64));
+                    if !(mapped.x >= 1.0
+                        && mapped.y >= 1.0
+                        && mapped.x <= target_width - 2.0
+                        && mapped.y <= target_height - 2.0)
+                    {
                         continue;
                     }
-                    let (va, vb) = (
-                        a.data[y * w + x] as f64,
-                        Bilinear::value(b, q.x, q.y) as f64,
+                    let (reference_value, target_value) = (
+                        reference.data[y * width + x] as f64,
+                        Bilinear::value(target, mapped.x, mapped.y) as f64,
                     );
-                    s[0] += 1.0;
-                    s[1] += va;
-                    s[2] += vb;
-                    s[3] += va * va;
-                    s[4] += vb * vb;
-                    s[5] += va * vb;
+                    sums[0] += 1.0;
+                    sums[1] += reference_value;
+                    sums[2] += target_value;
+                    sums[3] += reference_value * reference_value;
+                    sums[4] += target_value * target_value;
+                    sums[5] += reference_value * target_value;
                 }
-                s
+                sums
             })
             .collect();
-        let mut t = [0.0f64; 6];
-        for p in &parts {
-            for (a, b) in t.iter_mut().zip(p) {
-                *a += b;
+        let mut transform = [0.0f64; 6];
+        for part in &parts {
+            for (reference, target) in transform.iter_mut().zip(part) {
+                *reference += target;
             }
         }
-        let n = t[0];
-        if n < 16.0 {
+        let count = transform[0];
+        if count < 16.0 {
             return 0.0;
         }
-        let cov = t[5] - t[1] * t[2] / n;
-        let (va, vb) = (t[3] - t[1] * t[1] / n, t[4] - t[2] * t[2] / n);
-        if va <= 1e-12 || vb <= 1e-12 {
+        let covariance = transform[5] - transform[1] * transform[2] / count;
+        let (reference_value, target_value) = (
+            transform[3] - transform[1] * transform[1] / count,
+            transform[4] - transform[2] * transform[2] / count,
+        );
+        if reference_value <= 1e-12 || target_value <= 1e-12 {
             return 0.0;
         }
-        cov / (va * vb).sqrt()
+        covariance / (reference_value * target_value).sqrt()
     }
 }
 
@@ -754,12 +901,12 @@ mod tests {
         /// The reference plane, sharper, and the frame plane under `truth`, more defocused.
         fn pair(truth: &Transform) -> (Plane, Plane) {
             let scene = Scene::new(8);
-            let a =
+            let reference =
                 FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()))
                     .gaussian_blur(0.8);
-            let b =
+            let target =
                 FeatureDetector::luminance(&Scene::render(&scene, SIZE, truth)).gaussian_blur(2.2);
-            (a, b)
+            (reference, target)
         }
     }
 
@@ -784,19 +931,21 @@ mod tests {
                 ]),
             ),
         ];
-        let dense = AlignParams {
+        let dense = AlignParameters {
             sparse_from_level: None,
             full_res_iterations: 25,
             full_res_rounds: 5,
-            convergence_px: 0.001,
-            ..AlignParams::default()
+            convergence_pixels: 0.001,
+            ..AlignParameters::default()
         };
-        let sparse = AlignParams::default();
+        let sparse = AlignParameters::default();
         for (model, truth) in cases {
-            let (a, b) = SparseScenes::pair(&truth);
-            let init = Transform::translation(1.5, -1.0).compose(&truth);
-            let want = EccRefiner::refine_with(&a, &b, &init, model, &dense).unwrap();
-            let got = EccRefiner::refine_with(&a, &b, &init, model, &sparse).unwrap();
+            let (reference, target) = SparseScenes::pair(&truth);
+            let initial = Transform::translation(1.5, -1.0).compose(&truth);
+            let want =
+                EccRefiner::refine_with(&reference, &target, &initial, model, &dense).unwrap();
+            let got =
+                EccRefiner::refine_with(&reference, &target, &initial, model, &sparse).unwrap();
             let apart = ImageMetrics::corner_error(&got, &want, SIZE);
             assert!(apart <= 0.05, "{model:?}: sparse is {apart} px from dense");
             let off_truth = ImageMetrics::corner_error(&got, &truth, SIZE);
@@ -808,27 +957,38 @@ mod tests {
     fn sparse_samples_cover_every_grid_cell() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = Transform::identity();
-        let (a, _) = SparseScenes::pair(&truth);
+        let (reference, _) = SparseScenes::pair(&truth);
         // An 8 x 8 grid instead of 16 x 16 (light tests): at 640 x 427 a cell
         // holds 80 x 53 = 4240 px, about 40% of a 16 x 16 cell of the 2000 px
         // frame (10375 px); a 16 x 16 grid here would leave only 40 x 26 = 1040
         // px per cell.
         let grid = 8u32;
         // The normalised coordinates u, v span -1..1 over half the width.
-        let s = SampleSelector::select(&a, None, grid, 0.05, a.width as f64 / 2.0);
-        assert_eq!(s.per_cell.len(), 64);
-        let cell_pixels = (a.width / grid) * (a.height / grid);
-        for (c, &n) in s.per_cell.iter().enumerate() {
+        let selection =
+            SampleSelector::select(&reference, None, grid, 0.05, reference.width as f64 / 2.0);
+        assert_eq!(selection.per_cell.len(), 64);
+        let cell_pixels = (reference.width / grid) * (reference.height / grid);
+        for (cell, &count) in selection.per_cell.iter().enumerate() {
             assert!(
-                n >= (cell_pixels as f64 * 0.05 * 0.5) as usize,
-                "cell {c} has {n} samples"
+                count >= (cell_pixels as f64 * 0.05 * 0.5) as usize,
+                "cell {c} has {n} samples",
+                c = cell,
+                n = count
             );
         }
         // Samples sit in the cells they are reported for: the extremes reach
         // both borders of the frame.
-        let (umin, umax) = s.samples.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| {
-            (lo.min(p.u), hi.max(p.u))
-        });
-        assert!(umin < -0.9 && umax > 0.9, "u spans {umin}..{umax}");
+        let (offset_x_minimum, offset_x_maximum) = selection
+            .samples
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(lowest, highest), sample| {
+                (lowest.min(sample.offset_x), highest.max(sample.offset_x))
+            });
+        assert!(
+            offset_x_minimum < -0.9 && offset_x_maximum > 0.9,
+            "u spans {umin}..{umax}",
+            umax = offset_x_maximum,
+            umin = offset_x_minimum
+        );
     }
 }

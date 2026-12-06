@@ -4,7 +4,7 @@ use stacker_core::Error;
 use stacker_core::fusion::FusionMethod;
 use stacker_core::fusion::dmap::fgs::FgsRegulariser;
 use stacker_core::fusion::dmap::guided::GuidedRegulariser;
-use stacker_core::fusion::dmap::{DepthMap, DepthMapParams, DepthRenderer};
+use stacker_core::fusion::dmap::{DepthMap, DepthMapParameters, DepthRenderer};
 use stacker_core::image::Rgb16;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::synth::{ImageMetrics, SynthStack};
@@ -35,7 +35,7 @@ fn depth_map_output_within_input_minimum_and_maximum() {
     ];
     for (name, regulariser) in regularisers {
         let out = FusionRun::fuse(
-            &DepthMap::new(DepthMapParams::default(), regulariser),
+            &DepthMap::new(DepthMapParameters::default(), regulariser),
             &frames,
             SyntheticBracket::SIZE,
         );

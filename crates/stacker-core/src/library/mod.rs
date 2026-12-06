@@ -4,7 +4,7 @@
 mod groups;
 mod selection;
 
-pub use groups::{EditError, EditOp, Group};
+pub use groups::{EditError, EditOperation, Group};
 pub use selection::SelectMode;
 
 use crate::Result;
@@ -52,7 +52,7 @@ pub struct ListedFile {
 #[derive(Clone, Debug, Default)]
 pub struct Listing {
     pub files: Vec<ListedFile>,
-    pub subdirs: Vec<String>,
+    pub subdirectories: Vec<String>,
 }
 
 impl Listing {
@@ -65,13 +65,13 @@ impl Listing {
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().into_owned();
             if path.is_dir() {
-                listing.subdirs.push(name);
+                listing.subdirectories.push(name);
             } else if FileKind::of(&path).is_some() {
                 let modified = std::fs::metadata(&path)?
                     .modified()?
                     .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_secs() as i64);
-                let metadata = FrameMetadata::read(&path).map_err(|e| e.to_string());
+                    .map_or(0, |duration| duration.as_secs() as i64);
+                let metadata = FrameMetadata::read(&path).map_err(|error| error.to_string());
                 listing.files.push(ListedFile {
                     path,
                     metadata,
@@ -79,7 +79,9 @@ impl Listing {
                 });
             }
         }
-        listing.subdirs.sort_by(|a, b| NaturalOrder::compare(a, b));
+        listing
+            .subdirectories
+            .sort_by(|first, second| NaturalOrder::compare(first, second));
         Ok(listing)
     }
 }
@@ -90,34 +92,37 @@ pub struct NaturalOrder;
 
 impl NaturalOrder {
     /// Case-insensitive comparison where digit runs compare by value.
-    pub fn compare(a: &str, b: &str) -> Ordering {
-        let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
+    pub fn compare(left: &str, right: &str) -> Ordering {
+        let (mut left, mut right) = (left.chars().peekable(), right.chars().peekable());
         loop {
-            match (a.peek().copied(), b.peek().copied()) {
+            match (left.peek().copied(), right.peek().copied()) {
                 (None, None) => return Ordering::Equal,
                 (None, Some(_)) => return Ordering::Less,
                 (Some(_), None) => return Ordering::Greater,
                 (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
-                    let run = |it: &mut std::iter::Peekable<std::str::Chars>| {
+                    let run = |characters: &mut std::iter::Peekable<std::str::Chars>| {
                         let mut digits = String::new();
-                        while let Some(c) = it.next_if(char::is_ascii_digit) {
-                            digits.push(c);
+                        while let Some(digit) = characters.next_if(char::is_ascii_digit) {
+                            digits.push(digit);
                         }
                         digits.trim_start_matches('0').to_owned()
                     };
-                    let (da, db) = (run(&mut a), run(&mut b));
-                    let ord = da.len().cmp(&db.len()).then_with(|| da.cmp(&db));
-                    if ord != Ordering::Equal {
-                        return ord;
+                    let (left_digits, right_digits) = (run(&mut left), run(&mut right));
+                    let order = left_digits
+                        .len()
+                        .cmp(&right_digits.len())
+                        .then_with(|| left_digits.cmp(&right_digits));
+                    if order != Ordering::Equal {
+                        return order;
                     }
                 }
                 (Some(x), Some(y)) => {
-                    let ord = x.to_lowercase().cmp(y.to_lowercase());
-                    if ord != Ordering::Equal {
-                        return ord;
+                    let order = x.to_lowercase().cmp(y.to_lowercase());
+                    if order != Ordering::Equal {
+                        return order;
                     }
-                    a.next();
-                    b.next();
+                    left.next();
+                    right.next();
                 }
             }
         }
@@ -128,7 +133,7 @@ impl NaturalOrder {
 pub struct Library {
     items: Vec<Item>,
     groups: Vec<Group>,
-    subdirs: Vec<String>,
+    subdirectories: Vec<String>,
     next_group: u32,
     manually_edited: bool,
     selected_items: Vec<ItemId>,
@@ -140,31 +145,35 @@ impl Library {
     /// thumbnails pending. Files without readable metadata start in the error state.
     pub fn open(listing: Listing) -> Library {
         let mut files = listing.files;
-        let key = |f: &ListedFile| f.metadata.as_ref().map_or(f.modified, |m| m.capture_time);
-        let name = |f: &ListedFile| {
-            f.path
+        let key = |file: &ListedFile| {
+            file.metadata
+                .as_ref()
+                .map_or(file.modified, |metadata_value| metadata_value.capture_time)
+        };
+        let name = |file: &ListedFile| {
+            file.path
                 .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
+                .map(|name_part| name_part.to_string_lossy().into_owned())
                 .unwrap_or_default()
         };
-        files.sort_by(|a, b| {
-            key(a)
-                .cmp(&key(b))
-                .then_with(|| NaturalOrder::compare(&name(a), &name(b)))
+        files.sort_by(|first, second| {
+            key(first)
+                .cmp(&key(second))
+                .then_with(|| NaturalOrder::compare(&name(first), &name(second)))
         });
         let items = files
             .into_iter()
             .enumerate()
-            .map(|(i, f)| {
-                let (metadata, state) = match &f.metadata {
-                    Ok(m) => (Some(m.clone()), ItemState::Pending),
-                    Err(msg) => (None, ItemState::Error(msg.clone())),
+            .map(|(index, file)| {
+                let (metadata, state) = match &file.metadata {
+                    Ok(metadata_value) => (Some(metadata_value.clone()), ItemState::Pending),
+                    Err(message) => (None, ItemState::Error(message.clone())),
                 };
                 Item {
-                    id: ItemId(i as u32),
-                    file_name: name(&f),
-                    sort_time: key(&f),
-                    path: f.path,
+                    id: ItemId(index as u32),
+                    file_name: name(&file),
+                    sort_time: key(&file),
+                    path: file.path,
                     metadata,
                     state,
                     group: None,
@@ -174,7 +183,7 @@ impl Library {
         Library {
             items,
             groups: Vec::new(),
-            subdirs: listing.subdirs,
+            subdirectories: listing.subdirectories,
             next_group: 1,
             manually_edited: false,
             selected_items: Vec::new(),
@@ -193,8 +202,8 @@ impl Library {
     pub fn ungrouped(&self) -> Vec<ItemId> {
         self.items
             .iter()
-            .filter(|i| i.group.is_none())
-            .map(|i| i.id)
+            .filter(|item| item.group.is_none())
+            .map(|item| item.id)
             .collect()
     }
 
@@ -202,8 +211,8 @@ impl Library {
         &self.groups
     }
 
-    pub fn subdirs(&self) -> &[String] {
-        &self.subdirs
+    pub fn subdirectories(&self) -> &[String] {
+        &self.subdirectories
     }
 
     /// Shown when the listing has no supported image.
@@ -217,13 +226,13 @@ impl Library {
             return;
         };
         match thumb {
-            Ok(img) => {
+            Ok(image) => {
                 if item.metadata.is_some() {
-                    item.state = ItemState::Ready(Arc::new(img));
+                    item.state = ItemState::Ready(Arc::new(image));
                 }
             }
-            Err(msg) => {
-                item.state = ItemState::Error(msg);
+            Err(message) => {
+                item.state = ItemState::Error(message);
                 self.ungroup_items(&[id]);
             }
         }

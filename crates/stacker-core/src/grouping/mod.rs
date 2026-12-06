@@ -56,8 +56,8 @@ impl<'run> AutomaticGrouping<'run> {
         let groups = run.cut_runs(sink)?;
         Ok(groups
             .into_iter()
-            .filter(|g| g.len() > 1)
-            .map(|g| g.into_iter().map(|i| run.order[i].id).collect())
+            .filter(|group| group.len() > 1)
+            .map(|group| group.into_iter().map(|index| run.order[index].id).collect())
             .collect())
     }
 
@@ -68,18 +68,26 @@ impl<'run> AutomaticGrouping<'run> {
         cancel: &'run CancelToken,
     ) -> Self {
         let mut order: Vec<&GroupingItem> = items.iter().collect();
-        order.sort_by(|a, b| {
-            a.metadata
+        order.sort_by(|first, second| {
+            first
+                .metadata
                 .capture_time
-                .cmp(&b.metadata.capture_time)
+                .cmp(&second.metadata.capture_time)
                 .then_with(|| {
                     NaturalOrder::compare(
-                        &a.path.file_name().unwrap_or_default().to_string_lossy(),
-                        &b.path.file_name().unwrap_or_default().to_string_lossy(),
+                        &first.path.file_name().unwrap_or_default().to_string_lossy(),
+                        &second
+                            .path
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy(),
                     )
                 })
         });
-        let descriptors: Vec<Descriptor> = order.iter().map(|i| Descriptor::of(&i.thumb)).collect();
+        let descriptors: Vec<Descriptor> = order
+            .iter()
+            .map(|item| Descriptor::of(&item.thumb))
+            .collect();
         Self {
             order,
             descriptors,
@@ -96,53 +104,54 @@ impl<'run> AutomaticGrouping<'run> {
         let mut groups: Vec<Vec<usize>> = Vec::new();
         let mut current: Vec<usize> = Vec::new();
         let mut gaps: Vec<i64> = Vec::new();
-        for i in 0..total {
+        for index in 0..total {
             self.cancel.check()?;
-            if let Some(&prev) = current.last() {
-                let gap =
-                    self.order[i].metadata.capture_time - self.order[prev].metadata.capture_time;
+            if let Some(&previous) = current.last() {
+                let gap = self.order[index].metadata.capture_time
+                    - self.order[previous].metadata.capture_time;
                 let cut = self
                     .thresholds
-                    .hard_cut(&self.order[prev].metadata, &self.order[i].metadata)
+                    .hard_cut(&self.order[previous].metadata, &self.order[index].metadata)
                     .is_some()
                     || self.thresholds.time_gap_cut(gap, &gaps).is_some();
-                if !cut && self.joins(&current, i)? {
+                if !cut && self.joins(&current, index)? {
                     gaps.push(gap);
-                    current.push(i);
+                    current.push(index);
                 } else {
                     groups.push(std::mem::take(&mut current));
                     gaps.clear();
-                    current.push(i);
+                    current.push(index);
                 }
             } else {
-                current.push(i);
+                current.push(index);
             }
-            sink.send(Progress::new(i + 1, total));
+            sink.send(Progress::new(index + 1, total));
         }
         groups.push(current);
         Ok(groups)
     }
 
-    /// Whether frame `i` continues the group `current`: it must match the last
+    /// Whether frame `index` continues the group `current`: it must match the last
     /// member or, failing that, one of the `look_back` members before it.
-    fn joins(&self, current: &[usize], i: usize) -> Result<bool> {
-        let t = &self.thresholds;
-        for (k, &j) in current.iter().rev().take(t.look_back).enumerate() {
-            if k > 0
-                && t.hard_cut(&self.order[j].metadata, &self.order[i].metadata)
+    fn joins(&self, current: &[usize], index: usize) -> Result<bool> {
+        let thresholds = &self.thresholds;
+        for (distance, &earlier) in current.iter().rev().take(thresholds.look_back).enumerate() {
+            if distance > 0
+                && thresholds
+                    .hard_cut(&self.order[earlier].metadata, &self.order[index].metadata)
                     .is_some()
             {
                 continue;
             }
             self.cancel.check()?;
-            let z = self.descriptors[j].correlation(&self.descriptors[i]);
-            let same = if z >= t.zncc_same {
+            let correlation = self.descriptors[earlier].correlation(&self.descriptors[index]);
+            let same = if correlation >= thresholds.zncc_same {
                 true
-            } else if z <= t.zncc_different {
+            } else if correlation <= thresholds.zncc_different {
                 false
             } else {
                 self.verifier
-                    .same_scene(self.order[j], self.order[i])?
+                    .same_scene(self.order[earlier], self.order[index])?
                     .same_scene
             };
             if same {

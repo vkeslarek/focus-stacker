@@ -8,7 +8,7 @@ use crate::align::model::Transform;
 use crate::align::resample::Resampler;
 use crate::align::{Alignment, GroupAlignment, StackAligner};
 use crate::fusion::dmap::fgs::FgsRegulariser;
-use crate::fusion::dmap::{DepthMap, DepthMapParams};
+use crate::fusion::dmap::{DepthMap, DepthMapParameters};
 use crate::fusion::pmax::Pyramid;
 use crate::fusion::{AlignedFrame, AlignedFrames, FusionMethod, StripSpan};
 use crate::image::{Rectangle, Rgb16, Size, StripF32};
@@ -400,7 +400,7 @@ impl GroupPipeline<'_> {
     pub fn fusion_method(settings: &StackSettings) -> Box<dyn FusionMethod> {
         match settings.method {
             MethodChoice::DepthMap => Box::new(DepthMap::new(
-                DepthMapParams {
+                DepthMapParameters {
                     smoothing_radius: settings.depth_map.smoothing_radius as f32,
                     transition_width: settings.depth_map.transition_width,
                 },

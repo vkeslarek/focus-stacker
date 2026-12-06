@@ -10,14 +10,14 @@ use super::model::{Model, Point, Transform};
 use super::refine::EccRefiner;
 use crate::Result;
 use crate::image::Plane;
-use crate::stack::settings::AlignParams;
+use crate::stack::settings::AlignParameters;
 
 /// Long side at which features are matched.
 pub const MATCH_LONG_SIDE: u32 = 2000;
 /// Light blur before SIFT, in pixels at the matching scale.
-const PRE_BLUR_SIGMA: f32 = 1.5;
+const PREPARATION_BLUR_SIGMA: f32 = 1.5;
 /// Fewer inliers than this and ECC works alone.
-pub const MIN_INLIERS: usize = 12;
+pub const MINIMUM_INLIERS: usize = 12;
 
 #[derive(Clone, Debug)]
 pub struct PairResult {
@@ -36,7 +36,7 @@ pub struct PairResult {
     pub perspective_rmse: Option<f64>,
     /// Scale, rotation (degrees) and centre shift (fraction of the diagonal of `b`).
     pub scale: f64,
-    pub rotation_deg: f64,
+    pub rotation_degrees: f64,
     pub translation: f64,
     /// ECC reached a correlation above its floor.
     pub ecc_converged: bool,
@@ -51,51 +51,54 @@ pub struct PairMatches {
     /// In the coordinates of the matching scale.
     pub matches: Matches,
     scale_a: f64,
-    scale_b: f64,
+    target_scale: f64,
 }
 
 impl PairMatches {
     /// Pre-blurs, reduces and matches.
-    pub fn of(a: &Plane, b: &Plane) -> Result<PairMatches> {
-        let (scale_a, scale_b) = (Self::matching_scale(a), Self::matching_scale(b));
+    pub fn of(reference: &Plane, target: &Plane) -> Result<PairMatches> {
+        let (scale_a, target_scale) = (
+            Self::matching_scale(reference),
+            Self::matching_scale(target),
+        );
         let matches = FeatureMatcher::match_features(
-            &Self::prepared(a, scale_a),
-            &Self::prepared(b, scale_b),
+            &Self::prepared(reference, scale_a),
+            &Self::prepared(target, target_scale),
         )?;
         Ok(PairMatches {
             matches,
             scale_a,
-            scale_b,
+            target_scale,
         })
     }
 
-    /// The factor that brings the long side of `p` down to `MATCH_LONG_SIDE`, at most 1.
-    fn matching_scale(p: &Plane) -> f64 {
-        (MATCH_LONG_SIDE as f64 / p.width.max(p.height) as f64).min(1.0)
+    /// The factor that brings the long side of `plane` down to `MATCH_LONG_SIDE`, at most 1.
+    fn matching_scale(plane: &Plane) -> f64 {
+        (MATCH_LONG_SIDE as f64 / plane.width.max(plane.height) as f64).min(1.0)
     }
 
-    /// `p` reduced by `scale` and lightly blurred, ready for SIFT.
-    fn prepared(p: &Plane, scale: f64) -> Plane {
+    /// `plane` reduced by `scale` and lightly blurred, ready for SIFT.
+    fn prepared(plane: &Plane, scale: f64) -> Plane {
         let reduced = if scale < 1.0 {
-            p.resize_area(
-                (p.width as f64 * scale).round() as u32,
-                (p.height as f64 * scale).round() as u32,
+            plane.resize_area(
+                (plane.width as f64 * scale).round() as u32,
+                (plane.height as f64 * scale).round() as u32,
             )
         } else {
-            p.clone()
+            plane.clone()
         };
-        reduced.gaussian_blur(PRE_BLUR_SIGMA)
+        reduced.gaussian_blur(PREPARATION_BLUR_SIGMA)
     }
 
-    /// The uniform scaling by `s` as a transform.
-    fn scaling(s: f64) -> Transform {
-        Transform([[s, 0.0, 0.0], [0.0, s, 0.0], [0.0, 0.0, 1.0]])
+    /// The uniform scaling by `scale` as a transform.
+    fn scaling(scale: f64) -> Transform {
+        Transform([[scale, 0.0, 0.0], [0.0, scale, 0.0], [0.0, 0.0, 1.0]])
     }
 
     /// Estimate in the planes' own coordinates from one at the matching scale.
-    fn to_plane_coordinates(&self, t: &Transform) -> Transform {
-        Self::scaling(1.0 / self.scale_b)
-            .compose(t)
+    fn to_plane_coordinates(&self, transform: &Transform) -> Transform {
+        Self::scaling(1.0 / self.target_scale)
+            .compose(transform)
             .compose(&Self::scaling(self.scale_a))
     }
 }
@@ -122,58 +125,77 @@ struct Refinement {
 pub struct PairAligner;
 
 impl PairAligner {
-    /// Aligns `b` to `a` (`a` is the reference side).
-    pub fn align(a: &Plane, b: &Plane, model: Model) -> Result<PairResult> {
-        Self::align_from(a, b, model, None)
+    /// Aligns `target` to `reference` (`reference` is the reference side).
+    pub fn align(reference: &Plane, target: &Plane, model: Model) -> Result<PairResult> {
+        Self::align_from(reference, target, model, None)
     }
 
     /// [`PairAligner::align`]; when ECC has to work alone it starts from `prior`, the
     /// result of the previous pair, instead of the identity.
     pub fn align_from(
-        a: &Plane,
-        b: &Plane,
+        reference: &Plane,
+        target: &Plane,
         model: Model,
         prior: Option<&Transform>,
     ) -> Result<PairResult> {
-        let m = PairMatches::of(a, b)?;
-        Self::align_matched(a, b, &m, model, prior, &AlignParams::default(), 0)
+        let matches = PairMatches::of(reference, target)?;
+        Self::align_matched(
+            reference,
+            target,
+            &matches,
+            model,
+            prior,
+            &AlignParameters::default(),
+            0,
+        )
     }
 
     /// The estimation and refinement half of [`PairAligner::align_from`], for callers
     /// that look at the matches first (Auto). ECC refines down to pyramid level
-    /// `min_level` (0 = full resolution) with the tuning of `params`.
+    /// `minimum_level` (0 = full resolution) with the tuning of `parameters`.
     pub fn align_matched(
-        a: &Plane,
-        b: &Plane,
-        m: &PairMatches,
+        reference: &Plane,
+        target: &Plane,
+        matches: &PairMatches,
         model: Model,
         prior: Option<&Transform>,
-        params: &AlignParams,
-        min_level: u32,
+        parameters: &AlignParameters,
+        minimum_level: u32,
     ) -> Result<PairResult> {
-        let estimates = Self::estimate_models(model, m);
-        let (init, ecc_only) = Self::starting_transform(a, b, m, &estimates, prior);
-        let refinement = Self::refine(a, b, &init, model, params, min_level, ecc_only)?;
-        Ok(Self::result(a, b, m, model, &estimates, refinement))
+        let estimates = Self::estimate_models(model, matches);
+        let (initial, ecc_only) =
+            Self::starting_transform(reference, target, matches, &estimates, prior);
+        let refinement = Self::refine(
+            reference,
+            target,
+            &initial,
+            model,
+            parameters,
+            minimum_level,
+            ecc_only,
+        )?;
+        Ok(Self::result(
+            reference, target, matches, model, &estimates, refinement,
+        ))
     }
 
     /// The estimates of `model`, of a similarity and of a perspective on the matches.
-    fn estimate_models(model: Model, m: &PairMatches) -> ModelEstimates {
-        let est = RobustEstimator::estimate(model, &m.matches).ok();
-        let similarity_rmse = match &est {
-            Some(e) if model == Model::Similarity => Some(e.rmse),
-            _ => RobustEstimator::estimate(Model::Similarity, &m.matches)
+    fn estimate_models(model: Model, matches: &PairMatches) -> ModelEstimates {
+        let chosen_estimate = RobustEstimator::estimate(model, &matches.matches).ok();
+        let similarity_rmse = match &chosen_estimate {
+            Some(estimate) if model == Model::Similarity => Some(estimate.rmse),
+            _ => RobustEstimator::estimate(Model::Similarity, &matches.matches)
                 .ok()
-                .map(|e| e.rmse),
+                .map(|estimate| estimate.rmse),
         };
-        let perspective_rmse = match &est {
-            Some(e) if model == Model::Perspective => Some(e.rmse),
-            _ => RobustEstimator::estimate(Model::Perspective, &m.matches)
+        let perspective_rmse = match &chosen_estimate {
+            Some(estimate) if model == Model::Perspective => Some(estimate.rmse),
+            _ => RobustEstimator::estimate(Model::Perspective, &matches.matches)
                 .ok()
-                .map(|e| e.rmse),
+                .map(|estimate| estimate.rmse),
         };
         ModelEstimates {
-            chosen: est,
+            chosen: chosen_estimate,
             similarity_rmse,
             perspective_rmse,
         }
@@ -191,9 +213,9 @@ impl PairAligner {
         let reliable = estimates
             .chosen
             .as_ref()
-            .filter(|e| e.inliers >= MIN_INLIERS);
+            .filter(|estimate| estimate.inliers >= MINIMUM_INLIERS);
         match reliable {
-            Some(e) => (matches.to_plane_coordinates(&e.transform), false),
+            Some(estimate) => (matches.to_plane_coordinates(&estimate.transform), false),
             None => {
                 let start = prior.copied().unwrap_or_else(|| {
                     // Same view, different pixel counts: identity of the field of view.
@@ -214,7 +236,7 @@ impl PairAligner {
         frame: &Plane,
         start: &Transform,
         model: Model,
-        settings: &AlignParams,
+        settings: &AlignParameters,
         last_level: u32,
         ecc_only: bool,
     ) -> Result<Refinement> {
@@ -222,7 +244,7 @@ impl PairAligner {
         // Reason: without reliable matches the start can be several pixels off and the frames can
         // differ strongly in blur; edge samples of the sharper frame then bias the sparse optimum,
         // while whole-frame ECC does not. This path is the exception, not the real stacks' path.
-        let dense = AlignParams {
+        let dense = AlignParameters {
             sparse_from_level: None,
             ..*settings
         };
@@ -230,8 +252,8 @@ impl PairAligner {
         let (transform, converged, correlation) = match EccRefiner::refine_with_correlation(
             reference, frame, start, model, settings, last_level,
         ) {
-            Ok(r) => (r.transform, true, r.correlation),
-            Err(e) if ecc_only => return Err(e),
+            Ok(refinement) => (refinement.transform, true, refinement.correlation),
+            Err(error) if ecc_only => return Err(error),
             // The feature estimate is already a member of the model.
             Err(_) => (*start, false, 0.0),
         };
@@ -253,7 +275,13 @@ impl PairAligner {
         refinement: Refinement,
     ) -> PairResult {
         let (matches, inliers, inlier_ratio, rmse, coverage) = match &estimates.chosen {
-            Some(e) => (e.matches, e.inliers, e.inlier_ratio, e.rmse, e.coverage),
+            Some(estimate) => (
+                estimate.matches,
+                estimate.inliers,
+                estimate.inlier_ratio,
+                estimate.rmse,
+                estimate.coverage,
+            ),
             None => (matches.matches.pairs.len(), 0, 0.0, f64::INFINITY, 0),
         };
         let transform = refinement.transform;
@@ -275,7 +303,7 @@ impl PairAligner {
             similarity_rmse: estimates.similarity_rmse,
             perspective_rmse: estimates.perspective_rmse,
             scale,
-            rotation_deg: rotation.to_degrees(),
+            rotation_degrees: rotation.to_degrees(),
             translation: shift / (frame.width as f64).hypot(frame.height as f64),
             ecc_converged: refinement.converged,
             ecc_correlation: refinement.correlation,
@@ -312,13 +340,13 @@ mod tests {
                 .compose(&centre.inverse())
         }
 
-        /// The luminance planes of the scene, the second under `truth` and blurred by `blur_b`.
-        fn planes(truth: &Transform, blur_b: f32) -> (Plane, Plane) {
+        /// The luminance planes of the scene, the second under `truth` and blurred by `target_blur`.
+        fn planes(truth: &Transform, target_blur: f32) -> (Plane, Plane) {
             let scene = Scene::new(14);
-            let a =
+            let reference =
                 FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()));
-            let b = FeatureDetector::luminance(&Scene::render(&scene, SIZE, truth));
-            (a, b.gaussian_blur(blur_b))
+            let target = FeatureDetector::luminance(&Scene::render(&scene, SIZE, truth));
+            (reference, target.gaussian_blur(target_blur))
         }
     }
 
@@ -326,20 +354,35 @@ mod tests {
     fn align_pair_returns_transform_and_metrics() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
         let truth = PairScenes::truth();
-        let (a, b) = PairScenes::planes(&truth, 1.0);
-        let r = PairAligner::align(&a, &b, Model::Similarity).unwrap();
-        assert!(ImageMetrics::corner_error(&r.transform, &truth, SIZE) <= 0.3);
-        assert!(!r.ecc_only && r.ecc_converged && r.ecc_correlation > 0.9);
-        assert_eq!(r.model, Model::Similarity);
-        assert!(r.inliers >= MIN_INLIERS && r.inliers <= r.matches);
-        assert!((r.inlier_ratio - r.inliers as f64 / r.matches as f64).abs() < 1e-12);
-        assert!(r.rmse < 1.0 && r.coverage >= 8, "{} {}", r.rmse, r.coverage);
-        assert!((r.scale - 1.012).abs() < 1e-3);
-        assert!((r.rotation_deg - 0.3).abs() < 0.02);
-        assert!(r.translation > 0.0 && r.translation < 0.03);
+        let (reference, target) = PairScenes::planes(&truth, 1.0);
+        let result = PairAligner::align(&reference, &target, Model::Similarity).unwrap();
+        assert!(ImageMetrics::corner_error(&result.transform, &truth, SIZE) <= 0.3);
+        assert!(!result.ecc_only && result.ecc_converged && result.ecc_correlation > 0.9);
+        assert_eq!(result.model, Model::Similarity);
+        assert!(result.inliers >= MINIMUM_INLIERS && result.inliers <= result.matches);
+        assert!(
+            (result.inlier_ratio - result.inliers as f64 / result.matches as f64).abs() < 1e-12
+        );
+        assert!(
+            result.rmse < 1.0 && result.coverage >= 8,
+            "{} {}",
+            result.rmse,
+            result.coverage
+        );
+        assert!((result.scale - 1.012).abs() < 1e-3);
+        assert!((result.rotation_degrees - 0.3).abs() < 0.02);
+        assert!(result.translation > 0.0 && result.translation < 0.03);
         // Similarity data: a homography explains it no better.
-        let (s, p) = (r.similarity_rmse.unwrap(), r.perspective_rmse.unwrap());
-        assert!(p <= s * 1.1 + 0.05, "similarity {s}, perspective {p}");
+        let (similarity, perspective) = (
+            result.similarity_rmse.unwrap(),
+            result.perspective_rmse.unwrap(),
+        );
+        assert!(
+            perspective <= similarity * 1.1 + 0.05,
+            "similarity {s}, perspective {p}",
+            p = perspective,
+            s = similarity
+        );
     }
 
     #[test]
@@ -351,11 +394,11 @@ mod tests {
         // sigma of the 2000 px version leaves ECC too little to converge on
         // (corner error 6 px), while 12 px still takes SIFT below 12 inliers
         // (7) and ECC alone recovers the pair (0.25 px, bound 1 px).
-        let (a, b) = PairScenes::planes(&truth, 12.0);
-        let r = PairAligner::align(&a, &b, Model::Similarity).unwrap();
-        assert!(r.ecc_only, "{} inliers", r.inliers);
-        assert!(r.inliers < MIN_INLIERS);
-        let err = ImageMetrics::corner_error(&r.transform, &truth, SIZE);
-        assert!(err <= 1.0, "corner error {err}");
+        let (reference, target) = PairScenes::planes(&truth, 12.0);
+        let result = PairAligner::align(&reference, &target, Model::Similarity).unwrap();
+        assert!(result.ecc_only, "{} inliers", result.inliers);
+        assert!(result.inliers < MINIMUM_INLIERS);
+        let error = ImageMetrics::corner_error(&result.transform, &truth, SIZE);
+        assert!(error <= 1.0, "corner error {err}", err = error);
     }
 }

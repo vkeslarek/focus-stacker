@@ -14,7 +14,7 @@ use std::sync::Mutex;
 /// Long side the preview is reduced to before SIFT.
 const SIFT_LONG_SIDE: u32 = 1024;
 const RATIO_TEST: f32 = 0.75;
-const RANSAC_PX: f64 = 3.0;
+const RANSAC_PIXELS: f64 = 3.0;
 const CACHE: usize = 8;
 
 /// The measurements behind a decision, kept for calibration and reporting.
@@ -25,7 +25,7 @@ pub struct PairVerdict {
     pub inliers: usize,
     pub inlier_ratio: f32,
     pub scale: f64,
-    pub rotation_deg: f64,
+    pub rotation_degrees: f64,
     /// Shift of the image centre as a fraction of the diagonal.
     pub translation: f64,
     /// Cells of the 4 x 4 grid that hold an inlier.
@@ -40,7 +40,7 @@ impl PairVerdict {
             inliers: 0,
             inlier_ratio: 0.0,
             scale: 0.0,
-            rotation_deg: 0.0,
+            rotation_degrees: 0.0,
             translation: 0.0,
             cells: 0,
         }
@@ -82,13 +82,14 @@ impl SiftVerifier {
     }
 
     fn features(&self, item: &GroupingItem) -> Result<std::sync::Arc<Features>> {
-        let cached = self.cache.lock().ok().and_then(|c| {
-            c.iter()
+        let cached = self.cache.lock().ok().and_then(|cache| {
+            cache
+                .iter()
                 .find(|(id, _)| *id == item.id)
-                .map(|(_, f)| f.clone())
+                .map(|(_, found)| found.clone())
         });
-        if let Some(f) = cached {
-            return Ok(f);
+        if let Some(found) = cached {
+            return Ok(found);
         }
         let preview = ThumbnailLoader::load(&item.path, SIFT_LONG_SIDE)?;
         let grey: Vec<u8> = preview
@@ -96,8 +97,9 @@ impl SiftVerifier {
             .as_chunks::<4>()
             .0
             .iter()
-            .map(|p| {
-                (0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32).round() as u8
+            .map(|pixel| {
+                (0.2126 * pixel[0] as f32 + 0.7152 * pixel[1] as f32 + 0.0722 * pixel[2] as f32)
+                    .round() as u8
             })
             .collect();
         let mat = Mat::new_rows_cols_with_data(preview.height as i32, preview.width as i32, &grey)?;
@@ -106,16 +108,19 @@ impl SiftVerifier {
         let mut descriptors = Mat::default();
         sift.detect_and_compute(&mat, &no_array(), &mut keypoints, &mut descriptors, false)?;
         let features = std::sync::Arc::new(Features {
-            points: keypoints.iter().map(|k| (k.pt().x, k.pt().y)).collect(),
+            points: keypoints
+                .iter()
+                .map(|keypoint| (keypoint.pt().x, keypoint.pt().y))
+                .collect(),
             descriptors: descriptors.data_typed::<f32>()?.to_vec(),
             width: preview.width as f32,
             height: preview.height as f32,
         });
-        if let Ok(mut c) = self.cache.lock() {
-            if c.len() >= CACHE {
-                c.remove(0);
+        if let Ok(mut cache) = self.cache.lock() {
+            if cache.len() >= CACHE {
+                cache.remove(0);
             }
-            c.push((item.id, features.clone()));
+            cache.push((item.id, features.clone()));
         }
         Ok(features)
     }
@@ -128,48 +133,52 @@ impl Default for SiftVerifier {
 }
 
 impl SiftVerifier {
-    /// Whether the frames `a` and `b` show one scene, with the measurements behind the verdict.
-    pub fn same_scene(&self, a: &GroupingItem, b: &GroupingItem) -> Result<PairVerdict> {
-        let (fa, fb) = (self.features(a)?, self.features(b)?);
-        if fa.points.len() < 3 || fb.points.len() < 3 {
+    /// Whether the frames `first` and `second` show one scene, with the measurements behind the verdict.
+    pub fn same_scene(&self, first: &GroupingItem, second: &GroupingItem) -> Result<PairVerdict> {
+        let (first_features, second_features) = (self.features(first)?, self.features(second)?);
+        if first_features.points.len() < 3 || second_features.points.len() < 3 {
             return Ok(PairVerdict::rejected(0));
         }
-        let good = Self::good_matches(&fa, &fb)?;
+        let good = Self::good_matches(&first_features, &second_features)?;
         if good.len() < 3 {
             return Ok(PairVerdict::rejected(good.len()));
         }
         let mut mask = Mat::default();
-        let m = Self::fit_similarity(&fa, &fb, &good, &mut mask)?;
-        if m.empty() {
+        let matrix = Self::fit_similarity(&first_features, &second_features, &good, &mut mask)?;
+        if matrix.empty() {
             return Ok(PairVerdict::rejected(good.len()));
         }
-        let at = |r: i32, c: i32| -> Result<f64> { Ok(*m.at_2d::<f64>(r, c)?) };
-        let (m00, m01, m02, m10, m12) = (at(0, 0)?, at(0, 1)?, at(0, 2)?, at(1, 0)?, at(1, 2)?);
-        let scale = m00.hypot(m10);
-        let rotation_deg = m10.atan2(m00).to_degrees();
-        let (cx, cy) = (fa.width as f64 / 2.0, fa.height as f64 / 2.0);
-        let moved = (
-            m00 * cx - m01 * cy + m02 - cx,
-            m10 * cx + m00 * cy + m12 - cy,
+        let at = |row: i32, column: i32| -> Result<f64> { Ok(*matrix.at_2d::<f64>(row, column)?) };
+        let (matrix_00, matrix_01, matrix_02, matrix_10, matrix_12) =
+            (at(0, 0)?, at(0, 1)?, at(0, 2)?, at(1, 0)?, at(1, 2)?);
+        let scale = matrix_00.hypot(matrix_10);
+        let rotation_degrees = matrix_10.atan2(matrix_00).to_degrees();
+        let (cx, centre_y) = (
+            first_features.width as f64 / 2.0,
+            first_features.height as f64 / 2.0,
         );
-        let diagonal = (fa.width as f64).hypot(fa.height as f64);
+        let moved = (
+            matrix_00 * cx - matrix_01 * centre_y + matrix_02 - cx,
+            matrix_10 * cx + matrix_00 * centre_y + matrix_12 - centre_y,
+        );
+        let diagonal = (first_features.width as f64).hypot(first_features.height as f64);
         let translation = moved.0.hypot(moved.1) / diagonal;
-        let (inliers, cells) = Self::count_inliers(&fa, &good, &mask)?;
+        let (inliers, cells) = Self::count_inliers(&first_features, &good, &mask)?;
         let inlier_ratio = inliers as f32 / good.len() as f32;
-        let t = &self.thresholds;
-        let same_scene = inliers >= t.min_inliers
-            && inlier_ratio >= t.min_inlier_ratio
-            && (t.scale_range.0..=t.scale_range.1).contains(&scale)
-            && rotation_deg.abs() <= t.max_rotation_deg
-            && translation <= t.max_translation
-            && cells >= t.min_cells;
+        let thresholds = &self.thresholds;
+        let same_scene = inliers >= thresholds.minimum_inliers
+            && inlier_ratio >= thresholds.minimum_inlier_ratio
+            && (thresholds.scale_range.0..=thresholds.scale_range.1).contains(&scale)
+            && rotation_degrees.abs() <= thresholds.maximum_rotation_degrees
+            && translation <= thresholds.maximum_translation
+            && cells >= thresholds.minimum_cells;
         Ok(PairVerdict {
             same_scene,
             matches: good.len(),
             inliers,
             inlier_ratio,
             scale,
-            rotation_deg,
+            rotation_degrees,
             translation,
             cells,
         })
@@ -201,26 +210,26 @@ impl SiftVerifier {
         good: &[DMatch],
         mask: &mut Mat,
     ) -> Result<Mat> {
-        let src: Vector<opencv::core::Point2f> = good
+        let source: Vector<opencv::core::Point2f> = good
             .iter()
-            .map(|m| {
-                let p = first.points[m.query_idx as usize];
-                opencv::core::Point2f::new(p.0, p.1)
+            .map(|matched| {
+                let point = first.points[matched.query_idx as usize];
+                opencv::core::Point2f::new(point.0, point.1)
             })
             .collect();
-        let dst: Vector<opencv::core::Point2f> = good
+        let destination: Vector<opencv::core::Point2f> = good
             .iter()
-            .map(|m| {
-                let p = second.points[m.train_idx as usize];
-                opencv::core::Point2f::new(p.0, p.1)
+            .map(|matched| {
+                let point = second.points[matched.train_idx as usize];
+                opencv::core::Point2f::new(point.0, point.1)
             })
             .collect();
         Ok(opencv::calib3d::estimate_affine_partial_2d(
-            &src,
-            &dst,
+            &source,
+            &destination,
             mask,
             opencv::calib3d::RANSAC,
-            RANSAC_PX,
+            RANSAC_PIXELS,
             2000,
             0.99,
             10,
@@ -232,17 +241,17 @@ impl SiftVerifier {
         let flags = mask.data_typed::<u8>().map_err(Error::from)?;
         let mut grid = [false; 16];
         let mut inliers = 0usize;
-        for (m, &f) in good.iter().zip(flags) {
-            if f == 0 {
+        for (matched, &flag) in good.iter().zip(flags) {
+            if flag == 0 {
                 continue;
             }
             inliers += 1;
-            let p = features.points[m.query_idx as usize];
-            let col = ((p.0 / features.width * 4.0) as usize).min(3);
-            let row = ((p.1 / features.height * 4.0) as usize).min(3);
-            grid[row * 4 + col] = true;
+            let point = features.points[matched.query_idx as usize];
+            let column = ((point.0 / features.width * 4.0) as usize).min(3);
+            let row = ((point.1 / features.height * 4.0) as usize).min(3);
+            grid[row * 4 + column] = true;
         }
-        let cells = grid.iter().filter(|&&g| g).count();
+        let cells = grid.iter().filter(|&&occupied| occupied).count();
         Ok((inliers, cells))
     }
 }

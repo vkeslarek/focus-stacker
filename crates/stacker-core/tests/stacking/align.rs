@@ -2,12 +2,12 @@
 
 use stacker_core::Error;
 use stacker_core::align::model::{Point, Transform, TransformMode};
-use stacker_core::align::{StackAligner, WorkRes};
+use stacker_core::align::{StackAligner, WorkResolution};
 use stacker_core::image::Size;
 use stacker_core::io::metadata::{FileKind, FrameMetadata, TimeSource};
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, Progress};
-use stacker_core::stack::settings::AlignParams;
+use stacker_core::stack::settings::AlignParameters;
 use stacker_core::testkit::scene::Scene;
 use stacker_core::testkit::synth::{
     BandLayout, ImageMetrics, RandomTransforms, StackDescription, SynthStack,
@@ -57,7 +57,7 @@ fn similarity_recovery_within_half_pixel() {
     let alignment = StackAligner::align(
         &AlignedStack::frame_sources(&stack.frames),
         TransformMode::Similarity,
-        WorkRes::Full,
+        WorkResolution::Full,
         &AlignedStack::ignore,
         &CancelToken::new(),
     )
@@ -106,7 +106,7 @@ fn each_frame_gets_transform_of_chosen_mode() {
         let alignment = StackAligner::align(
             &AlignedStack::frame_sources(&stack.frames),
             mode,
-            WorkRes::Full,
+            WorkResolution::Full,
             &AlignedStack::ignore,
             &CancelToken::new(),
         )
@@ -206,7 +206,7 @@ fn frames_of_different_pixel_dimensions_align() {
     let alignment = StackAligner::align(
         &AlignedStack::frame_sources(&sources),
         TransformMode::Similarity,
-        WorkRes::Full,
+        WorkResolution::Full,
         &AlignedStack::ignore,
         &CancelToken::new(),
     )
@@ -245,7 +245,7 @@ fn align_stack_stops_on_cancel() {
     let result = StackAligner::align(
         &AlignedStack::frame_sources(&stack.frames),
         TransformMode::Similarity,
-        WorkRes::Full,
+        WorkResolution::Full,
         &AlignedStack::ignore,
         &token,
     );
@@ -263,7 +263,7 @@ fn align_stack_stops_on_cancel() {
     let result = StackAligner::align(
         &AlignedStack::frame_sources(&stack.frames),
         TransformMode::Similarity,
-        WorkRes::Full,
+        WorkResolution::Full,
         &sink,
         &token,
     );
@@ -290,24 +290,24 @@ fn parallel_links_match_serial_links() {
         transforms: RandomTransforms::similarities(frame_count, 31, 1.0..=1.03, 0.5, 10.0, size),
         seed: 5,
     });
-    let run = |parameters: &AlignParams| {
+    let run = |parameters: &AlignParameters| {
         StackAligner::align_with(
             &AlignedStack::frame_sources(&stack.frames),
             TransformMode::Similarity,
-            WorkRes::Full,
+            WorkResolution::Full,
             parameters,
             &AlignedStack::ignore,
             &CancelToken::new(),
         )
         .unwrap()
     };
-    let serial = run(&AlignParams {
+    let serial = run(&AlignParameters {
         parallel_links: 1,
-        ..AlignParams::default()
+        ..AlignParameters::default()
     });
-    let parallel = run(&AlignParams {
+    let parallel = run(&AlignParameters {
         parallel_links: 3,
-        ..AlignParams::default()
+        ..AlignParameters::default()
     });
     assert_eq!(serial.reference, parallel.reference);
     for (serial_transform, parallel_transform) in serial.transforms.iter().zip(&parallel.transforms)

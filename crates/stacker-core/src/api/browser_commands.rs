@@ -33,7 +33,7 @@ impl Stacker {
     /// Opens the subfolder `name` of the open folder.
     pub(super) fn open_subfolder(&mut self, name: String) -> Result<Outcome, ApiError> {
         let directory = self.session.current_dir().ok_or(ApiError::NoFolder)?;
-        if !self.session.library().subdirs().contains(&name) {
+        if !self.session.library().subdirectories().contains(&name) {
             return Err(ApiError::Blocked(format!("There is no folder {name}")));
         }
         let directory = directory.join(name);
@@ -59,7 +59,7 @@ impl Stacker {
         match navigation {
             NavOutcome::Opened => {
                 self.shell
-                    .folder_opened(directory, self.session.library().subdirs());
+                    .folder_opened(directory, self.session.library().subdirectories());
                 Ok(Outcome::Done)
             }
             NavOutcome::Failed(message) => {
@@ -113,13 +113,13 @@ impl Stacker {
     /// Makes a new group of the selected frames.
     pub(super) fn new_group_from_selection(&mut self) -> Result<Outcome, ApiError> {
         let items = self.session.library().selected_items().to_vec();
-        self.edit(EditOp::CreateGroup { items })
+        self.edit(EditOperation::CreateGroup { items })
     }
 
     /// Takes the selected frames out of their groups.
     pub(super) fn remove_selection_from_group(&mut self) -> Result<Outcome, ApiError> {
         let items = self.session.library().selected_items().to_vec();
-        self.edit(EditOp::RemoveFromGroup { items })
+        self.edit(EditOperation::RemoveFromGroup { items })
     }
 
     /// Moves the selection to `group` when it holds `dragged`, else the dragged frame alone.
@@ -134,7 +134,7 @@ impl Stacker {
         } else {
             vec![dragged]
         };
-        self.edit(EditOp::MoveToGroup { items, group })
+        self.edit(EditOperation::MoveToGroup { items, group })
     }
 
     /// Starts grouping the open folder, or asks first when manual edits would be lost.

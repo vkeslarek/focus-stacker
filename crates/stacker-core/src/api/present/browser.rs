@@ -25,7 +25,7 @@ impl BrowserPresenter {
             alert: shell.alert.clone(),
             callout: Self::callout(session),
             folders: library
-                .subdirs()
+                .subdirectories()
                 .iter()
                 .map(|name| FolderTileView {
                     name: name.clone(),
@@ -131,7 +131,7 @@ impl BrowserPresenter {
         let library = session.library();
         let photos = library.items().len();
         let summary = if photos == 0 {
-            StatusText::status_empty(library.subdirs().len())
+            StatusText::status_empty(library.subdirectories().len())
         } else if session.grouping_running() {
             StatusText::status_grouping(photos)
         } else if !library.groups().is_empty() || session.grouping_progress().is_some() {

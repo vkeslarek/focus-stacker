@@ -5,7 +5,7 @@
 use super::present::wizard::WizardPresenter;
 use super::*;
 use crate::session::SessionError;
-use crate::stack::settings::{DepthMapParams, PyramidParams, StackSettings};
+use crate::stack::settings::{DepthMapParameters, PyramidParameters, StackSettings};
 use crate::wizard::{Step, Wizard, WizardError};
 
 impl ApiError {
@@ -235,7 +235,7 @@ impl Stacker {
         }
         self.settings_edit(|settings| match key {
             ParamKey::SmoothingRadius => {
-                let range = DepthMapParams::RADIUS_RANGE;
+                let range = DepthMapParameters::RADIUS_RANGE;
                 settings.depth_map.smoothing_radius = SnapGrid {
                     minimum: *range.start() as f64,
                     maximum: *range.end() as f64,
@@ -244,7 +244,7 @@ impl Stacker {
                 .snap(value) as u32;
             }
             ParamKey::TransitionWidth => {
-                let range = DepthMapParams::TRANSITION_RANGE;
+                let range = DepthMapParameters::TRANSITION_RANGE;
                 settings.depth_map.transition_width = SnapGrid {
                     minimum: *range.start() as f64,
                     maximum: *range.end() as f64,
@@ -253,7 +253,7 @@ impl Stacker {
                 .snap(value) as f32;
             }
             ParamKey::PyramidLevels => {
-                let range = PyramidParams::LEVELS_RANGE;
+                let range = PyramidParameters::LEVELS_RANGE;
                 settings.pyramid.levels = SnapGrid {
                     minimum: *range.start() as f64,
                     maximum: *range.end() as f64,
@@ -262,14 +262,14 @@ impl Stacker {
                 .snap(value) as u32;
             }
             ParamKey::ActivityWindow => {
-                settings.pyramid.activity_window = PyramidParams::ACTIVITY_WINDOWS
+                settings.pyramid.activity_window = PyramidParameters::ACTIVITY_WINDOWS
                     .into_iter()
                     .min_by(|first, second| {
                         (*first as f64 - value)
                             .abs()
                             .total_cmp(&(*second as f64 - value).abs())
                     })
-                    .unwrap_or_else(|| PyramidParams::default().activity_window);
+                    .unwrap_or_else(|| PyramidParameters::default().activity_window);
             }
         })
     }

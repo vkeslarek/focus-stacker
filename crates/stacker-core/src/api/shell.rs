@@ -59,8 +59,8 @@ impl Shell {
     }
 
     /// A new folder: what belonged to the old one goes.
-    pub fn folder_opened(&mut self, dir: &Path, subdirs: &[String]) {
-        self.folder_photos = subdirs
+    pub fn folder_opened(&mut self, dir: &Path, subdirectories: &[String]) {
+        self.folder_photos = subdirectories
             .iter()
             .map(|name| (name.clone(), Self::count_photos(&dir.join(name))))
             .collect();

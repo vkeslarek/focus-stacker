@@ -17,26 +17,28 @@ impl AutoModelChoice {
     /// perspective fit, the best explanation of the data, so that models are
     /// compared on one set of points rather than each on the points it happens to
     /// accept. Reposition is never chosen.
-    pub fn choose(m: &Matches) -> Result<(Model, Estimate)> {
-        let perspective = RobustEstimator::estimate(Model::Perspective, m).ok();
+    pub fn choose(matches: &Matches) -> Result<(Model, Estimate)> {
+        let perspective = RobustEstimator::estimate(Model::Perspective, matches).ok();
         let mut simple = Vec::new();
         for model in [Model::ScaleTranslation, Model::Similarity] {
-            if let Ok(e) = RobustEstimator::estimate(model, m) {
-                simple.push(e);
+            if let Ok(estimate) = RobustEstimator::estimate(model, matches) {
+                simple.push(estimate);
             }
         }
         let Some(perspective) = perspective else {
             // Too few matches for a homography: the richer of the simple fits.
             return simple
                 .pop()
-                .map(|e| (e.model, e))
+                .map(|estimate| (estimate.model, estimate))
                 .ok_or_else(|| Error::Invalid("too few matches to choose a transform".into()));
         };
         let limit = TOLERANCE
-            * RobustEstimator::rmse_on(&perspective.transform, &m.pairs, &perspective.mask);
-        for e in simple {
-            if RobustEstimator::rmse_on(&e.transform, &m.pairs, &perspective.mask) <= limit {
-                return Ok((e.model, e));
+            * RobustEstimator::rmse_on(&perspective.transform, &matches.pairs, &perspective.mask);
+        for estimate in simple {
+            if RobustEstimator::rmse_on(&estimate.transform, &matches.pairs, &perspective.mask)
+                <= limit
+            {
+                return Ok((estimate.model, estimate));
             }
         }
         Ok((Model::Perspective, perspective))
@@ -63,50 +65,53 @@ mod tests {
     struct AutoScenes;
 
     impl AutoScenes {
-        /// `t` applied about the centre of the frame.
-        fn about_centre(t: Transform) -> Transform {
-            let c = Transform::translation(320.0, 213.5);
-            c.compose(&t).compose(&c.inverse())
+        /// `transform` applied about the centre of the frame.
+        fn about_centre(transform: Transform) -> Transform {
+            let centre = Transform::translation(320.0, 213.5);
+            centre.compose(&transform).compose(&centre.inverse())
         }
 
-        /// The model Auto chooses for the scene seen under `t`.
-        fn chosen(t: &Transform) -> Model {
+        /// The model Auto chooses for the scene seen under `transform`.
+        fn chosen(transform: &Transform) -> Model {
             let scene = Scene::new(33);
-            let a =
+            let first_features =
                 FeatureDetector::luminance(&Scene::render(&scene, SIZE, &Transform::identity()));
-            let b = FeatureDetector::luminance(&Scene::render(&scene, SIZE, t));
-            let m = FeatureMatcher::match_features(&a, &b).unwrap();
-            AutoModelChoice::choose(&m).unwrap().0
+            let second_features =
+                FeatureDetector::luminance(&Scene::render(&scene, SIZE, transform));
+            let matches =
+                FeatureMatcher::match_features(&first_features, &second_features).unwrap();
+            AutoModelChoice::choose(&matches).unwrap().0
         }
     }
 
     #[test]
     fn auto_picks_scale_translation_for_pure_breathing() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
-        let t = Transform::translation(4.0, -2.5).compose(&AutoScenes::about_centre(
+        let transform = Transform::translation(4.0, -2.5).compose(&AutoScenes::about_centre(
             Transform::similarity(1.04, 0.0, 0.0, 0.0),
         ));
-        assert_eq!(AutoScenes::chosen(&t), Model::ScaleTranslation);
+        assert_eq!(AutoScenes::chosen(&transform), Model::ScaleTranslation);
     }
 
     #[test]
     fn auto_picks_similarity_when_rotation_present() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
-        let t = Transform::translation(4.0, -2.5).compose(&AutoScenes::about_centre(
+        let transform = Transform::translation(4.0, -2.5).compose(&AutoScenes::about_centre(
             Transform::similarity(1.02, 1.0f64.to_radians(), 0.0, 0.0),
         ));
-        assert_eq!(AutoScenes::chosen(&t), Model::Similarity);
+        assert_eq!(AutoScenes::chosen(&transform), Model::Similarity);
     }
 
+    /// Auto picks perspective only when the data demands perspective.
     #[test]
-    fn auto_picks_perspective_only_when_it_explains_the_data() {
+    fn auto_picks_perspective_only_when_the_data_demands_perspective() {
         let _heavy = crate::testkit::heavy::HeavyTest::begin();
         // A genuine homography: the scale changes by about 10% across the frame.
-        let h = AutoScenes::about_centre(Transform([
+        let homography = AutoScenes::about_centre(Transform([
             [1.0, 0.02, 1.3],
             [-0.01, 1.0, -1.0],
             [2.5e-4, 1.6e-4, 1.0],
         ]));
-        assert_eq!(AutoScenes::chosen(&h), Model::Perspective);
+        assert_eq!(AutoScenes::chosen(&homography), Model::Perspective);
     }
 }

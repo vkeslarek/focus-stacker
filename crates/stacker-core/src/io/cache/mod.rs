@@ -1091,7 +1091,7 @@ mod tests {
     fn alignment_reads_each_frame_luma_once() {
         use crate::align::StackAligner;
         use crate::align::model::TransformMode;
-        use crate::stack::settings::AlignParams;
+        use crate::stack::settings::AlignParameters;
         let base = CacheFixture::base("luma_once");
         let (_, sources) = CacheFixture::counting(9);
         let cache = FrameCache::build_in(&base, &sources, 2, &CancelToken::new()).unwrap();
@@ -1101,7 +1101,7 @@ mod tests {
         let _ = StackAligner::align_cached(
             &cache,
             TransformMode::Auto,
-            &AlignParams::default(),
+            &AlignParameters::default(),
             &|_: Progress| {},
             &CancelToken::new(),
         );

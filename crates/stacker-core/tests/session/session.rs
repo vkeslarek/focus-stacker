@@ -1,7 +1,7 @@
 //! Session tests: browsing, thumbnails and grouping on temp directories of
 //! small synthetic image files.
 
-use stacker_core::library::{EditOp, ItemId, ItemState, SelectMode};
+use stacker_core::library::{EditOperation, ItemId, ItemState, SelectMode};
 use stacker_core::session::{GroupOutcome, NavOutcome, Session};
 use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::{SessionDriver, SyntheticBracket, TemporaryFolder};
@@ -84,7 +84,7 @@ fn thumbnails_pending_until_worker_delivers() {
     session.select_item(ItemId(1), SelectMode::Single);
     assert_eq!(session.library().selected_items(), [ItemId(1)]);
     session
-        .edit(EditOp::CreateGroup {
+        .edit(EditOperation::CreateGroup {
             items: vec![ItemId(0), ItemId(1)],
         })
         .unwrap();
@@ -164,7 +164,7 @@ fn navigation_replaces_listing_and_discards_groups() {
         !session.grouping_running()
     });
     assert_eq!(session.library().groups().len(), 1);
-    assert_eq!(session.library().subdirs(), ["sub"]);
+    assert_eq!(session.library().subdirectories(), ["sub"]);
 
     // Into the subdirectory: its images only, no groups.
     assert_eq!(session.open_dir(&nested_directory), NavOutcome::Opened);
@@ -216,7 +216,7 @@ fn regroup_after_manual_edit_requires_confirmation() {
 
     // A manual edit: the last frame leaves the group.
     session
-        .edit(EditOp::RemoveFromGroup {
+        .edit(EditOperation::RemoveFromGroup {
             items: vec![ItemId(3)],
         })
         .unwrap();
@@ -285,7 +285,7 @@ fn stop_grouping_keeps_groups() {
     session.open_dir(&directory);
     // A hand-made group that automatic grouping would replace.
     session
-        .edit(EditOp::CreateGroup {
+        .edit(EditOperation::CreateGroup {
             items: vec![ItemId(0), ItemId(1)],
         })
         .unwrap();

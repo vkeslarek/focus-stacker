@@ -7,7 +7,7 @@ use crate::align::model::TransformMode;
 use crate::api::shell::Shell;
 use crate::api::view::*;
 use crate::session::Session;
-use crate::stack::settings::{DepthMapParams, MethodChoice, PyramidParams, StackSettings};
+use crate::stack::settings::{DepthMapParameters, MethodChoice, PyramidParameters, StackSettings};
 use crate::wizard::{Step, Wizard};
 use std::path::Path;
 
@@ -298,9 +298,9 @@ impl WizardPresenter {
 
     /// The sliders of the depth map method: smoothing radius and transition width.
     fn depth_map_controls(settings: &StackSettings) -> Vec<ParamView> {
-        let defaults = DepthMapParams::default();
-        let radius = DepthMapParams::RADIUS_RANGE;
-        let width = DepthMapParams::TRANSITION_RANGE;
+        let defaults = DepthMapParameters::default();
+        let radius = DepthMapParameters::RADIUS_RANGE;
+        let width = DepthMapParameters::TRANSITION_RANGE;
         vec![
             ParamView::Slider {
                 key: ParamKey::SmoothingRadius,
@@ -333,8 +333,8 @@ impl WizardPresenter {
 
     /// The controls of the pyramid method: levels and activity window.
     fn pyramid_controls(settings: &StackSettings) -> Vec<ParamView> {
-        let defaults = PyramidParams::default();
-        let levels = PyramidParams::LEVELS_RANGE;
+        let defaults = PyramidParameters::default();
+        let levels = PyramidParameters::LEVELS_RANGE;
         vec![
             ParamView::Slider {
                 key: ParamKey::PyramidLevels,
@@ -352,7 +352,7 @@ impl WizardPresenter {
             ParamView::Segmented {
                 key: ParamKey::ActivityWindow,
                 label: WizardText::ACTIVITY_WINDOW.into(),
-                options: PyramidParams::ACTIVITY_WINDOWS
+                options: PyramidParameters::ACTIVITY_WINDOWS
                     .iter()
                     .map(|&window| SegmentView {
                         label: WizardText::window_option(window),

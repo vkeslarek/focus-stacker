@@ -15,7 +15,7 @@
 use stacker_core::fusion::dmap::fgs::FgsRegulariser;
 use stacker_core::fusion::dmap::guided::GuidedRegulariser;
 use stacker_core::fusion::dmap::regularise::DepthRegulariser;
-use stacker_core::fusion::dmap::{DepthMap, DepthMapParams};
+use stacker_core::fusion::dmap::{DepthMap, DepthMapParameters};
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::jobs::CancelToken;
 use stacker_core::library::GroupId;
@@ -96,7 +96,7 @@ impl Comparison {
         println!("{name}: {} frames", frames.len());
 
         let settings = StackSettings::default();
-        let parameters = DepthMapParams {
+        let parameters = DepthMapParameters {
             smoothing_radius: settings.depth_map.smoothing_radius as f32,
             transition_width: settings.depth_map.transition_width,
         };

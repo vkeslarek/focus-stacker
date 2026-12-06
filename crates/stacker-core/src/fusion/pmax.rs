@@ -10,14 +10,14 @@ use rayon::prelude::*;
 use std::ops::RangeInclusive;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PyramidParams {
+pub struct PyramidParameters {
     /// Laplacian levels (the Gaussian base comes on top of them).
     pub levels: u32,
     /// Side of the square window that sums the coefficient magnitudes: 3, 5 or 7.
     pub activity_window: u32,
 }
 
-impl PyramidParams {
+impl PyramidParameters {
     /// The Laplacian levels a user may pick.
     pub const LEVELS_RANGE: RangeInclusive<u32> = 3..=8;
     /// The activity window sides a user may pick, in pixels.
@@ -41,7 +41,7 @@ impl PyramidParams {
     }
 }
 
-impl Default for PyramidParams {
+impl Default for PyramidParameters {
     fn default() -> Self {
         Self {
             levels: 6,
@@ -58,13 +58,13 @@ pub const STRIP_ROWS: u32 = 512;
 const TIE: f32 = 0.1;
 
 pub struct Pyramid {
-    pub params: PyramidParams,
+    pub params: PyramidParameters,
     pub strip_rows: u32,
 }
 
 impl Default for Pyramid {
     fn default() -> Self {
-        Self::new(PyramidParams::default())
+        Self::new(PyramidParameters::default())
     }
 }
 
@@ -308,7 +308,7 @@ impl FusionMethod for Pyramid {
 
 impl Pyramid {
     /// A pyramid fusion with `params`, folding strips of `STRIP_ROWS` rows.
-    pub fn new(params: PyramidParams) -> Self {
+    pub fn new(params: PyramidParameters) -> Self {
         Self {
             params,
             strip_rows: STRIP_ROWS,

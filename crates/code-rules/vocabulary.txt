@@ -150,6 +150,7 @@ border
 borders
 both
 bottom
+bound
 boundaries
 boundary
 bounds
@@ -267,7 +268,9 @@ coarser
 coarsest
 code
 codes
+coefficient
 coefficients
+cofactor
 coherent
 collapse
 collapsed
@@ -321,6 +324,7 @@ continues
 contrast
 control
 controls
+converge
 converged
 convergence
 convert
@@ -332,14 +336,17 @@ copy
 copyright
 core
 corner
+corners
 correctly
 correlation
 corrupt
+cosine
 count
 counted
 counter
 counting
 counts
+covariance
 cover
 coverage
 covers
@@ -357,6 +364,7 @@ crow
 crumb
 crumbs
 cstring
+cubed
 current
 curve
 cut
@@ -392,11 +400,13 @@ deleted
 delivers
 delta
 demand
+demands
 denominator
 dense
 dependencies
 dependency
 depth
+derivative
 derivatives
 description
 descriptor
@@ -409,6 +419,7 @@ details
 detect
 detector
 detects
+determinant
 deterministic
 development
 deviation
@@ -439,6 +450,7 @@ displace
 displaced
 displacement
 display
+distance
 distinct
 divider
 do
@@ -469,6 +481,7 @@ dummy
 duration
 during
 each
+earlier
 ease
 eased
 easing
@@ -517,6 +530,7 @@ estimate
 estimates
 estimator
 evaluate
+evaluation
 even
 event
 events
@@ -700,11 +714,13 @@ held
 help
 helper
 helpers
+hessian
 hex
 hidden
 hides
 high
 higher
+highest
 highlights
 hint
 holds
@@ -775,8 +791,10 @@ is
 isolated
 item
 items
+iteration
 iterations
 its
+jacobian
 job
 jobs
 join
@@ -790,6 +808,7 @@ keeps
 kept
 kernel
 key
+keypoint
 keypoints
 keys
 keywords
@@ -860,6 +879,7 @@ lost
 low
 lower
 lowercase
+lowest
 lowpass
 luma
 luminance
@@ -978,6 +998,7 @@ none
 normal
 normalise
 normalised
+normaliser
 not
 note
 notes
@@ -990,6 +1011,7 @@ numbers
 numerator
 numeric
 observer
+occupied
 occur
 odd
 of
@@ -1114,6 +1136,7 @@ predictor
 preferences
 prefetch
 prefix
+preparation
 prepare
 prepared
 preparing
@@ -1138,6 +1161,7 @@ processed
 processing
 produce
 produced
+product
 production
 profile
 progress
@@ -1265,6 +1289,7 @@ resident
 residual
 residuals
 resize
+resolution
 resolve
 resolved
 respect
@@ -1394,12 +1419,14 @@ sign
 signal
 signature
 signatures
+signed
 silent
 similar
 similarities
 similarity
 simple
 since
+sine
 single
 sink
 site
@@ -1445,6 +1472,8 @@ spinner
 split
 splits
 square
+squared
+squares
 stack
 stacked
 stacker
@@ -1485,6 +1514,7 @@ struct
 structure
 style
 styled
+subdirectories
 subfolder
 subframe
 subpixel
@@ -1589,6 +1619,7 @@ tooltip
 tooltips
 top
 total
+totals
 trace
 track
 tracks

@@ -6,7 +6,7 @@
 
 #![cfg(target_os = "linux")]
 
-use stacker_core::library::{EditOp, ItemState};
+use stacker_core::library::{EditOperation, ItemState};
 use stacker_core::session::{NavOutcome, Session};
 use stacker_core::stack::batch::GroupRunState;
 use stacker_core::stack::settings::MethodChoice;
@@ -92,7 +92,7 @@ impl RealMemory {
                 .filter(|item| files.contains(&item.file_name))
                 .map(|item| item.id)
                 .collect();
-            session.edit(EditOp::CreateGroup { items }).unwrap();
+            session.edit(EditOperation::CreateGroup { items }).unwrap();
         }
         assert_eq!(session.library().groups().len(), 5);
         let group_ids: Vec<_> = session

@@ -4,7 +4,7 @@
 //! later task; a stage that differs between two runs is not pinned.
 
 use stacker_core::align::model::TransformMode;
-use stacker_core::align::{StackAligner, WorkRes};
+use stacker_core::align::{StackAligner, WorkResolution};
 use stacker_core::image::Rgb16;
 use stacker_core::io::raster::RasterDecoder;
 use stacker_core::io::source::FrameSource;
@@ -115,7 +115,7 @@ fn alignment_transforms_match_the_baseline() {
     let alignment = StackAligner::align(
         &sources,
         TransformMode::Similarity,
-        WorkRes::Full,
+        WorkResolution::Full,
         &quiet,
         &CancelToken::new(),
     )

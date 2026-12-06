@@ -8,12 +8,12 @@
 use stacker_core::align::features::FeatureDetector;
 use stacker_core::align::model::{Model, Point, Transform, TransformMode};
 use stacker_core::align::pair::{PairAligner, PairMatches};
-use stacker_core::align::{StackAligner, WorkRes};
+use stacker_core::align::{StackAligner, WorkResolution};
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::library::GroupId;
 use stacker_core::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline};
-use stacker_core::stack::settings::{AlignParams, SkipLinks, StackSettings};
+use stacker_core::stack::settings::{AlignParameters, SkipLinks, StackSettings};
 use stacker_core_fixtures::{PeakMemory, RealImageSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -219,25 +219,25 @@ fn real_first_bracket_fast_alignment_matches_reference() {
         .iter()
         .map(|source| source as &dyn FrameSource)
         .collect();
-    let fast = AlignParams::default();
+    let fast = AlignParameters::default();
     assert_eq!(fast.skip_links, SkipLinks::OnFailure);
     let alignment = StackAligner::align_with(
         &sources_as_frames,
         TransformMode::Auto,
-        WorkRes::Full,
+        WorkResolution::Full,
         &fast,
         &|_: Progress| {},
         &CancelToken::new(),
     )
     .unwrap();
     // The original high-effort settings: 20 iterations, 4 rounds, serial.
-    let original = AlignParams {
+    let original = AlignParameters {
         coarse_iterations: 50,
         full_res_iterations: 20,
         projection_rounds: 4,
         full_res_rounds: 4,
         parallel_links: 1,
-        ..AlignParams::default()
+        ..AlignParameters::default()
     };
     let (width, height) = (
         alignment.sizes[0].width as f64,

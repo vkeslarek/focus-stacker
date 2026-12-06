@@ -1,7 +1,9 @@
 //! Library model tests: listing, group editing, selection and locks.
 
 use stacker_core::image::{Rgb16, Rgba8};
-use stacker_core::library::{EditError, EditOp, GroupId, ItemId, Library, Listing, SelectMode};
+use stacker_core::library::{
+    EditError, EditOperation, GroupId, ItemId, Library, Listing, SelectMode,
+};
 use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::TemporaryFolder;
 use std::path::{Path, PathBuf};
@@ -100,7 +102,7 @@ fn listing_filters_supported_extensions_and_sorts_by_capture_time() {
     );
     assert!(library.items().iter().all(|item| item.group.is_none()));
     assert!(library.groups().is_empty());
-    assert_eq!(library.subdirs(), ["sub"]);
+    assert_eq!(library.subdirectories(), ["sub"]);
     assert_eq!(library.ungrouped().len(), 4);
 }
 
@@ -165,7 +167,7 @@ fn move_items_changes_group_and_orders_by_capture_time() {
     // Item 0 comes from group A, item 5 was ungrouped; both are earlier or
     // later than the members of B, so the order must be recomputed.
     library
-        .apply(EditOp::MoveToGroup {
+        .apply(EditOperation::MoveToGroup {
             items: LibraryFolder::ids(&[5, 0]),
             group: second_group,
         })
@@ -181,7 +183,7 @@ fn move_items_changes_group_and_orders_by_capture_time() {
 fn removed_items_become_ungrouped() {
     let (mut library, first_group, _, _) = LibraryFolder::grouped("lib_remove");
     library
-        .apply(EditOp::RemoveFromGroup {
+        .apply(EditOperation::RemoveFromGroup {
             items: LibraryFolder::ids(&[1, 4]),
         })
         .unwrap();
@@ -195,7 +197,7 @@ fn removed_items_become_ungrouped() {
 fn create_group_contains_exactly_selection() {
     let (mut library, first_group, _, _) = LibraryFolder::grouped("lib_create");
     library
-        .apply(EditOp::CreateGroup {
+        .apply(EditOperation::CreateGroup {
             items: LibraryFolder::ids(&[5, 1]),
         })
         .unwrap();
@@ -206,7 +208,7 @@ fn create_group_contains_exactly_selection() {
     assert_eq!(LibraryFolder::members(&library, first_group), [0, 4]);
     assert!(
         library
-            .apply(EditOp::CreateGroup { items: vec![] })
+            .apply(EditOperation::CreateGroup { items: vec![] })
             .is_err()
     );
 }
@@ -216,7 +218,7 @@ fn create_group_contains_exactly_selection() {
 fn delete_group_ungroups_members_and_keeps_files() {
     let (mut library, first_group, second_group, directory) = LibraryFolder::grouped("lib_delete");
     library
-        .apply(EditOp::DeleteGroup { group: first_group })
+        .apply(EditOperation::DeleteGroup { group: first_group })
         .unwrap();
     assert!(library.groups().iter().all(|group| group.id != first_group));
     assert_eq!(LibraryFolder::members(&library, second_group), [2, 3]);
@@ -225,7 +227,7 @@ fn delete_group_ungroups_members_and_keeps_files() {
         assert!(directory.join(format!("f{index}.jpg")).is_file());
     }
     assert_eq!(
-        library.apply(EditOp::DeleteGroup { group: first_group }),
+        library.apply(EditOperation::DeleteGroup { group: first_group }),
         Err(EditError::UnknownGroup(first_group))
     );
 }
@@ -236,7 +238,7 @@ fn group_emptied_by_edit_is_removed() {
     let (mut library, first_group, second_group, _) = LibraryFolder::grouped("lib_emptied");
     // Moving every member of B into A empties B.
     library
-        .apply(EditOp::MoveToGroup {
+        .apply(EditOperation::MoveToGroup {
             items: LibraryFolder::ids(&[2, 3]),
             group: first_group,
         })
@@ -254,7 +256,7 @@ fn group_emptied_by_edit_is_removed() {
     );
     // Removing every member empties A as well.
     library
-        .apply(EditOp::RemoveFromGroup {
+        .apply(EditOperation::RemoveFromGroup {
             items: LibraryFolder::ids(&[0, 1, 2, 3, 4]),
         })
         .unwrap();
@@ -267,14 +269,14 @@ fn error_item_is_never_placed_in_a_group() {
     let (mut library, first_group, _, _) = LibraryFolder::grouped("lib_error_item");
     let bad = ItemId(6);
     assert_eq!(
-        library.apply(EditOp::MoveToGroup {
+        library.apply(EditOperation::MoveToGroup {
             items: LibraryFolder::ids(&[5, 6]),
             group: first_group
         }),
         Err(EditError::ItemNotDecodable(bad))
     );
     assert_eq!(
-        library.apply(EditOp::CreateGroup {
+        library.apply(EditOperation::CreateGroup {
             items: LibraryFolder::ids(&[5, 6])
         }),
         Err(EditError::ItemNotDecodable(bad))
@@ -299,7 +301,7 @@ fn edits_set_manually_edited_and_replace_groups_clears_the_flag() {
     let (mut library, first_group, _, _) = LibraryFolder::grouped("lib_manual_flag");
     assert!(!library.manually_edited());
     library
-        .apply(EditOp::RemoveFromGroup {
+        .apply(EditOperation::RemoveFromGroup {
             items: LibraryFolder::ids(&[1]),
         })
         .unwrap();
@@ -307,7 +309,7 @@ fn edits_set_manually_edited_and_replace_groups_clears_the_flag() {
     library.replace_groups(vec![LibraryFolder::ids(&[0, 1])]);
     assert!(!library.manually_edited());
     // A refused edit does not count as an edit.
-    let _ = library.apply(EditOp::DeleteGroup { group: first_group });
+    let _ = library.apply(EditOperation::DeleteGroup { group: first_group });
     assert!(!library.manually_edited());
     assert_eq!(library.groups().len(), 1);
 }
@@ -326,7 +328,7 @@ fn stack_action_visible_only_with_selected_group() {
     library.select_group(second_group, true);
     assert!(library.stack_action_visible());
     library
-        .apply(EditOp::DeleteGroup {
+        .apply(EditOperation::DeleteGroup {
             group: second_group,
         })
         .unwrap();
@@ -341,21 +343,21 @@ fn locked_group_refuses_membership_edits() {
     // a locked group: each op is refused, then accepted after the unlock.
     let operations = |first_group: GroupId, second_group: GroupId| {
         [
-            EditOp::MoveToGroup {
+            EditOperation::MoveToGroup {
                 items: LibraryFolder::ids(&[5]),
                 group: first_group,
             },
-            EditOp::MoveToGroup {
+            EditOperation::MoveToGroup {
                 items: LibraryFolder::ids(&[1]),
                 group: second_group,
             },
-            EditOp::RemoveFromGroup {
+            EditOperation::RemoveFromGroup {
                 items: LibraryFolder::ids(&[4]),
             },
-            EditOp::CreateGroup {
+            EditOperation::CreateGroup {
                 items: LibraryFolder::ids(&[0, 5]),
             },
-            EditOp::DeleteGroup { group: first_group },
+            EditOperation::DeleteGroup { group: first_group },
         ]
     };
     for index in 0..5 {
@@ -382,7 +384,7 @@ fn locked_group_refuses_membership_edits() {
     let (mut library, first_group, second_group, _) = LibraryFolder::grouped("lib_locks_other");
     library.lock_groups(&[first_group]);
     library
-        .apply(EditOp::MoveToGroup {
+        .apply(EditOperation::MoveToGroup {
             items: LibraryFolder::ids(&[5]),
             group: second_group,
         })

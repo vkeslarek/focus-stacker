@@ -4,7 +4,7 @@
 use stacker_core::io::metadata::FrameMetadata;
 use stacker_core::io::raster::RasterDecoder;
 use stacker_core::io::source::{FileSource, FrameSource};
-use stacker_core::library::{EditError, EditOp, GroupId, ItemId, ItemState};
+use stacker_core::library::{EditError, EditOperation, GroupId, ItemId, ItemState};
 use stacker_core::session::{NavOutcome, Session, SessionError};
 use stacker_core::stack::batch::GroupRunState;
 use stacker_core::testkit::synth::SynthStack;
@@ -46,7 +46,7 @@ impl TwoGroupSession {
         );
         for prefix in ["a_", "b_"] {
             let items = TwoGroupSession::items_named(&session, prefix);
-            session.edit(EditOp::CreateGroup { items }).unwrap();
+            session.edit(EditOperation::CreateGroup { items }).unwrap();
         }
         (session, directory)
     }
@@ -291,13 +291,13 @@ fn groups_are_locked_while_queued_or_processing() {
     }
     let first_items = TwoGroupSession::items_named(&session, "a_");
     assert_eq!(
-        session.edit(EditOp::RemoveFromGroup {
+        session.edit(EditOperation::RemoveFromGroup {
             items: vec![first_items[0]]
         }),
         Err(EditError::GroupLocked(GroupId(1)))
     );
     assert_eq!(
-        session.edit(EditOp::DeleteGroup { group: GroupId(2) }),
+        session.edit(EditOperation::DeleteGroup { group: GroupId(2) }),
         Err(EditError::GroupLocked(GroupId(2)))
     );
     assert_eq!(
@@ -310,7 +310,7 @@ fn groups_are_locked_while_queued_or_processing() {
         assert!(!session.library().group(group).unwrap().locked);
     }
     session
-        .edit(EditOp::RemoveFromGroup {
+        .edit(EditOperation::RemoveFromGroup {
             items: vec![first_items[0]],
         })
         .unwrap();
@@ -433,19 +433,19 @@ fn source_files_are_never_modified() {
     let items = TwoGroupSession::items_named(&session, "a_");
     if session.library().groups().is_empty() {
         session
-            .edit(EditOp::CreateGroup {
+            .edit(EditOperation::CreateGroup {
                 items: items.clone(),
             })
             .unwrap();
     }
     let group = session.library().groups()[0].id;
     session
-        .edit(EditOp::RemoveFromGroup {
+        .edit(EditOperation::RemoveFromGroup {
             items: vec![items[3]],
         })
         .unwrap();
     session
-        .edit(EditOp::MoveToGroup {
+        .edit(EditOperation::MoveToGroup {
             items: vec![items[3]],
             group,
         })
@@ -488,7 +488,7 @@ fn reinclude_refuses_group_reusing_alignment() {
     );
     let items = TwoGroupSession::items_named(&session, "a_");
     session
-        .edit(EditOp::CreateGroup {
+        .edit(EditOperation::CreateGroup {
             items: items.clone(),
         })
         .unwrap();

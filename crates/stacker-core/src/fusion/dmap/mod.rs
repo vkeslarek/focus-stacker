@@ -20,14 +20,14 @@ use crate::{Error, Result};
 pub use self::render::DepthRenderer;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DepthMapParams {
+pub struct DepthMapParameters {
     /// Smoothing radius of the depth map in full-resolution pixels.
     pub smoothing_radius: f32,
     /// Width of the blend between neighbouring frames, in frames.
     pub transition_width: f32,
 }
 
-impl Default for DepthMapParams {
+impl Default for DepthMapParameters {
     fn default() -> Self {
         Self {
             smoothing_radius: 16.0,
@@ -40,13 +40,13 @@ impl Default for DepthMapParams {
 pub const STRIP_ROWS: u32 = 512;
 
 pub struct DepthMap {
-    pub params: DepthMapParams,
+    pub params: DepthMapParameters,
     pub regulariser: Box<dyn DepthRegulariser>,
     pub strip_rows: u32,
 }
 
 impl DepthMap {
-    pub fn new(params: DepthMapParams, regulariser: Box<dyn DepthRegulariser>) -> Self {
+    pub fn new(params: DepthMapParameters, regulariser: Box<dyn DepthRegulariser>) -> Self {
         Self {
             params,
             regulariser,
@@ -163,7 +163,7 @@ impl DepthMap {
 impl Default for DepthMap {
     fn default() -> Self {
         Self::new(
-            DepthMapParams::default(),
+            DepthMapParameters::default(),
             Box::new(FgsRegulariser::default()),
         )
     }

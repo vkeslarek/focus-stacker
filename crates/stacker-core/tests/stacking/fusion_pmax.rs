@@ -2,7 +2,7 @@
 
 use stacker_core::Error;
 use stacker_core::fusion::FusionMethod;
-use stacker_core::fusion::pmax::{Pyramid, PyramidParams};
+use stacker_core::fusion::pmax::{Pyramid, PyramidParameters};
 use stacker_core::image::Size;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::synth::{ImageMetrics, SynthStack};
@@ -39,8 +39,8 @@ fn pyramid_is_strip_size_invariant() {
     let small = SynthStack::build(&SyntheticBracket::spec(size, 4));
     let frames = StackFrames::of(&small);
     for parameters in [
-        PyramidParams::default(),
-        PyramidParams {
+        PyramidParameters::default(),
+        PyramidParameters {
             levels: 4,
             activity_window: 7,
         },

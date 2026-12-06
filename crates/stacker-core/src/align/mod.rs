@@ -14,7 +14,7 @@ use crate::image::{Plane, Rectangle, Size};
 use crate::io::cache::FrameCache;
 use crate::io::source::FrameSource;
 use crate::jobs::{CancelToken, EventSink, Progress};
-use crate::stack::settings::{AlignParams, SkipLinks};
+use crate::stack::settings::{AlignParameters, SkipLinks};
 use crate::{Error, Result};
 use chain::{ChainSolver, Link};
 use model::{Model, Transform, TransformMode};
@@ -23,7 +23,7 @@ use rayon::prelude::*;
 
 /// Resolution the planes are aligned at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkRes {
+pub enum WorkResolution {
     /// Half-size decode, long side reduced to 2000 px (A16).
     Analysis,
     /// Full decode; features at 2000 px, the ECC pyramid ends at full resolution.
@@ -34,7 +34,7 @@ pub enum WorkRes {
 pub(crate) const ANALYSIS_LONG_SIDE: u32 = 2000;
 
 /// All coordinates are those of the working-resolution planes: full-size
-/// frames for [`WorkRes::Full`], reduced ones for [`WorkRes::Analysis`], where
+/// frames for [`WorkResolution::Full`], reduced ones for [`WorkResolution::Analysis`], where
 /// `sizes` tells the pixel size each frame was aligned at.
 #[derive(Clone, Debug)]
 pub struct Alignment {
@@ -67,47 +67,60 @@ impl StackAligner {
         }
     }
 
-    /// The luminance plane of `source` at the working resolution `res`.
-    pub(crate) fn work_plane(source: &dyn FrameSource, res: WorkRes) -> Result<Plane> {
-        let image = source.decode(res == WorkRes::Analysis)?;
+    /// The luminance plane of `source` at the working resolution `resolution`.
+    pub(crate) fn work_plane(
+        source: &dyn FrameSource,
+        resolution: WorkResolution,
+    ) -> Result<Plane> {
+        let image = source.decode(resolution == WorkResolution::Analysis)?;
         let plane = features::FeatureDetector::luminance(&image);
         drop(image);
         let long = plane.width.max(plane.height);
-        if res == WorkRes::Analysis && long > ANALYSIS_LONG_SIDE {
-            let f = ANALYSIS_LONG_SIDE as f64 / long as f64;
+        if resolution == WorkResolution::Analysis && long > ANALYSIS_LONG_SIDE {
+            let factor = ANALYSIS_LONG_SIDE as f64 / long as f64;
             return Ok(plane.resize_area(
-                (plane.width as f64 * f).round() as u32,
-                (plane.height as f64 * f).round() as u32,
+                (plane.width as f64 * factor).round() as u32,
+                (plane.height as f64 * factor).round() as u32,
             ));
         }
         Ok(plane)
     }
 
-    /// Aligns the plane `b` to `a` with the model of `mode`, choosing it from the matches in
+    /// Aligns the plane `target` to `reference` with the model of `mode`, choosing it from the matches in
     /// Auto mode.
     pub(crate) fn link(
-        a: &Plane,
-        b: &Plane,
+        reference: &Plane,
+        target: &Plane,
         mode: TransformMode,
         prior: Option<&Transform>,
-        params: &AlignParams,
-        min_level: u32,
+        parameters: &AlignParameters,
+        minimum_level: u32,
     ) -> Result<PairResult> {
-        let m = PairMatches::of(a, b)?;
+        let matches = PairMatches::of(reference, target)?;
         let model = match Self::model_of(mode) {
             Some(model) => model,
             // Too few matches to choose: ECC alone, with the richer simple model.
-            None => auto::AutoModelChoice::choose(&m.matches)
+            None => auto::AutoModelChoice::choose(&matches.matches)
                 .map(|(model, _)| model)
                 .unwrap_or(Model::Similarity),
         };
-        PairAligner::align_matched(a, b, &m, model, prior, params, min_level)
+        PairAligner::align_matched(
+            reference,
+            target,
+            &matches,
+            model,
+            prior,
+            parameters,
+            minimum_level,
+        )
     }
 
     /// Whether the skip link (k, k + 2) is computed: always, or as a bridge when
     /// the neighbour link (k, k + 1) or (k - 1, k) failed.
-    fn skip_needed(skip: SkipLinks, k: usize, neighbour_failed: &[bool]) -> bool {
-        skip == SkipLinks::Always || neighbour_failed[k] || (k > 0 && neighbour_failed[k - 1])
+    fn skip_needed(skip: SkipLinks, frame: usize, neighbour_failed: &[bool]) -> bool {
+        skip == SkipLinks::Always
+            || neighbour_failed[frame]
+            || (frame > 0 && neighbour_failed[frame - 1])
     }
 
     /// Aligns every frame to the narrowest-field-of-view reference.
@@ -118,31 +131,45 @@ impl StackAligner {
     pub fn align(
         sources: &[&dyn FrameSource],
         mode: TransformMode,
-        res: WorkRes,
+        resolution: WorkResolution,
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Alignment> {
-        Self::align_with(sources, mode, res, &AlignParams::default(), sink, cancel)
+        Self::align_with(
+            sources,
+            mode,
+            resolution,
+            &AlignParameters::default(),
+            sink,
+            cancel,
+        )
     }
 
-    /// [`StackAligner::align`] with the tuning of `params`.
+    /// [`StackAligner::align`] with the tuning of `parameters`.
     pub fn align_with(
         sources: &[&dyn FrameSource],
         mode: TransformMode,
-        res: WorkRes,
-        params: &AlignParams,
+        resolution: WorkResolution,
+        parameters: &AlignParameters,
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Alignment> {
-        let planes = DecodedPlanes { sources, res };
-        let skip = if res == WorkRes::Analysis {
+        let planes = DecodedPlanes {
+            sources,
+            resolution,
+        };
+        let skip = if resolution == WorkResolution::Analysis {
             SkipLinks::Always
         } else {
-            params.skip_links
+            parameters.skip_links
         };
-        let aligned = Self::align_planes(&planes, mode, skip, params, sink, cancel)?;
-        if let Some(&k) = aligned.unreached.first() {
-            return Err(Self::unreached_error(k, sources[k].name(), &aligned.why));
+        let aligned = Self::align_planes(&planes, mode, skip, parameters, sink, cancel)?;
+        if let Some(&frame) = aligned.unreached.first() {
+            return Err(Self::unreached_error(
+                frame,
+                sources[frame].name(),
+                &aligned.why,
+            ));
         }
         Ok(aligned.alignment)
     }
@@ -153,25 +180,29 @@ impl StackAligner {
     pub fn align_cached(
         cache: &FrameCache,
         mode: TransformMode,
-        params: &AlignParams,
+        parameters: &AlignParameters,
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<GroupAlignment> {
         Self::align_planes(
             &CachePlanes(cache),
             mode,
-            params.skip_links,
-            params,
+            parameters.skip_links,
+            parameters,
             sink,
             cancel,
         )
     }
 
-    /// The error for frame `k`, named `name`, that no link reaches, with the last link failure.
-    pub(crate) fn unreached_error(k: usize, name: &str, why: &Option<String>) -> Error {
-        let why = why.as_ref().map(|e| format!(": {e}")).unwrap_or_default();
+    /// The error for frame `frame`, named `name`, that no link reaches, with the last link failure.
+    pub(crate) fn unreached_error(frame: usize, name: &str, why: &Option<String>) -> Error {
+        let why = why
+            .as_ref()
+            .map(|reason| format!(": {e}", e = reason))
+            .unwrap_or_default();
         Error::Invalid(format!(
-            "frame {k} ({name}) could not be aligned to the others{why}"
+            "frame {k} ({name}) could not be aligned to the others{why}",
+            k = frame
         ))
     }
 
@@ -182,35 +213,35 @@ impl StackAligner {
         source: &dyn PlaneSource,
         mode: TransformMode,
         skip: SkipLinks,
-        params: &AlignParams,
+        parameters: &AlignParameters,
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<GroupAlignment> {
-        let run = AlignRun::start(source, mode, skip, params, cancel)?;
-        let n = run.frame_count;
-        let mut planes: Vec<Option<Plane>> = (0..n).map(|_| None).collect();
-        let mut sizes = Vec::with_capacity(n);
-        let mut measured = MeasuredLinks::new(n);
+        let run = AlignRun::start(source, mode, skip, parameters, cancel)?;
+        let frame_count_total = run.frame_count;
+        let mut planes: Vec<Option<Plane>> = (0..frame_count_total).map(|_| None).collect();
+        let mut sizes = Vec::with_capacity(frame_count_total);
+        let mut measured = MeasuredLinks::new(frame_count_total);
         let mut first = 0;
-        while first < n {
+        while first < frame_count_total {
             cancel.check()?;
-            let last = (first + run.batch).min(n);
-            let reach = (last + 2).min(n);
+            let last = (first + run.batch).min(frame_count_total);
+            let reach = (last + 2).min(frame_count_total);
             run.decode_missing(&mut planes, first, reach)?;
-            for k in first..last {
-                let a = AlignRun::plane(&planes, k);
+            for frame_index in first..last {
+                let plane = AlignRun::plane(&planes, frame_index);
                 sizes.push(Size {
-                    width: a.width,
-                    height: a.height,
+                    width: plane.width,
+                    height: plane.height,
                 });
             }
             let fetched = run.measure_batch(&planes, first, last, &mut measured)?;
-            for (j, p) in fetched {
-                planes[j] = Some(p);
+            for (frame, fetched_plane) in fetched {
+                planes[frame] = Some(fetched_plane);
             }
-            for (k, slot) in planes.iter_mut().enumerate().take(last).skip(first) {
+            for (frame_index, slot) in planes.iter_mut().enumerate().take(last).skip(first) {
                 *slot = None;
-                sink.send(Progress::new(k + 1, n));
+                sink.send(Progress::new(frame_index + 1, frame_count_total));
                 // A sink that cancels stops the batch at once, not after its last frame.
                 cancel.check()?;
             }
@@ -232,18 +263,18 @@ impl StackAligner {
         let solution = ChainSolver::solve(&links, &sizes)?;
         let mut transforms = Vec::with_capacity(frame_count);
         let mut unreached = Vec::new();
-        for (k, t) in solution.transforms.iter().enumerate() {
-            match t {
-                Some(t) => transforms.push(*t),
+        for (frame, transform) in solution.transforms.iter().enumerate() {
+            match transform {
+                Some(transform) => transforms.push(*transform),
                 None => {
                     transforms.push(Transform::identity());
-                    unreached.push(k);
+                    unreached.push(frame);
                 }
             }
         }
         let frames: Vec<(Size, Transform)> = (0..frame_count)
-            .filter(|k| !unreached.contains(k))
-            .map(|k| (sizes[k], transforms[k]))
+            .filter(|frame| !unreached.contains(frame))
+            .map(|frame| (sizes[frame], transforms[frame]))
             .collect();
         let crop = crop::CommonCrop::of(&frames, sizes[solution.reference])?;
         Ok(GroupAlignment {
@@ -256,7 +287,7 @@ impl StackAligner {
             },
             links,
             unreached,
-            why: unreachable.map(|e| e.to_string()),
+            why: unreachable.map(|error| error.to_string()),
         })
     }
 }
@@ -267,7 +298,7 @@ struct AlignRun<'a> {
     source: &'a dyn PlaneSource,
     mode: TransformMode,
     skip: SkipLinks,
-    settings: &'a AlignParams,
+    settings: &'a AlignParameters,
     cancel: &'a CancelToken,
     pool: rayon::ThreadPool,
     frame_count: usize,
@@ -314,18 +345,23 @@ impl<'a> AlignRun<'a> {
         source: &'a dyn PlaneSource,
         mode: TransformMode,
         skip: SkipLinks,
-        settings: &'a AlignParams,
+        settings: &'a AlignParameters,
         cancel: &'a CancelToken,
     ) -> Result<Self> {
         let frame_count = source.frame_count();
         if frame_count == 0 {
             return Err(Error::Invalid("no frames to align".into()));
         }
-        let threads = std::thread::available_parallelism().map_or(1, |t| t.get());
+        let threads = std::thread::available_parallelism().map_or(1, |count| count.get());
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads((settings.parallel_links as usize).max(threads))
             .build()
-            .map_err(|e| Error::Invalid(format!("cannot start the alignment threads: {e}")))?;
+            .map_err(|error| {
+                Error::Invalid(format!(
+                    "cannot start the alignment threads: {e}",
+                    e = error
+                ))
+            })?;
         Ok(Self {
             source,
             mode,
@@ -338,10 +374,10 @@ impl<'a> AlignRun<'a> {
         })
     }
 
-    /// The decoded plane `j`. `decode_missing` fills `first..min(last + 2, n)` before any
+    /// The decoded plane `frame`. `decode_missing` fills `first..min(last + 2, n)` before any
     /// link of the batch reads a plane, and slots are cleared only after the batch.
-    fn plane(planes: &[Option<Plane>], j: usize) -> &Plane {
-        planes[j]
+    fn plane(planes: &[Option<Plane>], frame: usize) -> &Plane {
+        planes[frame]
             .as_ref()
             .expect("decode_missing fills first..last+2 before the links read")
     }
@@ -353,12 +389,17 @@ impl<'a> AlignRun<'a> {
         first: usize,
         reach: usize,
     ) -> Result<()> {
-        let missing: Vec<usize> = (first..reach).filter(|&j| planes[j].is_none()).collect();
-        let decoded: Vec<Result<Plane>> = self
-            .pool
-            .install(|| missing.par_iter().map(|&j| self.source.plane(j)).collect());
-        for (j, plane) in missing.into_iter().zip(decoded) {
-            planes[j] = Some(plane?);
+        let missing: Vec<usize> = (first..reach)
+            .filter(|&frame| planes[frame].is_none())
+            .collect();
+        let decoded: Vec<Result<Plane>> = self.pool.install(|| {
+            missing
+                .par_iter()
+                .map(|&frame| self.source.plane(frame))
+                .collect()
+        });
+        for (frame, plane) in missing.into_iter().zip(decoded) {
+            planes[frame] = Some(plane?);
         }
         Ok(())
     }
@@ -380,7 +421,7 @@ impl<'a> AlignRun<'a> {
             let fetch = scope.spawn(|| {
                 ahead
                     .iter()
-                    .map(|&j| self.source.plane(j).map(|p| (j, p)))
+                    .map(|&frame| self.source.plane(frame).map(|plane| (frame, plane)))
                     .collect::<Result<Vec<_>>>()
             });
             let body = self.measure_links(planes, first, last, measured);
@@ -405,38 +446,43 @@ impl<'a> AlignRun<'a> {
         measured: &mut MeasuredLinks,
     ) -> Result<()> {
         let frame_count = self.frame_count;
-        let neighbours: Vec<usize> = (first..last).filter(|&k| k + 1 < frame_count).collect();
+        let neighbours: Vec<usize> = (first..last)
+            .filter(|&frame| frame + 1 < frame_count)
+            .collect();
         let NeighbourLinks {
             mut near,
             prior_after,
         } = self.measure_neighbours(planes, &neighbours, measured)?;
         let mut far = self.measure_skips(planes, &neighbours, &prior_after, measured);
-        for (i, &k) in neighbours.iter().enumerate() {
+        for (position, &frame) in neighbours.iter().enumerate() {
             let results = [
                 (
-                    k + 1,
-                    Some(std::mem::replace(&mut near[i], Err(Error::Cancelled))),
+                    frame + 1,
+                    Some(std::mem::replace(
+                        &mut near[position],
+                        Err(Error::Cancelled),
+                    )),
                 ),
-                (k + 2, far[i].take()),
+                (frame + 2, far[position].take()),
             ];
-            for (j, result) in results {
+            for (far_frame, result) in results {
                 let Some(result) = result else { continue };
                 let result = match result {
-                    Ok(r) => Some(r),
+                    Ok(link) => Some(link),
                     Err(Error::Cancelled) => return Err(Error::Cancelled),
-                    Err(e) => {
-                        measured.unreachable = Some(e);
+                    Err(error) => {
+                        measured.unreachable = Some(error);
                         None
                     }
                 };
-                if let Some(r) = &result {
+                if let Some(link) = &result {
                     measured.links.push(Link {
-                        from: k,
-                        to: j,
-                        transform: r.transform,
+                        from: frame,
+                        to: far_frame,
+                        transform: link.transform,
                     });
                 }
-                if j == k + 1 {
+                if far_frame == frame + 1 {
                     measured.pairs.push(result);
                 }
             }
@@ -455,11 +501,11 @@ impl<'a> AlignRun<'a> {
         let mut near: Vec<Result<PairResult>> = self.pool.install(|| {
             neighbours
                 .par_iter()
-                .map(|&k| {
+                .map(|&frame| {
                     self.cancel.check()?;
                     StackAligner::link(
-                        AlignRun::plane(planes, k),
-                        AlignRun::plane(planes, k + 1),
+                        AlignRun::plane(planes, frame),
+                        AlignRun::plane(planes, frame + 1),
                         self.mode,
                         start_prior.as_ref(),
                         self.settings,
@@ -472,28 +518,28 @@ impl<'a> AlignRun<'a> {
         // result before it; where that differs from the prior it ran with, run
         // it again in order, so the outcome does not depend on `parallel_links`.
         let mut prior_after = Vec::with_capacity(neighbours.len());
-        for (i, &k) in neighbours.iter().enumerate() {
-            let needs_prior = match &near[i] {
-                Ok(r) => r.ecc_only,
+        for (position, &frame) in neighbours.iter().enumerate() {
+            let needs_prior = match &near[position] {
+                Ok(link) => link.ecc_only,
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(_) => true,
             };
             if needs_prior && start_prior != measured.prior {
                 self.cancel.check()?;
-                near[i] = StackAligner::link(
-                    AlignRun::plane(planes, k),
-                    AlignRun::plane(planes, k + 1),
+                near[position] = StackAligner::link(
+                    AlignRun::plane(planes, frame),
+                    AlignRun::plane(planes, frame + 1),
                     self.mode,
                     measured.prior.as_ref(),
                     self.settings,
                     0,
                 );
             }
-            if let Ok(r) = &near[i] {
-                measured.prior = Some(r.transform);
+            if let Ok(link) = &near[position] {
+                measured.prior = Some(link.transform);
             }
             prior_after.push(measured.prior);
-            measured.neighbour_failed[k] = near[i].is_err();
+            measured.neighbour_failed[frame] = near[position].is_err();
         }
         Ok(NeighbourLinks { near, prior_after })
     }
@@ -512,37 +558,40 @@ impl<'a> AlignRun<'a> {
             .iter()
             .copied()
             .enumerate()
-            .filter(|&(_, k)| {
-                k + 2 < frame_count
-                    && StackAligner::skip_needed(self.skip, k, &measured.neighbour_failed)
+            .filter(|&(_, frame)| {
+                frame + 2 < frame_count
+                    && StackAligner::skip_needed(self.skip, frame, &measured.neighbour_failed)
             })
-            .map(|(i, _)| i)
+            .map(|(position, _)| position)
             .collect();
         let mut far: Vec<Option<Result<PairResult>>> =
             (0..neighbours.len()).map(|_| None).collect();
         let done: Vec<(usize, Result<PairResult>)> = self.pool.install(|| {
             skipping
                 .par_iter()
-                .map(|&i| {
-                    let k = neighbours[i];
-                    let r = self.cancel.check().and_then(|()| {
+                .map(|&position| {
+                    let frame = neighbours[position];
+                    let link = self.cancel.check().and_then(|()| {
                         let floor = self.settings.skip_link_min_level;
-                        let (a, b) = (AlignRun::plane(planes, k), AlignRun::plane(planes, k + 2));
+                        let (first, second) = (
+                            AlignRun::plane(planes, frame),
+                            AlignRun::plane(planes, frame + 2),
+                        );
                         StackAligner::link(
-                            a,
-                            b,
+                            first,
+                            second,
                             self.mode,
-                            prior_after[i].as_ref(),
+                            prior_after[position].as_ref(),
                             self.settings,
                             floor,
                         )
                     });
-                    (i, r)
+                    (position, link)
                 })
                 .collect()
         });
-        for (i, r) in done {
-            far[i] = Some(r);
+        for (position, link) in done {
+            far[position] = Some(link);
         }
         far
     }
@@ -552,13 +601,13 @@ impl<'a> AlignRun<'a> {
 trait PlaneSource: Sync {
     /// The number of frames.
     fn frame_count(&self) -> usize;
-    fn plane(&self, k: usize) -> Result<Plane>;
+    fn plane(&self, frame: usize) -> Result<Plane>;
 }
 
 /// Frames decoded on demand (the file-based entry points).
 struct DecodedPlanes<'a> {
     sources: &'a [&'a dyn FrameSource],
-    res: WorkRes,
+    resolution: WorkResolution,
 }
 
 impl PlaneSource for DecodedPlanes<'_> {
@@ -566,8 +615,8 @@ impl PlaneSource for DecodedPlanes<'_> {
         self.sources.len()
     }
 
-    fn plane(&self, k: usize) -> Result<Plane> {
-        StackAligner::work_plane(self.sources[k], self.res)
+    fn plane(&self, frame: usize) -> Result<Plane> {
+        StackAligner::work_plane(self.sources[frame], self.resolution)
     }
 }
 
@@ -579,8 +628,8 @@ impl PlaneSource for CachePlanes<'_> {
         self.0.frame_count()
     }
 
-    fn plane(&self, k: usize) -> Result<Plane> {
-        Ok(self.0.luma_plane(k))
+    fn plane(&self, frame: usize) -> Result<Plane> {
+        Ok(self.0.luma_plane(frame))
     }
 }
 
@@ -606,15 +655,19 @@ mod tests {
         // Neighbour links 0-1, 1-2 ok; 2-3 failed; 3-4 ok.
         let failed = [false, false, true, false, false];
         let bridged: Vec<usize> = (0..3)
-            .filter(|&k| StackAligner::skip_needed(SkipLinks::OnFailure, k, &failed))
+            .filter(|&frame| StackAligner::skip_needed(SkipLinks::OnFailure, frame, &failed))
             .collect();
         // 2-4 bridges the failed 2-3; so does 3-5, one frame further.
         assert_eq!(bridged, vec![2]);
         assert!(StackAligner::skip_needed(SkipLinks::OnFailure, 3, &failed));
         assert!(!StackAligner::skip_needed(SkipLinks::OnFailure, 0, &failed));
-        for k in 0..5 {
-            assert!(StackAligner::skip_needed(SkipLinks::Always, k, &failed));
+        for frame in 0..5 {
+            assert!(StackAligner::skip_needed(SkipLinks::Always, frame, &failed));
         }
-        assert!(!(0..5).any(|k| StackAligner::skip_needed(SkipLinks::OnFailure, k, &[false; 5])));
+        assert!(!(0..5).any(|frame| StackAligner::skip_needed(
+            SkipLinks::OnFailure,
+            frame,
+            &[false; 5]
+        )));
     }
 }

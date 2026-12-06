@@ -13,8 +13,8 @@ pub enum SelectMode {
 }
 
 impl Library {
-    pub fn select_group(&mut self, g: GroupId, on: bool) {
-        if let Some(group) = self.groups.iter_mut().find(|x| x.id == g) {
+    pub fn select_group(&mut self, group_id: GroupId, on: bool) {
+        if let Some(group) = self.groups.iter_mut().find(|x| x.id == group_id) {
             group.selected = on;
         }
     }
@@ -22,37 +22,37 @@ impl Library {
     pub fn selected_groups(&self) -> Vec<GroupId> {
         self.groups
             .iter()
-            .filter(|g| g.selected)
-            .map(|g| g.id)
+            .filter(|group_entry| group_entry.selected)
+            .map(|group_entry| group_entry.id)
             .collect()
     }
 
     /// The "Focus stacking" action is visible while at least one group is selected.
     pub fn stack_action_visible(&self) -> bool {
-        self.groups.iter().any(|g| g.selected)
+        self.groups.iter().any(|group_entry| group_entry.selected)
     }
 
-    pub fn select_item(&mut self, i: ItemId, mode: SelectMode) {
-        if self.item(i).is_none() {
+    pub fn select_item(&mut self, item: ItemId, mode: SelectMode) {
+        if self.item(item).is_none() {
             return;
         }
         match mode {
             SelectMode::Single => {
-                self.selected_items = vec![i];
-                self.anchor = Some(i);
+                self.selected_items = vec![item];
+                self.anchor = Some(item);
             }
             SelectMode::Toggle => {
-                if let Some(pos) = self.selected_items.iter().position(|&x| x == i) {
-                    self.selected_items.remove(pos);
+                if let Some(position) = self.selected_items.iter().position(|&x| x == item) {
+                    self.selected_items.remove(position);
                 } else {
-                    self.selected_items.push(i);
+                    self.selected_items.push(item);
                 }
-                self.anchor = Some(i);
+                self.anchor = Some(item);
             }
             SelectMode::Range => {
-                let from = self.anchor.unwrap_or(i);
-                let (lo, hi) = (from.min(i), from.max(i));
-                self.selected_items = (lo.0..=hi.0).map(ItemId).collect();
+                let from = self.anchor.unwrap_or(item);
+                let (lowest, highest) = (from.min(item), from.max(item));
+                self.selected_items = (lowest.0..=highest.0).map(ItemId).collect();
             }
         }
         self.selected_items.sort();
@@ -70,14 +70,22 @@ impl Library {
 
     /// Marks groups as queued or processing: membership edits touching them are refused.
     pub fn lock_groups(&mut self, ids: &[GroupId]) {
-        for g in self.groups.iter_mut().filter(|g| ids.contains(&g.id)) {
-            g.locked = true;
+        for group_entry in self
+            .groups
+            .iter_mut()
+            .filter(|group_entry| ids.contains(&group_entry.id))
+        {
+            group_entry.locked = true;
         }
     }
 
     pub fn unlock_group(&mut self, id: GroupId) {
-        if let Some(g) = self.groups.iter_mut().find(|g| g.id == id) {
-            g.locked = false;
+        if let Some(group_entry) = self
+            .groups
+            .iter_mut()
+            .find(|group_entry| group_entry.id == id)
+        {
+            group_entry.locked = false;
         }
     }
 }
