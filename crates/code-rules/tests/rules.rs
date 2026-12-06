@@ -3,9 +3,9 @@
 
 use ::code_rules::rules::{
     ArchitectureDocument, CrateHeader, CrateIndex, DependencyArrows, DocCodeBlocks, FileHeaders,
-    ForbiddenModuleNames, FreeFunctions, ImplLocation, LintSuppressions, MacroDefinitions,
-    MethodLength, MissingDocs, Names, PanicsInProduction, RuleCatalog, SingleImplementerTraits,
-    TestPins, TestTargets, UnsafeSites,
+    FlowOrder, ForbiddenModuleNames, FreeFunctions, ImplLocation, LintSuppressions,
+    MacroDefinitions, MethodLength, MissingDocs, Names, PanicsInProduction, RuleCatalog,
+    SingleImplementerTraits, TestPins, TestTargets, UnsafeSites,
 };
 use std::collections::BTreeMap;
 
@@ -1135,6 +1135,31 @@ mod engine {
             1
         );
     }
+
+    /// An entry that calls a stage before one the flow lists first fails, and the text names the
+    /// entry and the stage; so does a stage that is never called and an entry that is missing.
+    #[test]
+    fn stages_called_out_of_order_fail_and_are_named() {
+        let source = "pub struct Run;\nimpl Run {\n    pub fn go(&self) {\n        self.decode();\n        \
+                      self.align(Self::measure());\n        self.fuse();\n    }\n}\n";
+        let flow =
+            |calls: &[&str]| -> Vec<String> { calls.iter().map(|call| call.to_string()).collect() };
+        assert!(
+            FlowOrder::problems(
+                source,
+                "Run::go",
+                &flow(&["decode", "measure", "align", "fuse"])
+            )
+            .is_empty()
+        );
+        let swapped = FlowOrder::problems(source, "Run::go", &flow(&["fuse", "decode"]));
+        assert_eq!(swapped.len(), 1, "{swapped:?}");
+        assert!(swapped[0].contains("Run::go") && swapped[0].contains("`decode`"));
+        let never = FlowOrder::problems(source, "Run::go", &flow(&["decode", "write"]));
+        assert!(never[0].contains("`write` is never called"), "{never:?}");
+        let missing = FlowOrder::problems(source, "Run::stop", &flow(&["decode"]));
+        assert!(missing[0].contains("no such method"), "{missing:?}");
+    }
 }
 
 /// The glossary file and the vocabulary that the `names` guard reads.
@@ -1324,6 +1349,17 @@ mod architecture {
     #[test]
     fn dependency_arrows_match_the_design() {
         let checked = DependencyArrows::check(&Workspace::locate());
+        assert!(
+            checked.is_ok(),
+            "{}",
+            checked.clone().err().unwrap_or_default()
+        );
+    }
+
+    /// Each entry point of `ARCHITECTURE.md` calls its stages in the order the file lists them.
+    #[test]
+    fn entry_points_call_stages_in_flow_order() {
+        let checked = FlowOrder::check(&Workspace::locate());
         assert!(
             checked.is_ok(),
             "{}",
