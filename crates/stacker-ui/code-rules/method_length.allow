@@ -1,9 +1,4 @@
 # method_length - stacker-ui
-src/screens/browser.rs BrowserScreen::render
-src/screens/wizard/method.rs MethodStep::param
-src/screens/wizard/method.rs MethodStep::render
-src/screens/wizard/method.rs MethodStep::set_view
-src/screens/wizard/mod.rs StackingWizard::render
 src/widgets/app_toolbar.rs AppToolbar::render
 src/widgets/group_section.rs GroupSection::render
 src/widgets/left_out_panel.rs LeftOutPanel::render

@@ -8,10 +8,11 @@ use crate::widgets::{
     AppStatusBar, AppToolbar, BatchBar, DragGhost, FolderGrid, GroupSection, GroupingCallout,
     SelectionBar, pick_folder,
 };
+use gpui_kit::base::ObservedElement;
 use gpui_kit::{
-    App, AppContext as _, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Point, RenderOnce, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
-    div, px,
+    App, AppContext as _, Div, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    Pixels, Point, RenderOnce, Stateful, StatefulInteractiveElement as _, Styled as _,
+    TestSupportExt as _, Window, div, px,
 };
 use stacker_core::api::{self, BatchBarView, BrowserView, GroupId, ItemId, SectionKey, StatusView};
 use std::cell::RefCell;
@@ -139,21 +140,22 @@ impl BrowserScreen {
     }
 }
 
-impl RenderOnce for BrowserScreen {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
-        let (view, state, dispatch, images) = (self.view, self.state, self.dispatch, self.images);
-        let width = window.viewport_size().width - px(2.0 * CONTENT_MARGIN);
-        state
-            .status
-            .update(cx, |bar, cx| bar.set_view(&view.status, window, cx));
+/// The scrolling content of the browse window.
+type Content = ObservedElement<Stateful<Div>>;
 
-        let mut toolbar = AppToolbar::new(&view.toolbar, dispatch.clone());
-        if let Some(handler) = self.on_preferences {
-            toolbar = toolbar.on_preferences(move |window, cx| handler(window, cx));
-        }
+/// What the content builders read: the view, the screen's memory and the shared handlers.
+struct ContentParts<'a> {
+    view: &'a BrowserView,
+    state: &'a BrowserState,
+    width: Pixels,
+    images: &'a Images,
+    dispatch: &'a Dispatch,
+}
 
-        let mut content = div()
+impl ContentParts<'_> {
+    /// The scrolling container, with nothing in it yet.
+    fn content_area() -> Content {
+        div()
             .id("browser-content")
             .test_support()
             .flex()
@@ -164,7 +166,12 @@ impl RenderOnce for BrowserScreen {
             .gap(px(28.0))
             .pt(px(20.0))
             .px(px(CONTENT_MARGIN))
-            .pb(px(120.0));
+            .pb(px(120.0))
+    }
+
+    /// `content` with the alert, the callout, the folders and the empty state.
+    fn header_cards(&self, mut content: Content) -> Content {
+        let (view, dispatch) = (self.view, self.dispatch);
         if let Some(alert) = &view.alert {
             content = content.child(Alert::new(
                 "folder-alert",
@@ -178,8 +185,8 @@ impl RenderOnce for BrowserScreen {
         if !view.folders.is_empty() {
             content = content.child(FolderGrid::new(
                 &view.folders,
-                &state.folders,
-                width,
+                &self.state.folders,
+                self.width,
                 dispatch.clone(),
             ));
         }
@@ -199,24 +206,34 @@ impl RenderOnce for BrowserScreen {
                 ),
             );
         }
-        let hovered = self.drag.as_ref().map(|d| d.group);
-        for section in &view.sections {
+        content
+    }
+
+    /// `content` with one section per group; the group under the pointer shows the drag.
+    fn sections(
+        &self,
+        mut content: Content,
+        drag: Option<&DragState>,
+        on_drag_hover: Option<&HoverHandler>,
+    ) -> Content {
+        let hovered = drag.map(|d| d.group);
+        for section in &self.view.sections {
             let group = match section.key {
                 SectionKey::Group(group) => Some(group),
                 SectionKey::Ungrouped => None,
             };
             let mut screen_section = GroupSection::new(
                 section,
-                &state.grid(&section.key),
-                width,
-                view.status.thumbnail_size,
-                images.clone(),
-                dispatch.clone(),
+                &self.state.grid(&section.key),
+                self.width,
+                self.view.status.thumbnail_size,
+                self.images.clone(),
+                self.dispatch.clone(),
             );
-            if let Some(drag) = self.drag.as_ref().filter(|_| group == hovered) {
+            if let Some(drag) = drag.filter(|_| group == hovered) {
                 screen_section = screen_section.drag_over(Some(&drag.preview));
             }
-            if let Some(handler) = &self.on_drag_hover {
+            if let Some(handler) = on_drag_hover {
                 let handler = handler.clone();
                 screen_section =
                     screen_section.on_drag_hover(move |item, group, at, window, cx| {
@@ -225,6 +242,47 @@ impl RenderOnce for BrowserScreen {
             }
             content = content.child(screen_section);
         }
+        content
+    }
+}
+
+impl BrowserScreen {
+    /// The toolbar, with Preferences wired to `on_preferences`.
+    fn toolbar(
+        view: &BrowserView,
+        dispatch: &Dispatch,
+        on_preferences: Option<Handler>,
+    ) -> AppToolbar {
+        let mut toolbar = AppToolbar::new(&view.toolbar, dispatch.clone());
+        if let Some(handler) = on_preferences {
+            toolbar = toolbar.on_preferences(move |window, cx| handler(window, cx));
+        }
+        toolbar
+    }
+}
+
+impl RenderOnce for BrowserScreen {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let p = Tokens::active(cx).palette;
+        let (view, state, dispatch, images) = (self.view, self.state, self.dispatch, self.images);
+        let width = window.viewport_size().width - px(2.0 * CONTENT_MARGIN);
+        state
+            .status
+            .update(cx, |bar, cx| bar.set_view(&view.status, window, cx));
+
+        let toolbar = Self::toolbar(&view, &dispatch, self.on_preferences);
+        let parts = ContentParts {
+            view: &view,
+            state: &state,
+            width,
+            images: &images,
+            dispatch: &dispatch,
+        };
+        let content = parts.sections(
+            parts.header_cards(ContentParts::content_area()),
+            self.drag.as_ref(),
+            self.on_drag_hover.as_ref(),
+        );
 
         let mut body = div().relative().flex().flex_col().flex_1().min_h_0();
         body = body.child(content);

@@ -68,79 +68,74 @@ impl StackingWizard {
             cx.notify();
         }
     }
-}
 
-fn command_of(action: FooterAction) -> Command {
-    match action {
-        FooterAction::Back => Command::Back,
-        FooterAction::Next => Command::Next,
-        FooterAction::Start => Command::StartStacking,
-        FooterAction::Minimize => Command::MinimizeWizard,
-        FooterAction::Cancel => Command::CancelBatch,
-        FooterAction::OpenOutputFolder => Command::OpenOutputFolder,
-        FooterAction::Close => Command::CloseWizard,
+    /// The command a footer button sends.
+    fn command_of(action: FooterAction) -> Command {
+        match action {
+            FooterAction::Back => Command::Back,
+            FooterAction::Next => Command::Next,
+            FooterAction::Start => Command::StartStacking,
+            FooterAction::Minimize => Command::MinimizeWizard,
+            FooterAction::Cancel => Command::CancelBatch,
+            FooterAction::OpenOutputFolder => Command::OpenOutputFolder,
+            FooterAction::Close => Command::CloseWizard,
+        }
     }
-}
 
-fn button_id(action: FooterAction) -> &'static str {
-    match action {
-        FooterAction::Back => "wizard-back",
-        FooterAction::Next => "wizard-next",
-        FooterAction::Start => "wizard-start",
-        FooterAction::Minimize => "wizard-minimize",
-        FooterAction::Cancel => "wizard-cancel",
-        FooterAction::OpenOutputFolder => "wizard-open-output",
-        FooterAction::Close => "wizard-close",
+    /// The element ID of a footer button.
+    fn button_id(action: FooterAction) -> &'static str {
+        match action {
+            FooterAction::Back => "wizard-back",
+            FooterAction::Next => "wizard-next",
+            FooterAction::Start => "wizard-start",
+            FooterAction::Minimize => "wizard-minimize",
+            FooterAction::Cancel => "wizard-cancel",
+            FooterAction::OpenOutputFolder => "wizard-open-output",
+            FooterAction::Close => "wizard-close",
+        }
     }
-}
 
-fn footer_button(button: &FooterButton, dispatch: &Dispatch) -> Button {
-    let (command, dispatch) = (command_of(button.action), dispatch.clone());
-    Button::new(button_id(button.action), button.label.clone())
-        .variant(match button.emphasis {
-            Emphasis::Primary => ButtonVariant::Primary,
-            Emphasis::Normal => ButtonVariant::Secondary,
-            Emphasis::Destructive => ButtonVariant::DangerText,
-        })
-        .disabled(!button.enabled)
-        .on_click(move |_, window, cx| dispatch(command.clone(), window, cx))
-}
+    /// A footer button that sends its action's command.
+    fn footer_button(button: &FooterButton, dispatch: &Dispatch) -> Button {
+        let (command, dispatch) = (Self::command_of(button.action), dispatch.clone());
+        Button::new(Self::button_id(button.action), button.label.clone())
+            .variant(match button.emphasis {
+                Emphasis::Primary => ButtonVariant::Primary,
+                Emphasis::Normal => ButtonVariant::Secondary,
+                Emphasis::Destructive => ButtonVariant::DangerText,
+            })
+            .disabled(!button.enabled)
+            .on_click(move |_, window, cx| dispatch(command.clone(), window, cx))
+    }
 
-fn message(message: &MessageView, cx: &gpui_kit::App) -> impl IntoElement {
-    let p = Tokens::active(cx).palette;
-    let icon = match message.kind {
-        MessageKind::Busy => Spinner::new().into_any_element(),
-        MessageKind::Info => Icon::new(IconName::AlertCircle)
-            .size(px(16.0))
-            .color(p.text_tertiary)
-            .into_any_element(),
-        MessageKind::Warning | MessageKind::Error => Icon::new(IconName::AlertTriangle)
-            .size(px(16.0))
-            .color(p.tone(ToneMap::of(message.tone)))
-            .into_any_element(),
-    };
-    let id = if message.kind == MessageKind::Error {
-        "wizard-blocked"
-    } else {
-        "wizard-message"
-    };
-    div().flex().items_center().gap(px(8.0)).child(icon).child(
-        Text::new(TextStyle::Body, message.text.clone())
-            .tone(tone_of(message))
-            .id(id),
-    )
-}
-
-fn tone_of(message: &MessageView) -> Tone {
-    ToneMap::of(message.tone)
-}
-
-impl Render for StackingWizard {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(view) = self.view.clone() else {
-            return div().into_any_element();
+    /// The footer message: a spinner or an icon, then the text.
+    fn message(message: &MessageView, cx: &gpui_kit::App) -> impl IntoElement {
+        let p = Tokens::active(cx).palette;
+        let icon = match message.kind {
+            MessageKind::Busy => Spinner::new().into_any_element(),
+            MessageKind::Info => Icon::new(IconName::AlertCircle)
+                .size(px(16.0))
+                .color(p.text_tertiary)
+                .into_any_element(),
+            MessageKind::Warning | MessageKind::Error => Icon::new(IconName::AlertTriangle)
+                .size(px(16.0))
+                .color(p.tone(ToneMap::of(message.tone)))
+                .into_any_element(),
         };
+        let id = if message.kind == MessageKind::Error {
+            "wizard-blocked"
+        } else {
+            "wizard-message"
+        };
+        div().flex().items_center().gap(px(8.0)).child(icon).child(
+            Text::new(TextStyle::Body, message.text.clone())
+                .tone(ToneMap::of(message.tone))
+                .id(id),
+        )
+    }
 
+    /// The stepper over the steps of `view`.
+    fn stepper(view: &WizardView) -> Stepper {
         let current = view
             .steps
             .iter()
@@ -153,28 +148,33 @@ impl Render for StackingWizard {
             .filter(|(_, s)| s.state == StepState::Done)
             .map(|(i, _)| i)
             .collect();
-        let stepper = Stepper::new("wizard-stepper", view.steps.iter().map(|s| s.label.clone()))
+        Stepper::new("wizard-stepper", view.steps.iter().map(|s| s.label.clone()))
             .current(current)
-            .done(done);
+            .done(done)
+    }
 
-        let header_action = {
-            let dispatch = self.dispatch.clone();
-            match &view.header_action {
-                HeaderAction::Close(action) => {
-                    IconButton::new("wizard-header-close", IconName::Close, action.label.clone())
-                        .disabled(!action.enabled)
-                        .on_click(move |_, window, cx| dispatch(Command::CloseWizard, window, cx))
-                }
-                HeaderAction::Minimize(action) => IconButton::new(
-                    "wizard-header-minimize",
-                    IconName::MinimizeDown,
-                    action.label.clone(),
-                )
-                .disabled(!action.enabled)
-                .on_click(move |_, window, cx| dispatch(Command::MinimizeWizard, window, cx)),
+    /// The header button: Close or Minimize.
+    fn header_action(&self, view: &WizardView) -> IconButton {
+        let dispatch = self.dispatch.clone();
+        match &view.header_action {
+            HeaderAction::Close(action) => {
+                IconButton::new("wizard-header-close", IconName::Close, action.label.clone())
+                    .disabled(!action.enabled)
+                    .on_click(move |_, window, cx| dispatch(Command::CloseWizard, window, cx))
             }
-        };
-        let header = div()
+            HeaderAction::Minimize(action) => IconButton::new(
+                "wizard-header-minimize",
+                IconName::MinimizeDown,
+                action.label.clone(),
+            )
+            .disabled(!action.enabled)
+            .on_click(move |_, window, cx| dispatch(Command::MinimizeWizard, window, cx)),
+        }
+    }
+
+    /// The header: title and subtitle, the stepper and the header button.
+    fn header(&self, view: &WizardView) -> gpui_kit::Div {
+        div()
             .flex()
             .items_center()
             .gap(px(24.0))
@@ -191,33 +191,49 @@ impl Render for StackingWizard {
                             .id("wizard-subtitle"),
                     ),
             )
-            .child(stepper)
-            .child(header_action);
+            .child(Self::stepper(view))
+            .child(self.header_action(view))
+    }
 
-        let body = match &view.body {
+    /// The body of the current step.
+    fn body(&self, view: &WizardView) -> gpui_kit::AnyElement {
+        match &view.body {
             WizardBody::Frames(_) => self.frames.clone().into_any_element(),
             WizardBody::Method(_) => self.method.clone().into_any_element(),
             WizardBody::Processing(processing) => {
                 ProcessingStep::new(processing, self.images.clone(), self.dispatch.clone())
                     .into_any_element()
             }
-        };
+        }
+    }
 
+    /// The footer: the message on the left, the buttons on the right.
+    fn footer(&self, view: &WizardView, cx: &mut Context<Self>) -> gpui_kit::Div {
         let mut buttons = div().flex().items_center().gap(px(8.0));
         for button in &view.footer.buttons {
-            buttons = buttons.child(footer_button(button, &self.dispatch));
+            buttons = buttons.child(Self::footer_button(button, &self.dispatch));
         }
-        let footer = div()
+        div()
             .flex()
             .items_center()
             .justify_between()
             .w_full()
             .child(match &view.footer.message {
-                Some(m) => message(m, cx).into_any_element(),
+                Some(m) => Self::message(m, cx).into_any_element(),
                 None => div().into_any_element(),
             })
-            .child(buttons);
+            .child(buttons)
+    }
+}
 
+impl Render for StackingWizard {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(view) = self.view.clone() else {
+            return div().into_any_element();
+        };
+        let header = self.header(&view);
+        let body = self.body(&view);
+        let footer = self.footer(&view, cx);
         Modal::new("wizard-dialog")
             .label(view.title.clone())
             .header(header)

@@ -47,16 +47,6 @@ src/main.rs main
 src/screens/browser.rs Handler
 src/screens/browser.rs HoverHandler
 src/screens/preferences.rs Handler
-src/screens/wizard/method.rs MethodStep::param
-src/screens/wizard/method.rs chosen
-src/screens/wizard/method.rs options
-src/screens/wizard/method.rs pick
-src/screens/wizard/method.rs section
-src/screens/wizard/mod.rs button_id
-src/screens/wizard/mod.rs command_of
-src/screens/wizard/mod.rs footer_button
-src/screens/wizard/mod.rs message
-src/screens/wizard/mod.rs tone_of
 src/widgets/app_status_bar.rs slider_state
 src/widgets/app_toolbar.rs Handler
 src/widgets/frame_strip.rs op_of
