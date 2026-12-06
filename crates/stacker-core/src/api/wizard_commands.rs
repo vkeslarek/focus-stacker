@@ -2,7 +2,7 @@
 //! over `Session` and `Wizard` that refuses with an `ApiError` and changes
 //! nothing when it cannot go ahead.
 
-use super::present::wizard::{method_choice, transform_mode};
+use super::present::wizard::WizardPresenter;
 use super::*;
 use crate::session::SessionError;
 use crate::stack::settings::{DepthMapParams, PyramidParams, StackSettings};
@@ -168,9 +168,11 @@ impl Stacker {
                 Ok(Outcome::Done)
             }
             Command::SetTransform(choice) => {
-                self.settings_edit(|s| s.transform = transform_mode(choice))
+                self.settings_edit(|s| s.transform = WizardPresenter::transform_mode(choice))
             }
-            Command::SetFusion(choice) => self.settings_edit(|s| s.method = method_choice(choice)),
+            Command::SetFusion(choice) => {
+                self.settings_edit(|s| s.method = WizardPresenter::method_choice(choice))
+            }
             Command::SetParam { key, value } if !value.is_finite() => Err(ApiError::Blocked(
                 format!("{key:?} needs a number, not {value}"),
             )),

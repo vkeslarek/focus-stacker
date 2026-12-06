@@ -1,10 +1,6 @@
 # method_length - stacker-core
 src/api/mod.rs Stacker::run
-src/api/present/processing.rs left_out
-src/api/present/processing.rs parts
-src/api/present/processing.rs row
 src/api/present/text/mod.rs tests::api_text_lines_match_spec
-src/api/present/wizard.rs params
 src/api/wizard_commands.rs Stacker::run_wizard
 src/api/wizard_tests.rs api_left_out_rows_excluded_only_switchable
 src/api/wizard_tests.rs api_method_step_copy_and_options
