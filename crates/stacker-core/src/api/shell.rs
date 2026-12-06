@@ -2,6 +2,7 @@
 //! answer, the theme and thumbnail size, the last output of each group and
 //! the alert of a failed navigation (design.md "Data Models").
 
+use super::present::text::BrowserText;
 use super::view::{AlertView, Confirmation, ThemeChoice};
 use super::{Effect, GroupId, ItemId};
 use crate::io::meta::FileKind;
@@ -72,7 +73,7 @@ impl Shell {
 
     pub fn folder_failed(&mut self, name: &str, message: &str) {
         self.alert = Some(AlertView {
-            title: crate::api::present::text::couldnt_open(name),
+            title: BrowserText::couldnt_open(name),
             message: message.to_owned(),
         });
     }

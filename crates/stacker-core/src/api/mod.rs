@@ -9,6 +9,7 @@ mod wizard_commands;
 use crate::library::{EditError, EditOp, ItemState};
 use crate::session::{GroupOutcome, NavOutcome, Session};
 use crate::stack::batch::GroupRunState;
+use present::text::BrowserText;
 use shell::Shell;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -489,8 +490,8 @@ impl Stacker {
         DragPreview {
             allowed: group.is_some_and(|g| !g.locked),
             count: items.len(),
-            caption: present::text::drag_caption(items.len(), name),
-            drop_hint: present::text::drop_hint(items.len(), name),
+            caption: BrowserText::drag_caption(items.len(), name),
+            drop_hint: BrowserText::drop_hint(items.len(), name),
             images: items.into_iter().take(3).collect(),
         }
     }

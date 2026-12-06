@@ -1,7 +1,8 @@
 //! Group sections, the Ungrouped section and the floating selection bar
 //! (Browser AC 12, 18, 21, 23).
 
-use super::{batch, text};
+use super::batch;
+use super::text::{BatchText, BrowserText, Plural, StatusText, WizardText};
 use crate::api::ItemId;
 use crate::api::shell::Shell;
 use crate::api::view::*;
@@ -39,7 +40,7 @@ fn group_section(
     let range_text = match (group.members.first(), group.members.last()) {
         (Some(first), Some(last)) => name_of(first)
             .zip(name_of(last))
-            .map(|(a, b)| text::range(a, b)),
+            .map(|(a, b)| BrowserText::range(a, b)),
         _ => None,
     };
     let output = shell.outputs.get(&group.id);
@@ -47,23 +48,23 @@ fn group_section(
     SectionView {
         key: SectionKey::Group(group.id),
         title: group.name.clone(),
-        count_text: text::frames(group.members.len()),
+        count_text: Plural::frames(group.members.len()),
         range_text,
         check: Some(CheckView {
             checked: group.selected,
             enabled: !group.locked,
-            label: text::select_group(&group.name),
+            label: BrowserText::select_group(&group.name),
         }),
         chip: match run {
             Some(state) => batch::run_chip(state),
             None => stacked.then(|| ChipView {
-                label: text::CHIP_STACKED.into(),
+                label: BatchText::CHIP_STACKED.into(),
                 tone: Tone::Success,
             }),
         },
-        lock_note: group.locked.then(|| text::LOCKED_NOTE.to_owned()),
+        lock_note: group.locked.then(|| BrowserText::LOCKED_NOTE.to_owned()),
         reveal: output.filter(|_| stacked).map(|o| ActionView {
-            label: text::show_file(
+            label: BrowserText::show_file(
                 &o.path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -73,13 +74,13 @@ fn group_section(
             tooltip: None,
         }),
         delete: Some(ActionView {
-            label: text::DELETE_GROUP.into(),
+            label: BrowserText::DELETE_GROUP.into(),
             enabled: !group.locked,
             tooltip: Some(
                 if group.locked {
-                    text::LOCKED_DELETE_TOOLTIP
+                    BrowserText::LOCKED_DELETE_TOOLTIP
                 } else {
-                    text::DELETE_GROUP_TOOLTIP
+                    BrowserText::DELETE_GROUP_TOOLTIP
                 }
                 .to_owned(),
             ),
@@ -108,8 +109,8 @@ fn ungrouped_section(library: &Library) -> Option<SectionView> {
         .filter(|i| !matches!(i.state, ItemState::Pending))
         .count();
     let loading = (ready < total).then(|| ProgressView {
-        label: text::LOADING_PREVIEWS.into(),
-        value_text: text::counter(ready, total),
+        label: BrowserText::LOADING_PREVIEWS.into(),
+        value_text: BrowserText::counter(ready, total),
         fraction: ready as f32 / total as f32,
     });
     if items.is_empty() && loading.is_none() {
@@ -117,8 +118,8 @@ fn ungrouped_section(library: &Library) -> Option<SectionView> {
     }
     Some(SectionView {
         key: SectionKey::Ungrouped,
-        title: text::UNGROUPED.into(),
-        count_text: text::photos(items.len()),
+        title: BrowserText::UNGROUPED.into(),
+        count_text: Plural::photos(items.len()),
         range_text: None,
         check: None,
         chip: None,
@@ -136,8 +137,8 @@ fn tile(library: &Library, item: &Item, locked: bool) -> TileView {
         ItemState::Pending => TileState::Loading,
         ItemState::Ready(_) => TileState::Ready,
         ItemState::Error(message) => TileState::Error {
-            badge: text::CANT_DECODE.into(),
-            title: text::couldnt_decode(&item.file_name),
+            badge: WizardText::CANT_DECODE.into(),
+            title: BrowserText::couldnt_decode(&item.file_name),
             message: message.clone(),
         },
     };
@@ -181,9 +182,9 @@ pub(in crate::api) fn selection(session: &Session, shell: &Shell) -> Option<Sele
         tooltip: None,
     };
     Some(SelectionView {
-        text: text::frames_selected(selected.len()),
-        new_group: action(text::NEW_GROUP_FROM_SELECTION, !any_locked),
-        remove: action(text::REMOVE_FROM_GROUP, any_grouped && !any_locked),
-        clear: action(text::CLEAR_SELECTION, true),
+        text: StatusText::frames_selected(selected.len()),
+        new_group: action(BrowserText::NEW_GROUP_FROM_SELECTION, !any_locked),
+        remove: action(BrowserText::REMOVE_FROM_GROUP, any_grouped && !any_locked),
+        clear: action(BrowserText::CLEAR_SELECTION, true),
     })
 }

@@ -1,7 +1,7 @@
 //! The batch bar and the chips of locked groups (Browser AC 11, 13 and the
 //! minimized end of a batch).
 
-use super::text;
+use super::text::{BatchText, ProcessingText};
 use crate::api::shell::Shell;
 use crate::api::view::*;
 use crate::session::Session;
@@ -16,11 +16,11 @@ pub(super) fn run_chip(state: &GroupRunState) -> Option<ChipView> {
         })
     };
     match state {
-        GroupRunState::Queued => chip(text::CHIP_QUEUED, Tone::Muted),
-        GroupRunState::Aligning => chip(text::CHIP_ALIGNING, Tone::Accent),
-        GroupRunState::Checking => chip(text::CHIP_CHECKING, Tone::Accent),
-        GroupRunState::Fusing => chip(text::CHIP_FUSING, Tone::Accent),
-        GroupRunState::Done { .. } => chip(text::CHIP_STACKED, Tone::Success),
+        GroupRunState::Queued => chip(BatchText::CHIP_QUEUED, Tone::Muted),
+        GroupRunState::Aligning => chip(BatchText::CHIP_ALIGNING, Tone::Accent),
+        GroupRunState::Checking => chip(BatchText::CHIP_CHECKING, Tone::Accent),
+        GroupRunState::Fusing => chip(BatchText::CHIP_FUSING, Tone::Accent),
+        GroupRunState::Done { .. } => chip(BatchText::CHIP_STACKED, Tone::Success),
         GroupRunState::Failed { .. } | GroupRunState::Cancelled => None,
     }
 }
@@ -28,13 +28,13 @@ pub(super) fn run_chip(state: &GroupRunState) -> Option<ChipView> {
 /// The phase word of a running group, as the bar reads it.
 pub(super) fn phase_label(state: &GroupRunState) -> &'static str {
     match state {
-        GroupRunState::Queued => text::CHIP_QUEUED,
-        GroupRunState::Aligning => text::CHIP_ALIGNING,
-        GroupRunState::Checking => text::CHIP_CHECKING,
-        GroupRunState::Fusing => text::CHIP_FUSING,
-        GroupRunState::Done { .. } => text::CHIP_STACKED,
-        GroupRunState::Failed { .. } => text::CHIP_FAILED,
-        GroupRunState::Cancelled => text::CHIP_CANCELLED,
+        GroupRunState::Queued => BatchText::CHIP_QUEUED,
+        GroupRunState::Aligning => BatchText::CHIP_ALIGNING,
+        GroupRunState::Checking => BatchText::CHIP_CHECKING,
+        GroupRunState::Fusing => BatchText::CHIP_FUSING,
+        GroupRunState::Done { .. } => BatchText::CHIP_STACKED,
+        GroupRunState::Failed { .. } => ProcessingText::CHIP_FAILED,
+        GroupRunState::Cancelled => ProcessingText::CHIP_CANCELLED,
     }
 }
 
@@ -74,7 +74,7 @@ pub(in crate::api) fn batch_bar(session: &Session, shell: &Shell) -> Option<Batc
         .count();
     let running = !batch.finished();
     let show = ActionView {
-        label: text::SHOW.into(),
+        label: BatchText::SHOW.into(),
         enabled: true,
         tooltip: None,
     };
@@ -90,7 +90,7 @@ pub(in crate::api) fn batch_bar(session: &Session, shell: &Shell) -> Option<Batc
                 GroupRunState::Checking => g.checked.map(|p| (p.done, p.total)),
                 _ => None,
             };
-            text::batch_detail(&name(g.group), phase_label(&g.state), count)
+            BatchText::batch_detail(&name(g.group), phase_label(&g.state), count)
         })
     } else {
         let cancelled = batch
@@ -99,20 +99,20 @@ pub(in crate::api) fn batch_bar(session: &Session, shell: &Shell) -> Option<Batc
             .filter(|g| matches!(g.state, GroupRunState::Cancelled))
             .count();
         if cancelled > 0 {
-            text::cancelled_summary(done, cancelled)
+            ProcessingText::cancelled_summary(done, cancelled)
         } else {
-            text::finished_summary(done, total - done)
+            ProcessingText::finished_summary(done, total - done)
         }
     };
     Some(BatchBarView {
-        title: text::BATCH_TITLE.into(),
+        title: BatchText::BATCH_TITLE.into(),
         detail,
         fraction: batch_fraction(batch),
-        done_text: text::batch_done(done, total),
+        done_text: BatchText::batch_done(done, total),
         running,
         show,
         cancel: running.then(|| ActionView {
-            label: text::CANCEL.into(),
+            label: BatchText::CANCEL.into(),
             enabled: true,
             tooltip: None,
         }),

@@ -2,24 +2,29 @@
 
 use super::*;
 
-pub const BATCH_TITLE: &str = "Focus stacking";
-pub const SHOW: &str = "Show";
-pub const CANCEL: &str = "Cancel";
+/// The sentences and chips of the batch bar.
+pub struct BatchText;
 
-/// "Group 2 · Checking frames…" with the count "14 / 31" after it.
-pub fn batch_detail(group: &str, phase: &str, progress: Option<(usize, usize)>) -> String {
-    match progress {
-        Some((d, t)) => format!("{group} · {phase}… {}", counter(d, t)),
-        None => format!("{group} · {phase}…"),
+impl BatchText {
+    pub const BATCH_TITLE: &str = "Focus stacking";
+    pub const SHOW: &str = "Show";
+    pub const CANCEL: &str = "Cancel";
+
+    /// "Group 2 · Checking frames…" with the count "14 / 31" after it.
+    pub fn batch_detail(group: &str, phase: &str, progress: Option<(usize, usize)>) -> String {
+        match progress {
+            Some((d, t)) => format!("{group} · {phase}… {}", BrowserText::counter(d, t)),
+            None => format!("{group} · {phase}…"),
+        }
     }
-}
 
-pub fn batch_done(done: usize, total: usize) -> String {
-    format!("{done} of {total} done")
-}
+    pub fn batch_done(done: usize, total: usize) -> String {
+        format!("{done} of {total} done")
+    }
 
-pub const CHIP_STACKED: &str = "Stacked";
-pub const CHIP_ALIGNING: &str = "Aligning";
-pub const CHIP_CHECKING: &str = "Checking frames";
-pub const CHIP_FUSING: &str = "Fusing";
-pub const CHIP_QUEUED: &str = "Queued";
+    pub const CHIP_STACKED: &str = "Stacked";
+    pub const CHIP_ALIGNING: &str = "Aligning";
+    pub const CHIP_CHECKING: &str = "Checking frames";
+    pub const CHIP_FUSING: &str = "Fusing";
+    pub const CHIP_QUEUED: &str = "Queued";
+}

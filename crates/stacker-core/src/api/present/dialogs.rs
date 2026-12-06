@@ -2,7 +2,7 @@
 //! 14, 17). The safe answer is the cancel button: Escape and "Dismiss" pick it,
 //! and the confirm button is the destructive one.
 
-use super::text;
+use super::text::DialogText;
 use crate::api::view::*;
 use crate::session::Session;
 use crate::stack::batch::GroupRunState;
@@ -10,10 +10,10 @@ use crate::stack::batch::GroupRunState;
 pub(in crate::api) fn regroup() -> Confirmation {
     Confirmation {
         kind: ConfirmKind::Regroup,
-        title: text::REGROUP_TITLE.into(),
-        body: text::REGROUP_BODY.into(),
-        cancel_label: text::KEEP_MY_GROUPS.into(),
-        confirm_label: text::REGROUP.into(),
+        title: DialogText::REGROUP_TITLE.into(),
+        body: DialogText::REGROUP_BODY.into(),
+        cancel_label: DialogText::KEEP_MY_GROUPS.into(),
+        confirm_label: DialogText::REGROUP.into(),
         destructive: true,
     }
 }
@@ -46,10 +46,10 @@ pub(in crate::api) fn leave_during_batch(session: &Session) -> Confirmation {
     }
     Confirmation {
         kind: ConfirmKind::LeaveDuringBatch,
-        title: text::NAV_TITLE.into(),
-        body: text::nav_body(&saved, &cancelled),
-        cancel_label: text::KEEP_STACKING.into(),
-        confirm_label: text::CANCEL_BATCH_AND_LEAVE.into(),
+        title: DialogText::NAV_TITLE.into(),
+        body: DialogText::nav_body(&saved, &cancelled),
+        cancel_label: DialogText::KEEP_STACKING.into(),
+        confirm_label: DialogText::CANCEL_BATCH_AND_LEAVE.into(),
         destructive: true,
     }
 }
@@ -57,9 +57,9 @@ pub(in crate::api) fn leave_during_batch(session: &Session) -> Confirmation {
 /// Empty for now (AD-016): a title and Close; settings are added as fields.
 pub(in crate::api) fn preferences() -> PreferencesView {
     PreferencesView {
-        title: text::PREFERENCES_TITLE.into(),
+        title: DialogText::PREFERENCES_TITLE.into(),
         close: ActionView {
-            label: text::CLOSE.into(),
+            label: DialogText::CLOSE.into(),
             enabled: true,
             tooltip: None,
         },

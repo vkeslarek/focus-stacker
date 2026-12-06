@@ -2,7 +2,7 @@
 //! done group left out and the re-fuse (Wizard AC 11-17).
 
 use super::batch::{batch_fraction, phase_label};
-use super::text;
+use super::text::{BatchText, BrowserText, DialogText, ProcessingText, StatusText};
 use crate::api::shell::Shell;
 use crate::api::view::*;
 use crate::library::GroupId;
@@ -55,7 +55,7 @@ pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Op
             .find(|g| !matches!(g.state, GroupRunState::Queued) && !g.state.is_final())
             .or_else(|| batch.groups.iter().find(|g| !g.state.is_final()));
         let summary = current.map_or_else(String::new, |g| {
-            text::running_summary(
+            ProcessingText::running_summary(
                 stacked,
                 total,
                 &name(g.group),
@@ -63,24 +63,29 @@ pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Op
             )
         });
         (
-            text::stacking_heading(total),
+            ProcessingText::stacking_heading(total),
             summary,
             batch_fraction(batch),
             Tone::Accent,
         )
     } else if cancelled > 0 {
         (
-            text::BATCH_CANCELLED.to_owned(),
-            text::cancelled_summary(stacked, cancelled),
+            ProcessingText::BATCH_CANCELLED.to_owned(),
+            ProcessingText::cancelled_summary(stacked, cancelled),
             stacked as f32 / total.max(1) as f32,
             Tone::Muted,
         )
     } else {
         let summary = match refusing_run {
-            Some(run) => text::refusing_summary(stacked, failed, &name(run.group)),
-            None => text::finished_summary(stacked, failed),
+            Some(run) => ProcessingText::refusing_summary(stacked, failed, &name(run.group)),
+            None => ProcessingText::finished_summary(stacked, failed),
         };
-        (text::BATCH_FINISHED.to_owned(), summary, 1.0, Tone::Success)
+        (
+            ProcessingText::BATCH_FINISHED.to_owned(),
+            summary,
+            1.0,
+            Tone::Success,
+        )
     };
 
     // The first done group that left frames out opens by itself (design.md).
@@ -113,7 +118,7 @@ pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Op
 
     let output_dir = session
         .current_dir()
-        .map(|d| text::display_path(&d.join("stacked"), home))
+        .map(|d| BrowserText::display_path(&d.join("stacked"), home))
         .unwrap_or_default();
     let body = ProcessingView {
         heading,
@@ -126,7 +131,7 @@ pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Op
     let footer = if let Some(run) = refusing_run {
         FooterView {
             message: Some(MessageView {
-                text: text::refusing_footer(&name(run.group)),
+                text: ProcessingText::refusing_footer(&name(run.group)),
                 tone: Tone::Neutral,
                 kind: MessageKind::Busy,
             }),
@@ -140,20 +145,20 @@ pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Op
     } else {
         FooterView {
             message: Some(MessageView {
-                text: text::LOCKED_FOOTER.into(),
+                text: ProcessingText::LOCKED_FOOTER.into(),
                 tone: Tone::Neutral,
                 kind: MessageKind::Info,
             }),
             buttons: vec![
                 FooterButton {
                     action: FooterAction::Minimize,
-                    label: text::MINIMIZE.into(),
+                    label: ProcessingText::MINIMIZE.into(),
                     enabled: true,
                     emphasis: Emphasis::Normal,
                 },
                 FooterButton {
                     action: FooterAction::Cancel,
-                    label: text::CANCEL.into(),
+                    label: BatchText::CANCEL.into(),
                     enabled: true,
                     emphasis: Emphasis::Destructive,
                 },
@@ -167,13 +172,13 @@ fn finished_buttons() -> Vec<FooterButton> {
     vec![
         FooterButton {
             action: FooterAction::OpenOutputFolder,
-            label: text::OPEN_OUTPUT_FOLDER.into(),
+            label: ProcessingText::OPEN_OUTPUT_FOLDER.into(),
             enabled: true,
             emphasis: Emphasis::Normal,
         },
         FooterButton {
             action: FooterAction::Close,
-            label: text::CLOSE.into(),
+            label: DialogText::CLOSE.into(),
             enabled: true,
             emphasis: Emphasis::Primary,
         },
@@ -227,12 +232,12 @@ fn phases(state: &GroupRunState, progress: f32, refusing: bool) -> Vec<PhaseView
     };
     let labels = [
         if refusing {
-            text::PHASE_ALIGN_REUSED
+            ProcessingText::PHASE_ALIGN_REUSED
         } else {
-            text::PHASE_ALIGN
+            ProcessingText::PHASE_ALIGN
         },
-        text::PHASE_CHECK,
-        text::PHASE_FUSE,
+        ProcessingText::PHASE_CHECK,
+        ProcessingText::PHASE_FUSE,
     ];
     labels
         .into_iter()
@@ -264,63 +269,63 @@ fn row(
     let total = planned.len();
     let done = matches!(run.state, GroupRunState::Done { .. });
     let frames_text = if done || refusing {
-        text::fused_of(wizard.fused_count(run.group), total)
+        ProcessingText::fused_of(wizard.fused_count(run.group), total)
     } else {
-        text::frames_in(total)
+        ProcessingText::frames_in(total)
     };
     let chip = if refusing {
-        chip(text::CHIP_REFUSING, Tone::Accent)
+        chip(ProcessingText::CHIP_REFUSING, Tone::Accent)
     } else {
         match &run.state {
-            GroupRunState::Queued => chip(text::CHIP_QUEUED, Tone::Muted),
-            GroupRunState::Aligning => chip(text::CHIP_ALIGNING_ROW, Tone::Accent),
-            GroupRunState::Checking => chip(text::CHIP_CHECKING, Tone::Accent),
-            GroupRunState::Fusing => chip(text::CHIP_FUSING, Tone::Accent),
-            GroupRunState::Done { .. } => chip(text::CHIP_DONE, Tone::Success),
-            GroupRunState::Failed { .. } => chip(text::CHIP_FAILED, Tone::Danger),
-            GroupRunState::Cancelled => chip(text::CHIP_CANCELLED, Tone::Muted),
+            GroupRunState::Queued => chip(BatchText::CHIP_QUEUED, Tone::Muted),
+            GroupRunState::Aligning => chip(ProcessingText::CHIP_ALIGNING_ROW, Tone::Accent),
+            GroupRunState::Checking => chip(BatchText::CHIP_CHECKING, Tone::Accent),
+            GroupRunState::Fusing => chip(BatchText::CHIP_FUSING, Tone::Accent),
+            GroupRunState::Done { .. } => chip(ProcessingText::CHIP_DONE, Tone::Success),
+            GroupRunState::Failed { .. } => chip(ProcessingText::CHIP_FAILED, Tone::Danger),
+            GroupRunState::Cancelled => chip(ProcessingText::CHIP_CANCELLED, Tone::Muted),
         }
     };
     let method_text = |m: MethodChoice| match m {
-        MethodChoice::DepthMap => text::METHOD_DEPTH_MAP,
-        MethodChoice::Pyramid => text::METHOD_PYRAMID,
+        MethodChoice::DepthMap => ProcessingText::METHOD_DEPTH_MAP,
+        MethodChoice::Pyramid => ProcessingText::METHOD_PYRAMID,
     };
     let detail = if refusing {
         RunDetail::Progress(ProgressView {
-            label: text::REFUSING_DETAIL.into(),
-            value_text: text::percent(run.progress),
+            label: ProcessingText::REFUSING_DETAIL.into(),
+            value_text: StatusText::percent(run.progress),
             fraction: run.progress,
         })
     } else {
         match &run.state {
             GroupRunState::Queued => RunDetail::Text {
                 text: previous.map_or_else(
-                    || text::WAITING_TO_START.to_owned(),
-                    |p| text::waiting_for(&p),
+                    || ProcessingText::WAITING_TO_START.to_owned(),
+                    |p| ProcessingText::waiting_for(&p),
                 ),
                 tone: Tone::Muted,
             },
             GroupRunState::Aligning => {
                 let f = within(run.progress, ALIGN_START, CHECK_START);
                 RunDetail::Progress(ProgressView {
-                    label: text::ALIGNING_FRAMES.into(),
-                    value_text: text::counter((f * total as f32).round() as usize, total),
+                    label: ProcessingText::ALIGNING_FRAMES.into(),
+                    value_text: BrowserText::counter((f * total as f32).round() as usize, total),
                     fraction: f,
                 })
             }
             GroupRunState::Checking => {
                 let (d, t) = run.checked.map_or((0, 0), |p| (p.done, p.total));
                 RunDetail::Progress(ProgressView {
-                    label: text::CHECKING_FOR_OUTLIERS.into(),
-                    value_text: text::counter(d, t),
+                    label: ProcessingText::CHECKING_FOR_OUTLIERS.into(),
+                    value_text: BrowserText::counter(d, t),
                     fraction: within(run.progress, CHECK_START, FUSE_START),
                 })
             }
             GroupRunState::Fusing => {
                 let f = within(run.progress, FUSE_START, 1.0);
                 RunDetail::Progress(ProgressView {
-                    label: text::fusing_with(method_text(wizard.settings().method)),
-                    value_text: text::percent(f),
+                    label: ProcessingText::fusing_with(method_text(wizard.settings().method)),
+                    value_text: StatusText::percent(f),
                     fraction: f,
                 })
             }
@@ -331,7 +336,7 @@ fn row(
                 reason: reason.clone(),
             },
             GroupRunState::Cancelled => RunDetail::Text {
-                text: text::CANCELLED_ROW.into(),
+                text: ProcessingText::CANCELLED_ROW.into(),
                 tone: Tone::Muted,
             },
         }
@@ -345,13 +350,13 @@ fn row(
     };
     let summary = CheckSummaryView {
         label: None,
-        excluded_text: text::excluded(flagged(FrameClass::Excluded)),
-        suspect_text: text::suspect(flagged(FrameClass::Suspect)),
+        excluded_text: ProcessingText::excluded(flagged(FrameClass::Excluded)),
+        suspect_text: ProcessingText::suspect(flagged(FrameClass::Suspect)),
     };
     let has_left_out = (done || refusing) && !wizard.flagged_frames(run.group).is_empty();
     let fusing_or_done = done || refusing || matches!(run.state, GroupRunState::Fusing);
     let check_summary = (fusing_or_done && !has_left_out).then(|| CheckSummaryView {
-        label: Some(text::FRAME_CHECK_LABEL.into()),
+        label: Some(ProcessingText::FRAME_CHECK_LABEL.into()),
         ..summary.clone()
     });
     let left_out = has_left_out.then(|| {
@@ -381,7 +386,7 @@ fn row(
         detail,
         check_summary,
         reveal: (done && !refusing).then(|| ActionView {
-            label: text::SHOW_IN_FOLDER.into(),
+            label: ProcessingText::SHOW_IN_FOLDER.into(),
             enabled: true,
             tooltip: None,
         }),
@@ -427,11 +432,11 @@ fn left_out(
             let used = !excluded || f.reincluded;
             let changed = excluded && f.reincluded;
             changed_any |= changed;
-            let index_label = text::frame_number(position + 1);
+            let index_label = ProcessingText::frame_number(position + 1);
             let toggle_label = if used {
-                text::SWITCH_USED
+                ProcessingText::SWITCH_USED
             } else {
-                text::SWITCH_LEFT_OUT
+                ProcessingText::SWITCH_LEFT_OUT
             };
             LeftOutRowView {
                 item: f.item,
@@ -439,13 +444,13 @@ fn left_out(
                 name,
                 index_label,
                 badge: if excluded {
-                    chip(text::BADGE_EXCLUDED, Tone::Danger)
+                    chip(ProcessingText::BADGE_EXCLUDED, Tone::Danger)
                 } else {
-                    chip(text::BADGE_SUSPECT, Tone::Warning)
+                    chip(ProcessingText::BADGE_SUSPECT, Tone::Warning)
                 },
                 reason: analysis.plain_reason(),
-                warning: (!excluded).then(|| text::SUSPECT_WARNING.to_owned()),
-                metrics_text: text::metrics_line(&f.deciding),
+                warning: (!excluded).then(|| ProcessingText::SUSPECT_WARNING.to_owned()),
+                metrics_text: ProcessingText::metrics_line(&f.deciding),
                 used,
                 changed,
                 enabled: excluded && f.decode_error.is_none() && !refusing,
@@ -454,20 +459,20 @@ fn left_out(
         })
         .collect();
     LeftOutView {
-        label: text::FRAMES_LEFT_OUT.into(),
+        label: ProcessingText::FRAMES_LEFT_OUT.into(),
         expanded,
         summary,
         rows,
         note: if refusing {
-            text::refusing_note(&output_file)
+            ProcessingText::refusing_note(&output_file)
         } else {
-            text::refuse_note(&output_file, changed_any)
+            ProcessingText::refuse_note(&output_file, changed_any)
         },
         refuse: ActionView {
             label: if refusing {
-                text::REFUSING_BUTTON.into()
+                ProcessingText::REFUSING_BUTTON.into()
             } else {
-                text::REFUSE_GROUP.into()
+                ProcessingText::REFUSE_GROUP.into()
             },
             enabled: changed_any && !refusing,
             tooltip: None,

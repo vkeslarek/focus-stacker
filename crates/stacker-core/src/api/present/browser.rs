@@ -2,7 +2,8 @@
 //! bar (Browser AC 3, 4, 6, 19, 27). Group sections and the selection bar
 //! come from `sections`.
 
-use super::{sections, text};
+use super::sections;
+use super::text::{BrowserText, StatusText};
 use crate::api::shell::{Shell, THUMBNAIL_MAX, THUMBNAIL_MIN, THUMBNAIL_STEP};
 use crate::api::view::*;
 use crate::session::Session;
@@ -24,13 +25,13 @@ pub(in crate::api) fn browser(
             .iter()
             .map(|name| FolderTileView {
                 name: name.clone(),
-                meta: text::folder_meta(shell.folder_photos.get(name).copied().unwrap_or(0)),
+                meta: BrowserText::folder_meta(shell.folder_photos.get(name).copied().unwrap_or(0)),
             })
             .collect(),
         empty: (photos == 0 && session.current_dir().is_some()).then(|| EmptyView {
-            title: text::EMPTY_TITLE.into(),
-            body: text::EMPTY_BODY.into(),
-            action_label: text::OPEN_FOLDER.into(),
+            title: BrowserText::EMPTY_TITLE.into(),
+            body: BrowserText::EMPTY_BODY.into(),
+            action_label: StatusText::OPEN_FOLDER.into(),
         }),
         sections: sections::sections(session, shell),
         selection: sections::selection(session, shell),
@@ -44,33 +45,33 @@ fn toolbar(session: &Session, home: Option<&Path>) -> ToolbarView {
     let progress = session.grouping_progress().unwrap_or(0.0);
     let group_button = if session.grouping_running() {
         GroupButtonView::Running {
-            label: text::GROUPING_BUTTON.into(),
-            value_text: text::percent(progress),
+            label: StatusText::GROUPING_BUTTON.into(),
+            value_text: StatusText::percent(progress),
             fraction: progress,
         }
     } else {
         GroupButtonView::Idle {
-            label: text::GROUP_AUTOMATICALLY.into(),
+            label: StatusText::GROUP_AUTOMATICALLY.into(),
             emphasized: library.groups().is_empty(),
         }
     };
     // Not while a batch runs, even with unlocked groups checked (Browser AC 27).
     let stack_action =
         (library.stack_action_visible() && !session.batch_running()).then(|| StackActionView {
-            label: text::FOCUS_STACKING.into(),
+            label: StatusText::FOCUS_STACKING.into(),
             count: library.selected_groups().len(),
         });
     ToolbarView {
         crumbs: dir.map_or_else(Vec::new, |d| crumbs(d, home)),
         up: ActionView {
-            label: text::UP_ONE_FOLDER.into(),
+            label: StatusText::UP_ONE_FOLDER.into(),
             enabled: dir.and_then(Path::parent).is_some(),
             tooltip: None,
         },
-        open_folder_label: text::OPEN_FOLDER.into(),
+        open_folder_label: StatusText::OPEN_FOLDER.into(),
         group_button,
         stack_action,
-        preferences_label: text::PREFERENCES.into(),
+        preferences_label: StatusText::PREFERENCES.into(),
     }
 }
 
@@ -105,17 +106,17 @@ fn callout(session: &Session) -> Option<CalloutView> {
     if session.grouping_running() {
         let fraction = session.grouping_progress().unwrap_or(0.0);
         return Some(CalloutView::Progress {
-            title: text::grouping_title(photos),
-            body: text::GROUPING_BODY.into(),
-            value_text: text::percent(fraction),
+            title: BrowserText::grouping_title(photos),
+            body: BrowserText::GROUPING_BODY.into(),
+            value_text: StatusText::percent(fraction),
             fraction,
-            stop_label: text::STOP.into(),
+            stop_label: BrowserText::STOP.into(),
         });
     }
     (library.groups().is_empty() && session.grouping_progress().is_none()).then(|| {
         CalloutView::Info {
-            title: text::loading_title(photos),
-            body: text::LOADING_BODY.into(),
+            title: BrowserText::loading_title(photos),
+            body: BrowserText::LOADING_BODY.into(),
         }
     })
 }
@@ -124,19 +125,19 @@ fn status(session: &Session, shell: &Shell) -> StatusView {
     let library = session.library();
     let photos = library.items().len();
     let summary = if photos == 0 {
-        text::status_empty(library.subdirs().len())
+        StatusText::status_empty(library.subdirs().len())
     } else if session.grouping_running() {
-        text::status_grouping(photos)
+        StatusText::status_grouping(photos)
     } else if !library.groups().is_empty() || session.grouping_progress().is_some() {
-        text::status_grouped(photos, library.groups().len(), library.ungrouped().len())
+        StatusText::status_grouped(photos, library.groups().len(), library.ungrouped().len())
     } else {
-        text::status_not_grouped(photos)
+        StatusText::status_not_grouped(photos)
     };
     let selected = library.selected_items().len();
     StatusView {
         summary,
-        selection: (selected > 0).then(|| text::frames_selected(selected)),
-        thumbnails_label: text::THUMBNAILS.into(),
+        selection: (selected > 0).then(|| StatusText::frames_selected(selected)),
+        thumbnails_label: StatusText::THUMBNAILS.into(),
         thumbnail_size: shell.thumbnail_size,
         thumbnail_min: THUMBNAIL_MIN,
         thumbnail_max: THUMBNAIL_MAX,

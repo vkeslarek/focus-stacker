@@ -1,7 +1,8 @@
 //! The wizard shell, the Frames step and the Method step (Wizard AC 1-10).
 //! Processing comes from `processing`.
 
-use super::{processing, text};
+use super::processing;
+use super::text::{DialogText, WizardText};
 use crate::align::model::TransformMode;
 use crate::api::shell::Shell;
 use crate::api::view::*;
@@ -42,20 +43,20 @@ pub(in crate::api) fn wizard(
     };
     let running = wizard.step() == Step::Processing && !over;
     Some(WizardView {
-        title: text::WIZARD_TITLE.into(),
-        subtitle: text::wizard_subtitle(wizard.groups().len(), frame_count),
+        title: WizardText::WIZARD_TITLE.into(),
+        subtitle: WizardText::wizard_subtitle(wizard.groups().len(), frame_count),
         steps: steps(wizard.step(), over),
         step,
         minimized: shell.wizard_minimized,
         header_action: if running {
             HeaderAction::Minimize(ActionView {
-                label: text::MINIMIZE_TO_BAR.into(),
+                label: WizardText::MINIMIZE_TO_BAR.into(),
                 enabled: true,
                 tooltip: None,
             })
         } else {
             HeaderAction::Close(ActionView {
-                label: text::CLOSE.into(),
+                label: DialogText::CLOSE.into(),
                 enabled: wizard.can_close() || over,
                 tooltip: None,
             })
@@ -67,7 +68,11 @@ pub(in crate::api) fn wizard(
 
 /// `over`: the batch ended, so the Processing step is checked too.
 fn steps(current: Step, over: bool) -> Vec<StepView> {
-    let labels = [text::STEP_FRAMES, text::STEP_METHOD, text::STEP_PROCESSING];
+    let labels = [
+        WizardText::STEP_FRAMES,
+        WizardText::STEP_METHOD,
+        WizardText::STEP_PROCESSING,
+    ];
     Step::ALL
         .iter()
         .zip(labels)
@@ -116,11 +121,11 @@ fn frames(session: &Session, wizard: &Wizard) -> FramesView {
                     let name = library
                         .item(f.item)
                         .map_or_else(String::new, |it| it.file_name.clone());
-                    let index_label = text::frame_index(i + 1);
+                    let index_label = WizardText::frame_index(i + 1);
                     let broken = f
                         .decode_error
                         .is_some()
-                        .then(|| text::CANT_DECODE.to_owned());
+                        .then(|| WizardText::CANT_DECODE.to_owned());
                     let state = match (&broken, f.included) {
                         (Some(why), _) => why.as_str(),
                         (None, true) => "on",
@@ -140,19 +145,19 @@ fn frames(session: &Session, wizard: &Wizard) -> FramesView {
             FrameGroupView {
                 group: g.id,
                 title: g.name.clone(),
-                summary: text::frames_on(g.frames.len(), on),
-                error: (on < 2).then(|| text::needs_two_frames(&g.name)),
+                summary: WizardText::frames_on(g.frames.len(), on),
+                error: (on < 2).then(|| WizardText::needs_two_frames(&g.name)),
                 quick_actions: vec![
-                    quick(text::ALL_ON),
-                    quick(text::ALL_OFF),
-                    quick(text::INVERT),
+                    quick(WizardText::ALL_ON),
+                    quick(WizardText::ALL_OFF),
+                    quick(WizardText::INVERT),
                 ],
                 frames: cards,
             }
         })
         .collect();
     FramesView {
-        intro: text::FRAMES_INTRO.into(),
+        intro: WizardText::FRAMES_INTRO.into(),
         groups,
     }
 }
@@ -171,7 +176,7 @@ fn frames_footer(wizard: &Wizard) -> FooterView {
             kind: MessageKind::Error,
         },
         None => MessageView {
-            text: text::frames_will_be_stacked(on),
+            text: WizardText::frames_will_be_stacked(on),
             tone: Tone::Neutral,
             kind: MessageKind::Info,
         },
@@ -180,7 +185,7 @@ fn frames_footer(wizard: &Wizard) -> FooterView {
         message: Some(message),
         buttons: vec![button(
             FooterAction::Next,
-            text::NEXT,
+            WizardText::NEXT,
             blocked.is_none(),
             Emphasis::Primary,
         )],
@@ -192,15 +197,15 @@ fn frames_footer(wizard: &Wizard) -> FooterView {
 fn method_footer() -> FooterView {
     FooterView {
         message: Some(MessageView {
-            text: text::OUTPUT_NOTE.into(),
+            text: WizardText::OUTPUT_NOTE.into(),
             tone: Tone::Neutral,
             kind: MessageKind::Info,
         }),
         buttons: vec![
-            button(FooterAction::Back, text::BACK, true, Emphasis::Normal),
+            button(FooterAction::Back, WizardText::BACK, true, Emphasis::Normal),
             button(
                 FooterAction::Start,
-                text::START_STACKING,
+                WizardText::START_STACKING,
                 true,
                 Emphasis::Primary,
             ),
@@ -232,27 +237,18 @@ fn method(wizard: &Wizard) -> MethodView {
         && s.method == defaults.method
         && s.depth_map == defaults.depth_map
         && s.pyramid == defaults.pyramid);
-    let transforms = [
-        (TransformChoice::Auto, text::TRANSFORM_AUTO),
-        (TransformChoice::Reposition, text::TRANSFORM_REPOSITION),
-        (TransformChoice::ScaleTranslation, text::TRANSFORM_SCALE),
-        (TransformChoice::Similarity, text::TRANSFORM_SIMILARITY),
-        (TransformChoice::Perspective, text::TRANSFORM_PERSPECTIVE),
-    ];
-    let fusions = [
-        (FusionChoice::DepthMap, text::FUSION_DEPTH_MAP),
-        (FusionChoice::Pyramid, text::FUSION_PYRAMID),
-    ];
+    let transforms = WizardText::TRANSFORM_CHOICES;
+    let fusions = WizardText::FUSION_CHOICES;
     MethodView {
-        intro: text::method_intro(wizard.groups().len()),
+        intro: WizardText::method_intro(wizard.groups().len()),
         reset: ActionView {
-            label: text::RESET_TO_DEFAULTS.into(),
+            label: WizardText::RESET_TO_DEFAULTS.into(),
             enabled: modified,
             tooltip: None,
         },
         alignment: ChoiceGroupView {
-            title: text::ALIGNMENT.into(),
-            description: text::ALIGNMENT_DESCRIPTION.into(),
+            title: WizardText::ALIGNMENT.into(),
+            description: WizardText::ALIGNMENT_DESCRIPTION.into(),
             options: transforms
                 .into_iter()
                 .map(|(key, (label, description))| ChoiceView {
@@ -260,14 +256,14 @@ fn method(wizard: &Wizard) -> MethodView {
                     label: label.into(),
                     description: description.into(),
                     default_label: (transform_mode(key) == defaults.transform)
-                        .then(|| text::DEFAULT.into()),
+                        .then(|| WizardText::DEFAULT.into()),
                     selected: transform_mode(key) == s.transform,
                 })
                 .collect(),
         },
         fusion: ChoiceGroupView {
-            title: text::FUSION.into(),
-            description: text::FUSION_DESCRIPTION.into(),
+            title: WizardText::FUSION.into(),
+            description: WizardText::FUSION_DESCRIPTION.into(),
             options: fusions
                 .into_iter()
                 .map(|(key, (label, description))| ChoiceView {
@@ -275,7 +271,7 @@ fn method(wizard: &Wizard) -> MethodView {
                     label: label.into(),
                     description: description.into(),
                     default_label: (method_choice(key) == defaults.method)
-                        .then(|| text::DEFAULT.into()),
+                        .then(|| WizardText::DEFAULT.into()),
                     selected: method_choice(key) == s.method,
                 })
                 .collect(),
@@ -293,28 +289,28 @@ fn params(s: &StackSettings) -> Vec<ParamView> {
             vec![
                 ParamView::Slider {
                     key: ParamKey::SmoothingRadius,
-                    label: text::SMOOTHING_RADIUS.into(),
+                    label: WizardText::SMOOTHING_RADIUS.into(),
                     value: s.depth_map.smoothing_radius as f64,
                     min: *radius.start() as f64,
                     max: *radius.end() as f64,
                     step: 1.0,
-                    value_text: text::pixels(s.depth_map.smoothing_radius),
-                    min_text: text::pixels(*radius.start()),
-                    max_text: text::pixels(*radius.end()),
-                    help: text::SMOOTHING_RADIUS_HELP.into(),
+                    value_text: WizardText::pixels(s.depth_map.smoothing_radius),
+                    min_text: WizardText::pixels(*radius.start()),
+                    max_text: WizardText::pixels(*radius.end()),
+                    help: WizardText::SMOOTHING_RADIUS_HELP.into(),
                     modified: s.depth_map.smoothing_radius != d.smoothing_radius,
                 },
                 ParamView::Slider {
                     key: ParamKey::TransitionWidth,
-                    label: text::TRANSITION_WIDTH.into(),
+                    label: WizardText::TRANSITION_WIDTH.into(),
                     value: s.depth_map.transition_width as f64,
                     min: *width.start() as f64,
                     max: *width.end() as f64,
                     step: 0.1,
-                    value_text: text::frames_wide(s.depth_map.transition_width),
-                    min_text: text::frames_wide(*width.start()),
-                    max_text: text::frames_wide(*width.end()),
-                    help: text::TRANSITION_WIDTH_HELP.into(),
+                    value_text: WizardText::frames_wide(s.depth_map.transition_width),
+                    min_text: WizardText::frames_wide(*width.start()),
+                    max_text: WizardText::frames_wide(*width.end()),
+                    help: WizardText::TRANSITION_WIDTH_HELP.into(),
                     modified: s.depth_map.transition_width != d.transition_width,
                 },
             ]
@@ -325,29 +321,29 @@ fn params(s: &StackSettings) -> Vec<ParamView> {
             vec![
                 ParamView::Slider {
                     key: ParamKey::PyramidLevels,
-                    label: text::LEVELS.into(),
+                    label: WizardText::LEVELS.into(),
                     value: s.pyramid.levels as f64,
                     min: *levels.start() as f64,
                     max: *levels.end() as f64,
                     step: 1.0,
-                    value_text: text::levels(s.pyramid.levels),
-                    min_text: text::levels(*levels.start()),
-                    max_text: text::levels(*levels.end()),
-                    help: text::LEVELS_HELP.into(),
+                    value_text: WizardText::levels(s.pyramid.levels),
+                    min_text: WizardText::levels(*levels.start()),
+                    max_text: WizardText::levels(*levels.end()),
+                    help: WizardText::LEVELS_HELP.into(),
                     modified: s.pyramid.levels != d.levels,
                 },
                 ParamView::Segmented {
                     key: ParamKey::ActivityWindow,
-                    label: text::ACTIVITY_WINDOW.into(),
+                    label: WizardText::ACTIVITY_WINDOW.into(),
                     options: PyramidParams::ACTIVITY_WINDOWS
                         .iter()
                         .map(|&w| SegmentView {
-                            label: text::window_option(w),
+                            label: WizardText::window_option(w),
                             value: w as f64,
                             selected: w == s.pyramid.activity_window,
                         })
                         .collect(),
-                    help: text::ACTIVITY_WINDOW_HELP.into(),
+                    help: WizardText::ACTIVITY_WINDOW_HELP.into(),
                     modified: s.pyramid.activity_window != d.activity_window,
                 },
             ]

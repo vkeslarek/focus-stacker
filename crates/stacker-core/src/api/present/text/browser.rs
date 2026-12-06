@@ -3,83 +3,88 @@
 use super::*;
 use std::path::Path;
 
-/// A path as the user reads it: the home directory is `~` (U14).
-pub fn display_path(path: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|h| path.strip_prefix(h).ok()) {
-        Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
-        Some(rest) => format!("~/{}", rest.display()),
-        None => path.display().to_string(),
+/// The sentences of the folder tiles, the cards, the empty state, the group sections and the selection bar.
+pub struct BrowserText;
+
+impl BrowserText {
+    /// A path as the user reads it: the home directory is `~` (U14).
+    pub fn display_path(path: &Path, home: Option<&Path>) -> String {
+        match home.and_then(|h| path.strip_prefix(h).ok()) {
+            Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+            Some(rest) => format!("~/{}", rest.display()),
+            None => path.display().to_string(),
+        }
     }
-}
 
-/// The meta line of a folder tile (AD-017).
-pub fn folder_meta(photos_n: usize) -> String {
-    photos(photos_n)
-}
+    /// The meta line of a folder tile (AD-017).
+    pub fn folder_meta(photos_n: usize) -> String {
+        Plural::photos(photos_n)
+    }
 
-pub fn loading_title(n: usize) -> String {
-    format!("{}, nothing grouped yet", photos(n))
-}
+    pub fn loading_title(n: usize) -> String {
+        format!("{}, nothing grouped yet", Plural::photos(n))
+    }
 
-pub const LOADING_BODY: &str = "Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards.";
-pub const LOADING_PREVIEWS: &str = "Loading previews";
+    pub const LOADING_BODY: &str = "Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards.";
+    pub const LOADING_PREVIEWS: &str = "Loading previews";
 
-pub fn counter(done: usize, total: usize) -> String {
-    format!("{done} / {total}")
-}
+    pub fn counter(done: usize, total: usize) -> String {
+        format!("{done} / {total}")
+    }
 
-pub fn grouping_title(n: usize) -> String {
-    format!("Grouping {}…", photos(n))
-}
+    pub fn grouping_title(n: usize) -> String {
+        format!("Grouping {}…", Plural::photos(n))
+    }
 
-pub const GROUPING_BODY: &str =
-    "Comparing capture times and framing. Keep browsing while the folder is grouped.";
-pub const STOP: &str = "Stop";
+    pub const GROUPING_BODY: &str =
+        "Comparing capture times and framing. Keep browsing while the folder is grouped.";
+    pub const STOP: &str = "Stop";
 
-pub const EMPTY_TITLE: &str = "No images in this folder";
-pub const EMPTY_BODY: &str = "Focus Stacker shows the RAW photos in the folder you open. Open the subfolder above, or choose another folder.";
+    pub const EMPTY_TITLE: &str = "No images in this folder";
+    pub const EMPTY_BODY: &str = "Focus Stacker shows the RAW photos in the folder you open. Open the subfolder above, or choose another folder.";
 
-pub fn couldnt_open(folder: &str) -> String {
-    format!("Couldn't open {folder}")
-}
+    pub fn couldnt_open(folder: &str) -> String {
+        format!("Couldn't open {folder}")
+    }
 
-pub fn couldnt_decode(file: &str) -> String {
-    format!("Couldn't decode {file}")
-}
+    pub fn couldnt_decode(file: &str) -> String {
+        format!("Couldn't decode {file}")
+    }
 
-pub const UNGROUPED: &str = "Ungrouped";
-pub const LOCKED_NOTE: &str = "Locked while stacking";
-pub const DELETE_GROUP: &str = "Delete group";
-pub const DELETE_GROUP_TOOLTIP: &str = "Delete group (frames go back to Ungrouped)";
-pub const LOCKED_DELETE_TOOLTIP: &str = "Locked while this group is in the stacking batch";
+    pub const UNGROUPED: &str = "Ungrouped";
+    pub const LOCKED_NOTE: &str = "Locked while stacking";
+    pub const DELETE_GROUP: &str = "Delete group";
+    pub const DELETE_GROUP_TOOLTIP: &str = "Delete group (frames go back to Ungrouped)";
+    pub const LOCKED_DELETE_TOOLTIP: &str = "Locked while this group is in the stacking batch";
 
-// New groups are named by the library with this pattern.
-#[allow(dead_code)]
-pub fn group_name(n: u32) -> String {
-    format!("Group {n}")
-}
+    /// A group name as the library numbers new groups: "Group 2". Test-only: the library names groups.
+    #[cfg(test)]
+    pub fn group_name(n: u32) -> String {
+        format!("Group {n}")
+    }
 
-/// The accessible label of a group's checkbox.
-pub fn select_group(name: &str) -> String {
-    format!("Select {name}")
-}
+    /// The accessible label of a group's checkbox.
+    pub fn select_group(name: &str) -> String {
+        format!("Select {name}")
+    }
 
-pub fn range(first: &str, last: &str) -> String {
-    format!("{first} – {last}")
-}
+    pub fn range(first: &str, last: &str) -> String {
+        format!("{first} – {last}")
+    }
 
-pub fn show_file(name: &str) -> String {
-    format!("Show {name}")
-}
+    pub fn show_file(name: &str) -> String {
+        format!("Show {name}")
+    }
 
-pub const NEW_GROUP_FROM_SELECTION: &str = "New group from selection";
-pub const REMOVE_FROM_GROUP: &str = "Remove from group";
-pub const CLEAR_SELECTION: &str = "Clear selection";
+    pub const NEW_GROUP_FROM_SELECTION: &str = "New group from selection";
+    pub const REMOVE_FROM_GROUP: &str = "Remove from group";
+    pub const CLEAR_SELECTION: &str = "Clear selection";
 
-pub fn drag_caption(n: usize, group: &str) -> String {
-    format!("Move {} to {group}", frames(n))
-}
+    pub fn drag_caption(n: usize, group: &str) -> String {
+        format!("Move {} to {group}", Plural::frames(n))
+    }
 
-pub fn drop_hint(n: usize, group: &str) -> String {
-    format!("Drop to add {} to {group}", frames(n))
+    pub fn drop_hint(n: usize, group: &str) -> String {
+        format!("Drop to add {} to {group}", Plural::frames(n))
+    }
 }
