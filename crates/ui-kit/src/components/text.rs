@@ -58,39 +58,47 @@ pub struct Text {
     id: Option<ElementId>,
 }
 
-macro_rules! constructors {
-    ($($(#[$doc:meta])* $name:ident => $style:ident),+ $(,)?) => {
-        impl Text {
-            $(
-                $(#[$doc])*
-                pub fn $name(text: impl Into<SharedString>) -> Self {
-                    Self::new(TextStyle::$style, text)
-                }
-            )+
-        }
-    };
-}
-
-constructors! {
-    /// A 17 / 600 title.
-    title => Title,
-    /// A 16 / 600 modal title.
-    modal_title => ModalTitle,
-    /// A 15.5 / 600 dialog title.
-    dialog_title => DialogTitle,
-    /// A 14 / 600 section heading.
-    section => Section,
-    /// 13 / 400 body text.
-    body => Body,
-    /// A 12 / 500 label.
-    label => Label,
-    /// An 11.5 / 400 caption.
-    caption => Caption,
-    /// 11 / 400 mono text.
-    mono => Mono,
-}
-
 impl Text {
+    /// A 17 / 600 title.
+    pub fn title(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::Title, text)
+    }
+
+    /// A 16 / 600 modal title.
+    pub fn modal_title(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::ModalTitle, text)
+    }
+
+    /// A 15.5 / 600 dialog title.
+    pub fn dialog_title(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::DialogTitle, text)
+    }
+
+    /// A 14 / 600 section heading.
+    pub fn section(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::Section, text)
+    }
+
+    /// 13 / 400 body text.
+    pub fn body(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::Body, text)
+    }
+
+    /// A 12 / 500 label.
+    pub fn label(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::Label, text)
+    }
+
+    /// An 11.5 / 400 caption.
+    pub fn caption(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::Caption, text)
+    }
+
+    /// 11 / 400 mono text.
+    pub fn mono(text: impl Into<SharedString>) -> Self {
+        Self::new(TextStyle::Mono, text)
+    }
+
     /// A text in the given step.
     pub fn new(style: TextStyle, text: impl Into<SharedString>) -> Self {
         Self {

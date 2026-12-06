@@ -15,7 +15,6 @@ src/components/button.rs ButtonVariant::padding
 src/components/button.rs ButtonVariant::weight
 src/components/button.rs ClickHandler
 src/components/button.rs LeadingIcon::when_some_icon
-src/components/choice_cards.rs Cards::new
 src/components/choice_cards.rs ChangeHandler
 src/components/image_tile.rs ClickHandler
 src/components/layout.rs ItemBuilder

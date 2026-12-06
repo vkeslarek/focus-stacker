@@ -14,8 +14,8 @@ use stacker_core::api::{
 use std::fmt::Debug;
 use ui_kit::theme::Tone;
 use ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, ChoiceCardGroup, ChoiceOption, Divider, IconName,
-    RadioCardGroup, Segment, SegmentedControl, SliderField, Text, TextStyle,
+    Button, ButtonSize, ButtonVariant, Card, ChoiceCardGroup, ChoiceCards, ChoiceOption, Divider,
+    IconName, RadioCardGroup, Segment, SegmentedControl, SliderField, Text, TextStyle,
 };
 
 /// The element ID of a parameter's control.

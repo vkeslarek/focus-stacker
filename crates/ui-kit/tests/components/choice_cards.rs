@@ -11,7 +11,7 @@ use gpui_kit::{
     size,
 };
 use ui_kit::theme::Mode;
-use ui_kit::{ChoiceCardGroup, ChoiceOption, RadioCardGroup};
+use ui_kit::{ChoiceCardGroup, ChoiceCards, ChoiceOption, RadioCardGroup};
 use ui_kit_fixtures::ProbeWindow;
 
 /// The option lists and element ids of the choice card sheet.
