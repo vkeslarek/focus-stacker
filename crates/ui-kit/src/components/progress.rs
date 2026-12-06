@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use crate::components::{Text, TextStyle};
 use crate::icon::IconName;
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 /// The three heights of a [`ProgressBar`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -95,7 +95,7 @@ impl ProgressBar {
 
 impl RenderOnce for ProgressBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let height = self.size.height();
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let row = self
@@ -174,7 +174,7 @@ impl Default for Spinner {
 
 impl RenderOnce for Spinner {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let color = cx.tokens().palette.tone(self.tone);
+        let color = Tokens::active(cx).palette.tone(self.tone);
         BaseSpinner::new()
             .icon(SvgIcon::default().data(IconName::Arc.svg()))
             .color(color)
@@ -235,7 +235,7 @@ impl Skeleton {
 impl RenderOnce for Skeleton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let radius = match self.shape {
-            SkeletonShape::Block => cx.tokens().radius.sm,
+            SkeletonShape::Block => Tokens::active(cx).radius.sm,
             SkeletonShape::Line => px(4.0),
         };
         let frame = div()

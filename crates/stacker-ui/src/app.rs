@@ -16,7 +16,7 @@ use stacker_core::api::{Command, GroupId, ItemId, ThemeChoice};
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
-use ui_kit::theme::{ActiveTokens, Mode};
+use ui_kit::theme::{Mode, Tokens};
 
 /// The kit's variant of the core's theme choice.
 pub fn mode(choice: ThemeChoice) -> Mode {
@@ -29,12 +29,12 @@ pub fn mode(choice: ThemeChoice) -> Mode {
 /// Initialises the kit (fonts, tokens, theme) in the dark variant. Call it
 /// once at start-up, before any window opens.
 pub fn install(cx: &mut App) {
-    ui_kit::init(cx, mode(ThemeChoice::Dark));
+    ui_kit::Theme::install(cx, mode(ThemeChoice::Dark));
 }
 
 /// Switches the theme and redraws every open window.
 pub fn apply_theme(choice: ThemeChoice, cx: &mut App) {
-    ui_kit::set_mode(cx, mode(choice));
+    ui_kit::Theme::set_mode(cx, mode(choice));
 }
 
 pub struct AppShell {
@@ -130,7 +130,7 @@ impl AppShell {
 
 impl Render for AppShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.drawn_mode.set(cx.tokens().mode);
+        self.drawn_mode.set(Tokens::active(cx).mode);
         // A drag that has ended leaves no ghost and no drop hint.
         if !cx.has_active_drag() {
             self.drag = None;

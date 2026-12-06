@@ -5,7 +5,7 @@ use gpui_kit::{
     StatefulInteractiveElement, Styled, TestSupportExt, Window, div,
 };
 
-use crate::theme::{ActiveTokens, TextToken, Tone, TypeScale};
+use crate::theme::{TextToken, Tokens, Tone, TypeScale};
 
 /// A step of the type scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,7 +137,7 @@ impl Text {
 
 impl RenderOnce for Text {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let token = self.style.token(&tokens.text);
         let color = tokens.palette.tone(self.tone);
         let base = div()

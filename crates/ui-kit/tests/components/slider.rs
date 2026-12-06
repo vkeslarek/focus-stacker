@@ -31,7 +31,7 @@ impl RadiusField {
 /// the default; a drag toward the end raises the value.
 #[gpui_kit::test]
 fn slider_field_value_tag_and_modified_dot(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let state = cx.update(|cx| {
         cx.new(|_| {
             SliderState::new()

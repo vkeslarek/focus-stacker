@@ -6,7 +6,7 @@ use gpui_kit::component::ActiveTheme;
 use stacker_core::api::{Command, ThemeChoice};
 use stacker_ui::app::install;
 use stacker_ui_fixtures::ShellHarness;
-use ui_kit::theme::{ActiveTokens, Mode, Palette};
+use ui_kit::theme::{Mode, Palette, Tokens};
 
 /// The shell installs the dark theme and draws in it.
 #[gpui_kit::test]
@@ -15,7 +15,7 @@ fn app_starts_in_dark_theme(cx: &mut TestAppContext) {
     let (window, shell) = ShellHarness::open_on_working_folder(cx);
     ShellHarness::draw(cx, window);
     cx.update(|cx| {
-        assert_eq!(cx.tokens().mode, Mode::Dark);
+        assert_eq!(Tokens::active(cx).mode, Mode::Dark);
         assert_eq!(cx.theme().background, Palette::dark().bg);
     });
     assert_eq!(
@@ -42,7 +42,7 @@ fn set_theme_redraws_open_windows(cx: &mut TestAppContext) {
     ShellHarness::draw(cx, first);
     ShellHarness::draw(cx, second);
     cx.update(|cx| {
-        assert_eq!(cx.tokens().mode, Mode::Light);
+        assert_eq!(Tokens::active(cx).mode, Mode::Light);
         assert_eq!(cx.theme().background, Palette::light().bg);
     });
     assert_eq!(

@@ -7,7 +7,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, px, size};
 use stacker_core::api::{Command, ThemeChoice};
 use stacker_ui_fixtures::{ShellHarness, SyntheticFolder, TemporaryFolder};
-use ui_kit::theme::{ActiveTokens, Mode, Palette};
+use ui_kit::theme::{Mode, Palette, Tokens};
 
 /// The application window opens headless and shows the browser screen.
 #[gpui_kit::test]
@@ -96,14 +96,14 @@ fn light_theme_applies_light_palette(cx: &mut TestAppContext) {
     SyntheticFolder::write_bracket(&folder, "f", 3, 1_000);
     let (window, shell) = ShellHarness::open(cx, &folder);
     ShellHarness::with_window(cx, window, |_, cx| {
-        assert_eq!(cx.tokens().mode, Mode::Dark);
+        assert_eq!(Tokens::active(cx).mode, Mode::Dark);
         assert_eq!(cx.theme().background, Palette::dark().bg);
     });
 
     ShellHarness::command(cx, &shell, Command::SetTheme(ThemeChoice::Light))
         .expect("the theme changes");
     ShellHarness::with_window(cx, window, |window, cx| {
-        assert_eq!(cx.tokens().mode, Mode::Light);
+        assert_eq!(Tokens::active(cx).mode, Mode::Light);
         assert_eq!(cx.theme().background, Palette::light().bg);
         // The screen redrew in the new variant and kept its content.
         assert!(window.try_find("toolbar").is_some());

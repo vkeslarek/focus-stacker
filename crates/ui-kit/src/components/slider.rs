@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 use crate::components::{Text, TextStyle};
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 /// A slider over a [`SliderState`]: a 4 px track, an accent fill and a 16 px
 /// white thumb.
@@ -119,7 +119,7 @@ impl SliderField {
 
 impl RenderOnce for SliderField {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let mono = tokens.text.mono;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };

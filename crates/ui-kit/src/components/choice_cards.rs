@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 use crate::components::{Text, TextStyle};
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
@@ -77,9 +77,9 @@ fn card_text(
                 .gap(px(8.0))
                 .child(
                     div()
-                        .text_size(cx.tokens().text.body.size)
+                        .text_size(Tokens::active(cx).text.body.size)
                         .font_weight(weight)
-                        .text_color(cx.tokens().palette.text)
+                        .text_color(Tokens::active(cx).palette.text)
                         .child(option.label.clone()),
                 )
                 .children(default),
@@ -210,7 +210,7 @@ impl ChoiceCards for RadioCardGroup {
 
 impl RenderOnce for RadioCardGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let (p, radius) = (tokens.palette, tokens.radius.lg);
         let clear = hsla(0.0, 0.0, 0.0, 0.0);
         let id = self.cards.id.clone();
@@ -301,7 +301,7 @@ impl ChoiceCards for ChoiceCardGroup {
 
 impl RenderOnce for ChoiceCardGroup {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let (p, radius) = (tokens.palette, tokens.radius.lg);
         let id = self.cards.id.clone();
         let cards = self.cards.radios(

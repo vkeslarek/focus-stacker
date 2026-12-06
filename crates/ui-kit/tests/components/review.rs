@@ -133,7 +133,7 @@ impl SectionLog {
 
     /// Opens the window that draws the three sections.
     fn open(&self, cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
-        cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+        cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
         let (log_clone, opened_clone, refused_clone) =
             (self.log.clone(), self.opened.clone(), self.refused.clone());
         let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(700.0)), move |_, _| {

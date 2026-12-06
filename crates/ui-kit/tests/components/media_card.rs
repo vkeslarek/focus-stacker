@@ -25,7 +25,7 @@ fn media_card_states(cx: &mut TestAppContext) {
     assert_eq!(thumbnail_opacity(false, false), 0.38);
     assert_eq!(thumbnail_opacity(false, true), 1.0);
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let toggles: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();
     let log = toggles.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(600.0), px(200.0)), move |_, _| {
@@ -109,7 +109,7 @@ fn media_card_states(cx: &mut TestAppContext) {
 /// A card, a tile and a processing row whose image is missing draw a skeleton labelled Loading.
 #[gpui_kit::test]
 fn missing_image_shows_skeleton(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(300.0), px(400.0)), |_, _| {
         div()
             .child(MediaCard::new("pending", "DSC04820", 9))

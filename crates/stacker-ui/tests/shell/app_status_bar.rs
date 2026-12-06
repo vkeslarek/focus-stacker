@@ -138,7 +138,7 @@ impl SliderWindow {
 /// The thumbnail slider sets the core's size and reflows the tile grid.
 #[gpui_kit::test]
 fn thumbnail_slider_reflows_grid(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     // The core owns the range: 96 to 200 in steps of 4.
     let slider = SliderWindow::open(cx);
     let (core, grid, window) = (&slider.core, &slider.grid, slider.window);

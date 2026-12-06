@@ -71,7 +71,7 @@ impl ToggleRow {
 /// each enabled one reports its next value on click while a disabled one stays silent.
 #[gpui_kit::test]
 fn checkbox_and_switch_states(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     // The next value every enabled control reports, by id; a disabled control
     // must never appear here.
     let calls: Rc<RefCell<Vec<(&'static str, bool)>>> = Rc::default();

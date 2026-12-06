@@ -33,7 +33,7 @@ impl BarMeasure {
 #[gpui_kit::test]
 fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
     assert!(!Motion::standard().progress_eased, "the design: no easing");
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let fraction = Rc::new(Cell::new(0.62_f32));
     let fraction_clone = fraction.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(120.0)), move |_, _| {
@@ -112,7 +112,7 @@ fn progress_bar_updates_without_animation(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn controls_states(cx: &mut TestAppContext) {
     let part = ProbeWindow::at;
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let slider = cx.update(|cx| {
         cx.new(|_| {
             SliderState::new()

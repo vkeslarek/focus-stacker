@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use stacker_core::api::{Command, GroupButtonView, ToolbarView};
 use std::rc::Rc;
-use ui_kit::theme::ActiveTokens as _;
+use ui_kit::theme::Tokens;
 use ui_kit::{Breadcrumb, Button, ButtonVariant, Divider, Icon, IconButton, IconName, Toolbar};
 
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -66,7 +66,7 @@ impl AppToolbar {
 
 impl RenderOnce for AppToolbar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let view = self.view;
         let dispatch = self.dispatch;
 

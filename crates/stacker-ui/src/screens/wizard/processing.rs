@@ -8,7 +8,7 @@ use gpui_kit::{
     div, px,
 };
 use stacker_core::api::ProcessingView;
-use ui_kit::theme::{ActiveTokens as _, Tone};
+use ui_kit::theme::{Tokens, Tone};
 use ui_kit::{Icon, IconName, ProgressBar, Text, TextStyle};
 
 /// The Processing step. IDs: `processing-step`, `processing-heading`,
@@ -34,7 +34,7 @@ impl ProcessingStep {
 
 impl RenderOnce for ProcessingStep {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let view = self.view;
         div()
             .id("processing-step")

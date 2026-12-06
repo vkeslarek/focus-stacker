@@ -68,7 +68,7 @@ fn button_variant_colours_match_the_controls_sheet() {
 /// Every button variant is drawn, labelled and as tall as its size says; a disabled one reports it.
 #[gpui_kit::test]
 fn button_draws_each_variant(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(900.0), px(120.0)), |_, _| {
         gpui_kit::div()
             .flex()
@@ -126,7 +126,7 @@ fn button_draws_each_variant(cx: &mut TestAppContext) {
 /// An icon button is 32 px square and carries its accessible label.
 #[gpui_kit::test]
 fn icon_button_is_32_square(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(200.0), px(80.0)), |_, _| {
         gpui_kit::div()
             .child(IconButton::new("up", IconName::ArrowUp, "Up one folder"))
@@ -146,7 +146,7 @@ fn icon_button_is_32_square(cx: &mut TestAppContext) {
 /// enabled button calls it once.
 #[gpui_kit::test]
 fn disabled_components_report_disabled_and_ignore_clicks(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let on = Rc::new(Cell::new(0));
     let off = Rc::new(Cell::new(0));
     let icon_off = Rc::new(Cell::new(0));
@@ -282,7 +282,7 @@ impl DisabledColumn {
 /// its handler never runs, while an enabled twin in the same window does run.
 #[gpui_kit::test]
 fn disabled_toggles_choices_tiles_and_rows_ignore_clicks(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let slider =
         cx.update(|cx| cx.new(|_| SliderState::new().min(0.0).max(10.0).default_value(5.0)));

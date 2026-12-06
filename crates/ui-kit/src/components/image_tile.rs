@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use crate::components::{Skeleton, Tag, Text, Tooltip};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 /// How much of a tile being dragged stays visible: the source dims while the
 /// ghost follows the pointer.
@@ -66,7 +66,7 @@ impl ActionTile {
 
 impl RenderOnce for ActionTile {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let row = div()
@@ -231,7 +231,7 @@ impl ImageTile {
 
 impl RenderOnce for ImageTile {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let ring = BoxShadow {

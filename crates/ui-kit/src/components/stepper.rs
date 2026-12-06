@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Palette};
+use crate::theme::{Palette, Tokens};
 
 /// The three states of a [`Stepper`] step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,7 +120,7 @@ impl Stepper {
 
 impl RenderOnce for Stepper {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let mut row = div().flex().items_center().gap(px(10.0));
         for (i, label) in self.steps.iter().enumerate() {
             let state = self.state_of(i);
@@ -279,7 +279,7 @@ impl PhaseTrack {
 
 impl RenderOnce for PhaseTrack {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let mut row = div().flex().items_center().gap(px(6.0));
         for (i, (label, state)) in self.phases.iter().enumerate() {
             if i > 0 {

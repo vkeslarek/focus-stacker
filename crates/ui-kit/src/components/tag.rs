@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use crate::components::{Text, TextStyle};
-use crate::theme::{ActiveTokens, MONO_FAMILY, Palette, Tone};
+use crate::theme::{MONO_FAMILY, Palette, Tokens, Tone};
 
 /// The fill and text colours of a [`Tag`] tone.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -124,7 +124,7 @@ fn dot(color: Hsla) -> impl IntoElement {
 
 impl RenderOnce for Tag {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let colors = TagColors::of(self.tone, &cx.tokens().palette);
+        let colors = TagColors::of(self.tone, &Tokens::active(cx).palette);
         let height = self.size.height();
         let (size, padding) = match self.size {
             TagSize::Sm => (px(11.0), px(7.0)),
@@ -246,7 +246,7 @@ impl Badge {
 
 impl RenderOnce for Badge {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let (bg, fg, weight) = match self.tone {
             BadgeTone::OnFill => (hsla(0.0, 0.0, 1.0, 0.22), p.on_fill, FontWeight::BOLD),
             BadgeTone::Neutral => (p.hover, p.text_secondary, FontWeight::SEMIBOLD),
@@ -314,7 +314,7 @@ impl Indicator {
 
 impl RenderOnce for Indicator {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let color = cx.tokens().palette.tone(self.tone);
+        let color = Tokens::active(cx).palette.tone(self.tone);
         let row = div()
             .flex()
             .items_center()

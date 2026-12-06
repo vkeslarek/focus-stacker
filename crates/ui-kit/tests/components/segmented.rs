@@ -38,7 +38,7 @@ impl SegmentSheet {
 /// that is not already chosen, and ignores a disabled control.
 #[gpui_kit::test]
 fn segmented_control_single_selection(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let emitted: Rc<RefCell<Vec<String>>> = Rc::default();
     let log = emitted.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(400.0), px(120.0)), move |_, _| {

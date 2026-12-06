@@ -10,7 +10,7 @@ use gpui_kit::{
 
 use crate::components::{Divider, ProgressBar, Spinner};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, MONO_FAMILY};
+use crate::theme::{MONO_FAMILY, Tokens};
 
 /// A floating bar of contextual actions.
 ///
@@ -58,7 +58,7 @@ impl ActionBar {
 
 impl RenderOnce for ActionBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let bar = div()
             .id(self.id.clone())
@@ -162,7 +162,7 @@ impl ActivityBar {
 
 impl RenderOnce for ActivityBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let state = if self.running { "Running" } else { "Finished" };
         let mark = if self.running {
@@ -260,7 +260,7 @@ impl DragPreview {
 
 impl RenderOnce for DragPreview {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let layers = self.count.clamp(1, 3);
         let mut images = self.images.into_iter();

@@ -2,4 +2,3 @@
 src/components/button.rs LeadingIcon
 src/components/review.rs WhenExpanded
 src/components/tag.rs WhenMono
-src/theme/mod.rs ActiveTokens

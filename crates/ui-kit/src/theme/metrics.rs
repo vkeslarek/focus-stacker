@@ -87,17 +87,18 @@ pub struct Elevation {
     pub modal: Vec<BoxShadow>,
 }
 
-fn shadow(y: f32, blur: f32, color: Hsla) -> BoxShadow {
-    BoxShadow {
-        color,
-        offset: point(px(0.0), px(y)),
-        blur_radius: px(blur),
-        spread_radius: px(0.0),
-        inset: false,
-    }
-}
-
 impl Elevation {
+    /// A shadow of this elevation system: no spread, offset `y` down, blurred by `blur`.
+    fn shadow(y: f32, blur: f32, color: Hsla) -> BoxShadow {
+        BoxShadow {
+            color,
+            offset: point(px(0.0), px(y)),
+            blur_radius: px(blur),
+            spread_radius: px(0.0),
+            inset: false,
+        }
+    }
+
     /// The elevations of a mode; the floating shadow is the same in both.
     pub fn of(mode: Mode) -> Self {
         let black = |a: f32| hsla(0.0, 0.0, 0.0, a);
@@ -115,15 +116,18 @@ impl Elevation {
         };
         let modal = match mode {
             Mode::Dark => vec![
-                shadow(24.0, 64.0, black(0.55)),
-                shadow(2.0, 8.0, black(0.35)),
+                Self::shadow(24.0, 64.0, black(0.55)),
+                Self::shadow(2.0, 8.0, black(0.35)),
             ],
-            Mode::Light => vec![shadow(18.0, 48.0, ink(0.16)), shadow(2.0, 6.0, ink(0.08))],
+            Mode::Light => vec![
+                Self::shadow(18.0, 48.0, ink(0.16)),
+                Self::shadow(2.0, 6.0, ink(0.08)),
+            ],
         };
         Self {
             line_width: px(1.0),
             flat: Vec::new(),
-            floating: vec![shadow(12.0, 32.0, black(0.5))],
+            floating: vec![Self::shadow(12.0, 32.0, black(0.5))],
             modal,
         }
     }

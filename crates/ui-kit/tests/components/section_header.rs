@@ -104,7 +104,7 @@ impl HeaderLog {
 
     /// Opens the window that draws the six headers.
     fn open(&self, cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
-        cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+        cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
         let log = HeaderLog {
             checks: self.checks.clone(),
             deleted: self.deleted.clone(),

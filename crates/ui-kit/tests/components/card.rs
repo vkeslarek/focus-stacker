@@ -77,7 +77,7 @@ fn card_callout_alert_empty_state(cx: &mut TestAppContext) {
         card_border(None, &palette)
     );
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let stopped = Rc::new(Cell::new(0));
     let opened = Rc::new(Cell::new(0));
     let (stopped_clone, opened_clone) = (stopped.clone(), opened.clone());

@@ -3,7 +3,7 @@
 
 use gpui_kit::TestAppContext;
 use gpui_kit::component::ActiveTheme;
-use ui_kit::theme::{ActiveTokens, MONO_FAMILY, Mode, Palette, TEXT_FAMILY};
+use ui_kit::theme::{MONO_FAMILY, Mode, Palette, TEXT_FAMILY, Tokens};
 
 /// The bundled font files.
 struct FontFile;
@@ -17,19 +17,19 @@ impl FontFile {
     }
 }
 
-/// `init` registers the four bundled fonts and maps the tokens onto the component theme colours;
-/// `set_mode` redraws in the other variant.
+/// `Theme::install` registers the four bundled fonts and maps the tokens onto the component theme colours;
+/// `Theme::set_mode` redraws in the other variant.
 #[gpui_kit::test]
 fn initialisation_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     cx.update(|cx| {
         // The headless platform's text system is a no-op, so registration is
         // proven by the success flag and by what the embedded files are.
         assert!(
-            ui_kit::theme::fonts_registered(cx),
+            ui_kit::theme::BundledFonts::are_registered(cx),
             "the bundled fonts registered"
         );
-        let fonts = ui_kit::theme::bundled_fonts();
+        let fonts = ui_kit::theme::BundledFonts::files();
         assert_eq!(fonts.len(), 4);
         for font in fonts {
             assert!(font.starts_with(&[0, 1, 0, 0]), "a TrueType file");
@@ -52,7 +52,7 @@ fn initialisation_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) 
         );
 
         let palette = Palette::dark();
-        assert_eq!(cx.tokens().mode, Mode::Dark, "the app starts dark");
+        assert_eq!(Tokens::active(cx).mode, Mode::Dark, "the app starts dark");
         let theme = cx.theme();
         assert_eq!(theme.font_family.as_ref(), TEXT_FAMILY);
         assert_eq!(theme.mono_font_family.as_ref(), MONO_FAMILY);
@@ -74,10 +74,10 @@ fn initialisation_registers_fonts_and_maps_theme_color(cx: &mut TestAppContext) 
     });
 
     // DS AC 8: switching the mode redraws in the other variant.
-    cx.update(|cx| ui_kit::set_mode(cx, Mode::Light));
+    cx.update(|cx| ui_kit::Theme::set_mode(cx, Mode::Light));
     cx.update(|cx| {
         let palette = Palette::light();
-        assert_eq!(cx.tokens().mode, Mode::Light);
+        assert_eq!(Tokens::active(cx).mode, Mode::Light);
         assert_eq!(cx.theme().background, palette.bg);
         assert_eq!(cx.theme().primary, palette.accent_fill);
         assert_eq!(cx.theme().skeleton, palette.skeleton);

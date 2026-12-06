@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use crate::components::{ProgressBar, Text, TextStyle};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Palette, Tone};
+use crate::theme::{Palette, Tokens, Tone};
 
 /// The border of a [`Card`]: the soft line, or the tone's own line when the
 /// card is outlined.
@@ -78,7 +78,7 @@ impl ParentElement for Card {
 
 impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         div()
             .id(self.id)
@@ -142,7 +142,7 @@ impl Callout {
 
 impl RenderOnce for Callout {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let title_row = div()
             .flex()
@@ -239,7 +239,7 @@ impl Alert {
 
 impl RenderOnce for Alert {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let ink = p.tone(self.tone);
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
@@ -326,7 +326,7 @@ impl EmptyState {
 
 impl RenderOnce for EmptyState {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         div()
             .id(self.id.clone())

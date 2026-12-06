@@ -77,7 +77,7 @@ fn stepper_and_phase_track_colours() {
 /// follows each phase state with 14 px dots.
 #[gpui_kit::test]
 fn stepper_and_phase_track_states(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(700.0), px(200.0)), |_, _| {
         gpui_kit::div()
             .flex()

@@ -27,6 +27,3 @@ src/components/section_header.rs CheckHandler
 src/components/segmented.rs ChangeHandler
 src/components/tag.rs WhenMono::when_mono
 src/components/toggle.rs ToggleHandler
-src/theme/gpui_map.rs FONTS
-src/theme/metrics.rs shadow
-src/theme/typography.rs token

@@ -15,7 +15,7 @@ impl WidgetProbe {
         height: f32,
         build: impl Fn(&mut Window, &mut Context<Probe>) -> AnyElement + 'static,
     ) -> (AnyWindowHandle, Entity<Probe>) {
-        cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+        cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
         ProbeWindow::open_probe(cx, size(px(width), px(height)), build)
     }
 }

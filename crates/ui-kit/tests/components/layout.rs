@@ -42,7 +42,7 @@ fn columns_follow_the_width() {
 /// Resizing reflows the grid without losing the selection or the first visible row.
 #[gpui_kit::test]
 fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let state = TileGridState::new();
     let selected: HashSet<usize> = [31, 40].into_iter().collect();
     let (grid_state, selection) = (state.clone(), selected.clone());
@@ -131,7 +131,7 @@ fn tile_grid_reflows_on_resize(cx: &mut TestAppContext) {
 /// The strip draws only the cards in view.
 #[gpui_kit::test]
 fn strip_draws_only_the_visible_cards(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(600.0), px(200.0)), move |_, cx| {
         let strip = cx.new(|_| {
             Strip::new("strip", 200, px(124.0), px(150.0), |index, _, _| {

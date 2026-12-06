@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use crate::components::{Tag, TagSize};
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 /// How much of a row's media stays visible when the row is dimmed.
 pub const DIMMED_MEDIA_OPACITY: f32 = 0.45;
@@ -105,7 +105,7 @@ impl ListRow {
 
 impl RenderOnce for ListRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let media = div()

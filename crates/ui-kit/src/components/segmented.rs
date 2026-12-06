@@ -8,7 +8,7 @@ use gpui_kit::{
     Styled as _, Window, px,
 };
 
-use crate::theme::{ActiveTokens, MONO_FAMILY};
+use crate::theme::{MONO_FAMILY, Tokens};
 
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
@@ -102,7 +102,7 @@ impl SegmentedControl {
 
 impl RenderOnce for SegmentedControl {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let size = self.options.len();
         let id = self.id.clone();

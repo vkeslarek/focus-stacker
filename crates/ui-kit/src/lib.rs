@@ -18,4 +18,4 @@ pub use components::{
     TagSize, Text, TextStyle, TileGrid, TileGridState, TileState, Toolbar, Tooltip,
 };
 pub use icon::{Icon, IconName};
-pub use theme::{init, set_mode};
+pub use theme::Theme;

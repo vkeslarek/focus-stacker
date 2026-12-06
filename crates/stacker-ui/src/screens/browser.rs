@@ -16,7 +16,7 @@ use gpui_kit::{
 use stacker_core::api::{self, BatchBarView, BrowserView, GroupId, ItemId, SectionKey, StatusView};
 use std::cell::RefCell;
 use std::rc::Rc;
-use ui_kit::theme::ActiveTokens as _;
+use ui_kit::theme::Tokens;
 use ui_kit::{Alert, Button, EmptyState, IconName, TileGridState};
 
 /// The margins of the content: 28 px at the sides.
@@ -141,7 +141,7 @@ impl BrowserScreen {
 
 impl RenderOnce for BrowserScreen {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let (view, state, dispatch, images) = (self.view, self.state, self.dispatch, self.images);
         let width = window.viewport_size().width - px(2.0 * CONTENT_MARGIN);
         state

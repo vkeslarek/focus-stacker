@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use crate::components::{Text, TextStyle};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Tone};
+use crate::theme::{Tokens, Tone};
 
 /// How much of a disabled checkbox stays visible.
 pub const CHECKBOX_DISABLED_OPACITY: f32 = 0.35;
@@ -86,8 +86,8 @@ impl Checkbox {
 
 impl RenderOnce for Checkbox {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
-        let radius = cx.tokens().radius.xs;
+        let p = Tokens::active(cx).palette;
+        let radius = Tokens::active(cx).radius.xs;
         let state = if self.checked {
             CheckboxState::Checked
         } else {
@@ -201,7 +201,7 @@ impl Switch {
 
 impl RenderOnce for Switch {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let track = div()
             .relative()
             .flex_shrink_0()

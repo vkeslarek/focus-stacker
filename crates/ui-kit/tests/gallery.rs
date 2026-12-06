@@ -68,7 +68,7 @@ impl GalleryWindow {
 
     /// Opens a tall window with the gallery in the dark theme.
     fn open(cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
-        cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+        cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
         let (window, _) = ProbeWindow::open_window(cx, size(px(1440.0), px(12000.0)), |_, cx| {
             cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
         });

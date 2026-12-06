@@ -30,7 +30,7 @@ impl WizardModal {
 /// small one.
 #[gpui_kit::test]
 fn modal_shrinks_to_small_window(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     // A roomy window: the design's 1040 x 720.
     let (big, _) = ProbeWindow::open_probe(cx, size(px(1400.0), px(900.0)), |_, _| {
         WizardModal::element()
@@ -96,7 +96,7 @@ fn modal_shrinks_to_small_window(cx: &mut TestAppContext) {
 /// and the buttons work by click.
 #[gpui_kit::test]
 fn dialog_escape_acts_as_cancel(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let cancelled = Rc::new(Cell::new(0));
     let confirmed = Rc::new(Cell::new(0));
     let (cancelled_clone, confirmed_clone) = (cancelled.clone(), confirmed.clone());

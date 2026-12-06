@@ -79,7 +79,7 @@ impl Render for Slot {
 /// Truncated text is cut to its slot but keeps its full label readable.
 #[gpui_kit::test]
 fn truncated_text_keeps_full_label(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) =
         ProbeWindow::open_window(cx, size(px(400.0), px(200.0)), |_, cx| cx.new(|_| Slot));
     cx.update_window(window, |_, window, cx| {

@@ -18,7 +18,7 @@ use ui_kit_fixtures::{ColourHex, ProbeWindow};
 /// title.
 #[gpui_kit::test]
 fn tooltip_shows_title_and_body(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(500.0), px(300.0)), |_, _| {
         div()
             .child(

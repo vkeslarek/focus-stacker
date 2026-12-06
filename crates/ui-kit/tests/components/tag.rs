@@ -63,7 +63,7 @@ fn tag_tone_colours_match_the_chips() {
 /// Tags, badges and indicators draw their label, height and width by size and tone.
 #[gpui_kit::test]
 fn tag_badge_indicator_tones(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(700.0), px(120.0)), |_, _| {
         gpui_kit::div()
             .flex()

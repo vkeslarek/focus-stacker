@@ -51,7 +51,7 @@ impl ChoiceSheet {
 /// default word, lay out rows and columns, and emit a value only when another card is clicked.
 #[gpui_kit::test]
 fn radio_and_choice_card_selection(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let emitted: Rc<RefCell<Vec<String>>> = Rc::default();
     let log = emitted.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(640.0), px(400.0)), move |_, _| {

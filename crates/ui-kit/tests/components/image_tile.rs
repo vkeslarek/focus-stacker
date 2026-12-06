@@ -57,7 +57,7 @@ fn image_tile_states(cx: &mut TestAppContext) {
     assert_eq!(tile_opacity(true, false), 0.38);
     assert_eq!(tile_opacity(false, true), 0.5);
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let clicks: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let log = clicks.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(1200.0), px(240.0)), move |_, _| {
@@ -153,7 +153,7 @@ fn image_tile_states(cx: &mut TestAppContext) {
 /// click.
 #[gpui_kit::test]
 fn action_tile_opens(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let opened: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let log = opened.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(500.0), px(120.0)), move |_, _| {

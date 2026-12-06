@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Palette};
+use crate::theme::{Palette, Tokens};
 
 /// How a button looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,7 +260,7 @@ fn styled_base(
     disabled: bool,
     cx: &App,
 ) -> BaseButton {
-    let tokens = cx.tokens();
+    let tokens = Tokens::active(cx);
     let colors = variant.colors(&tokens.palette, disabled);
     let radius = if size == ButtonSize::Sm {
         px(7.0)
@@ -280,7 +280,7 @@ fn styled_base(
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let disabled = self.disabled;
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let palette = tokens.palette;
         let colors = self.variant.colors(&palette, disabled);
         let filled = matches!(self.variant, ButtonVariant::Primary | ButtonVariant::Danger);
@@ -402,7 +402,7 @@ pub fn icon_button_colors(p: &Palette, disabled: bool) -> ButtonColors {
 
 impl RenderOnce for IconButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let colors = icon_button_colors(&tokens.palette, self.disabled);
         let mut button = styled_base(
             self.id,

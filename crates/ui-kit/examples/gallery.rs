@@ -29,7 +29,7 @@ fn main() {
         None => Default::default(),
     };
     gpui_kit::application().run(|cx| {
-        ui_kit::init(cx, Mode::Dark);
+        ui_kit::Theme::install(cx, Mode::Dark);
         gpui_kit::open_window(options, cx, |_, cx| {
             cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
         })

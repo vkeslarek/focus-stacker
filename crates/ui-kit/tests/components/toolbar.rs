@@ -55,7 +55,7 @@ impl ToolbarSheet {
 #[gpui_kit::test]
 fn toolbar_clips_breadcrumb_first(cx: &mut TestAppContext) {
     let at = |root: &'static str, name: &'static str| ProbeWindow::at_shared(root, name);
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let clicked: Rc<RefCell<Vec<usize>>> = Rc::default();
     let log = clicked.clone();
     let (window, _) = ProbeWindow::open_probe(cx, size(px(1024.0), px(200.0)), move |_, _| {

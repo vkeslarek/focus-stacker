@@ -184,7 +184,7 @@ impl ProcessingRows {
 
     /// Opens the window that draws the eight rows.
     fn open(cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
-        cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+        cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
         let (window, _) =
             ProbeWindow::open_probe(cx, size(px(1100.0), px(760.0)), move |_, _| Self::element());
         window

@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use crate::components::{Switch, Tag, TagSize, Text, TextStyle};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, MONO_FAMILY, Palette, Tone};
+use crate::theme::{MONO_FAMILY, Palette, Tokens, Tone};
 
 /// The colour of a review row's toggle label: the accent when the user has
 /// changed the row from its starting value, the secondary text otherwise.
@@ -143,7 +143,7 @@ impl ReviewRow {
 
 impl RenderOnce for ReviewRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let thumb = div()
@@ -340,7 +340,7 @@ impl Disclosure {
 
 impl RenderOnce for Disclosure {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let quarter = if self.expanded {

@@ -19,7 +19,7 @@ use stacker_core::api::{
     Command, Emphasis, FooterAction, FooterButton, HeaderAction, MessageKind, MessageView,
     StepState, WizardBody, WizardView,
 };
-use ui_kit::theme::{ActiveTokens as _, Tone};
+use ui_kit::theme::{Tokens, Tone};
 use ui_kit::{
     Button, ButtonVariant, Icon, IconButton, IconName, Modal, Spinner, Stepper, Text, TextStyle,
 };
@@ -107,7 +107,7 @@ fn footer_button(button: &FooterButton, dispatch: &Dispatch) -> Button {
 }
 
 fn message(message: &MessageView, cx: &gpui_kit::App) -> impl IntoElement {
-    let p = cx.tokens().palette;
+    let p = Tokens::active(cx).palette;
     let icon = match message.kind {
         MessageKind::Busy => Spinner::new().into_any_element(),
         MessageKind::Info => Icon::new(IconName::AlertCircle)

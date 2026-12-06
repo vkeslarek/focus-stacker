@@ -11,7 +11,7 @@ use gpui_kit::{
 
 use crate::components::{Skeleton, Switch};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, MONO_FAMILY};
+use crate::theme::{MONO_FAMILY, Tokens};
 
 /// How much of the image stays visible when the card is switched off by hand.
 pub const OFF_THUMBNAIL_OPACITY: f32 = 0.38;
@@ -97,7 +97,7 @@ impl MediaCard {
 
 impl RenderOnce for MediaCard {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let on = self.on && !self.broken;

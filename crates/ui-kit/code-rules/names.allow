@@ -118,11 +118,6 @@ src/components/tag.rs TagSize::Sm
 src/components/toggle.rs Checkbox::render::p
 src/components/toggle.rs Switch::render::p
 src/components/tooltip.rs Tooltip::render::p
-src/theme/gpui_map.rs fonts_registered::f
-src/theme/gpui_map.rs init
-src/theme/gpui_map.rs map_palette::c
-src/theme/gpui_map.rs map_palette::p
-src/theme/gpui_map.rs set_mode::f
 src/theme/metrics.rs Easing::apply::a
 src/theme/metrics.rs Easing::apply::b
 src/theme/metrics.rs Easing::apply::hi
@@ -148,4 +143,3 @@ src/theme/metrics.rs Space::xs
 src/theme/metrics.rs Space::xxl
 src/theme/metrics.rs Space::xxxl
 src/theme/palette.rs Palette::bg
-src/theme/palette.rs alpha::a

@@ -20,14 +20,3 @@ src/components/modal.rs fit
 src/components/modal.rs soft_of
 src/components/review.rs toggle_label_color
 src/components/tag.rs dot
-src/theme/gpui_map.rs bundled_fonts
-src/theme/gpui_map.rs fonts_registered
-src/theme/gpui_map.rs init
-src/theme/gpui_map.rs map_palette
-src/theme/gpui_map.rs register_fonts
-src/theme/gpui_map.rs set_mode
-src/theme/gpui_map.rs shift
-src/theme/metrics.rs shadow
-src/theme/palette.rs alpha
-src/theme/palette.rs hex
-src/theme/typography.rs token

@@ -23,13 +23,14 @@ impl TextToken {
     pub fn family(&self) -> &'static str {
         if self.mono { MONO_FAMILY } else { TEXT_FAMILY }
     }
-}
 
-const fn token(size: f32, weight: FontWeight, mono: bool) -> TextToken {
-    TextToken {
-        size: px(size),
-        weight,
-        mono,
+    /// A token of `size` pixels, `weight`, in the mono face when `mono`.
+    const fn new(size: f32, weight: FontWeight, mono: bool) -> TextToken {
+        TextToken {
+            size: px(size),
+            weight,
+            mono,
+        }
     }
 }
 
@@ -58,14 +59,14 @@ impl TypeScale {
     /// The scale of the Foundations artboard.
     pub const fn standard() -> Self {
         Self {
-            title: token(17.0, FontWeight::SEMIBOLD, false),
-            modal_title: token(16.0, FontWeight::SEMIBOLD, false),
-            dialog_title: token(15.5, FontWeight::SEMIBOLD, false),
-            section: token(14.0, FontWeight::SEMIBOLD, false),
-            body: token(13.0, FontWeight::NORMAL, false),
-            label: token(12.0, FontWeight::MEDIUM, false),
-            caption: token(11.5, FontWeight::NORMAL, false),
-            mono: token(11.0, FontWeight::NORMAL, true),
+            title: TextToken::new(17.0, FontWeight::SEMIBOLD, false),
+            modal_title: TextToken::new(16.0, FontWeight::SEMIBOLD, false),
+            dialog_title: TextToken::new(15.5, FontWeight::SEMIBOLD, false),
+            section: TextToken::new(14.0, FontWeight::SEMIBOLD, false),
+            body: TextToken::new(13.0, FontWeight::NORMAL, false),
+            label: TextToken::new(12.0, FontWeight::MEDIUM, false),
+            caption: TextToken::new(11.5, FontWeight::NORMAL, false),
+            mono: TextToken::new(11.0, FontWeight::NORMAL, true),
         }
     }
 }

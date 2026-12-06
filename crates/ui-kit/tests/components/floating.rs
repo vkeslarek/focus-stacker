@@ -107,7 +107,7 @@ impl FloatingBars {
 /// strip with its progress, the buttons work by click, and a finished batch says so.
 #[gpui_kit::test]
 fn action_and_activity_bars(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let (log_clone, finished) = (log.clone(), Rc::new(RefCell::new(false)));
     let done = finished.clone();
@@ -204,7 +204,7 @@ fn drag_preview_stacks_three_images(cx: &mut TestAppContext) {
     assert_eq!(GHOST_OFFSETS, [(0.0, 0.0), (6.0, -4.0), (12.0, -9.0)]);
     assert_eq!(GHOST_OPACITY, [1.0, 0.9, 0.75]);
 
-    cx.update(|cx| ui_kit::init(cx, Mode::Dark));
+    cx.update(|cx| ui_kit::Theme::install(cx, Mode::Dark));
     let (window, _) = ProbeWindow::open_probe(cx, size(px(600.0), px(300.0)), move |_, _| {
         div()
             .flex()

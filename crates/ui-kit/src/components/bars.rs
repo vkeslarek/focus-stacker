@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use crate::icon::{Icon, IconName};
-use crate::theme::ActiveTokens;
+use crate::theme::Tokens;
 
 /// A 1 px separator.
 ///
@@ -49,7 +49,7 @@ impl Divider {
 
 impl RenderOnce for Divider {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let line = cx.tokens().palette.line;
+        let line = Tokens::active(cx).palette.line;
         if self.vertical {
             div().flex_shrink_0().w(px(1.0)).h(self.length).bg(line)
         } else {
@@ -95,7 +95,7 @@ impl Breadcrumb {
 
 impl RenderOnce for Breadcrumb {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let last = self.crumbs.len().saturating_sub(1);
         let mut row = div().flex().items_center().gap(px(2.0)).min_w_0();
@@ -188,7 +188,7 @@ impl Toolbar {
 
 impl RenderOnce for Toolbar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let side = |name: &'static str, items: Vec<AnyElement>| {
             div()
@@ -263,7 +263,7 @@ impl StatusBar {
 
 impl RenderOnce for StatusBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let side = |name: &'static str, items: Vec<AnyElement>| {
             div()

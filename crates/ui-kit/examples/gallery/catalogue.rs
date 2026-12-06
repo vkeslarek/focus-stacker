@@ -150,7 +150,7 @@ impl Render for Gallery {
                     .checked(light)
                     .on_change(move |next, _, _, cx| {
                         let mode = if next { Mode::Light } else { Mode::Dark };
-                        ui_kit::set_mode(cx, mode);
+                        ui_kit::Theme::set_mode(cx, mode);
                         this.update(cx, |gallery, cx| {
                             gallery.mode = mode;
                             cx.notify();

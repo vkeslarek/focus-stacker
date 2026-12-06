@@ -10,7 +10,7 @@ use gpui_kit::{
 
 use crate::components::{Button, ButtonVariant, Text};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, Palette, Tone};
+use crate::theme::{Palette, Tokens, Tone};
 
 /// The gap a modal keeps to each window edge.
 pub const MODAL_MARGIN: f32 = 24.0;
@@ -110,7 +110,7 @@ impl Modal {
 
 impl RenderOnce for Modal {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let radius = self.radius.unwrap_or(tokens.radius.modal);
         let viewport = window.viewport_size();
@@ -296,8 +296,8 @@ impl Dialog {
 
 impl RenderOnce for Dialog {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
-        let dialog_radius = cx.tokens().radius.dialog;
+        let p = Tokens::active(cx).palette;
+        let dialog_radius = Tokens::active(cx).radius.dialog;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let (soft, ink) = (soft_of(self.tone, &p), p.tone(self.tone));
         let cancel = {

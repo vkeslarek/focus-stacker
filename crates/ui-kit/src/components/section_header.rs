@@ -10,7 +10,7 @@ use gpui_kit::{
 
 use crate::components::{Checkbox, Tag, TagSize};
 use crate::icon::{Icon, IconName};
-use crate::theme::{ActiveTokens, MONO_FAMILY, Palette, Tone};
+use crate::theme::{MONO_FAMILY, Palette, Tokens, Tone};
 
 /// How much of a header's checkbox and actions stay visible while the section
 /// is locked.
@@ -150,7 +150,7 @@ impl SectionHeader {
 
 impl RenderOnce for SectionHeader {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = cx.tokens();
+        let tokens = Tokens::active(cx);
         let p = tokens.palette;
         let part = |name: &'static str| -> ElementId { (self.id.clone(), name).into() };
         let surface = HeaderSurface::of(self.drop_hint.is_some(), &p);

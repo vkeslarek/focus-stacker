@@ -5,7 +5,7 @@
 use crate::dispatch::{Dispatch, Images, tone};
 use gpui_kit::{App, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div, px};
 use stacker_core::api::{Command, GroupId, LeftOutView};
-use ui_kit::theme::{ActiveTokens as _, Tone};
+use ui_kit::theme::{Tokens, Tone};
 use ui_kit::{
     Button, ButtonSize, ButtonVariant, Disclosure, Icon, IconName, ReviewRow, Text, TextStyle,
 };
@@ -36,7 +36,7 @@ impl LeftOutPanel {
 
 impl RenderOnce for LeftOutPanel {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.tokens().palette;
+        let p = Tokens::active(cx).palette;
         let (group, view, dispatch) = (self.group, self.view, self.dispatch);
 
         let summary = format!(
