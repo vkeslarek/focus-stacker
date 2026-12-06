@@ -1,4 +1,1 @@
 # method_length - stacker-ui
-src/widgets/app_toolbar.rs AppToolbar::render
-src/widgets/group_section.rs GroupSection::render
-src/widgets/left_out_panel.rs LeftOutPanel::render

@@ -1,7 +1,6 @@
 # missing_docs - stacker-ui
 build.rs main
 examples/screens.rs main
-examples/screens.rs usage
 src/app.rs AppShell
 src/app.rs AppShell::images
 src/cli.rs tests::licenses_prints_embedded_notices
@@ -47,12 +46,6 @@ src/main.rs main
 src/screens/browser.rs Handler
 src/screens/browser.rs HoverHandler
 src/screens/preferences.rs Handler
-src/widgets/app_status_bar.rs slider_state
 src/widgets/app_toolbar.rs Handler
-src/widgets/frame_strip.rs op_of
 src/widgets/group_section.rs HoverHandler
-src/widgets/group_section.rs header_button
-src/widgets/group_section.rs select_mode
-src/widgets/group_section.rs tile_state
 src/widgets/run_list.rs Below
-src/widgets/run_list.rs detail

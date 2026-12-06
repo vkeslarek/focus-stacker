@@ -17,25 +17,6 @@ use ui_kit::{
 
 type Below = Rc<dyn Fn(&RunRowView) -> Option<AnyElement>>;
 
-/// The kit's phase state of the core's.
-fn phase_state(state: api::PhaseState) -> ui_kit::PhaseState {
-    match state {
-        api::PhaseState::Pending => ui_kit::PhaseState::Pending,
-        api::PhaseState::Current => ui_kit::PhaseState::Current,
-        api::PhaseState::Done => ui_kit::PhaseState::Done,
-        api::PhaseState::Failed => ui_kit::PhaseState::Failed,
-    }
-}
-
-/// The line "Frame check: 2 excluded · 1 suspect".
-pub fn check_summary_text(summary: &CheckSummaryView) -> String {
-    let counts = format!("{} · {}", summary.excluded_text, summary.suspect_text);
-    match &summary.label {
-        Some(label) => format!("{label} {counts}"),
-        None => counts,
-    }
-}
-
 /// The rows of a batch. IDs: a row is `("run", group)` (parts per `ListRow`),
 /// its phase track `("phases", group)`, its detail `("run-detail", group)`
 /// (the bar `("run-progress", group)`), its frame check `("run-check", group)`
@@ -66,41 +47,63 @@ impl RunList {
     }
 }
 
-fn detail(row: &RunRowView) -> AnyElement {
-    let group = row.group.0;
-    let mut body = div()
-        .id(("run-detail", group))
-        .flex()
-        .flex_col()
-        .gap(px(6.0));
-    body = match &row.detail {
-        RunDetail::Text { text, tone: t } => body.child(
-            Text::new(TextStyle::Caption, text.clone())
-                .tone(ToneMap::of(*t))
-                .id(("run-text", group)),
-        ),
-        RunDetail::Progress(p) => body.child(
-            ProgressBar::new(("run-progress", group), p.fraction)
-                .size(ProgressSize::Sm)
-                .label_row(p.label.clone(), p.value_text.clone()),
-        ),
-        RunDetail::Output { path_text } => {
-            body.child(Text::mono(path_text.clone()).id(("run-output", group)))
+impl RunList {
+    /// The kit's phase state of the core's.
+    fn phase_state(state: api::PhaseState) -> ui_kit::PhaseState {
+        match state {
+            api::PhaseState::Pending => ui_kit::PhaseState::Pending,
+            api::PhaseState::Current => ui_kit::PhaseState::Current,
+            api::PhaseState::Done => ui_kit::PhaseState::Done,
+            api::PhaseState::Failed => ui_kit::PhaseState::Failed,
         }
-        RunDetail::Failure { reason } => body.child(
-            Text::new(TextStyle::Caption, reason.clone())
-                .tone(Tone::Danger)
-                .id(("run-failure", group)),
-        ),
-    };
-    if let Some(summary) = &row.check_summary {
-        body = body.child(
-            Text::new(TextStyle::Caption, check_summary_text(summary))
-                .tone(Tone::Muted)
-                .id(("run-check", group)),
-        );
     }
-    body.into_any_element()
+
+    /// The line "Frame check: 2 excluded · 1 suspect".
+    pub fn check_summary_text(summary: &CheckSummaryView) -> String {
+        let counts = format!("{} · {}", summary.excluded_text, summary.suspect_text);
+        match &summary.label {
+            Some(label) => format!("{label} {counts}"),
+            None => counts,
+        }
+    }
+
+    /// The detail of `row`: its text, progress, output or failure, then the frame check.
+    fn detail(row: &RunRowView) -> AnyElement {
+        let group = row.group.0;
+        let mut body = div()
+            .id(("run-detail", group))
+            .flex()
+            .flex_col()
+            .gap(px(6.0));
+        body = match &row.detail {
+            RunDetail::Text { text, tone: t } => body.child(
+                Text::new(TextStyle::Caption, text.clone())
+                    .tone(ToneMap::of(*t))
+                    .id(("run-text", group)),
+            ),
+            RunDetail::Progress(p) => body.child(
+                ProgressBar::new(("run-progress", group), p.fraction)
+                    .size(ProgressSize::Sm)
+                    .label_row(p.label.clone(), p.value_text.clone()),
+            ),
+            RunDetail::Output { path_text } => {
+                body.child(Text::mono(path_text.clone()).id(("run-output", group)))
+            }
+            RunDetail::Failure { reason } => body.child(
+                Text::new(TextStyle::Caption, reason.clone())
+                    .tone(Tone::Danger)
+                    .id(("run-failure", group)),
+            ),
+        };
+        if let Some(summary) = &row.check_summary {
+            body = body.child(
+                Text::new(TextStyle::Caption, Self::check_summary_text(summary))
+                    .tone(Tone::Muted)
+                    .id(("run-check", group)),
+            );
+        }
+        body.into_any_element()
+    }
 }
 
 impl RenderOnce for RunList {
@@ -121,9 +124,9 @@ impl RenderOnce for RunList {
                 ("phases", group.0),
                 row.phases
                     .iter()
-                    .map(|p| (p.label.clone(), phase_state(p.state))),
+                    .map(|p| (p.label.clone(), Self::phase_state(p.state))),
             ))
-            .body(detail(row));
+            .body(Self::detail(row));
             if let Some(image) = row.thumbnail.and_then(|item| (self.images)(item, cx)) {
                 item = item.image(image);
             }

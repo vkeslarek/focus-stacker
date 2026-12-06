@@ -6,7 +6,7 @@
 use crate::dispatch::{Dispatch, Images};
 use crate::widgets::{
     AppStatusBar, AppToolbar, BatchBar, DragGhost, FolderGrid, GroupSection, GroupingCallout,
-    SelectionBar, pick_folder,
+    SelectionBar,
 };
 use gpui_kit::base::ObservedElement;
 use gpui_kit::{
@@ -202,7 +202,9 @@ impl ContentParts<'_> {
                 .action(
                     Button::new("empty-open-folder", empty.action_label.clone())
                         .variant(ui_kit::ButtonVariant::Primary)
-                        .on_click(move |_, window, cx| pick_folder(open.clone(), window, cx)),
+                        .on_click(move |_, window, cx| {
+                            AppToolbar::pick_folder(open.clone(), window, cx)
+                        }),
                 ),
             );
         }

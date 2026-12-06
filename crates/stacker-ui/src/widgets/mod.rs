@@ -14,14 +14,12 @@ pub mod run_list;
 pub mod selection_bar;
 
 pub use app_status_bar::AppStatusBar;
-pub use app_toolbar::{AppToolbar, pick_folder};
+pub use app_toolbar::AppToolbar;
 pub use batch_bar::BatchBar;
 pub use folder_grid::FolderGrid;
 pub use frame_strip::FrameStrip;
-pub use group_section::{
-    DragGhost, DraggedTile, GroupSection, drag_sources, section_id, tile_height,
-};
+pub use group_section::{DragGhost, DraggedTile, GroupSection};
 pub use grouping_callout::GroupingCallout;
 pub use left_out_panel::LeftOutPanel;
-pub use run_list::{RunList, check_summary_text};
+pub use run_list::RunList;
 pub use selection_bar::SelectionBar;

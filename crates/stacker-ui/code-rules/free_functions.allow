@@ -1,20 +1,6 @@
 # free_functions - stacker-ui
 build.rs main  # language: a binary, example or build script starts at main
-examples/screens.rs arg
 examples/screens.rs main  # language: a binary, example or build script starts at main
-examples/screens.rs usage
 src/console.rs WindowsConsole::output::extern::AttachConsole  # language: an extern declaration is a free function
 src/console.rs WindowsConsole::output::extern::GetStdHandle  # language: an extern declaration is a free function
 src/main.rs main  # language: a binary, example or build script starts at main
-src/widgets/app_status_bar.rs slider_state
-src/widgets/app_toolbar.rs pick_folder
-src/widgets/frame_strip.rs op_of
-src/widgets/group_section.rs drag_sources
-src/widgets/group_section.rs header_button
-src/widgets/group_section.rs section_id
-src/widgets/group_section.rs select_mode
-src/widgets/group_section.rs tile_height
-src/widgets/group_section.rs tile_state
-src/widgets/run_list.rs check_summary_text
-src/widgets/run_list.rs detail
-src/widgets/run_list.rs phase_state

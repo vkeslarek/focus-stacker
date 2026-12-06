@@ -34,17 +34,12 @@ impl LeftOutPanel {
     }
 }
 
-impl RenderOnce for LeftOutPanel {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = Tokens::active(cx).palette;
-        let (group, view, dispatch) = (self.group, self.view, self.dispatch);
-
-        let summary = format!(
-            "{} · {}",
-            view.summary.excluded_text, view.summary.suspect_text
-        );
+impl LeftOutPanel {
+    /// One review row per frame, each with its toggle.
+    fn review_rows(&self, cx: &mut App) -> gpui_kit::Div {
+        let (group, dispatch) = (self.group, &self.dispatch);
         let mut body = div().flex().flex_col();
-        for (i, row) in view.rows.iter().enumerate() {
+        for (i, row) in self.view.rows.iter().enumerate() {
             let item = row.item;
             let mut review = ReviewRow::new(
                 ("left-out-row", item.0),
@@ -70,16 +65,22 @@ impl RenderOnce for LeftOutPanel {
                 dispatch(Command::SetFrameUsed { group, item, used }, window, cx)
             }));
         }
+        body
+    }
 
+    /// The footer: the note on the left, Re-fuse group on the right.
+    fn footer(&self, cx: &App) -> gpui_kit::Div {
+        let p = Tokens::active(cx).palette;
+        let (group, view) = (self.group, &self.view);
         let refuse = {
-            let dispatch = dispatch.clone();
+            let dispatch = self.dispatch.clone();
             Button::new(("refuse", group.0), view.refuse.label.clone())
                 .variant(ButtonVariant::Primary)
                 .size(ButtonSize::Sm)
                 .disabled(!view.refuse.enabled)
                 .on_click(move |_, window, cx| dispatch(Command::Refuse(group), window, cx))
         };
-        let footer = div()
+        div()
             .flex()
             .w_full()
             .items_center()
@@ -104,9 +105,19 @@ impl RenderOnce for LeftOutPanel {
                             .id(("left-out-note", group.0)),
                     ),
             )
-            .child(div().flex_none().child(refuse));
+            .child(div().flex_none().child(refuse))
+    }
+}
 
-        let toggle = dispatch.clone();
+impl RenderOnce for LeftOutPanel {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let body = self.review_rows(cx);
+        let footer = self.footer(cx);
+        let (group, view, dispatch) = (self.group, self.view, self.dispatch);
+        let summary = format!(
+            "{} · {}",
+            view.summary.excluded_text, view.summary.suspect_text
+        );
         Disclosure::new(("left-out", group.0), view.label.clone())
             .expanded(view.expanded)
             .trailing(
@@ -116,6 +127,6 @@ impl RenderOnce for LeftOutPanel {
             )
             .body(body)
             .footer(footer)
-            .on_toggle(move |_, _, window, cx| toggle(Command::ToggleLeftOut(group), window, cx))
+            .on_toggle(move |_, _, window, cx| dispatch(Command::ToggleLeftOut(group), window, cx))
     }
 }

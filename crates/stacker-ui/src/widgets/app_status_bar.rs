@@ -20,15 +20,16 @@ pub struct AppStatusBar {
     _subscription: Subscription,
 }
 
-fn slider_state(view: &StatusView) -> SliderState {
-    SliderState::new()
-        .min(view.thumbnail_min as f32)
-        .max(view.thumbnail_max as f32)
-        .step(view.thumbnail_step as f32)
-        .default_value(view.thumbnail_size as f32)
-}
-
 impl AppStatusBar {
+    /// The slider state for `view`: its range, step and current size.
+    fn slider_state(view: &StatusView) -> SliderState {
+        SliderState::new()
+            .min(view.thumbnail_min as f32)
+            .max(view.thumbnail_max as f32)
+            .step(view.thumbnail_step as f32)
+            .default_value(view.thumbnail_size as f32)
+    }
+
     /// A bar over `view`; moving the slider dispatches `SetThumbnailSize`.
     pub fn new(
         view: &StatusView,
@@ -36,7 +37,7 @@ impl AppStatusBar {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let slider = cx.new(|_| slider_state(view));
+        let slider = cx.new(|_| Self::slider_state(view));
         let subscription = cx.subscribe_in(
             &slider,
             window,

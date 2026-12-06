@@ -10,7 +10,7 @@ use stacker_core::api::{
 };
 use stacker_ui::dispatch::Images;
 use stacker_ui::fixtures::Artboard;
-use stacker_ui::widgets::{DragGhost, GroupSection, drag_sources, tile_height};
+use stacker_ui::widgets::{DragGhost, GroupSection};
 use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -55,10 +55,10 @@ fn drag_shows_ghost_and_drop_hint(cx: &mut TestAppContext) {
 
     // The selected tiles are what the drag lifts, and only while it lasts.
     assert_eq!(
-        drag_sources(&ungrouped, Some(&preview)),
+        GroupSection::drag_sources(&ungrouped, Some(&preview)),
         vec![ItemId(17), ItemId(18)]
     );
-    assert!(drag_sources(&ungrouped, None).is_empty());
+    assert!(GroupSection::drag_sources(&ungrouped, None).is_empty());
 
     let (dispatch, log) = CommandRecorder::recording();
     let hovered: Rc<RefCell<Vec<(ItemId, GroupId)>>> = Rc::default();
@@ -124,7 +124,7 @@ fn drag_shows_ghost_and_drop_hint(cx: &mut TestAppContext) {
         // The grid shares the row out, so a tile is a little wider than 140 px.
         assert!(tile.width >= px(140.0) && tile.width < px(160.0));
         assert!(
-            (f32::from(tile.height) - tile_height(f32::from(tile.width))).abs() < 1.0,
+            (f32::from(tile.height) - GroupSection::tile_height(f32::from(tile.width))).abs() < 1.0,
             "{tile:?}"
         );
 

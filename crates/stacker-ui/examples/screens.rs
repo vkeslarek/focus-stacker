@@ -65,39 +65,54 @@ impl Render for Screens {
     }
 }
 
-/// The value after `flag`.
-fn arg(flag: &str) -> Option<String> {
-    let args: Vec<String> = std::env::args().collect();
-    args.iter()
-        .position(|a| a == flag)
-        .and_then(|i| args.get(i + 1).cloned())
-}
+/// The command line of the example.
+struct Arguments;
 
-fn usage(why: &str) -> ! {
-    let names: Vec<_> = Artboard::ALL.iter().map(|a| a.name()).collect();
-    eprintln!(
-        "{why}\nusage: screens --state <{}> [--size WxH] [--theme dark|light]",
-        names.join("|")
-    );
-    std::process::exit(2)
+impl Arguments {
+    /// The value after `flag`.
+    fn flag(flag: &str) -> Option<String> {
+        let arguments: Vec<String> = std::env::args().collect();
+        arguments
+            .iter()
+            .position(|argument| argument == flag)
+            .and_then(|position| arguments.get(position + 1).cloned())
+    }
+
+    /// Prints `why` and the usage, then exits with status 2.
+    fn usage(why: &str) -> ! {
+        let names: Vec<_> = Artboard::ALL
+            .iter()
+            .map(|artboard| artboard.name())
+            .collect();
+        eprintln!(
+            "{why}\nusage: screens --state <{}> [--size WxH] [--theme dark|light]",
+            names.join("|")
+        );
+        std::process::exit(2)
+    }
 }
 
 fn main() {
-    let artboard = arg("--state")
-        .map(|n| Artboard::from_name(&n).unwrap_or_else(|| usage(&format!("unknown state {n}"))))
-        .unwrap_or_else(|| usage("--state is required"));
-    let (width, height) = match arg("--size") {
-        Some(s) => s
+    let artboard = Arguments::flag("--state")
+        .map(|name| {
+            Artboard::from_name(&name)
+                .unwrap_or_else(|| Arguments::usage(&format!("unknown state {name}")))
+        })
+        .unwrap_or_else(|| Arguments::usage("--state is required"));
+    let (width, height) = match Arguments::flag("--size") {
+        Some(text) => text
             .split_once('x')
-            .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
-            .unwrap_or_else(|| usage(&format!("bad size {s}"))),
+            .and_then(|(width, height)| {
+                Some((width.parse::<u32>().ok()?, height.parse::<u32>().ok()?))
+            })
+            .unwrap_or_else(|| Arguments::usage(&format!("bad size {text}"))),
         None => artboard.size(),
     };
     let fixture = artboard.fixture();
-    let theme = match arg("--theme").as_deref() {
+    let theme = match Arguments::flag("--theme").as_deref() {
         Some("dark") => ThemeChoice::Dark,
         Some("light") => ThemeChoice::Light,
-        Some(other) => usage(&format!("bad theme {other}")),
+        Some(other) => Arguments::usage(&format!("bad theme {other}")),
         None => fixture.theme,
     };
     gpui_kit::application().run(move |cx| {

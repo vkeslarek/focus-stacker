@@ -85,12 +85,15 @@ impl FrameStrip {
     }
 }
 
-fn op_of(label: &str) -> Option<(FramesOp, &'static str)> {
-    match label {
-        "All on" => Some((FramesOp::AllOn, "frames-all-on")),
-        "All off" => Some((FramesOp::AllOff, "frames-all-off")),
-        "Invert" => Some((FramesOp::Invert, "frames-invert")),
-        _ => None,
+impl FrameStrip {
+    /// The operation and element ID of the quick action named `label`.
+    fn op_of(label: &str) -> Option<(FramesOp, &'static str)> {
+        match label {
+            "All on" => Some((FramesOp::AllOn, "frames-all-on")),
+            "All off" => Some((FramesOp::AllOff, "frames-all-off")),
+            "Invert" => Some((FramesOp::Invert, "frames-invert")),
+            _ => None,
+        }
     }
 }
 
@@ -100,7 +103,7 @@ impl Render for FrameStrip {
         let group: GroupId = view.group;
         let mut actions = div().flex().items_center().gap(px(6.0));
         for action in &view.quick_actions {
-            let Some((op, id)) = op_of(&action.label) else {
+            let Some((op, id)) = Self::op_of(&action.label) else {
                 continue;
             };
             let dispatch = self.dispatch.clone();
