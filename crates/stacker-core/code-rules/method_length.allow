@@ -1,7 +1,4 @@
 # method_length - stacker-core
 src/api/present/text/mod.rs tests::api_text_lines_match_spec
-src/api/wizard_tests.rs api_left_out_rows_excluded_only_switchable
-src/api/wizard_tests.rs api_method_step_copy_and_options
-src/api/wizard_tests.rs api_run_row_details_per_state
 src/fusion/dmap/mod.rs DepthMap::depth_pass
 src/testkit/tiffcheck.rs read_tags

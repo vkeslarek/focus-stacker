@@ -11,50 +11,127 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-pub(super) fn temp_dir(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/tmp")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
+/// The shared helpers of the facade's unit tests: temporary folders, frame brackets and started batches.
+pub(super) struct FacadeFixtures;
 
-/// `n` identical frames one second apart.
-pub(super) fn bracket(dir: &Path, n: usize) {
-    let img = render(
-        &Scene::new(7),
-        Size {
-            width: 96,
-            height: 64,
-        },
-        &Transform::identity(),
-    );
-    for i in 0..n {
-        let path = dir.join(format!("f{i}.png"));
-        files::write_image(&path, &img).unwrap();
-        files::set_mtime(&path, 1_000_000 + i as i64).unwrap();
+impl FacadeFixtures {
+    /// A fresh, empty folder `name` under the workspace's target directory.
+    pub(super) fn temporary_directory(name: &str) -> PathBuf {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(name);
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        directory
+    }
+
+    /// `n` identical frames one second apart.
+    pub(super) fn bracket(directory: &Path, count: usize) {
+        let image = render(
+            &Scene::new(7),
+            Size {
+                width: 96,
+                height: 64,
+            },
+            &Transform::identity(),
+        );
+        for index in 0..count {
+            let path = directory.join(format!("f{index}.png"));
+            files::write_image(&path, &image).unwrap();
+            files::set_mtime(&path, 1_000_000 + index as i64).unwrap();
+        }
+    }
+
+    /// A waker that counts how often the worker threads call it.
+    fn counting_waker() -> (Waker, Arc<AtomicUsize>) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        (
+            Arc::new(move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+            }),
+            calls,
+        )
+    }
+
+    /// Checks that a view-data value is owned, clones to an equal value and has a Debug text.
+    fn owned_clone_debug_equal<T: 'static + Clone + std::fmt::Debug + PartialEq>(value: T) {
+        let copy = value.clone();
+        assert_eq!(value, copy);
+        assert!(!format!("{value:?}").is_empty());
+    }
+
+    /// Opens `directory` with three frames and makes them Group 1.
+    fn open_with_group(directory: &Path) -> Stacker {
+        Self::bracket(directory, 3);
+        let mut stacker = Stacker::new(Arc::new(|| {}));
+        stacker
+            .execute(Command::OpenFolder(directory.to_path_buf()))
+            .unwrap();
+        stacker
+            .execute(Command::SelectItem {
+                item: ItemId(0),
+                mode: SelectMode::Single,
+            })
+            .unwrap();
+        stacker
+            .execute(Command::SelectItem {
+                item: ItemId(2),
+                mode: SelectMode::Range,
+            })
+            .unwrap();
+        stacker.execute(Command::NewGroupFromSelection).unwrap();
+        stacker
+    }
+
+    /// Three two-frame groups, all checked, with the batch started on the wizard.
+    /// The worker's events stay unread: the test sets the run states itself.
+    fn started_batch_of_three(directory: &Path) -> Stacker {
+        Self::bracket(directory, 6);
+        let mut stacker = Stacker::new(Arc::new(|| {}));
+        stacker
+            .execute(Command::OpenFolder(directory.to_path_buf()))
+            .unwrap();
+        for first in [0, 2, 4] {
+            for (item, mode) in [(first, SelectMode::Single), (first + 1, SelectMode::Range)] {
+                stacker
+                    .execute(Command::SelectItem {
+                        item: ItemId(item),
+                        mode,
+                    })
+                    .unwrap();
+            }
+            stacker.execute(Command::NewGroupFromSelection).unwrap();
+        }
+        for group in 1..=3 {
+            stacker
+                .execute(Command::SetGroupChecked {
+                    group: GroupId(group),
+                    checked: true,
+                })
+                .unwrap();
+        }
+        stacker.session.open_wizard().unwrap();
+        stacker.session.wizard_mut().unwrap().advance().unwrap();
+        stacker.session.start_processing().unwrap();
+        stacker
+    }
+
+    /// Applies a batch event to the wizard, as `pump` does for a worker event.
+    fn run_event(stacker: &mut Stacker, event: crate::stack::batch::BatchEvent) {
+        stacker.session.wizard_mut().unwrap().apply_batch(event);
     }
 }
 
-fn counting_waker() -> (Waker, Arc<AtomicUsize>) {
-    let calls = Arc::new(AtomicUsize::new(0));
-    let c = calls.clone();
-    (
-        Arc::new(move || {
-            c.fetch_add(1, Ordering::SeqCst);
-        }),
-        calls,
-    )
-}
-
+/// A worker event wakes the UI through the waker, and `pump` applies the thumbnail event and raises
+/// the revision.
 #[test]
 fn worker_event_wakes_and_pump_applies() {
-    let dir = temp_dir("api_wake");
-    bracket(&dir, 3);
-    let (waker, calls) = counting_waker();
+    let directory = FacadeFixtures::temporary_directory("api_wake");
+    FacadeFixtures::bracket(&directory, 3);
+    let (waker, calls) = FacadeFixtures::counting_waker();
     let mut stacker = Stacker::new(waker);
-    stacker.execute(Command::OpenFolder(dir)).unwrap();
+    stacker.execute(Command::OpenFolder(directory)).unwrap();
     let start = Instant::now();
     while calls.load(Ordering::SeqCst) == 0 {
         assert!(
@@ -72,17 +149,21 @@ fn worker_event_wakes_and_pump_applies() {
             .library()
             .items()
             .iter()
-            .any(|i| matches!(i.state, ItemState::Ready(_))),
+            .any(|item| matches!(item.state, ItemState::Ready(_))),
         "the thumbnail event was applied"
     );
 }
 
+/// A refused command returns its `ApiError` and leaves the listing and the revision as the last
+/// accepted command left them.
 #[test]
 fn refused_command_returns_error_and_changes_nothing() {
-    let dir = temp_dir("api_refused");
-    bracket(&dir, 3);
+    let directory = FacadeFixtures::temporary_directory("api_refused");
+    FacadeFixtures::bracket(&directory, 3);
     let mut stacker = Stacker::new(Arc::new(|| {}));
-    stacker.execute(Command::OpenFolder(dir.clone())).unwrap();
+    stacker
+        .execute(Command::OpenFolder(directory.clone()))
+        .unwrap();
     stacker
         .execute(Command::SelectItem {
             item: ItemId(1),
@@ -91,7 +172,7 @@ fn refused_command_returns_error_and_changes_nothing() {
         .unwrap();
     let revision = stacker.revision();
 
-    let missing = dir.join("no-such-folder");
+    let missing = directory.join("no-such-folder");
     assert!(matches!(
         stacker.execute(Command::OpenFolder(missing)),
         Err(ApiError::FolderUnreadable(_))
@@ -114,7 +195,7 @@ fn refused_command_returns_error_and_changes_nothing() {
     ));
 
     // The listing and the revision are as the last accepted command left them.
-    assert_eq!(stacker.session.current_dir(), Some(dir.as_path()));
+    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
     assert_eq!(stacker.session.library().items().len(), 3);
     assert!(stacker.session.library().groups().is_empty());
     assert_eq!(
@@ -124,12 +205,14 @@ fn refused_command_returns_error_and_changes_nothing() {
     );
 }
 
+/// A command on a group that does not exist returns `UnknownGroup` and changes neither the groups
+/// nor the revision.
 #[test]
 fn api_unknown_group_changes_nothing() {
-    let dir = temp_dir("api_unknown_group");
-    bracket(&dir, 3);
+    let directory = FacadeFixtures::temporary_directory("api_unknown_group");
+    FacadeFixtures::bracket(&directory, 3);
     let mut stacker = Stacker::new(Arc::new(|| {}));
-    stacker.execute(Command::OpenFolder(dir)).unwrap();
+    stacker.execute(Command::OpenFolder(directory)).unwrap();
     stacker
         .execute(Command::SelectItem {
             item: ItemId(0),
@@ -163,14 +246,9 @@ fn api_unknown_group_changes_nothing() {
     );
 }
 
-fn owned_clone_debug_eq<T: 'static + Clone + std::fmt::Debug + PartialEq>(value: T) {
-    let copy = value.clone();
-    assert_eq!(value, copy);
-    assert!(!format!("{value:?}").is_empty());
-}
-
+/// The view-data types are owned, clone to an equal value, print, and compare by their fields.
 #[test]
-fn view_data_is_owned_clone_partial_eq() {
+fn view_data_is_owned_clone_and_partial_equal() {
     let action = ActionView {
         label: "Delete group".into(),
         enabled: false,
@@ -213,19 +291,19 @@ fn view_data_is_owned_clone_partial_eq() {
         ..section.clone()
     };
     assert_ne!(section, edited, "equality compares the fields");
-    owned_clone_debug_eq(section);
-    owned_clone_debug_eq(action);
-    owned_clone_debug_eq(Thumbnail {
+    FacadeFixtures::owned_clone_debug_equal(section);
+    FacadeFixtures::owned_clone_debug_equal(action);
+    FacadeFixtures::owned_clone_debug_equal(Thumbnail {
         width: 1,
         height: 1,
         rgba: Arc::from(vec![0u8; 4]),
     });
-    owned_clone_debug_eq(WizardBody::Frames(FramesView {
+    FacadeFixtures::owned_clone_debug_equal(WizardBody::Frames(FramesView {
         intro: "x".into(),
         groups: Vec::new(),
     }));
-    owned_clone_debug_eq(RunDetail::Failure { reason: "x".into() });
-    owned_clone_debug_eq(ParamView::Segmented {
+    FacadeFixtures::owned_clone_debug_equal(RunDetail::Failure { reason: "x".into() });
+    FacadeFixtures::owned_clone_debug_equal(ParamView::Segmented {
         key: ParamKey::ActivityWindow,
         label: "Window".into(),
         options: vec![SegmentView {
@@ -236,7 +314,7 @@ fn view_data_is_owned_clone_partial_eq() {
         help: String::new(),
         modified: false,
     });
-    owned_clone_debug_eq(ChoiceGroupView {
+    FacadeFixtures::owned_clone_debug_equal(ChoiceGroupView {
         title: "t".into(),
         description: "d".into(),
         options: vec![ChoiceView {
@@ -249,34 +327,13 @@ fn view_data_is_owned_clone_partial_eq() {
     });
 }
 
-/// Opens `dir` with three frames and makes them Group 1.
-fn open_with_group(dir: &Path) -> Stacker {
-    bracket(dir, 3);
-    let mut stacker = Stacker::new(Arc::new(|| {}));
-    stacker
-        .execute(Command::OpenFolder(dir.to_path_buf()))
-        .unwrap();
-    stacker
-        .execute(Command::SelectItem {
-            item: ItemId(0),
-            mode: SelectMode::Single,
-        })
-        .unwrap();
-    stacker
-        .execute(Command::SelectItem {
-            item: ItemId(2),
-            mode: SelectMode::Range,
-        })
-        .unwrap();
-    stacker.execute(Command::NewGroupFromSelection).unwrap();
-    stacker
-}
-
+/// The regroup and leave-during-batch questions are held until `Confirm` or `Dismiss` answers them,
+/// and nothing happens before the answer (Browser AC 9, 14, 17).
 #[test]
 fn confirmation_held_until_confirm_or_dismiss() {
     // Regroup after a manual edit.
-    let dir = temp_dir("api_confirm_regroup");
-    let mut stacker = open_with_group(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_confirm_regroup");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
     assert_eq!(stacker.confirmation(), None);
     let Ok(Outcome::NeedsConfirmation(asked)) = stacker.execute(Command::GroupAutomatically) else {
         panic!("manual edits must be confirmed first");
@@ -311,10 +368,10 @@ fn confirmation_held_until_confirm_or_dismiss() {
     );
 
     // Leaving a folder while a batch runs.
-    let dir = temp_dir("api_confirm_leave");
-    let other = temp_dir("api_confirm_leave_other");
-    bracket(&other, 2);
-    let mut stacker = open_with_group(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_confirm_leave");
+    let other = FacadeFixtures::temporary_directory("api_confirm_leave_other");
+    FacadeFixtures::bracket(&other, 2);
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
     stacker
         .execute(Command::SetGroupChecked {
             group: GroupId(1),
@@ -332,11 +389,11 @@ fn confirmation_held_until_confirm_or_dismiss() {
     };
     assert_eq!(asked.kind, ConfirmKind::LeaveDuringBatch);
     assert_eq!(stacker.confirmation(), Some(asked));
-    assert_eq!(stacker.session.current_dir(), Some(dir.as_path()));
+    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
 
     assert_eq!(stacker.execute(Command::Dismiss), Ok(Outcome::Done));
     assert_eq!(stacker.confirmation(), None);
-    assert_eq!(stacker.session.current_dir(), Some(dir.as_path()));
+    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
     assert!(
         stacker.session.batch_running(),
         "Keep stacking keeps the batch"
@@ -349,11 +406,13 @@ fn confirmation_held_until_confirm_or_dismiss() {
     assert_eq!(stacker.session.library().items().len(), 2);
 }
 
+/// Revealing a group's output and opening the output folder return effects for the platform and
+/// touch no disk.
 #[test]
 fn platform_actions_return_effects() {
-    let dir = temp_dir("api_effects");
-    let mut stacker = open_with_group(&dir);
-    let output = dir.join("stacked").join("f0_stack.tif");
+    let directory = FacadeFixtures::temporary_directory("api_effects");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
+    let output = directory.join("stacked").join("f0_stack.tif");
     stacker.shell.record_output(
         GroupId(1),
         output.clone(),
@@ -366,23 +425,27 @@ fn platform_actions_return_effects() {
     );
     assert_eq!(
         stacker.execute(Command::OpenOutputFolder),
-        Ok(Outcome::Effect(Effect::OpenPath(dir.join("stacked"))))
+        Ok(Outcome::Effect(Effect::OpenPath(directory.join("stacked"))))
     );
     assert!(
-        !dir.join("stacked").exists(),
+        !directory.join("stacked").exists(),
         "the core touches no platform or disk"
     );
 }
 
+/// An unreadable folder sets an alert with the OS message and keeps the previous listing, and the
+/// next successful navigation clears the alert.
 #[test]
 fn api_unreadable_folder_sets_alert() {
-    let dir = temp_dir("api_alert");
-    bracket(&dir, 3);
+    let directory = FacadeFixtures::temporary_directory("api_alert");
+    FacadeFixtures::bracket(&directory, 3);
     let mut stacker = Stacker::new(Arc::new(|| {}));
-    stacker.execute(Command::OpenFolder(dir.clone())).unwrap();
+    stacker
+        .execute(Command::OpenFolder(directory.clone()))
+        .unwrap();
     assert_eq!(stacker.shell.alert, None);
 
-    let result = stacker.execute(Command::OpenFolder(dir.join("nope")));
+    let result = stacker.execute(Command::OpenFolder(directory.join("nope")));
     assert!(matches!(result, Err(ApiError::FolderUnreadable(_))));
     let alert = stacker.shell.alert.clone().expect("an alert is set");
     assert_eq!(alert.title, "Couldn't open nope");
@@ -392,19 +455,21 @@ fn api_unreadable_folder_sets_alert() {
         alert.message
     );
     // The previous listing stays.
-    assert_eq!(stacker.session.current_dir(), Some(dir.as_path()));
+    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
     assert_eq!(stacker.session.library().items().len(), 3);
 
     // The next successful navigation clears it.
-    stacker.execute(Command::OpenFolder(dir)).unwrap();
+    stacker.execute(Command::OpenFolder(directory)).unwrap();
     assert_eq!(stacker.shell.alert, None);
 }
 
+/// `RevealOutput` returns the stacked file as an effect; a group without a file or one that does
+/// not exist is refused and the revision stays.
 #[test]
 fn reveal_and_open_return_effects() {
-    let dir = temp_dir("api_reveal");
-    let mut stacker = open_with_group(&dir);
-    let output = dir.join("stacked").join("f0_stack.tif");
+    let directory = FacadeFixtures::temporary_directory("api_reveal");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
+    let output = directory.join("stacked").join("f0_stack.tif");
     stacker.shell.record_output(
         GroupId(1),
         output.clone(),
@@ -429,10 +494,11 @@ fn reveal_and_open_return_effects() {
     assert_eq!(stacker.revision(), revision);
 }
 
+/// `StopGrouping` is refused while no grouping runs and stops the grouping that runs.
 #[test]
 fn api_stop_grouping_command_reaches_the_session() {
-    let dir = temp_dir("api_stop_grouping");
-    let mut stacker = open_with_group(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_stop_grouping");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
     assert_eq!(
         stacker.execute(Command::StopGrouping),
         Err(ApiError::Blocked("Grouping is not running".into()))
@@ -447,10 +513,12 @@ fn api_stop_grouping_command_reaches_the_session() {
     assert_eq!(stacker.session.library().groups().len(), 1);
 }
 
+/// The Focus stacking action shows once a group is checked and disappears when the batch starts and
+/// unchecks its groups (U13, Browser AC 27).
 #[test]
 fn api_focus_stacking_hidden_during_batch() {
-    let dir = temp_dir("api_hidden_stack");
-    let mut stacker = open_with_group(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_hidden_stack");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
     assert_eq!(
         stacker.browser().toolbar.stack_action,
         None,
@@ -479,12 +547,14 @@ fn api_focus_stacking_hidden_during_batch() {
     assert_eq!(stacker.browser().toolbar.stack_action, None);
 }
 
+/// A group with a stacked file shows the Stacked chip and the Show action until its members change
+/// (U12).
 #[test]
 fn api_done_group_header_shows_stacked_and_show_file() {
-    let dir = temp_dir("api_done_header");
-    let mut stacker = open_with_group(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_done_header");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
     assert_eq!(stacker.browser().sections[0].chip, None);
-    let output = dir.join("stacked").join("f0_stack.tif");
+    let output = directory.join("stacked").join("f0_stack.tif");
     stacker.shell.record_output(
         GroupId(1),
         output.clone(),
@@ -528,10 +598,12 @@ fn api_done_group_header_shows_stacked_and_show_file() {
     );
 }
 
+/// A group in the batch shows its lock note, a disabled check and delete with the locked tooltip,
+/// refuses drops and tile selection, and keeps the selection bar hidden.
 #[test]
 fn api_locked_group_tooltip_and_flags() {
-    let dir = temp_dir("api_locked_flags");
-    let mut stacker = open_with_group(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_locked_flags");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
     stacker
         .execute(Command::SetGroupChecked {
             group: GroupId(1),
@@ -563,7 +635,7 @@ fn api_locked_group_tooltip_and_flags() {
     );
     assert!(!group.accepts_drop);
     assert_eq!(group.tiles.len(), 3);
-    assert!(group.tiles.iter().all(|t| !t.interactive));
+    assert!(group.tiles.iter().all(|tile| !tile.interactive));
 
     // The commands the controls would send are refused.
     assert_eq!(
@@ -588,54 +660,19 @@ fn api_locked_group_tooltip_and_flags() {
     assert_eq!(stacker.browser().selection, None);
 }
 
-/// Three two-frame groups, all checked, with the batch started on the wizard.
-/// The worker's events stay unread: the test sets the run states itself.
-fn started_batch_of_three(dir: &Path) -> Stacker {
-    bracket(dir, 6);
-    let mut stacker = Stacker::new(Arc::new(|| {}));
-    stacker
-        .execute(Command::OpenFolder(dir.to_path_buf()))
-        .unwrap();
-    for first in [0, 2, 4] {
-        for (item, mode) in [(first, SelectMode::Single), (first + 1, SelectMode::Range)] {
-            stacker
-                .execute(Command::SelectItem {
-                    item: ItemId(item),
-                    mode,
-                })
-                .unwrap();
-        }
-        stacker.execute(Command::NewGroupFromSelection).unwrap();
-    }
-    for g in 1..=3 {
-        stacker
-            .execute(Command::SetGroupChecked {
-                group: GroupId(g),
-                checked: true,
-            })
-            .unwrap();
-    }
-    stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().advance().unwrap();
-    stacker.session.start_processing().unwrap();
-    stacker
-}
-
-fn run_event(stacker: &mut Stacker, event: crate::stack::batch::BatchEvent) {
-    stacker.session.wizard_mut().unwrap().apply_batch(event);
-}
-
+/// The minimized wizard shows the batch bar with the working group and the mean progress, and the
+/// group chips read Stacked, Aligning and Queued, then Fusing (Browser AC 11, 13).
 #[test]
 fn api_batch_bar_and_locked_chips() {
     use crate::stack::batch::BatchEvent;
-    let dir = temp_dir("api_batch_bar");
-    let mut stacker = started_batch_of_three(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_batch_bar");
+    let mut stacker = FacadeFixtures::started_batch_of_three(&directory);
     assert_eq!(stacker.batch_bar(), None, "the wizard is not minimized");
     stacker.shell.wizard_minimized = true;
 
     // Group 1 done, Group 2 aligning at 62%, Group 3 queued.
-    let output = dir.join("stacked").join("f0_stack.tif");
-    run_event(
+    let output = directory.join("stacked").join("f0_stack.tif");
+    FacadeFixtures::run_event(
         &mut stacker,
         BatchEvent::State {
             group: GroupId(1),
@@ -645,14 +682,14 @@ fn api_batch_bar_and_locked_chips() {
         },
     );
     stacker.session.unlock_group(GroupId(1)); // as `pump` does for a final group
-    run_event(
+    FacadeFixtures::run_event(
         &mut stacker,
         BatchEvent::State {
             group: GroupId(2),
             state: GroupRunState::Aligning,
         },
     );
-    run_event(
+    FacadeFixtures::run_event(
         &mut stacker,
         BatchEvent::Progress {
             group: GroupId(2),
@@ -672,7 +709,7 @@ fn api_batch_bar_and_locked_chips() {
     assert!(bar.running);
     assert_eq!(bar.show.label, "Show");
     assert_eq!(
-        bar.cancel.as_ref().map(|c| c.label.as_str()),
+        bar.cancel.as_ref().map(|cancel| cancel.label.as_str()),
         Some("Cancel")
     );
 
@@ -680,8 +717,8 @@ fn api_batch_bar_and_locked_chips() {
         .browser()
         .sections
         .iter()
-        .filter(|s| matches!(s.key, SectionKey::Group(_)))
-        .map(|s| s.chip.clone().map(|c| (c.label, c.tone)))
+        .filter(|section| matches!(section.key, SectionKey::Group(_)))
+        .map(|section| section.chip.clone().map(|chip| (chip.label, chip.tone)))
         .collect();
     assert_eq!(
         chips,
@@ -692,7 +729,7 @@ fn api_batch_bar_and_locked_chips() {
         ]
     );
 
-    run_event(
+    FacadeFixtures::run_event(
         &mut stacker,
         BatchEvent::State {
             group: GroupId(2),
@@ -707,21 +744,23 @@ fn api_batch_bar_and_locked_chips() {
     stacker.session.cancel_batch();
 }
 
+/// After the batch ends the bar stays with the closing summary and nothing left to cancel, for
+/// failed groups and for cancelled groups.
 #[test]
 fn api_minimized_batch_end_bar() {
     use crate::stack::batch::BatchEvent;
-    let dir = temp_dir("api_batch_end_bar");
-    let mut stacker = started_batch_of_three(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_batch_end_bar");
+    let mut stacker = FacadeFixtures::started_batch_of_three(&directory);
     stacker.shell.wizard_minimized = true;
-    let done = |n: u32| BatchEvent::State {
-        group: GroupId(n),
+    let done = |number: u32| BatchEvent::State {
+        group: GroupId(number),
         state: GroupRunState::Done {
-            output: PathBuf::from(format!("stacked/g{n}_stack.tif")),
+            output: PathBuf::from(format!("stacked/g{number}_stack.tif")),
         },
     };
-    run_event(&mut stacker, done(1));
-    run_event(&mut stacker, done(2));
-    run_event(
+    FacadeFixtures::run_event(&mut stacker, done(1));
+    FacadeFixtures::run_event(&mut stacker, done(2));
+    FacadeFixtures::run_event(
         &mut stacker,
         BatchEvent::State {
             group: GroupId(3),
@@ -741,15 +780,15 @@ fn api_minimized_batch_end_bar() {
     assert_eq!(bar.cancel, None, "nothing left to cancel");
 
     // A cancelled batch reads "<s> stacked · <c> cancelled".
-    let dir = temp_dir("api_batch_end_bar_cancel");
-    let mut stacker = started_batch_of_three(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_batch_end_bar_cancel");
+    let mut stacker = FacadeFixtures::started_batch_of_three(&directory);
     stacker.shell.wizard_minimized = true;
-    run_event(&mut stacker, done(1));
-    for n in [2, 3] {
-        run_event(
+    FacadeFixtures::run_event(&mut stacker, done(1));
+    for number in [2, 3] {
+        FacadeFixtures::run_event(
             &mut stacker,
             BatchEvent::State {
-                group: GroupId(n),
+                group: GroupId(number),
                 state: GroupRunState::Cancelled,
             },
         );
@@ -760,10 +799,12 @@ fn api_minimized_batch_end_bar() {
     );
 }
 
+/// Regrouping after a manual edit asks with the spec's text, and its confirm button is the
+/// destructive one.
 #[test]
 fn api_regroup_confirmation_copy() {
-    let dir = temp_dir("api_regroup_copy");
-    let mut stacker = open_with_group(&dir);
+    let directory = FacadeFixtures::temporary_directory("api_regroup_copy");
+    let mut stacker = FacadeFixtures::open_with_group(&directory);
     assert_eq!(
         stacker.execute(Command::GroupAutomatically),
         Ok(Outcome::NeedsConfirmation(Confirmation {
@@ -777,19 +818,21 @@ fn api_regroup_confirmation_copy() {
     );
 }
 
+/// Leaving a folder during a batch asks with the groups already saved and the groups that will be
+/// cancelled, each with its phase (Browser AC 14).
 #[test]
-fn api_nav_confirm_copy() {
+fn api_navigation_confirmation_copy() {
     use crate::stack::batch::BatchEvent;
-    let dir = temp_dir("api_nav_copy");
-    let mut stacker = started_batch_of_three(&dir);
-    let other = temp_dir("api_nav_copy_other");
-    let state = |n: u32, state| BatchEvent::State {
-        group: GroupId(n),
+    let directory = FacadeFixtures::temporary_directory("api_nav_copy");
+    let mut stacker = FacadeFixtures::started_batch_of_three(&directory);
+    let other = FacadeFixtures::temporary_directory("api_nav_copy_other");
+    let state = |number: u32, state| BatchEvent::State {
+        group: GroupId(number),
         state,
     };
 
     // Nothing saved yet: every group is cancelled.
-    run_event(&mut stacker, state(1, GroupRunState::Aligning));
+    FacadeFixtures::run_event(&mut stacker, state(1, GroupRunState::Aligning));
     let Ok(Outcome::NeedsConfirmation(asked)) = stacker.execute(Command::OpenFolder(other.clone()))
     else {
         panic!("leaving during a batch asks first");
@@ -806,7 +849,7 @@ fn api_nav_confirm_copy() {
     stacker.execute(Command::Dismiss).unwrap();
 
     // Group 1 saved, Group 2 running, Group 3 queued.
-    run_event(
+    FacadeFixtures::run_event(
         &mut stacker,
         state(
             1,
@@ -815,7 +858,7 @@ fn api_nav_confirm_copy() {
             },
         ),
     );
-    run_event(&mut stacker, state(2, GroupRunState::Fusing));
+    FacadeFixtures::run_event(&mut stacker, state(2, GroupRunState::Fusing));
     let Ok(Outcome::NeedsConfirmation(asked)) = stacker.execute(Command::OpenFolder(other)) else {
         panic!("leaving during a batch asks first");
     };
@@ -826,6 +869,7 @@ fn api_nav_confirm_copy() {
     stacker.session.cancel_batch();
 }
 
+/// The Preferences view holds only a title and Close for now (AD-016).
 #[test]
 fn api_preferences_view_is_empty() {
     let stacker = Stacker::new(Arc::new(|| {}));
