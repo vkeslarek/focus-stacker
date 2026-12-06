@@ -1,4 +1,20 @@
-//! Presentation layer for the focus stacker. All rules live in `stacker-core`.
+//! # Purpose
+//! The desktop app of Focus Stacker: the screens and widgets that draw the view-data of
+//! `stacker_core::api` and send commands back. All rules live in `stacker-core`.
+//!
+//! # Module map
+//! - `application`: `ApplicationShell`, the window's root view.
+//! - `cli`: `CommandLine`, the flags that print and exit (`--version`, `--licenses`).
+//! - `core_handle`: `CoreHandle`, the facade shared with the views, and its change notice.
+//! - `dispatch`: `EffectRouter` and `ToneMap`, which turn effects and tones into UI actions.
+//! - `fixtures`: artboard fixtures for the design review (feature `fixtures`).
+//! - `screens`: the browser, the wizard steps, the dialogs and the preferences.
+//! - `thumbnails`: `ThumbnailCache`, which turns facade thumbnails into render images.
+//! - `widgets`: the toolbar, the folder grid, the group sections, the bars and the panels.
+//!
+//! # Data path
+//! a click → `Command` → `CoreHandle::execute` → `Stacker::execute` → `Outcome` and `Effect` →
+//! `EffectRouter` → `CoreChanged` → `ApplicationShell` re-renders from the view-data.
 
 #![deny(missing_docs)]
 

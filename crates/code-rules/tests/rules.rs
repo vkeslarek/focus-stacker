@@ -2,7 +2,7 @@
 //! crate holds that crate's guard tests.
 
 use ::code_rules::rules::{
-    DependencyArrows, DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions,
+    CrateHeader, DependencyArrows, DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions,
     ImplLocation, LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names,
     PanicsInProduction, RuleCatalog, SingleImplementerTraits, TestPins, TestTargets, UnsafeSites,
 };
@@ -1068,6 +1068,38 @@ mod engine {
             "{missing}"
         );
     }
+
+    /// A module the root declares and the map leaves out fails, and the text names it; so do a
+    /// missing section, a map line for a module that is not declared and a path without an arrow.
+    #[test]
+    fn a_module_missing_from_the_map_fails_and_is_named() {
+        let whole = "//! # Purpose\n//! Does things.\n//!\n//! # Module map\n//! - `first`: one.\n\
+                     //! - `second`: two.\n//!\n//! # Data path\n//! input → `first` → output.\n\
+                     pub mod first;\npub mod second;\n";
+        assert!(CrateHeader::problems(whole).is_empty());
+        let without_second = whole.replace("//! - `second`: two.\n", "");
+        let problems = CrateHeader::problems(&without_second);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("`second`"), "{problems:?}");
+        let extra = whole.replace("pub mod second;\n", "");
+        let problems = CrateHeader::problems(&extra);
+        assert!(
+            problems.iter().any(|text| text.contains("`second`")),
+            "{problems:?}"
+        );
+        let no_map = "//! # Purpose\n//! Does things.\n//!\n//! # Data path\n//! a → b.\n";
+        assert!(
+            CrateHeader::problems(no_map)
+                .iter()
+                .any(|text| text.contains("# Module map")),
+        );
+        let no_arrow = whole.replace("input → `first` → output.", "input to output.");
+        assert!(
+            CrateHeader::problems(&no_arrow)
+                .iter()
+                .any(|text| text.contains("no arrow")),
+        );
+    }
 }
 
 /// The glossary file and the vocabulary that the `names` guard reads.
@@ -1257,6 +1289,18 @@ mod architecture {
     #[test]
     fn dependency_arrows_match_the_design() {
         let checked = DependencyArrows::check(&Workspace::locate());
+        assert!(
+            checked.is_ok(),
+            "{}",
+            checked.clone().err().unwrap_or_default()
+        );
+    }
+
+    /// Each crate root opens with a purpose, a module map that names every module it declares
+    /// and a data path.
+    #[test]
+    fn every_crate_header_has_purpose_module_map_and_data_path() {
+        let checked = CrateHeader::check(&Workspace::locate());
         assert!(
             checked.is_ok(),
             "{}",
