@@ -146,14 +146,14 @@ impl EccRefiner {
     }
 
     /// OpenCV pixel coordinates have their centres at integers.
-    pub(super) fn to_cv(t: &Transform) -> Transform {
+    pub(super) fn to_opencv(t: &Transform) -> Transform {
         Transform::translation(-0.5, -0.5)
             .compose(t)
             .compose(&Transform::translation(0.5, 0.5))
     }
 
-    /// The inverse of [`EccRefiner::to_cv`]: OpenCV coordinates back to continuous ones.
-    pub(super) fn from_cv(t: &Transform) -> Transform {
+    /// The inverse of [`EccRefiner::to_opencv`]: OpenCV coordinates back to continuous ones.
+    pub(super) fn from_opencv(t: &Transform) -> Transform {
         Transform::translation(0.5, 0.5)
             .compose(t)
             .compose(&Transform::translation(-0.5, -0.5))
@@ -161,9 +161,9 @@ impl EccRefiner {
 
     /// The warp matrix OpenCV's ECC takes: the first `rows` rows of `t` in OpenCV coordinates.
     fn warp_mat(t: &Transform, rows: usize) -> Result<Mat> {
-        let cv = Self::to_cv(t);
+        let opencv_transform = Self::to_opencv(t);
         let data: Vec<Vec<f32>> = (0..rows)
-            .map(|r| (0..3).map(|c| cv.0[r][c] as f32).collect())
+            .map(|r| (0..3).map(|c| opencv_transform.0[r][c] as f32).collect())
             .collect();
         Ok(Mat::from_slice_2d(&data)?)
     }
@@ -176,7 +176,7 @@ impl EccRefiner {
                 t.0[r as usize][c as usize] = *m.at_2d::<f32>(r, c)? as f64;
             }
         }
-        Ok(Self::from_cv(&t))
+        Ok(Self::from_opencv(&t))
     }
 
     /// Runs ECC once; returns the warp it found and its correlation.

@@ -12,6 +12,8 @@ use crate::workspace::Workspace;
 pub struct Names {
     allowed: BTreeSet<String>,
     short_names: BTreeSet<String>,
+    /// The glossary words, whose camel-case spelling is several words (`LibRaw` is `libraw`).
+    glossary_words: BTreeSet<String>,
 }
 
 impl Names {
@@ -26,12 +28,14 @@ impl Names {
         let glossary_words = Glossary::parse(&glossary).words();
         allowed.extend(glossary_words.iter().flat_map(|word| Self::words_of(word)));
         let short_names = glossary_words
-            .into_iter()
+            .iter()
             .filter(|word| word.chars().count() == 1)
+            .cloned()
             .collect();
         Names {
             allowed,
             short_names,
+            glossary_words: glossary_words.into_iter().collect(),
         }
     }
 
@@ -44,6 +48,7 @@ impl Names {
                 .filter(|word| word.chars().count() == 1)
                 .map(|word| word.to_string())
                 .collect(),
+            glossary_words: words.iter().map(|word| word.to_string()).collect(),
         }
     }
 
@@ -109,7 +114,8 @@ impl Names {
 
     /// The words of `identifier` that are not allowed. A name that is one letter long is allowed
     /// only when the glossary lists it as a short name; the letter `a` as a word of a longer
-    /// name is the article, as in `a_stale_line_fails`.
+    /// name is the article, as in `a_stale_line_fails`. Camel-case words whose join is a glossary
+    /// word count as that word (`LibRaw` is `libraw`).
     pub fn unknown_words(&self, identifier: &str) -> Vec<String> {
         let words = Self::words_of(identifier);
         let single_character = words.len() == 1 && words[0].chars().count() == 1;
@@ -117,10 +123,30 @@ impl Names {
             let known = self.short_names.contains(&words[0]);
             return if known { Vec::new() } else { words };
         }
-        words
-            .into_iter()
-            .filter(|word| !self.allowed.contains(word))
-            .collect()
+        let mut unknown = Vec::new();
+        for segment in identifier.trim_start_matches("r#").split('_') {
+            self.add_unknown_of_segment(&Self::words_of_segment(segment), &mut unknown);
+        }
+        unknown
+    }
+
+    /// Adds to `unknown` the words of one `_`-free segment that are not allowed. Two adjacent
+    /// words whose join is a glossary word count as that word: `LibRaw` is `libraw`.
+    fn add_unknown_of_segment(&self, words: &[String], unknown: &mut Vec<String>) {
+        let mut index = 0;
+        while index < words.len() {
+            let joined = words
+                .get(index + 1)
+                .map(|next| format!("{}{next}", words[index]));
+            if joined.is_some_and(|word| self.glossary_words.contains(&word)) {
+                index += 2;
+                continue;
+            }
+            if !self.allowed.contains(&words[index]) {
+                unknown.push(words[index].clone());
+            }
+            index += 1;
+        }
     }
 }
 

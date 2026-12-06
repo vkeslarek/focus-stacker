@@ -49,8 +49,6 @@ its expansion, in the commit that first uses it.
 | `libvips`, `vips` | libvips, the image library |
 | `opencv` | OpenCV |
 | `mat` | OpenCV's `Mat`, its matrix type |
-| `lib` | the first word of the name `LibRaw` |
-| `cv` | the last word of the name `OpenCv` |
 | `rayon` | the data-parallel library |
 
 ## Rust terms used as words

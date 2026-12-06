@@ -5,7 +5,8 @@ pub enum Error {
     Io(std::io::Error),
     Raw(String),
     Vips(String),
-    Cv(String),
+    /// OpenCV failed; the message is OpenCV's own.
+    OpenCv(String),
     Cancelled,
     Invalid(String),
 }
@@ -18,7 +19,7 @@ impl fmt::Display for Error {
             Error::Io(e) => write!(f, "I/O error: {e}"),
             Error::Raw(m) => write!(f, "RAW error: {m}"),
             Error::Vips(m) => write!(f, "libvips error: {m}"),
-            Error::Cv(m) => write!(f, "OpenCV error: {m}"),
+            Error::OpenCv(m) => write!(f, "OpenCV error: {m}"),
             Error::Cancelled => write!(f, "cancelled"),
             Error::Invalid(m) => write!(f, "invalid input: {m}"),
         }
@@ -42,6 +43,6 @@ impl From<std::io::Error> for Error {
 
 impl From<opencv::Error> for Error {
     fn from(e: opencv::Error) -> Self {
-        Error::Cv(e.message)
+        Error::OpenCv(e.message)
     }
 }

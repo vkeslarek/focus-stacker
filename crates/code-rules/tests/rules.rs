@@ -776,6 +776,11 @@ mod engine {
                 "Frame::fmt::f"
             ]
         );
+        // Camel-case words whose join is an allowed word are that word: `LibRaw` is `libraw`.
+        let library_rule = Names::from_words(&["libraw", "opencv", "raw", "open", "mat"]);
+        assert!(library_rule.unknown_words("LibRaw").is_empty());
+        assert!(library_rule.unknown_words("OpenCvMat").is_empty());
+        assert_eq!(library_rule.unknown_words("LibMat"), vec!["lib"]);
     }
 
     /// Every rule has a guard test and an allowance file for every workspace member, so no rule

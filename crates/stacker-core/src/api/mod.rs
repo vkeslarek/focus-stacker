@@ -529,9 +529,9 @@ impl Stacker {
 
     /// Tiles of a locked group cannot be selected.
     fn check_item_unlocked(&self, item: ItemId) -> Result<(), ApiError> {
-        let lib = self.session.library();
-        let it = lib.item(item).ok_or(ApiError::UnknownItem(item))?;
-        match it.group.and_then(|g| lib.group(g)) {
+        let library = self.session.library();
+        let it = library.item(item).ok_or(ApiError::UnknownItem(item))?;
+        match it.group.and_then(|g| library.group(g)) {
             Some(g) if g.locked => Err(ApiError::GroupLocked(g.id)),
             _ => Ok(()),
         }

@@ -592,7 +592,7 @@ impl<'a> SparseRefiner<'a> {
         iterations: u32,
     ) -> Result<(Transform, f64)> {
         let scale = a.width.max(a.height) as f64 / 2.0;
-        let partner = EccRefiner::to_cv(init);
+        let partner = EccRefiner::to_opencv(init);
         let samples = SampleSelector::select(
             a,
             Some((b, &partner)),
@@ -623,7 +623,9 @@ impl<'a> SparseRefiner<'a> {
         let na = fa.normalise();
         let nb = fb.normalise();
         let to_pixels = |p: &Params| nb.inverse().compose(&p.matrix()).compose(&na);
-        let f = nb.compose(&EccRefiner::to_cv(init)).compose(&na.inverse());
+        let f = nb
+            .compose(&EccRefiner::to_opencv(init))
+            .compose(&na.inverse());
         let mut current = Params::from_matrix(model, &f);
         let mut step = Step::gauss_newton(samples, &current, fb, b, np)?;
         for _ in 0..self.iterations {
@@ -649,7 +651,7 @@ impl<'a> SparseRefiner<'a> {
                 break;
             }
         }
-        let result = Self::snap(model, &EccRefiner::from_cv(&to_pixels(&current)));
+        let result = Self::snap(model, &EccRefiner::from_opencv(&to_pixels(&current)));
         // `grid_correlation` works in index coordinates.
         let correlation = Self::grid_correlation(a, b, &to_pixels(&current));
         Ok((result, correlation))

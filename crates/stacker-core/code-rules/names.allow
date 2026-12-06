@@ -474,7 +474,7 @@ src/align/refine.rs EccRefiner::ecc_run::a
 src/align/refine.rs EccRefiner::ecc_run::b
 src/align/refine.rs EccRefiner::ecc_run::cc
 src/align/refine.rs EccRefiner::ecc_run::e
-src/align/refine.rs EccRefiner::from_cv::t
+src/align/refine.rs EccRefiner::from_opencv::t
 src/align/refine.rs EccRefiner::project::a
 src/align/refine.rs EccRefiner::project::c
 src/align/refine.rs EccRefiner::project::h
@@ -502,7 +502,7 @@ src/align/refine.rs EccRefiner::refine_with_correlation::init
 src/align/refine.rs EccRefiner::refine_with_correlation::min_level
 src/align/refine.rs EccRefiner::refine_with_correlation::min_level
 src/align/refine.rs EccRefiner::refine_with_correlation::params
-src/align/refine.rs EccRefiner::to_cv::t
+src/align/refine.rs EccRefiner::to_opencv::t
 src/align/refine.rs EccRefiner::warp_mat::c
 src/align/refine.rs EccRefiner::warp_mat::r
 src/align/refine.rs EccRefiner::warp_mat::t

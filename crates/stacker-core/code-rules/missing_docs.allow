@@ -697,7 +697,6 @@ src/api/wizard_tests.rs to_method
 src/api/wizard_tests.rs toggle
 src/error.rs Error
 src/error.rs Error::Cancelled
-src/error.rs Error::Cv
 src/error.rs Error::Invalid
 src/error.rs Error::Io
 src/error.rs Error::Raw
