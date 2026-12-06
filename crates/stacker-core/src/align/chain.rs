@@ -253,10 +253,8 @@ impl ChainSolver {
         out[origin] = Some(Transform::identity());
         let mut order: Vec<&Link> = links.iter().collect();
         order.sort_by_key(|l| l.from.abs_diff(l.to));
-        let mut queue = std::collections::VecDeque::from([origin]);
-        while let Some(i) = queue.pop_front() {
-            // Only frames with a transform are queued, so the `else` is never taken.
-            let Some(a_i) = out[i] else { continue };
+        let mut queue = std::collections::VecDeque::from([(origin, Transform::identity())]);
+        while let Some((i, a_i)) = queue.pop_front() {
             for l in &order {
                 let (next, step) = if l.from == i {
                     (l.to, Some(l.transform))
@@ -268,8 +266,9 @@ impl ChainSolver {
                 if out[next].is_none()
                     && let Some(step) = step
                 {
-                    out[next] = Some(step.compose(&a_i));
-                    queue.push_back(next);
+                    let composed = step.compose(&a_i);
+                    out[next] = Some(composed);
+                    queue.push_back((next, composed));
                 }
             }
         }

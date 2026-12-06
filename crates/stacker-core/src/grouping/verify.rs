@@ -185,8 +185,8 @@ impl SiftVerifier {
             if pair.len() != 2 {
                 continue;
             }
-            let (best, second) = (pair.get(0)?, pair.get(1)?);
-            if best.distance < RATIO_TEST * second.distance {
+            let (best, runner_up) = (pair.get(0)?, pair.get(1)?);
+            if best.distance < RATIO_TEST * runner_up.distance {
                 good.push(best);
             }
         }

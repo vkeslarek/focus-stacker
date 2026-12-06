@@ -287,6 +287,7 @@ compiled
 component
 components
 compose
+composed
 composes
 compression
 computations
@@ -1278,6 +1279,7 @@ rows
 rule
 rules
 run
+runner
 running
 runs
 runtime

@@ -674,7 +674,6 @@ src/align/sparse.rs Moments::of::k
 src/align/sparse.rs Moments::of::k
 src/align/sparse.rs Moments::of::ma
 src/align/sparse.rs Moments::of::mb
-src/align/sparse.rs Moments::of::n
 src/align/sparse.rs Moments::of::nf
 src/align/sparse.rs Moments::of::r
 src/align/sparse.rs Moments::of::s
@@ -759,7 +758,6 @@ src/align/sparse.rs SparseRefiner::grid_correlation::va
 src/align/sparse.rs SparseRefiner::grid_correlation::vb
 src/align/sparse.rs SparseRefiner::grid_correlation::vb
 src/align/sparse.rs SparseRefiner::grid_correlation::w
-src/align/sparse.rs SparseRefiner::params
 src/align/sparse.rs SparseRefiner::refine::a
 src/align/sparse.rs SparseRefiner::refine::b
 src/align/sparse.rs SparseRefiner::refine::init

@@ -198,7 +198,7 @@ impl StackAligner {
             let reach = (last + 2).min(n);
             run.decode_missing(&mut planes, first, reach)?;
             for k in first..last {
-                let a = AlignRun::plane(&planes, k)?;
+                let a = AlignRun::plane(&planes, k);
                 sizes.push(Size {
                     width: a.width,
                     height: a.height,
@@ -338,11 +338,12 @@ impl<'a> AlignRun<'a> {
         })
     }
 
-    /// The decoded plane `j`, or an error when it was not decoded.
-    fn plane(planes: &[Option<Plane>], j: usize) -> Result<&Plane> {
+    /// The decoded plane `j`. `decode_missing` fills `first..min(last + 2, n)` before any
+    /// link of the batch reads a plane, and slots are cleared only after the batch.
+    fn plane(planes: &[Option<Plane>], j: usize) -> &Plane {
         planes[j]
             .as_ref()
-            .ok_or_else(|| Error::Invalid(format!("plane {j} was not decoded")))
+            .expect("decode_missing fills first..last+2 before the links read")
     }
 
     /// Decodes, in parallel, the planes in `first..reach` that are not decoded yet.
@@ -457,8 +458,8 @@ impl<'a> AlignRun<'a> {
                 .map(|&k| {
                     self.cancel.check()?;
                     StackAligner::link(
-                        AlignRun::plane(planes, k)?,
-                        AlignRun::plane(planes, k + 1)?,
+                        AlignRun::plane(planes, k),
+                        AlignRun::plane(planes, k + 1),
                         self.mode,
                         start_prior.as_ref(),
                         self.settings,
@@ -480,8 +481,8 @@ impl<'a> AlignRun<'a> {
             if needs_prior && start_prior != measured.prior {
                 self.cancel.check()?;
                 near[i] = StackAligner::link(
-                    AlignRun::plane(planes, k)?,
-                    AlignRun::plane(planes, k + 1)?,
+                    AlignRun::plane(planes, k),
+                    AlignRun::plane(planes, k + 1),
                     self.mode,
                     measured.prior.as_ref(),
                     self.settings,
@@ -526,7 +527,7 @@ impl<'a> AlignRun<'a> {
                     let k = neighbours[i];
                     let r = self.cancel.check().and_then(|()| {
                         let floor = self.settings.skip_link_min_level;
-                        let (a, b) = (AlignRun::plane(planes, k)?, AlignRun::plane(planes, k + 2)?);
+                        let (a, b) = (AlignRun::plane(planes, k), AlignRun::plane(planes, k + 2));
                         StackAligner::link(
                             a,
                             b,

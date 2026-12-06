@@ -364,7 +364,7 @@ struct Moments {
 impl Moments {
     /// Pass 1: the first and second moments of the `records`, for `parameter_count` parameters.
     fn of(records: &[Rec], parameter_count: usize) -> Result<Moments> {
-        let n = records.len();
+        let sample_count = records.len();
         let parts: Vec<Sums> = records
             .par_chunks(CHUNK)
             .map(|c| {
@@ -392,7 +392,7 @@ impl Moments {
                 t.j[k] += s.j[k];
             }
         }
-        let nf = n as f64;
+        let nf = sample_count as f64;
         let (ma, mb) = (t.a / nf, t.b / nf);
         let (sa, sb) = (
             (t.aa - nf * ma * ma).max(0.0).sqrt(),
@@ -567,14 +567,14 @@ impl Step {
 
 /// One sparse refinement: the samples of the reference plane, the target plane, the frames
 /// that normalise their coordinates and the settings of the run.
-pub struct SparseRefiner<'a> {
+pub(crate) struct SparseRefiner<'a> {
     reference: &'a Plane,
     target: &'a Plane,
     samples: &'a [Sample],
     reference_frame: Frame,
     target_frame: Frame,
     model: Model,
-    params: &'a AlignParams,
+    settings: &'a AlignParams,
     iterations: u32,
 }
 
@@ -583,7 +583,7 @@ impl<'a> SparseRefiner<'a> {
     /// Gauss-Newton on the samples of `a`. Returns the transform and the
     /// correlation of the two planes under it. `iterations` bounds the number of
     /// updates; they stop when no corner of `a` moves more than `convergence_px`.
-    pub fn refine(
+    pub(crate) fn refine(
         a: &Plane,
         b: &Plane,
         init: &Transform,
@@ -607,7 +607,7 @@ impl<'a> SparseRefiner<'a> {
             reference_frame: Frame::of(a, scale),
             target_frame: Frame::of(b, scale),
             model,
-            params,
+            settings: params,
             iterations,
         }
         .run(init)
@@ -647,7 +647,7 @@ impl<'a> SparseRefiner<'a> {
             let moved = EccRefiner::corner_shift(&to_pixels(&current), &to_pixels(&candidate), a);
             current = candidate;
             step = next;
-            if moved < self.params.convergence_px {
+            if moved < self.settings.convergence_px {
                 break;
             }
         }
