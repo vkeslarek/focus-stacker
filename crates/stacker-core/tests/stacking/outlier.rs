@@ -9,7 +9,7 @@ use stacker_core::io::meta::FrameMeta;
 use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::CancelToken;
 use stacker_core::outlier::classify::FrameClass;
-use stacker_core::outlier::tiles::tile_residuals;
+use stacker_core::outlier::tiles::TileResiduals;
 use stacker_core::outlier::{GroupAnalysis, Level, Metric, MetricValue};
 use stacker_core::testkit::fabricate::displace_region;
 use stacker_core::testkit::scene::{Scene, render};
@@ -89,7 +89,7 @@ fn tile_residuals_are_ok_for_aligned_pair() {
     );
     let luma = FeatureDetector::luminance(&image);
     // Same content with a different focus: still aligned.
-    let values = tile_residuals(&luma, &luma.gaussian_blur(1.5)).unwrap();
+    let values = TileResiduals::of(&luma, &luma.gaussian_blur(1.5)).unwrap();
     assert_eq!(values.len(), 3);
     for value in &values {
         assert_eq!(value.level, Level::Ok, "{value:?}");
@@ -112,7 +112,7 @@ fn tile_residuals_flag_displaced_region() {
         OutlierStack::DISPLACEMENT_PIXELS,
         0,
     ));
-    let values = tile_residuals(&first, &second).unwrap();
+    let values = TileResiduals::of(&first, &second).unwrap();
     let fraction = OutlierStack::metric_value(&values, Metric::TileCoherentCluster);
     eprintln!("synthetic cluster {}", fraction.value);
     assert_eq!(fraction.level, Level::Exclude, "{values:?}");
@@ -141,7 +141,7 @@ fn textureless_tiles_are_not_counted() {
             second.data[index] = 0.5 + noise(index, 2);
         }
     }
-    let values = tile_residuals(&first, &second).unwrap();
+    let values = TileResiduals::of(&first, &second).unwrap();
     assert_eq!(values.len(), 3);
     assert_eq!(
         OutlierStack::metric_value(&values, Metric::TileOutlierFraction).value,
@@ -162,7 +162,7 @@ fn textureless_tiles_are_not_counted() {
         ],
     )
     .unwrap();
-    assert!(tile_residuals(&flat, &flat).unwrap().is_empty());
+    assert!(TileResiduals::of(&flat, &flat).unwrap().is_empty());
 }
 
 /// Every frame of a clean stack is classified, with at least one geometric, one photometric and one tile metric on its links (OUT-01).

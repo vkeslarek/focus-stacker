@@ -26,6 +26,41 @@ pub enum Level {
     Exclude,
 }
 
+impl Level {
+    /// The level of a value that is bad when it falls outside the `(low, high)` ranges.
+    pub(crate) fn outside(value: f64, suspect: (f64, f64), exclude: (f64, f64)) -> Level {
+        if value < exclude.0 || value > exclude.1 {
+            Level::Exclude
+        } else if value < suspect.0 || value > suspect.1 {
+            Level::Suspect
+        } else {
+            Level::Ok
+        }
+    }
+
+    /// The level of a value that is bad when it grows past `suspect` or `exclude`.
+    pub(crate) fn above(value: f64, suspect: f64, exclude: f64) -> Level {
+        if value > exclude {
+            Level::Exclude
+        } else if value > suspect {
+            Level::Suspect
+        } else {
+            Level::Ok
+        }
+    }
+
+    /// The level of a value that is bad when it shrinks below `suspect` or `exclude`.
+    pub(crate) fn below(value: f64, suspect: f64, exclude: f64) -> Level {
+        if value < exclude {
+            Level::Exclude
+        } else if value < suspect {
+            Level::Suspect
+        } else {
+            Level::Ok
+        }
+    }
+}
+
 /// What a [`MetricValue`] measures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Metric {
@@ -236,9 +271,9 @@ fn warp_to(size: &Plane, b: &Plane, t: &Transform) -> Plane {
 
 fn link_metrics(a: &Plane, b: &Plane, pair: &PairResult) -> Result<Vec<MetricValue>> {
     let aligned = warp_to(a, b, &pair.transform);
-    let mut metrics = geometric::geometric(pair);
-    metrics.extend(photometric::photometric(a, &aligned));
-    metrics.extend(tiles::tile_residuals(a, &aligned)?);
+    let mut metrics = geometric::GeometricMetrics::of(pair);
+    metrics.extend(photometric::PhotometricMetrics::of(a, &aligned));
+    metrics.extend(tiles::TileResiduals::of(a, &aligned)?);
     Ok(metrics)
 }
 
