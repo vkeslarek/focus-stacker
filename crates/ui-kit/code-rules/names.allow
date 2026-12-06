@@ -1,18 +1,4 @@
 # names - ui-kit
-examples/gallery.rs asked_size::a
-examples/gallery.rs asked_size::args
-examples/gallery.rs asked_size::h
-examples/gallery.rs asked_size::w
-examples/gallery.rs main::h
-examples/gallery.rs main::w
-examples/gallery/catalogue.rs Gallery::new::i
-examples/gallery/catalogue.rs Gallery::render::p
-examples/gallery/catalogue.rs Gallery::rows::f
-examples/gallery/catalogue.rs Gallery::surfaces::h
-examples/gallery/catalogue.rs Gallery::surfaces::w
-examples/gallery/catalogue.rs Gallery::tiles_and_cards::i
-examples/gallery/catalogue.rs Gallery::tiles_and_cards::t
-examples/gallery/catalogue.rs track::s
 src/components/bars.rs Breadcrumb::render::i
 src/components/bars.rs Breadcrumb::render::p
 src/components/bars.rs Breadcrumb::render::s

@@ -4,6 +4,8 @@
 
 #[path = "../examples/gallery/catalogue.rs"]
 mod catalogue;
+#[path = "../examples/gallery/component_list.rs"]
+mod component_list;
 
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{AppContext as _, ElementId, TestAppContext, px, size};
@@ -81,7 +83,7 @@ impl GalleryWindow {
 #[gpui_kit::test]
 fn gallery_covers_every_catalogue_component(cx: &mut TestAppContext) {
     // The gallery's own list is the catalogue, no more and no less.
-    assert_eq!(catalogue::COMPONENTS, CATALOGUE.as_slice());
+    assert_eq!(component_list::COMPONENTS, CATALOGUE.as_slice());
 
     let window = GalleryWindow::open(cx);
     let check = |cx: &mut TestAppContext, mode: &str| {

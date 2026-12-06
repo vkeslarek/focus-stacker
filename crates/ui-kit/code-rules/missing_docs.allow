@@ -1,15 +1,4 @@
 # missing_docs - ui-kit
-examples/gallery.rs main
-examples/gallery/catalogue.rs Gallery::bars
-examples/gallery/catalogue.rs Gallery::controls
-examples/gallery/catalogue.rs Gallery::foundations
-examples/gallery/catalogue.rs Gallery::indicators
-examples/gallery/catalogue.rs Gallery::rows
-examples/gallery/catalogue.rs Gallery::surfaces
-examples/gallery/catalogue.rs Gallery::tiles_and_cards
-examples/gallery/catalogue.rs cell
-examples/gallery/catalogue.rs section
-examples/gallery/catalogue.rs track
 src/components/bars.rs NavigateHandler
 src/components/button.rs ButtonVariant::padding
 src/components/button.rs ButtonVariant::weight

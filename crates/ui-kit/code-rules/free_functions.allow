@@ -1,7 +1,2 @@
 # free_functions - ui-kit
-examples/gallery.rs asked_size
 examples/gallery.rs main  # language: a binary, example or build script starts at main
-examples/gallery/catalogue.rs cell
-examples/gallery/catalogue.rs section
-examples/gallery/catalogue.rs title
-examples/gallery/catalogue.rs track
