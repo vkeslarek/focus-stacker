@@ -63,6 +63,7 @@ angles
 animation
 anonymous
 any
+anywhere
 apart
 append
 application
@@ -265,6 +266,7 @@ clips
 clone
 clones
 close
+closed
 closer
 closes
 closing
@@ -411,6 +413,7 @@ delivers
 delta
 demand
 demands
+denies
 denominator
 dense
 dependencies
@@ -547,6 +550,7 @@ events
 every
 exact
 exactly
+examples
 exclude
 excluded
 excludes
@@ -1702,6 +1706,7 @@ unpinned
 unreachable
 unreached
 unreadable
+unreasoned
 unrelated
 unsafe
 unsigned

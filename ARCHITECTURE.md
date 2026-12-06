@@ -91,5 +91,17 @@ Any other `unsafe` fails the `unsafe_sites` guard.
 
 Each guard of `crates/code-rules` is a ratchet: a rule's findings over a crate must equal the
 lines of `crates/<crate>/code-rules/<rule>.allow`. The tests `closed::*` fail on a line without a
-reason. The lines that remain are listed there, each with its reason; there are none that wait
-to be fixed.
+reason, so the 22 lines that remain are all permanent, each with its reason in the file.
+
+| Rule | Crate | Lines | Why they stay |
+|---|---|---|---|
+| `free_functions` | `code-rules` | 1 | `main` of the `write_pins` binary: a binary starts at `main`. |
+| `free_functions` | `stacker-core` | 2 | `main` of `build.rs` and of the `ab_regulariser` example. |
+| `free_functions` | `ui-kit` | 1 | `main` of the gallery example. |
+| `free_functions` | `stacker-ui` | 5 | `main` of the binary and of the `screens` example, and the Win32 `extern` declarations in `console.rs`. |
+| `lint_suppressions` | `stacker-core` | 2 | The generated LibRaw and libvips bindings cannot satisfy the lints they allow. |
+| `panics_in_production` | `stacker-core` | 6 | Invariants that no input can break (the reason of each line names it). |
+| `panics_in_production` | `stacker-ui` | 3 | `main` and the screens example end when a window cannot open; a facade thumbnail holds `width * height * 4` bytes. |
+| `names` | `stacker-ui` | 2 | The Win32 names `STD_OUTPUT_HANDLE` and `GetStdHandle`, as the system declares them. |
+
+Every other rule has no line in any crate.

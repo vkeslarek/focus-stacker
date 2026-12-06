@@ -36,9 +36,12 @@ fn main() {
     };
     gpui_kit::application().run(|cx| {
         ui_kit::Theme::install(cx, Mode::Dark);
-        gpui_kit::open_window(options, cx, |_, cx| {
+        let opened = gpui_kit::open_window(options, cx, |_, cx| {
             cx.new(|cx| catalogue::Gallery::new(Mode::Dark, cx))
-        })
-        .expect("open the gallery window");
+        });
+        if let Err(error) = opened {
+            eprintln!("cannot open the gallery window: {error}");
+            cx.quit();
+        }
     });
 }

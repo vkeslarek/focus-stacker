@@ -10,7 +10,7 @@ use ::code_rules::rules::{
 use std::collections::BTreeMap;
 
 use ::code_rules::{
-    Allowance, AllowanceFailure, Finding, Glossary, Guard, Rule, RustFile, Workspace,
+    Allowance, AllowanceFailure, Finding, Glossary, Guard, Line, Rule, RustFile, Workspace,
 };
 
 /// A rule that reports every function, so the engine tests have findings to compare.
@@ -1388,6 +1388,268 @@ mod architecture {
             checked.is_ok(),
             "{}",
             checked.clone().err().unwrap_or_default()
+        );
+    }
+}
+
+/// The allowance files once the refactor is finished: every line left is a permanent exception
+/// with a reason, and none is debt.
+mod closed {
+    use super::*;
+
+    /// Reads the allowance lines of one rule over every crate of the workspace.
+    struct ClosedLines;
+
+    impl ClosedLines {
+        /// Every line of `rule`, over every crate, that `keep` accepts, as `<crate>: <line>`.
+        fn matching(rule: &str, keep: impl Fn(&Line) -> bool) -> Vec<String> {
+            let mut found = Vec::new();
+            for tree in Workspace::locate().crates() {
+                let allowance = Allowance::read(tree.root(), rule)
+                    .unwrap_or_else(|failure| panic!("{}: {rule}: {failure}", tree.name()));
+                for line in allowance.lines().iter().filter(|line| keep(line)) {
+                    found.push(format!("{}: {}", tree.name(), line.key()));
+                }
+            }
+            found
+        }
+
+        /// The lines of `rule` that `keep` accepts and that have no reason or an open-debt one.
+        fn unreasoned(rule: &str, keep: impl Fn(&Line) -> bool) -> Vec<String> {
+            Self::matching(rule, |line| keep(line) && line.is_open_debt())
+        }
+
+        /// A line about a file that is neither a test nor an example.
+        fn in_production(line: &Line) -> bool {
+            !Self::in_tests_and_examples(line)
+        }
+
+        /// A line about a file under `tests/` or `examples/`, or about a `tests` module.
+        fn in_tests_and_examples(line: &Line) -> bool {
+            line.file.starts_with("tests/")
+                || line.file.starts_with("examples/")
+                || line.item.starts_with("tests::")
+        }
+
+        /// Every line.
+        fn anywhere(_line: &Line) -> bool {
+            true
+        }
+    }
+
+    /// Every line of every allowance file, of every rule and crate, carries a reason that does
+    /// not start with `debt`.
+    #[test]
+    fn every_allowance_line_has_a_reason() {
+        let mut open = Vec::new();
+        for rule in RuleCatalog::all() {
+            for line in ClosedLines::unreasoned(rule.name(), ClosedLines::anywhere) {
+                open.push(format!("{}: {line}", rule.name()));
+            }
+        }
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// Every crate root (`lib.rs`, `main.rs` and each binary) declares `#![deny(missing_docs)]`.
+    #[test]
+    fn every_crate_denies_missing_docs() {
+        let mut missing = Vec::new();
+        for tree in Workspace::locate().crates() {
+            for path in tree.file_paths() {
+                let is_root = path == "src/lib.rs"
+                    || path == "src/main.rs"
+                    || (path.starts_with("src/bin/") && path.matches('/').count() == 2);
+                let source = std::fs::read_to_string(tree.root().join(&path)).unwrap_or_default();
+                if is_root
+                    && !source
+                        .lines()
+                        .any(|line| line.trim() == "#![deny(missing_docs)]")
+                {
+                    missing.push(format!("{}: {path}", tree.name()));
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "crate roots without #![deny(missing_docs)]:\n{}",
+            missing.join("\n")
+        );
+    }
+
+    /// No free function of production code stays listed without a reason.
+    #[test]
+    fn free_functions_in_production() {
+        let open = ClosedLines::unreasoned("free_functions", ClosedLines::in_production);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No free function of a test or an example stays listed without a reason.
+    #[test]
+    fn free_functions_in_tests_and_examples() {
+        let open = ClosedLines::unreasoned("free_functions", ClosedLines::in_tests_and_examples);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No function of production code over its length limit stays listed without a reason.
+    #[test]
+    fn method_length() {
+        let open = ClosedLines::unreasoned("method_length", ClosedLines::in_production);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No test or example function over its length limit stays listed without a reason.
+    #[test]
+    fn test_function_length() {
+        let open = ClosedLines::unreasoned("method_length", ClosedLines::in_tests_and_examples);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `lint_suppressions` line stays listed without a reason, and none names a file-scope attribute or `too_many_arguments`, whatever its reason.
+    #[test]
+    fn lint_suppressions() {
+        let open = ClosedLines::unreasoned("lint_suppressions", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+        let forbidden = ClosedLines::matching("lint_suppressions", |line| {
+            line.item.starts_with("(file)") || line.item.contains("too_many_arguments")
+        });
+        assert!(
+            forbidden.is_empty(),
+            "a file-scope attribute or too_many_arguments is never an exception:\n{}",
+            forbidden.join("\n")
+        );
+    }
+
+    /// No `macro_definitions` line stays listed without a reason.
+    #[test]
+    fn macro_definitions() {
+        let open = ClosedLines::unreasoned("macro_definitions", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `impl_location` line stays listed without a reason.
+    #[test]
+    fn impl_location() {
+        let open = ClosedLines::unreasoned("impl_location", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `single_implementer_traits` line stays listed without a reason.
+    #[test]
+    fn single_implementer_traits() {
+        let open = ClosedLines::unreasoned("single_implementer_traits", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `panics_in_production` line stays listed without a reason.
+    #[test]
+    fn panics_in_production() {
+        let open = ClosedLines::unreasoned("panics_in_production", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `unsafe_sites` line stays listed without a reason.
+    #[test]
+    fn unsafe_sites() {
+        let open = ClosedLines::unreasoned("unsafe_sites", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `names` line stays listed without a reason.
+    #[test]
+    fn names() {
+        let open = ClosedLines::unreasoned("names", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `forbidden_module_names` line stays listed without a reason.
+    #[test]
+    fn forbidden_module_names() {
+        let open = ClosedLines::unreasoned("forbidden_module_names", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `missing_docs` line stays listed without a reason.
+    #[test]
+    fn missing_docs() {
+        let open = ClosedLines::unreasoned("missing_docs", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `file_headers` line stays listed without a reason.
+    #[test]
+    fn file_headers() {
+        let open = ClosedLines::unreasoned("file_headers", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
+        );
+    }
+
+    /// No `doc_code_blocks` line stays listed without a reason.
+    #[test]
+    fn doc_code_blocks() {
+        let open = ClosedLines::unreasoned("doc_code_blocks", ClosedLines::anywhere);
+        assert!(
+            open.is_empty(),
+            "lines without a reason:\n{}",
+            open.join("\n")
         );
     }
 }

@@ -24,9 +24,9 @@ mod tests {
     use super::*;
     use std::path::Path;
 
-    /// Every line below is the spec's text, character for character.
+    /// Every browser line of the specification, from the loading state to the grouping callout, character for character.
     #[test]
-    fn api_text_lines_match_the_specification() {
+    fn api_text_lines_match_the_specification_browser_part_one() {
         // Browser AC 3, 4, 6
         assert_eq!(
             BrowserText::loading_title(93),
@@ -98,6 +98,11 @@ mod tests {
             (DialogText::PREFERENCES_TITLE, DialogText::CLOSE),
             ("Preferences", "Close")
         );
+    }
+
+    /// The rest of the browser lines of the specification, character for character.
+    #[test]
+    fn api_text_lines_match_the_specification_browser_part_two() {
         // Browser AC 11, 12, 18
         assert_eq!(BatchText::BATCH_TITLE, "Focus stacking");
         assert_eq!(
@@ -181,7 +186,11 @@ mod tests {
             BrowserText::display_path(Path::new("/mnt/disk"), Some(home)),
             "/mnt/disk"
         );
+    }
 
+    /// The wizard lines of the specification for the Frames step, character for character.
+    #[test]
+    fn api_text_lines_match_the_specification_wizard_part_one() {
         // Wizard AC 1
         assert_eq!(WizardText::WIZARD_TITLE, "Focus stacking");
         assert_eq!(
@@ -251,6 +260,11 @@ mod tests {
             ],
             ["3 × 3", "5 × 5", "7 × 7"]
         );
+    }
+
+    /// The wizard lines of the specification for the Method step, character for character.
+    #[test]
+    fn api_text_lines_match_the_specification_wizard_part_two() {
         // Wizard AC 11-13
         assert_eq!(ProcessingText::stacking_heading(3), "Stacking 3 groups");
         assert_eq!(
@@ -322,6 +336,11 @@ mod tests {
             ),
             ("Show in folder", "Open output folder")
         );
+    }
+
+    /// The wizard lines of the specification for the Processing step, character for character.
+    #[test]
+    fn api_text_lines_match_the_specification_wizard_part_three() {
         // Wizard AC 16, 17
         assert_eq!(ProcessingText::FRAMES_LEFT_OUT, "Frames left out");
         assert_eq!(
