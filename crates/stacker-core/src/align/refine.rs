@@ -348,7 +348,7 @@ mod tests {
     use crate::align::features::FeatureDetector;
     use crate::image::Size;
     use crate::testkit::scene::Scene;
-    use crate::testkit::synth::ImageMetrics;
+    use crate::testkit::synthetic::ImageMetrics;
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 640 x 427 instead of 2000 x 1333; translations scale with it.

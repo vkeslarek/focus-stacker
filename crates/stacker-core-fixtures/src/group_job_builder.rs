@@ -3,7 +3,7 @@
 use stacker_core::io::source::FrameSource;
 use stacker_core::library::GroupId;
 use stacker_core::stack::pipeline::GroupJob;
-use stacker_core::testkit::synth::SynthStack;
+use stacker_core::testkit::synthetic::SyntheticStack;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ pub struct GroupJobBuilder;
 impl GroupJobBuilder {
     /// Group `id`, named `Group <id>`: the frames of `stack` written into `folder` as
     /// `<prefix>NN.tif`, with capture times that depend on `id`.
-    pub fn for_stack(id: u32, folder: &Path, prefix: &str, stack: &SynthStack) -> GroupJob {
+    pub fn for_stack(id: u32, folder: &Path, prefix: &str, stack: &SyntheticStack) -> GroupJob {
         let paths =
             TemporaryFolder::write_group_files(stack, folder, prefix, 1_000 + 100 * id as i64);
         GroupJob {

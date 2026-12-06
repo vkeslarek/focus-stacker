@@ -7,10 +7,10 @@
 #![cfg(target_os = "linux")]
 
 use stacker_core::library::{EditOperation, ItemState};
-use stacker_core::session::{NavOutcome, Session};
+use stacker_core::session::{NavigationOutcome, Session};
 use stacker_core::stack::batch::GroupRunState;
 use stacker_core::stack::settings::MethodChoice;
-use stacker_core::testkit::tiffcheck::TiffTags;
+use stacker_core::testkit::tiff_check::TiffTags;
 use stacker_core_fixtures::{PeakMemory, RealImageSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -76,7 +76,7 @@ impl RealMemory {
     /// A session opened on `links` with one selected group per group of the ground truth.
     fn grouped_session(links: &Path, groups: &[(String, Vec<String>)]) -> Session {
         let mut session = Session::new(Arc::new(|| {}));
-        assert_eq!(session.open_dir(links), NavOutcome::Opened);
+        assert_eq!(session.open_directory(links), NavigationOutcome::Opened);
         Self::pump_until(&mut session, "thumbnails", |session| {
             session
                 .library()
@@ -114,7 +114,7 @@ impl RealMemory {
         method: MethodChoice,
     ) -> Vec<(Option<Instant>, Option<Instant>)> {
         session.open_wizard().unwrap();
-        let wizard = session.wizard_mut().unwrap();
+        let wizard = session.wizard_mutable().unwrap();
         wizard.advance().unwrap();
         let mut settings = *wizard.settings();
         settings.method = method;

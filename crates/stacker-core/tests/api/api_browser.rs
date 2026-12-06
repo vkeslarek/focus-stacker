@@ -88,7 +88,7 @@ fn api_loading_card_copy() {
     let view = stacker.browser();
     assert_eq!(
         view.callout,
-        Some(CalloutView::Info {
+        Some(CalloutView::Information {
             title: "5 photos, nothing grouped yet".into(),
             body: "Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards.".into(),
         })
@@ -191,11 +191,11 @@ fn api_empty_folder_copy() {
         [
             FolderTileView {
                 name: "Alps".into(),
-                meta: "0 photos".into()
+                details: "0 photos".into()
             },
             FolderTileView {
                 name: "Coast".into(),
-                meta: "3 photos".into()
+                details: "3 photos".into()
             },
         ]
     );
@@ -264,8 +264,8 @@ fn api_status_bar_copy() {
     assert_eq!(status.thumbnails_label, "Thumbnails");
     assert_eq!(
         (
-            status.thumbnail_min,
-            status.thumbnail_max,
+            status.thumbnail_minimum,
+            status.thumbnail_maximum,
             status.thumbnail_step,
             status.thumbnail_size
         ),

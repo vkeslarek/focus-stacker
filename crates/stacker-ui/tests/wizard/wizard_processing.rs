@@ -54,7 +54,7 @@ impl ProcessingWizard {
         name: &str,
     ) -> (AnyWindowHandle, Entity<AppShell>, PathBuf, GroupId) {
         let folder = TemporaryFolder::create(name);
-        stacker_core::testkit::synth::SynthStack::drifting_with_foreign_frame()
+        stacker_core::testkit::synthetic::SyntheticStack::drifting_with_foreign_frame()
             .write_as_numbered_tiffs(&folder)
             .unwrap();
         let (window, shell) = ShellHarness::open(cx, &folder);

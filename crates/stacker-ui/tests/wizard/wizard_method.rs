@@ -4,7 +4,7 @@
 
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AnyWindowHandle, Entity, Role, ScrollDelta, TestAppContext, point, px};
-use stacker_core::api::{FusionChoice, MethodView, ParamKey, ParamView, TransformChoice};
+use stacker_core::api::{FusionChoice, MethodView, ParameterKey, ParameterView, TransformChoice};
 use stacker_ui::app::AppShell;
 use stacker_ui_fixtures::{ProbeWindow, ShellHarness, WizardHarness};
 
@@ -31,25 +31,27 @@ impl MethodWizard {
     }
 
     /// The text and value of the slider of `view` with the key `key`, if it has one.
-    fn slider_value(view: &MethodView, key: ParamKey) -> Option<(String, f64)> {
-        view.params.iter().find_map(|parameter| match parameter {
-            ParamView::Slider {
-                key: candidate_key,
-                value_text,
-                value,
-                ..
-            } if *candidate_key == key => Some((value_text.clone(), *value)),
-            _ => None,
-        })
+    fn slider_value(view: &MethodView, key: ParameterKey) -> Option<(String, f64)> {
+        view.parameters
+            .iter()
+            .find_map(|parameter| match parameter {
+                ParameterView::Slider {
+                    key: candidate_key,
+                    value_text,
+                    value,
+                    ..
+                } if *candidate_key == key => Some((value_text.clone(), *value)),
+                _ => None,
+            })
     }
 
     /// The value of the selected option of the segmented control of `view`.
     fn segment(view: &MethodView) -> f64 {
-        eprintln!("{:?}", view.params);
-        view.params
+        eprintln!("{:?}", view.parameters);
+        view.parameters
             .iter()
             .find_map(|parameter| match parameter {
-                ParamView::Segmented { options, .. } => options
+                ParameterView::Segmented { options, .. } => options
                     .iter()
                     .find(|option| option.selected)
                     .map(|option| option.value),
@@ -214,7 +216,7 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
     let (window, shell, _) = MethodWizard::to_method_step(cx, "wiz_method_reset");
     let defaults = WizardHarness::method_view(cx, &shell);
     assert!(!defaults.reset.enabled);
-    let radius0 = MethodWizard::slider_value(&defaults, ParamKey::SmoothingRadius)
+    let radius0 = MethodWizard::slider_value(&defaults, ParameterKey::SmoothingRadius)
         .unwrap()
         .1;
 
@@ -224,7 +226,8 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
         WizardHarness::body_click(window, at("alignment", "Similarity"), cx)
     });
     let changed = WizardHarness::method_view(cx, &shell);
-    let (text, radius) = MethodWizard::slider_value(&changed, ParamKey::SmoothingRadius).unwrap();
+    let (text, radius) =
+        MethodWizard::slider_value(&changed, ParameterKey::SmoothingRadius).unwrap();
     assert!(radius > radius0, "the slider moved the radius to {radius}");
     ShellHarness::with_window(cx, window, |window, _| {
         assert_eq!(
@@ -268,7 +271,7 @@ async fn reset_button_restores_method_defaults(cx: &mut TestAppContext) {
     let pyramid = WizardHarness::method_view(cx, &shell);
     assert_eq!(MethodWizard::segment(&pyramid), 3.0);
     assert_eq!(
-        MethodWizard::slider_value(&pyramid, ParamKey::PyramidLevels)
+        MethodWizard::slider_value(&pyramid, ParameterKey::PyramidLevels)
             .unwrap()
             .0,
         "6 levels"

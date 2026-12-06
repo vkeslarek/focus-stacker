@@ -3,7 +3,9 @@
 
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AppContext as _, Entity, IntoElement as _, Role, TestAppContext, point, px};
-use stacker_core::api::{Command, FusionChoice, MethodView, ParamKey, TransformChoice, WizardBody};
+use stacker_core::api::{
+    Command, FusionChoice, MethodView, ParameterKey, TransformChoice, WizardBody,
+};
 use stacker_ui::fixtures::Artboard;
 use stacker_ui::screens::MethodStep;
 use stacker_ui_fixtures::{CommandLog, CommandRecorder, ProbeWindow, WidgetProbe};
@@ -93,13 +95,13 @@ fn method_step_dispatches_choices_and_parameters(cx: &mut TestAppContext) {
         Command::SetTransform(TransformChoice::Similarity)
     );
     assert_eq!(commands[1], Command::SetFusion(FusionChoice::Pyramid));
-    let Some(Command::SetParam { key, value }) = commands.last().cloned() else {
+    let Some(Command::SetParameter { key, value }) = commands.last().cloned() else {
         panic!("the slider sent SetParam: {commands:?}");
     };
-    assert_eq!(key, ParamKey::SmoothingRadius);
+    assert_eq!(key, ParameterKey::SmoothingRadius);
     assert!(value > 16.0, "the radius rose to {value}");
 
-    // With a changed parameter Reset is enabled and sends ResetParams.
+    // With a changed parameter Reset is enabled and sends ResetParameters.
     view.reset.enabled = true;
     let (window, log) = MethodStepProbe::open(cx, view);
     cx.update_window(window, |_, window, cx| {
@@ -107,7 +109,7 @@ fn method_step_dispatches_choices_and_parameters(cx: &mut TestAppContext) {
         window.click("reset-defaults", cx);
     })
     .unwrap();
-    assert_eq!(*log.borrow(), vec![Command::ResetParams]);
+    assert_eq!(*log.borrow(), vec![Command::ResetParameters]);
 
     // Pyramid: its levels slider, and the activity window as a segmented control.
     let view = MethodStepProbe::view_of(Artboard::WizPyramid);
@@ -127,8 +129,8 @@ fn method_step_dispatches_choices_and_parameters(cx: &mut TestAppContext) {
     .unwrap();
     assert_eq!(
         *log.borrow(),
-        vec![Command::SetParam {
-            key: ParamKey::ActivityWindow,
+        vec![Command::SetParameter {
+            key: ParameterKey::ActivityWindow,
             value: 7.0
         }]
     );

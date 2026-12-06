@@ -4,7 +4,7 @@ use stacker_core::align::model::Transform;
 use stacker_core::image::{Rgb16, Size};
 use stacker_core::testkit::files::TestFiles;
 use stacker_core::testkit::scene::Scene;
-use stacker_core::testkit::synth::{BandLayout, StackDescription, SynthStack};
+use stacker_core::testkit::synthetic::{BandLayout, StackDescription, SyntheticStack};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -35,9 +35,9 @@ impl SyntheticBracket {
     }
 
     /// The 640 x 427 stack with 6 diagonal depth bands (identity geometry).
-    pub fn stack() -> &'static SynthStack {
-        static STACK: OnceLock<SynthStack> = OnceLock::new();
-        STACK.get_or_init(|| SynthStack::build(&Self::spec(Self::SIZE, Self::BANDS)))
+    pub fn stack() -> &'static SyntheticStack {
+        static STACK: OnceLock<SyntheticStack> = OnceLock::new();
+        STACK.get_or_init(|| SyntheticStack::build(&Self::spec(Self::SIZE, Self::BANDS)))
     }
 
     /// The size of the stacks of `from_seed`. Light tests: 480 x 360 instead of 800 x 600.
@@ -53,8 +53,8 @@ impl SyntheticBracket {
     };
 
     /// A stack of 4 frames of `GROUP_SIZE` with diagonal depth bands, built from `seed`.
-    pub fn from_seed(seed: u64) -> SynthStack {
-        SynthStack::build(&StackDescription {
+    pub fn from_seed(seed: u64) -> SyntheticStack {
+        SyntheticStack::build(&StackDescription {
             size: Self::GROUP_SIZE,
             frames: 4,
             bands: BandLayout::Diagonal,
@@ -65,8 +65,8 @@ impl SyntheticBracket {
     }
 
     /// Two stacks of different scenes (seeds 3 and 4), built once for all tests.
-    pub fn two_stacks() -> &'static (SynthStack, SynthStack) {
-        static STACKS: OnceLock<(SynthStack, SynthStack)> = OnceLock::new();
+    pub fn two_stacks() -> &'static (SyntheticStack, SyntheticStack) {
+        static STACKS: OnceLock<(SyntheticStack, SyntheticStack)> = OnceLock::new();
         STACKS.get_or_init(|| (Self::from_seed(3), Self::from_seed(4)))
     }
 
@@ -110,7 +110,7 @@ impl SyntheticBracket {
         transforms: Vec<Transform>,
     ) -> Vec<PathBuf> {
         std::fs::create_dir_all(folder).unwrap();
-        let stack = SynthStack::build(&StackDescription {
+        let stack = SyntheticStack::build(&StackDescription {
             size: Self::FOCUS_BRACKET_SIZE,
             frames,
             bands: BandLayout::Vertical,

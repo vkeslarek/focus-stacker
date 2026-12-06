@@ -19,13 +19,18 @@ impl SectionsPresenter {
         let mut sections: Vec<SectionView> = library
             .groups()
             .iter()
-            .map(|g| {
+            .map(|group| {
                 let run = session
                     .wizard()
-                    .and_then(|w| w.batch())
-                    .and_then(|b| b.groups.iter().find(|r| r.group == g.id))
-                    .map(|r| &r.state);
-                Self::group_section(library, shell, g, run)
+                    .and_then(|wizard| wizard.batch())
+                    .and_then(|batch| {
+                        batch
+                            .groups
+                            .iter()
+                            .find(|group_run| group_run.group == group.id)
+                    })
+                    .map(|group_run| &group_run.state);
+                Self::group_section(library, shell, group, run)
             })
             .collect();
         if let Some(ungrouped) = Self::ungrouped_section(library) {
@@ -40,11 +45,15 @@ impl SectionsPresenter {
         group: &Group,
         run: Option<&GroupRunState>,
     ) -> SectionView {
-        let name_of = |id: &ItemId| library.item(*id).map(|i| i.file_name.as_str());
+        let name_of = |id: &ItemId| {
+            library
+                .item(*id)
+                .map(|found_item| found_item.file_name.as_str())
+        };
         let range_text = match (group.members.first(), group.members.last()) {
             (Some(first), Some(last)) => name_of(first)
                 .zip(name_of(last))
-                .map(|(a, b)| BrowserText::range(a, b)),
+                .map(|(first_name, last_name)| BrowserText::range(first_name, last_name)),
             _ => None,
         };
         let output = shell.outputs.get(&group.id);
@@ -115,13 +124,13 @@ impl SectionsPresenter {
         let items: Vec<&Item> = library
             .items()
             .iter()
-            .filter(|i| i.group.is_none())
+            .filter(|item| item.group.is_none())
             .collect();
         let total = library.items().len();
         let ready = library
             .items()
             .iter()
-            .filter(|i| !matches!(i.state, ItemState::Pending))
+            .filter(|item| !matches!(item.state, ItemState::Pending))
             .count();
         let loading = (ready < total).then(|| ProgressView {
             label: BrowserText::LOADING_PREVIEWS.into(),
@@ -145,7 +154,7 @@ impl SectionsPresenter {
             accepts_drop: false,
             tiles: items
                 .iter()
-                .map(|i| Self::tile(library, i, false))
+                .map(|item| Self::tile(library, item, false))
                 .collect(),
         })
     }
@@ -155,8 +164,8 @@ impl SectionsPresenter {
             ItemState::Pending => TileState::Loading,
             ItemState::Ready(_) => TileState::Ready,
             ItemState::Error(message) => TileState::Error {
-                badge: WizardText::CANT_DECODE.into(),
-                title: BrowserText::couldnt_decode(&item.file_name),
+                badge: WizardText::CANNOT_DECODE.into(),
+                title: BrowserText::could_not_decode(&item.file_name),
                 message: message.clone(),
             },
         };
@@ -184,15 +193,15 @@ impl SectionsPresenter {
         }
         let any_grouped = selected
             .iter()
-            .any(|&id| library.item(id).is_some_and(|i| i.group.is_some()));
+            .any(|&id| library.item(id).is_some_and(|item| item.group.is_some()));
         // Frames selected before their group joined a batch stay selected, but
         // the editing actions refuse them.
         let any_locked = selected.iter().any(|&id| {
             library
                 .item(id)
-                .and_then(|i| i.group)
-                .and_then(|g| library.group(g))
-                .is_some_and(|g| g.locked)
+                .and_then(|item| item.group)
+                .and_then(|group| library.group(group))
+                .is_some_and(|group| group.locked)
         });
         let action = |label: &str, enabled: bool| ActionView {
             label: label.to_owned(),

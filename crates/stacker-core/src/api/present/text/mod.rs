@@ -26,7 +26,7 @@ mod tests {
 
     /// Every line below is the spec's text, character for character.
     #[test]
-    fn api_text_lines_match_spec() {
+    fn api_text_lines_match_the_specification() {
         // Browser AC 3, 4, 6
         assert_eq!(
             BrowserText::loading_title(93),
@@ -56,10 +56,10 @@ mod tests {
         assert_eq!(StatusText::FOCUS_STACKING, "Focus stacking");
         // Browser AC 2, 25
         assert_eq!(
-            BrowserText::couldnt_decode("IMG_9769.CR3"),
+            BrowserText::could_not_decode("IMG_9769.CR3"),
             "Couldn't decode IMG_9769.CR3"
         );
-        assert_eq!(BrowserText::couldnt_open("Trip"), "Couldn't open Trip");
+        assert_eq!(BrowserText::could_not_open("Trip"), "Couldn't open Trip");
         // Browser AC 7
         assert_eq!(
             BrowserText::drag_caption(3, "Group 2"),
@@ -83,10 +83,10 @@ mod tests {
             "Group Automatically rebuilds every group in this folder from scratch. The frames you moved and the group you made by hand will be lost."
         );
         assert_eq!(
-            (DialogText::KEEP_MY_GROUPS, DialogText::REGROUP),
+            (DialogText::KEEP_GROUPS, DialogText::REGROUP),
             ("Keep my groups", "Regroup")
         );
-        assert_eq!(DialogText::NAV_TITLE, "Cancel the stacking batch?");
+        assert_eq!(DialogText::NAVIGATION_TITLE, "Cancel the stacking batch?");
         assert_eq!(
             (
                 DialogText::KEEP_STACKING,
@@ -167,7 +167,7 @@ mod tests {
             "Delete group (frames go back to Ungrouped)"
         );
         assert_eq!(BrowserText::UNGROUPED, "Ungrouped");
-        assert_eq!(BrowserText::folder_meta(3), "3 photos");
+        assert_eq!(BrowserText::folder_details(3), "3 photos");
         assert_eq!(StatusText::UP_ONE_FOLDER, "Up one folder");
         assert_eq!(StatusText::PREFERENCES, "Preferences");
         // U14
@@ -198,7 +198,7 @@ mod tests {
         );
         // Wizard AC 2-6
         assert_eq!(
-            WizardText::FRAMES_INTRO,
+            WizardText::FRAMES_INTRODUCTION,
             "Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment."
         );
         assert_eq!(WizardText::frames_on(24, 22), "24 frames · 22 on");
@@ -208,7 +208,7 @@ mod tests {
         );
         assert_eq!(WizardText::frame_index(7), "#07");
         assert_eq!(WizardText::frame_index(18), "#18");
-        assert_eq!(WizardText::CANT_DECODE, "Can't decode");
+        assert_eq!(WizardText::CANNOT_DECODE, "Can't decode");
         assert_eq!(
             WizardText::frames_will_be_stacked(60),
             "60 frames will be stacked."
@@ -219,7 +219,7 @@ mod tests {
         );
         // Wizard AC 7-9
         assert_eq!(
-            WizardText::method_intro(3),
+            WizardText::method_introduction(3),
             "These settings apply to all 3 groups in this batch."
         );
         assert_eq!(WizardText::RESET_TO_DEFAULTS, "Reset to defaults");

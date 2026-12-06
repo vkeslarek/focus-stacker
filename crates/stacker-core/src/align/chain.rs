@@ -395,7 +395,7 @@ impl LinearSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::synth::{ImageMetrics, RandomTransforms};
+    use crate::testkit::synthetic::{ImageMetrics, RandomTransforms};
 
     /// Size of the test frames.
     const SIZE: Size = Size {

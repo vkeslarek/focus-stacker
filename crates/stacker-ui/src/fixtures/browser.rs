@@ -65,8 +65,8 @@ impl BrowserFixtures {
             selection: selection.map(Into::into),
             thumbnails_label: "Thumbnails".into(),
             thumbnail_size: 132,
-            thumbnail_min: 96,
-            thumbnail_max: 200,
+            thumbnail_minimum: 96,
+            thumbnail_maximum: 200,
             thumbnail_step: 4,
         }
     }
@@ -150,7 +150,7 @@ impl BrowserFixtures {
             toolbar: Self::toolbar(Self::idle(false), Some(2)),
             folders: vec![FolderTileView {
                 name: "stacked".into(),
-                meta: Self::photos_text(3),
+                details: Self::photos_text(3),
             }],
             sections: vec![
                 Self::group_section(1, 1, 5, true),
@@ -192,7 +192,7 @@ impl BrowserFixtures {
         });
         BrowserView {
             toolbar: Self::toolbar(Self::idle(true), None),
-            callout: Some(CalloutView::Info {
+            callout: Some(CalloutView::Information {
                 title: "21 photos, nothing grouped yet".into(),
                 body: "Group Automatically finds the focus brackets in this folder. You can fix any group by hand afterwards.".into(),
             }),
@@ -236,7 +236,7 @@ impl BrowserFixtures {
             toolbar: Self::toolbar(Self::idle(false), None),
             folders: vec![FolderTileView {
                 name: "RAW".into(),
-                meta: Self::photos_text(48),
+                details: Self::photos_text(48),
             }],
             empty: Some(EmptyView {
                 title: "No images in this folder".into(),

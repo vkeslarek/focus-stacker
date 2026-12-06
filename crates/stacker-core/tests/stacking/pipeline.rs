@@ -14,8 +14,10 @@ use stacker_core::jobs::{CancelToken, EventSink, Progress};
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::stack::pipeline::{AlignedGroup, GroupEvent, GroupJob, GroupPipeline};
 use stacker_core::stack::settings::StackSettings;
-use stacker_core::testkit::synth::{BandLayout, ImageMetrics, StackDescription, SynthStack};
-use stacker_core::testkit::tiffcheck::TiffTags;
+use stacker_core::testkit::synthetic::{
+    BandLayout, ImageMetrics, StackDescription, SyntheticStack,
+};
+use stacker_core::testkit::tiff_check::TiffTags;
 use stacker_core_fixtures::{GroupJobBuilder, TemporaryFolder};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -39,8 +41,8 @@ impl PipelineStack {
     const STEP: f64 = 4000.0 / 65535.0;
 
     /// A stack of four frames of `SIZE` with the given true `transforms` and `seed`.
-    fn stack_with(transforms: Vec<Transform>, seed: u64) -> SynthStack {
-        SynthStack::build(&StackDescription {
+    fn stack_with(transforms: Vec<Transform>, seed: u64) -> SyntheticStack {
+        SyntheticStack::build(&StackDescription {
             size: Self::SIZE,
             frames: 4,
             bands: BandLayout::Diagonal,
@@ -51,7 +53,7 @@ impl PipelineStack {
     }
 
     /// Frames that drift a little from one to the next, so the crop is smaller than the frame.
-    fn drifting_stack() -> SynthStack {
+    fn drifting_stack() -> SyntheticStack {
         let centre = Transform::translation(240.0, 180.0);
         let transforms = (0..4)
             .map(|index| {
@@ -71,7 +73,7 @@ impl PipelineStack {
     }
 
     /// The frames of `stack` as in-memory frame sources.
-    fn memory_sources(stack: &SynthStack) -> Vec<Arc<dyn FrameSource>> {
+    fn memory_sources(stack: &SyntheticStack) -> Vec<Arc<dyn FrameSource>> {
         stack
             .frames
             .iter()
@@ -86,14 +88,14 @@ impl PipelineStack {
     }
 
     /// The group job of `stack` held in memory, with `directory` as its output folder.
-    fn memory_job(stack: &SynthStack, directory: &Path) -> GroupJob {
+    fn memory_job(stack: &SyntheticStack, directory: &Path) -> GroupJob {
         GroupJobBuilder::for_frames(directory, Self::memory_sources(stack))
     }
 
     /// `stack` with a brightness step per frame. Zero-mean correlation, gradients and phase
     /// correlation ignore a gain and an offset, so this does not change the classes; the means
     /// tell the frames apart.
-    fn with_brightness_steps(mut stack: SynthStack) -> SynthStack {
+    fn with_brightness_steps(mut stack: SyntheticStack) -> SyntheticStack {
         for (index, frame) in stack.frames.iter_mut().enumerate() {
             let data = frame
                 .image
@@ -460,7 +462,7 @@ impl FusionMethod for Fingerprints {
 #[test]
 fn processing_leaves_excluded_frames_out_of_blend() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let stack = PipelineStack::with_brightness_steps(SynthStack::drifting_with_foreign_frame());
+    let stack = PipelineStack::with_brightness_steps(SyntheticStack::drifting_with_foreign_frame());
     let directory = TemporaryFolder::create("pipe_excluded_left_out");
     let events = Events::default();
     let recorder = Fingerprints::new();
@@ -504,7 +506,7 @@ fn processing_leaves_excluded_frames_out_of_blend() {
 #[test]
 fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let stack = SynthStack::drifting_with_foreign_frame();
+    let stack = SyntheticStack::drifting_with_foreign_frame();
     let directory = TemporaryFolder::create("pipe_bridged_chain");
     let done = GroupPipeline::process_full(
         &PipelineStack::memory_job(&stack, &directory),
@@ -527,7 +529,7 @@ fn excluded_inner_frame_is_bridged_and_chain_resolved() {
     for (position, &frame_index) in record.fused.iter().enumerate() {
         let got = record.fused_transforms[position].compose(&record.fused_transforms[0].inverse());
         let want = truth[frame_index].compose(&truth[first].inverse());
-        let error = ImageMetrics::corner_error(&got, &want, SynthStack::SMALL_SIZE);
+        let error = ImageMetrics::corner_error(&got, &want, SyntheticStack::SMALL_SIZE);
         assert!(
             error <= 0.5,
             "frame {frame_index}: {error} px from the truth"
@@ -539,7 +541,7 @@ fn excluded_inner_frame_is_bridged_and_chain_resolved() {
 #[test]
 fn refuse_group_runs_no_alignment_and_fuses_reincluded_frame() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
-    let stack = PipelineStack::with_brightness_steps(SynthStack::drifting_with_foreign_frame());
+    let stack = PipelineStack::with_brightness_steps(SyntheticStack::drifting_with_foreign_frame());
     let directory = TemporaryFolder::create("pipe_refuse");
     let first = GroupPipeline::process_full(
         &PipelineStack::memory_job(&stack, &directory),

@@ -89,7 +89,7 @@ fn main_window_fixtures_show_state_data() {
     let loading = Artboard::Loading.fixture();
     assert!(matches!(
         loading.browser.callout,
-        Some(CalloutView::Info { .. })
+        Some(CalloutView::Information { .. })
     ));
     assert!(loading.browser.sections[0].loading.is_some());
     assert!(
@@ -185,18 +185,18 @@ fn wizard_frames_fixtures_show_step_data() {
 fn wizard_method_and_processing_fixtures_show_step_data() {
     let depth = Artboard::WizMethod.fixture();
     assert!(WizardFixture::method_view(&depth).fusion.options[0].selected);
-    assert_eq!(WizardFixture::method_view(&depth).params.len(), 2);
+    assert_eq!(WizardFixture::method_view(&depth).parameters.len(), 2);
     let pyramid = Artboard::WizPyramid.fixture();
     assert!(WizardFixture::method_view(&pyramid).fusion.options[1].selected);
     assert!(matches!(
-        &WizardFixture::method_view(&pyramid).params[0],
-        ParamView::Slider {
-            key: ParamKey::PyramidLevels,
+        &WizardFixture::method_view(&pyramid).parameters[0],
+        ParameterView::Slider {
+            key: ParameterKey::PyramidLevels,
             ..
         }
     ));
     assert!(
-        matches!(&WizardFixture::method_view(&pyramid).params[1], ParamView::Segmented { options, .. } if options.len() == 3)
+        matches!(&WizardFixture::method_view(&pyramid).parameters[1], ParameterView::Segmented { options, .. } if options.len() == 3)
     );
 
     let running = Artboard::WizProcessing.fixture();

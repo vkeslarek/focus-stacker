@@ -51,7 +51,13 @@ impl BatchPresenter {
         let sum: f32 = batch
             .groups
             .iter()
-            .map(|g| if g.state.is_final() { 1.0 } else { g.progress })
+            .map(|group| {
+                if group.state.is_final() {
+                    1.0
+                } else {
+                    group.progress
+                }
+            })
             .sum();
         sum / batch.groups.len() as f32
     }
@@ -68,7 +74,7 @@ impl BatchPresenter {
         let done = batch
             .groups
             .iter()
-            .filter(|g| matches!(g.state, GroupRunState::Done { .. }))
+            .filter(|group| matches!(group.state, GroupRunState::Done { .. }))
             .count();
         let running = !batch.finished();
         let show = ActionView {

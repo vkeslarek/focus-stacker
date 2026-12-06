@@ -57,13 +57,13 @@ impl SnapGrid {
 
 impl Stacker {
     /// The open wizard, or `NoWizard`.
-    fn wizard_ref(&self) -> Result<&Wizard, ApiError> {
+    fn wizard_reference(&self) -> Result<&Wizard, ApiError> {
         self.session.wizard().ok_or(ApiError::NoWizard)
     }
 
     /// The open wizard when it is on `step`, else `WrongStep`.
     fn wizard_on(&mut self, step: Step) -> Result<&mut Wizard, ApiError> {
-        let wizard = self.session.wizard_mut().ok_or(ApiError::NoWizard)?;
+        let wizard = self.session.wizard_mutable().ok_or(ApiError::NoWizard)?;
         if wizard.step() != step {
             return Err(ApiError::WrongStep);
         }
@@ -120,7 +120,7 @@ impl Stacker {
 
     /// Closes the wizard; while only a re-fuse runs it hides the wizard instead.
     pub(super) fn close_wizard(&mut self) -> Result<Outcome, ApiError> {
-        self.wizard_ref()?;
+        self.wizard_reference()?;
         // While only a re-fuse runs, closing hides the wizard and the
         // bar keeps showing it (Wizard AC 17).
         if self.refusing_group().is_some() {
@@ -139,7 +139,7 @@ impl Stacker {
     /// Minimizes the wizard to the batch bar; only while the batch runs.
     pub(super) fn minimize_wizard(&mut self) -> Result<Outcome, ApiError> {
         let running = self
-            .wizard_ref()?
+            .wizard_reference()?
             .batch()
             .is_some_and(|batch| !batch.finished());
         if !running {
@@ -151,7 +151,7 @@ impl Stacker {
 
     /// Brings a minimized wizard back.
     pub(super) fn restore_wizard(&mut self) -> Result<Outcome, ApiError> {
-        self.wizard_ref()?;
+        self.wizard_reference()?;
         self.shell.wizard_minimized = false;
         Ok(Outcome::Done)
     }
@@ -185,7 +185,7 @@ impl Stacker {
     pub(super) fn set_group_frames(
         &mut self,
         group: GroupId,
-        operation: FramesOp,
+        operation: FramesOperation,
     ) -> Result<Outcome, ApiError> {
         let wizard = self.wizard_on(Step::Frames)?;
         if !wizard.groups().iter().any(|entry| entry.id == group) {
@@ -197,9 +197,9 @@ impl Stacker {
 
     /// Goes to the next wizard step.
     pub(super) fn next_step(&mut self) -> Result<Outcome, ApiError> {
-        self.wizard_ref()?;
+        self.wizard_reference()?;
         self.session
-            .wizard_mut()
+            .wizard_mutable()
             .ok_or(ApiError::NoWizard)?
             .advance()
             .map_err(ApiError::from_wizard)?;
@@ -209,7 +209,7 @@ impl Stacker {
     /// Goes back to the previous wizard step.
     pub(super) fn previous_step(&mut self) -> Result<Outcome, ApiError> {
         self.session
-            .wizard_mut()
+            .wizard_mutable()
             .ok_or(ApiError::NoWizard)?
             .back()
             .map_err(ApiError::from_wizard)?;
@@ -227,14 +227,18 @@ impl Stacker {
     }
 
     /// Sets one fusion parameter, clamped to its range and snapped to its step.
-    pub(super) fn set_parameter(&mut self, key: ParamKey, value: f64) -> Result<Outcome, ApiError> {
+    pub(super) fn set_parameter(
+        &mut self,
+        key: ParameterKey,
+        value: f64,
+    ) -> Result<Outcome, ApiError> {
         if !value.is_finite() {
             return Err(ApiError::Blocked(format!(
                 "{key:?} needs a number, not {value}"
             )));
         }
         self.settings_edit(|settings| match key {
-            ParamKey::SmoothingRadius => {
+            ParameterKey::SmoothingRadius => {
                 let range = DepthMapParameters::RADIUS_RANGE;
                 settings.depth_map.smoothing_radius = SnapGrid {
                     minimum: *range.start() as f64,
@@ -243,7 +247,7 @@ impl Stacker {
                 }
                 .snap(value) as u32;
             }
-            ParamKey::TransitionWidth => {
+            ParameterKey::TransitionWidth => {
                 let range = DepthMapParameters::TRANSITION_RANGE;
                 settings.depth_map.transition_width = SnapGrid {
                     minimum: *range.start() as f64,
@@ -252,7 +256,7 @@ impl Stacker {
                 }
                 .snap(value) as f32;
             }
-            ParamKey::PyramidLevels => {
+            ParameterKey::PyramidLevels => {
                 let range = PyramidParameters::LEVELS_RANGE;
                 settings.pyramid.levels = SnapGrid {
                     minimum: *range.start() as f64,
@@ -261,7 +265,7 @@ impl Stacker {
                 }
                 .snap(value) as u32;
             }
-            ParamKey::ActivityWindow => {
+            ParameterKey::ActivityWindow => {
                 settings.pyramid.activity_window = PyramidParameters::ACTIVITY_WINDOWS
                     .into_iter()
                     .min_by(|first, second| {
@@ -300,7 +304,7 @@ impl Stacker {
     /// Cancels the batch that is running.
     pub(super) fn cancel_batch(&mut self) -> Result<Outcome, ApiError> {
         let running = self
-            .wizard_ref()?
+            .wizard_reference()?
             .batch()
             .is_some_and(|batch| !batch.finished());
         if !running {
@@ -313,7 +317,7 @@ impl Stacker {
     /// Flips the "Frames left out" disclosure of a group.
     pub(super) fn toggle_left_out(&mut self, group: GroupId) -> Result<Outcome, ApiError> {
         if !self
-            .wizard_ref()?
+            .wizard_reference()?
             .groups()
             .iter()
             .any(|entry| entry.id == group)
@@ -333,7 +337,7 @@ impl Stacker {
         item: ItemId,
         used: bool,
     ) -> Result<Outcome, ApiError> {
-        let wizard = self.wizard_ref()?;
+        let wizard = self.wizard_reference()?;
         if !wizard.groups().iter().any(|entry| entry.id == group) {
             return Err(ApiError::UnknownGroup(group));
         }
@@ -346,7 +350,7 @@ impl Stacker {
         }
         // Only a frame the check excluded can change (AD-010), and only
         // once its group is done.
-        let wizard = self.session.wizard_mut().ok_or(ApiError::NoWizard)?;
+        let wizard = self.session.wizard_mutable().ok_or(ApiError::NoWizard)?;
         if wizard.set_reinclude(group, item, used) {
             Ok(Outcome::Done)
         } else {
@@ -359,7 +363,7 @@ impl Stacker {
     /// Fuses a done group again with the saved alignment.
     pub(super) fn refuse_group(&mut self, group: GroupId) -> Result<Outcome, ApiError> {
         self.remember_outputs();
-        let wizard = self.wizard_ref()?;
+        let wizard = self.wizard_reference()?;
         if !wizard.groups().iter().any(|entry| entry.id == group) {
             return Err(ApiError::UnknownGroup(group));
         }

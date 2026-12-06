@@ -7,7 +7,7 @@ use stacker_core::fusion::depth_map::guided::GuidedRegulariser;
 use stacker_core::fusion::depth_map::{DepthMap, DepthMapParameters, DepthRenderer};
 use stacker_core::image::Rgb16;
 use stacker_core::jobs::{CancelToken, Progress};
-use stacker_core::testkit::synth::{ImageMetrics, SynthStack};
+use stacker_core::testkit::synthetic::{ImageMetrics, SyntheticStack};
 use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
 use std::sync::Mutex;
 
@@ -105,7 +105,7 @@ fn depth_map_is_strip_size_invariant() {
         width: 301,
         height: 203,
     };
-    let small = SynthStack::build(&SyntheticBracket::spec(size, 4));
+    let small = SyntheticStack::build(&SyntheticBracket::spec(size, 4));
     let frames = StackFrames::of(&small);
     let reference = FusionRun::fuse(&DepthMap::default(), &frames, size);
     for rows in [2u32, 16, 50, 128] {

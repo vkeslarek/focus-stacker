@@ -5,23 +5,23 @@ pub struct Plural;
 
 impl Plural {
     /// "1 frame", "3 frames".
-    pub(super) fn count(n: usize, one: &str, many: &str) -> String {
-        if n == 1 {
+    pub(super) fn count(amount: usize, one: &str, many: &str) -> String {
+        if amount == 1 {
             format!("1 {one}")
         } else {
-            format!("{n} {many}")
+            format!("{n} {many}", n = amount)
         }
     }
 
-    pub fn photos(n: usize) -> String {
-        Self::count(n, "photo", "photos")
+    pub fn photos(count: usize) -> String {
+        Self::count(count, "photo", "photos")
     }
 
-    pub fn frames(n: usize) -> String {
-        Self::count(n, "frame", "frames")
+    pub fn frames(count: usize) -> String {
+        Self::count(count, "frame", "frames")
     }
 
-    pub fn groups(n: usize) -> String {
-        Self::count(n, "group", "groups")
+    pub fn groups(count: usize) -> String {
+        Self::count(count, "group", "groups")
     }
 }

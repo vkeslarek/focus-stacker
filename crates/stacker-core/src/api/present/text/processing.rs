@@ -36,8 +36,8 @@ impl ProcessingText {
     pub const PHASE_CHECK: &str = "Check frames";
     pub const PHASE_FUSE: &str = "Fuse";
 
-    pub fn frames_in(m: usize) -> String {
-        format!("{} in", Plural::frames(m))
+    pub fn frames_in(count: usize) -> String {
+        format!("{} in", Plural::frames(count))
     }
 
     pub fn fused_of(kept: usize, total: usize) -> String {
@@ -63,12 +63,12 @@ impl ProcessingText {
     pub const METHOD_DEPTH_MAP: &str = "the depth map";
     pub const METHOD_PYRAMID: &str = "the pyramid";
 
-    pub fn excluded(n: usize) -> String {
-        format!("{n} excluded")
+    pub fn excluded(count: usize) -> String {
+        format!("{n} excluded", n = count)
     }
 
-    pub fn suspect(n: usize) -> String {
-        format!("{n} suspect")
+    pub fn suspect(count: usize) -> String {
+        format!("{n} suspect", n = count)
     }
 
     pub const FRAME_CHECK_LABEL: &str = "Frame check:";
@@ -108,25 +108,27 @@ impl ProcessingText {
 
     /// The deciding metrics of a frame in mono: "scene match 0.41 · local motion 7.2% of area".
     pub fn metrics_line(deciding: &[MetricValue]) -> String {
-        let one = |m: &MetricValue| {
-            let v = m.value;
-            let value = match m.metric {
-                Metric::Inliers => format!("{v:.0}"),
+        let one = |metric: &MetricValue| {
+            let measured = metric.value;
+            let value = match metric.metric {
+                Metric::Inliers => format!("{v:.0}", v = measured),
                 Metric::InlierRatio
                 | Metric::Zncc
                 | Metric::GradientOrientation
-                | Metric::PerspectiveGain => format!("{v:.2}"),
-                Metric::InlierRmse | Metric::TileMedianResidual => format!("{v:.1} px"),
-                Metric::InlierCoverage => format!("{v:.0} cells"),
-                Metric::Scale => format!("×{v:.3}"),
-                Metric::Rotation => format!("{v:.1}°"),
-                Metric::Translation => format!("{:.1}% of diagonal", v * 100.0),
-                Metric::TileOutlierFraction | Metric::TileCoherentCluster => {
-                    format!("{:.1}% of area", v * 100.0)
+                | Metric::PerspectiveGain => format!("{v:.2}", v = measured),
+                Metric::InlierRmse | Metric::TileMedianResidual => {
+                    format!("{v:.1} px", v = measured)
                 }
-                Metric::AlignmentFailed => return m.metric.short_label().to_owned(),
+                Metric::InlierCoverage => format!("{v:.0} cells", v = measured),
+                Metric::Scale => format!("×{v:.3}", v = measured),
+                Metric::Rotation => format!("{v:.1}°", v = measured),
+                Metric::Translation => format!("{:.1}% of diagonal", measured * 100.0),
+                Metric::TileOutlierFraction | Metric::TileCoherentCluster => {
+                    format!("{:.1}% of area", measured * 100.0)
+                }
+                Metric::AlignmentFailed => return metric.metric.short_label().to_owned(),
             };
-            format!("{} {value}", m.metric.short_label())
+            format!("{} {value}", metric.metric.short_label())
         };
         deciding.iter().map(one).collect::<Vec<_>>().join(" · ")
     }
@@ -136,8 +138,8 @@ impl ProcessingText {
         format!("{excluded} excluded · {suspect} suspect")
     }
 
-    pub fn frame_number(n: usize) -> String {
-        format!("Frame #{n:02}")
+    pub fn frame_number(number: usize) -> String {
+        format!("Frame #{n:02}", n = number)
     }
 
     /// The note under the list; `changed` once a switch differs from its start.

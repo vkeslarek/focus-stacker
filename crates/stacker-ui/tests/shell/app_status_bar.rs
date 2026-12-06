@@ -145,8 +145,8 @@ fn thumbnail_slider_reflows_grid(cx: &mut TestAppContext) {
     let status = core.borrow().browser().status;
     assert_eq!(
         (
-            status.thumbnail_min,
-            status.thumbnail_max,
+            status.thumbnail_minimum,
+            status.thumbnail_maximum,
             status.thumbnail_step
         ),
         (96, 200, 4)

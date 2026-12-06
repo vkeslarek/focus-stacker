@@ -9,7 +9,7 @@ use gpui_kit::{
     Render, SharedString, Styled as _, Subscription, Window, div, px,
 };
 use stacker_core::api::{
-    ChoiceGroupView, Command, FusionChoice, MethodView, ParamKey, ParamView, SegmentView,
+    ChoiceGroupView, Command, FusionChoice, MethodView, ParameterKey, ParameterView, SegmentView,
     TransformChoice,
 };
 use std::fmt::Debug;
@@ -25,7 +25,7 @@ use ui_kit::{
 /// control `param-activity-window`.
 pub struct MethodStep {
     view: Option<MethodView>,
-    sliders: Vec<(ParamKey, Entity<SliderState>)>,
+    sliders: Vec<(ParameterKey, Entity<SliderState>)>,
     subscriptions: Vec<Subscription>,
     dispatch: Dispatch,
 }
@@ -43,7 +43,7 @@ impl MethodStep {
 
     /// Shows `view`: each slider moves to the value the core settled on.
     pub fn set_view(&mut self, view: &MethodView, window: &mut Window, cx: &mut Context<Self>) {
-        for parameter in &view.params {
+        for parameter in &view.parameters {
             self.adjust_slider(parameter, window, cx);
         }
         if self.view.as_ref() != Some(view) {
@@ -55,15 +55,15 @@ impl MethodStep {
     /// Moves the slider of `parameter` to the core's value, creating it the first time.
     fn adjust_slider(
         &mut self,
-        parameter: &ParamView,
+        parameter: &ParameterView,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let ParamView::Slider {
+        let ParameterView::Slider {
             key,
             value,
-            min,
-            max,
+            minimum,
+            maximum,
             step,
             ..
         } = parameter
@@ -84,8 +84,8 @@ impl MethodStep {
             None => {
                 let state = cx.new(|_| {
                     SliderState::new()
-                        .min(*min as f32)
-                        .max(*max as f32)
+                        .min(*minimum as f32)
+                        .max(*maximum as f32)
                         .step(*step as f32)
                         .default_value(*value as f32)
                 });
@@ -95,11 +95,11 @@ impl MethodStep {
         }
     }
 
-    /// Dispatches `SetParam` for `key` whenever the slider `state` changes.
+    /// Dispatches `SetParameter` for `key` whenever the slider `state` changes.
     fn follow_slider(
         &mut self,
         state: &Entity<SliderState>,
-        key: ParamKey,
+        key: ParameterKey,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -114,7 +114,7 @@ impl MethodStep {
                         SliderValue::Range(_, end) => *end,
                     };
                     dispatch(
-                        Command::SetParam {
+                        Command::SetParameter {
                             key,
                             value: f64::from(v),
                         },
@@ -127,12 +127,12 @@ impl MethodStep {
     }
 
     /// The element ID of a parameter's control.
-    fn param_id(key: ParamKey) -> &'static str {
+    fn param_id(key: ParameterKey) -> &'static str {
         match key {
-            ParamKey::SmoothingRadius => "param-smoothing-radius",
-            ParamKey::TransitionWidth => "param-transition-width",
-            ParamKey::PyramidLevels => "param-pyramid-levels",
-            ParamKey::ActivityWindow => "param-activity-window",
+            ParameterKey::SmoothingRadius => "param-smoothing-radius",
+            ParameterKey::TransitionWidth => "param-transition-width",
+            ParameterKey::PyramidLevels => "param-pyramid-levels",
+            ParameterKey::ActivityWindow => "param-activity-window",
         }
     }
 
@@ -193,13 +193,13 @@ impl MethodStep {
                 .variant(ButtonVariant::Secondary)
                 .size(ButtonSize::Sm)
                 .disabled(!view.reset.enabled)
-                .on_click(move |_, window, cx| dispatch(Command::ResetParams, window, cx))
+                .on_click(move |_, window, cx| dispatch(Command::ResetParameters, window, cx))
         };
         div()
             .flex()
             .items_center()
             .justify_between()
-            .child(Text::new(TextStyle::Body, view.intro.clone()).tone(Tone::Muted))
+            .child(Text::new(TextStyle::Body, view.introduction.clone()).tone(Tone::Muted))
             .child(reset)
     }
 
@@ -240,21 +240,21 @@ impl MethodStep {
         };
         let mut body = Self::section(&view.fusion.title, &view.fusion.description, choices)
             .child(Divider::horizontal());
-        for parameter in &view.params {
+        for parameter in &view.parameters {
             body = body.child(self.param(parameter));
         }
         Card::new("fusion-card").child(body)
     }
 
     /// The control of `param`.
-    fn param(&self, param: &ParamView) -> gpui_kit::AnyElement {
+    fn param(&self, param: &ParameterView) -> gpui_kit::AnyElement {
         match param {
-            ParamView::Slider {
+            ParameterView::Slider {
                 key,
                 label,
                 value_text,
-                min_text,
-                max_text,
+                minimum_text,
+                maximum_text,
                 help,
                 modified,
                 ..
@@ -265,13 +265,13 @@ impl MethodStep {
                     label.clone(),
                     value_text.clone(),
                 )
-                .range(min_text.clone(), max_text.clone())
+                .range(minimum_text.clone(), maximum_text.clone())
                 .help(help.clone())
                 .modified(*modified)
                 .into_any_element(),
                 None => div().into_any_element(),
             },
-            ParamView::Segmented {
+            ParameterView::Segmented {
                 key,
                 label,
                 options,
@@ -284,7 +284,7 @@ impl MethodStep {
     /// The segmented control of a parameter, with its label, change mark and help.
     fn segmented(
         &self,
-        key: ParamKey,
+        key: ParameterKey,
         label: &str,
         options: &[SegmentView],
         help: &str,
@@ -301,7 +301,7 @@ impl MethodStep {
         }
         let control = control.on_change(move |value, window, cx| {
             if let Ok(value) = value.parse::<f64>() {
-                dispatch(Command::SetParam { key, value }, window, cx);
+                dispatch(Command::SetParameter { key, value }, window, cx);
             }
         });
         let mut head = div()

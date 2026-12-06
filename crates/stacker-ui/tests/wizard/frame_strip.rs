@@ -3,7 +3,7 @@
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, IntoElement as _, TestAppContext};
-use stacker_core::api::{Command, FramesOp, GroupId, ItemId};
+use stacker_core::api::{Command, FramesOperation, GroupId, ItemId};
 use stacker_ui::fixtures::Artboard;
 use stacker_ui::widgets::FrameStrip;
 use stacker_ui_fixtures::{CommandRecorder, Core, SyntheticFolder, TemporaryFolder, WidgetProbe};
@@ -63,16 +63,13 @@ fn frame_strip_quick_actions_dispatch(cx: &mut TestAppContext) {
         window.click(("frames-invert", group.0), cx);
     })
     .unwrap();
-    let frames_command = |operation| Command::SetGroupFrames {
-        group,
-        op: operation,
-    };
+    let frames_command = |operation| Command::SetGroupFrames { group, operation };
     assert_eq!(
         *log.borrow(),
         vec![
-            frames_command(FramesOp::AllOn),
-            frames_command(FramesOp::AllOff),
-            frames_command(FramesOp::Invert)
+            frames_command(FramesOperation::AllOn),
+            frames_command(FramesOperation::AllOff),
+            frames_command(FramesOperation::Invert)
         ]
     );
 }

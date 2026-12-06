@@ -5,10 +5,10 @@ use stacker_core::io::metadata::FrameMetadata;
 use stacker_core::io::raster::RasterDecoder;
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::library::{EditError, EditOperation, GroupId, ItemId, ItemState};
-use stacker_core::session::{NavOutcome, Session, SessionError};
+use stacker_core::session::{NavigationOutcome, Session, SessionError};
 use stacker_core::stack::batch::GroupRunState;
-use stacker_core::testkit::synth::SynthStack;
-use stacker_core::testkit::tiffcheck::TiffTags;
+use stacker_core::testkit::synthetic::SyntheticStack;
+use stacker_core::testkit::tiff_check::TiffTags;
 use stacker_core::wizard::Step;
 use stacker_core_fixtures::{FusionRun, SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::collections::hash_map::DefaultHasher;
@@ -38,7 +38,10 @@ impl TwoGroupSession {
             5_000,
         );
         let mut session = TwoGroupSession::new_session();
-        assert_eq!(session.open_dir(&directory), NavOutcome::Opened);
+        assert_eq!(
+            session.open_directory(&directory),
+            NavigationOutcome::Opened
+        );
         SessionDriver::pump_session_through_batch(
             &mut session,
             "thumbnails",
@@ -76,7 +79,7 @@ impl TwoGroupSession {
             session.select_group(group_id, true);
         }
         session.open_wizard().unwrap();
-        let wizard = session.wizard_mut().unwrap();
+        let wizard = session.wizard_mutable().unwrap();
         wizard.advance().unwrap();
         session.start_processing().unwrap();
     }
@@ -117,7 +120,7 @@ impl TwoGroupSession {
     fn start_one_group(session: &mut Session, group: GroupId) {
         session.select_group(group, true);
         session.open_wizard().unwrap();
-        session.wizard_mut().unwrap().advance().unwrap();
+        session.wizard_mutable().unwrap().advance().unwrap();
         session.start_processing().unwrap();
     }
 
@@ -214,7 +217,7 @@ fn start_aligns_toggled_on_and_blends_frames_not_excluded() {
     std::thread::sleep(Duration::from_millis(300));
     assert!(log.lock().unwrap().is_empty(), "{:?}", log.lock().unwrap());
     let items = TwoGroupSession::items_named(&session, "a_");
-    let wizard = session.wizard_mut().unwrap();
+    let wizard = session.wizard_mutable().unwrap();
     // Frames -> Method -> Back -> Method -> Start, one toggle changed.
     wizard.advance().unwrap();
     wizard.back().unwrap();
@@ -270,7 +273,7 @@ fn closing_before_processing_writes_nothing_and_keeps_groups() {
     assert!(session.wizard().is_none());
     // Close on Method.
     session.open_wizard().unwrap();
-    session.wizard_mut().unwrap().advance().unwrap();
+    session.wizard_mutable().unwrap().advance().unwrap();
     assert_eq!(session.wizard().unwrap().step(), Step::Method);
     session.close_wizard().unwrap();
     assert!(session.wizard().is_none());
@@ -332,9 +335,12 @@ fn navigation_during_batch_asks_to_cancel() {
     let groups_before = TwoGroupSession::group_snapshot(&session);
 
     // Declining keeps the listing and the batch.
-    assert_eq!(session.open_dir(&other), NavOutcome::ConfirmCancelBatch);
+    assert_eq!(
+        session.open_directory(&other),
+        NavigationOutcome::ConfirmCancelBatch
+    );
     assert_eq!(session.resolve_navigation(false), None);
-    assert_eq!(session.current_dir(), Some(directory.as_path()));
+    assert_eq!(session.current_directory(), Some(directory.as_path()));
     assert_eq!(session.library().items().len(), items_before);
     assert_eq!(TwoGroupSession::group_snapshot(&session), groups_before);
     TwoGroupSession::wait_batch_finished(&mut session);
@@ -348,9 +354,15 @@ fn navigation_during_batch_asks_to_cancel() {
     // Accepting cancels the batch and navigates. Starting the first batch
     // unchecked its group (U13), so it is checked again.
     TwoGroupSession::start_one_group(&mut session, GroupId(1));
-    assert_eq!(session.open_dir(&other), NavOutcome::ConfirmCancelBatch);
-    assert_eq!(session.resolve_navigation(true), Some(NavOutcome::Opened));
-    assert_eq!(session.current_dir(), Some(other.as_path()));
+    assert_eq!(
+        session.open_directory(&other),
+        NavigationOutcome::ConfirmCancelBatch
+    );
+    assert_eq!(
+        session.resolve_navigation(true),
+        Some(NavigationOutcome::Opened)
+    );
+    assert_eq!(session.current_directory(), Some(other.as_path()));
     assert!(session.library().items().is_empty());
     assert!(session.library().groups().is_empty());
     assert!(session.wizard().is_none());
@@ -419,7 +431,7 @@ fn source_files_are_never_modified() {
     assert_eq!(before.len(), 4);
 
     let mut session = TwoGroupSession::new_session();
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     SessionDriver::pump_session_through_batch(
         &mut session,
         "thumbnails",
@@ -473,14 +485,14 @@ fn reinclude_refuses_group_reusing_alignment() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let directory = TemporaryFolder::create("sess_stack_reinclude");
     TemporaryFolder::write_group_files(
-        &SynthStack::drifting_with_foreign_frame(),
+        &SyntheticStack::drifting_with_foreign_frame(),
         &directory,
         "a_",
         1_000,
     );
     let mut session = TwoGroupSession::new_session();
     let log = Recording::install(&mut session);
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     SessionDriver::pump_session_through_batch(
         &mut session,
         "thumbnails",

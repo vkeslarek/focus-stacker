@@ -50,7 +50,7 @@ fn processing_step_renders_rows(cx: &mut TestAppContext) {
         );
         assert_eq!(
             window.find("processing-output").label(),
-            Some(view.output_dir.as_str())
+            Some(view.output_directory.as_str())
         );
         assert!(
             window

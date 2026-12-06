@@ -21,30 +21,30 @@ impl WizardText {
         )
     }
 
-    pub const FRAMES_INTRO: &str = "Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment.";
+    pub const FRAMES_INTRODUCTION: &str = "Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment.";
     pub const ALL_ON: &str = "All on";
     pub const ALL_OFF: &str = "All off";
     pub const INVERT: &str = "Invert";
-    pub const CANT_DECODE: &str = "Can't decode";
+    pub const CANNOT_DECODE: &str = "Can't decode";
 
     /// "24 frames · 22 on".
     pub fn frames_on(total: usize, on: usize) -> String {
         format!("{} · {on} on", Plural::frames(total))
     }
 
-    pub fn frame_index(n: usize) -> String {
-        format!("#{n:02}")
+    pub fn frame_index(number: usize) -> String {
+        format!("#{n:02}", n = number)
     }
 
-    pub fn frames_will_be_stacked(k: usize) -> String {
-        format!("{} will be stacked.", Plural::frames(k))
+    pub fn frames_will_be_stacked(count: usize) -> String {
+        format!("{} will be stacked.", Plural::frames(count))
     }
 
     pub fn needs_two_frames(group: &str) -> String {
         format!("{group} needs at least 2 frames")
     }
 
-    pub fn method_intro(group_count: usize) -> String {
+    pub fn method_introduction(group_count: usize) -> String {
         if group_count == 1 {
             "These settings apply to the group in this batch.".to_owned()
         } else {
@@ -117,8 +117,8 @@ impl WizardText {
     pub const ACTIVITY_WINDOW_HELP: &str = "The area used to judge which frame is sharpest at each point. Larger is steadier on noisy frames; smaller keeps the finest texture.";
 
     /// "16 px".
-    pub fn pixels(n: u32) -> String {
-        format!("{n} px")
+    pub fn pixels(count: u32) -> String {
+        format!("{n} px", n = count)
     }
 
     /// "2.0 frames", "1.0 frame".
@@ -128,16 +128,16 @@ impl WizardText {
     }
 
     /// "6 levels", "1 level".
-    pub fn levels(n: u32) -> String {
-        if n == 1 {
+    pub fn levels(count: u32) -> String {
+        if count == 1 {
             "1 level".to_owned()
         } else {
-            format!("{n} levels")
+            format!("{n} levels", n = count)
         }
     }
 
     /// "3 × 3".
-    pub fn window_option(n: u32) -> String {
-        format!("{n} × {n}")
+    pub fn window_option(size: u32) -> String {
+        format!("{n} × {n}", n = size)
     }
 }

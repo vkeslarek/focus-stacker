@@ -2,7 +2,7 @@
 //! folder to the finished batch and the re-fuse (Wizard AC 3-20, API AC 9).
 
 use stacker_core::api::*;
-use stacker_core::testkit::synth::SynthStack;
+use stacker_core::testkit::synthetic::SyntheticStack;
 use stacker_core_fixtures::{SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -194,7 +194,7 @@ fn api_wizard_frames_step_switches_and_quick_actions() {
     stacker
         .execute(Command::SetGroupFrames {
             group: GroupId(2),
-            op: FramesOp::AllOff,
+            operation: FramesOperation::AllOff,
         })
         .unwrap();
     assert_eq!(
@@ -204,13 +204,13 @@ fn api_wizard_frames_step_switches_and_quick_actions() {
     stacker
         .execute(Command::SetGroupFrames {
             group: GroupId(2),
-            op: FramesOp::Invert,
+            operation: FramesOperation::Invert,
         })
         .unwrap();
     stacker
         .execute(Command::SetGroupFrames {
             group: GroupId(1),
-            op: FramesOp::AllOn,
+            operation: FramesOperation::AllOn,
         })
         .unwrap();
     assert_eq!(
@@ -226,8 +226,8 @@ fn api_wizard_frames_step_switches_and_quick_actions() {
         Err(ApiError::UnknownItem(ItemId(6)))
     );
     assert_eq!(
-        stacker.execute(Command::SetParam {
-            key: ParamKey::SmoothingRadius,
+        stacker.execute(Command::SetParameter {
+            key: ParameterKey::SmoothingRadius,
             value: 20.0
         }),
         Err(ApiError::WrongStep),
@@ -251,25 +251,25 @@ fn api_wizard_method_step_choices_parameters_and_back() {
         .execute(Command::SetFusion(FusionChoice::Pyramid))
         .unwrap();
     stacker
-        .execute(Command::SetParam {
-            key: ParamKey::PyramidLevels,
+        .execute(Command::SetParameter {
+            key: ParameterKey::PyramidLevels,
             value: 99.0,
         })
         .unwrap();
     stacker
-        .execute(Command::SetParam {
-            key: ParamKey::ActivityWindow,
+        .execute(Command::SetParameter {
+            key: ParameterKey::ActivityWindow,
             value: 5.6,
         })
         .unwrap();
     let method_view = WizardFacade::method_view(&stacker);
     assert!(method_view.reset.enabled);
     assert!(method_view.alignment.options[3].selected && method_view.fusion.options[1].selected);
-    let ParamView::Slider { value, .. } = &method_view.params[0] else {
+    let ParameterView::Slider { value, .. } = &method_view.parameters[0] else {
         panic!("Levels");
     };
     assert_eq!(*value, 8.0, "clamped to the core range");
-    let ParamView::Segmented { options, .. } = &method_view.params[1] else {
+    let ParameterView::Segmented { options, .. } = &method_view.parameters[1] else {
         panic!("Activity window");
     };
     assert!(options[1].selected, "5.6 snaps to 5 x 5");
@@ -279,11 +279,11 @@ fn api_wizard_method_step_choices_parameters_and_back() {
         WizardFacade::method_view(&stacker).fusion.options[1].selected,
         "Back kept the choices"
     );
-    stacker.execute(Command::ResetParams).unwrap();
+    stacker.execute(Command::ResetParameters).unwrap();
     let method_view = WizardFacade::method_view(&stacker);
     assert!(!method_view.reset.enabled);
     assert!(method_view.alignment.options[0].selected && method_view.fusion.options[0].selected);
-    assert_eq!(method_view.params.len(), 2);
+    assert_eq!(method_view.parameters.len(), 2);
 }
 
 /// Stacking two groups through the facade: minimising shows the batch bar and restoring hides it, the wizard cannot close while the batch runs, the finished batch lists its outputs, reveal and open return their effects, and closing leaves the groups stacked (Wizard AC 3-20).
@@ -415,7 +415,7 @@ fn refuse_through_api_reuses_alignment() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     let directory = TemporaryFolder::create("apiw_refuse");
     TemporaryFolder::write_group_files(
-        &SynthStack::drifting_with_foreign_frame(),
+        &SyntheticStack::drifting_with_foreign_frame(),
         &directory,
         "a_",
         1_000,

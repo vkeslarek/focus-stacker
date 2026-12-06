@@ -26,23 +26,23 @@ impl MethodFixtures {
 
     /// A slider parameter; `range` is (minimum, maximum, step) and `texts` the value and range labels.
     fn slider(
-        key: ParamKey,
+        key: ParameterKey,
         label: &str,
         value: f64,
         range: (f64, f64, f64),
         texts: [&str; 3],
         help: &str,
-    ) -> ParamView {
-        ParamView::Slider {
+    ) -> ParameterView {
+        ParameterView::Slider {
             key,
             label: label.into(),
             value,
-            min: range.0,
-            max: range.1,
+            minimum: range.0,
+            maximum: range.1,
             step: range.2,
             value_text: texts[0].into(),
-            min_text: texts[1].into(),
-            max_text: texts[2].into(),
+            minimum_text: texts[1].into(),
+            maximum_text: texts[2].into(),
             help: help.into(),
             modified: false,
         }
@@ -58,17 +58,17 @@ impl MethodFixtures {
             minimized: false,
             header_action: HeaderAction::Close(ViewParts::action("Close", true)),
             body: WizardBody::Method(MethodView {
-                intro: "These settings apply to all 3 groups in this batch.".into(),
+                introduction: "These settings apply to all 3 groups in this batch.".into(),
                 reset: ViewParts::action("Reset to defaults", false),
                 alignment: Self::alignment(),
                 fusion: Self::fusion(pyramid),
-                params: Self::parameters(pyramid),
+                parameters: Self::parameters(pyramid),
             }),
             footer: FooterView {
                 message: Some(MessageView {
                     text: "Output: one 16-bit TIFF per group, saved in the stacked folder.".into(),
                     tone: Tone::Muted,
-                    kind: MessageKind::Info,
+                    kind: MessageKind::Information,
                 }),
                 buttons: vec![
                     ViewParts::footer_button(FooterAction::Back, "Back", true, Emphasis::Normal),
@@ -123,12 +123,12 @@ impl MethodFixtures {
     }
 
     /// The parameters of the selected fusion.
-    fn parameters(pyramid: bool) -> Vec<ParamView> {
+    fn parameters(pyramid: bool) -> Vec<ParameterView> {
         if pyramid {
             vec![
-                Self::slider(ParamKey::PyramidLevels, "Levels", 6.0, (1.0, 8.0, 1.0), ["6 levels", "1 level", "8 levels"], "How many scales each frame is split into. More levels cope with large out-of-focus areas; fewer are faster."),
-                ParamView::Segmented {
-                    key: ParamKey::ActivityWindow,
+                Self::slider(ParameterKey::PyramidLevels, "Levels", 6.0, (1.0, 8.0, 1.0), ["6 levels", "1 level", "8 levels"], "How many scales each frame is split into. More levels cope with large out-of-focus areas; fewer are faster."),
+                ParameterView::Segmented {
+                    key: ParameterKey::ActivityWindow,
                     label: "Activity window".into(),
                     options: [3.0, 5.0, 7.0]
                         .iter()
@@ -145,7 +145,7 @@ impl MethodFixtures {
         } else {
             vec![
                 Self::slider(
-                    ParamKey::SmoothingRadius,
+                    ParameterKey::SmoothingRadius,
                     "Smoothing radius",
                     16.0,
                     (0.0, 64.0, 4.0),
@@ -153,7 +153,7 @@ impl MethodFixtures {
                     "Evens out the depth map so stray pixels don’t jump between frames. Raise it if you see speckles; lower it to keep fine edges.",
                 ),
                 Self::slider(
-                    ParamKey::TransitionWidth,
+                    ParameterKey::TransitionWidth,
                     "Transition width",
                     2.0,
                     (1.0, 5.0, 0.5),

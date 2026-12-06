@@ -4,7 +4,7 @@
 
 use super::sections::SectionsPresenter;
 use super::text::{BrowserText, StatusText};
-use crate::api::shell::{Shell, THUMBNAIL_MAX, THUMBNAIL_MIN, THUMBNAIL_STEP};
+use crate::api::shell::{Shell, THUMBNAIL_MAXIMUM, THUMBNAIL_MINIMUM, THUMBNAIL_STEP};
 use crate::api::view::*;
 use crate::session::Session;
 use std::path::Path;
@@ -29,12 +29,12 @@ impl BrowserPresenter {
                 .iter()
                 .map(|name| FolderTileView {
                     name: name.clone(),
-                    meta: BrowserText::folder_meta(
+                    details: BrowserText::folder_details(
                         shell.folder_photos.get(name).copied().unwrap_or(0),
                     ),
                 })
                 .collect(),
-            empty: (photos == 0 && session.current_dir().is_some()).then(|| EmptyView {
+            empty: (photos == 0 && session.current_directory().is_some()).then(|| EmptyView {
                 title: BrowserText::EMPTY_TITLE.into(),
                 body: BrowserText::EMPTY_BODY.into(),
                 action_label: StatusText::OPEN_FOLDER.into(),
@@ -47,7 +47,7 @@ impl BrowserPresenter {
 
     fn toolbar(session: &Session, home: Option<&Path>) -> ToolbarView {
         let library = session.library();
-        let dir = session.current_dir();
+        let directory = session.current_directory();
         let progress = session.grouping_progress().unwrap_or(0.0);
         let group_button = if session.grouping_running() {
             GroupButtonView::Running {
@@ -68,10 +68,10 @@ impl BrowserPresenter {
                 count: library.selected_groups().len(),
             });
         ToolbarView {
-            crumbs: dir.map_or_else(Vec::new, |d| Self::crumbs(d, home)),
+            crumbs: directory.map_or_else(Vec::new, |current| Self::crumbs(current, home)),
             up: ActionView {
                 label: StatusText::UP_ONE_FOLDER.into(),
-                enabled: dir.and_then(Path::parent).is_some(),
+                enabled: directory.and_then(Path::parent).is_some(),
                 tooltip: None,
             },
             open_folder_label: StatusText::OPEN_FOLDER.into(),
@@ -81,23 +81,25 @@ impl BrowserPresenter {
         }
     }
 
-    /// The folders from the top (or from `~`) down to `dir`.
-    fn crumbs(dir: &Path, home: Option<&Path>) -> Vec<CrumbView> {
-        let under_home = home.filter(|h| dir.starts_with(h));
-        let mut paths: Vec<&Path> = dir.ancestors().collect();
+    /// The folders from the top (or from `~`) down to `directory`.
+    fn crumbs(directory: &Path, home: Option<&Path>) -> Vec<CrumbView> {
+        let under_home = home.filter(|home_path| directory.starts_with(home_path));
+        let mut paths: Vec<&Path> = directory.ancestors().collect();
         paths.reverse();
         paths
             .into_iter()
-            .filter(|p| under_home.is_none_or(|h| p.starts_with(h)))
-            .map(|p| CrumbView {
-                label: if under_home == Some(p) {
+            .filter(|ancestor| under_home.is_none_or(|home_path| ancestor.starts_with(home_path)))
+            .map(|ancestor| CrumbView {
+                label: if under_home == Some(ancestor) {
                     "~".to_owned()
                 } else {
-                    p.file_name()
-                        .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned())
+                    ancestor.file_name().map_or_else(
+                        || "/".to_owned(),
+                        |name| name.to_string_lossy().into_owned(),
+                    )
                 },
-                path: p.to_path_buf(),
-                current: p == dir,
+                path: ancestor.to_path_buf(),
+                current: ancestor == directory,
             })
             .collect()
     }
@@ -120,7 +122,7 @@ impl BrowserPresenter {
             });
         }
         (library.groups().is_empty() && session.grouping_progress().is_none()).then(|| {
-            CalloutView::Info {
+            CalloutView::Information {
                 title: BrowserText::loading_title(photos),
                 body: BrowserText::LOADING_BODY.into(),
             }
@@ -145,8 +147,8 @@ impl BrowserPresenter {
             selection: (selected > 0).then(|| StatusText::frames_selected(selected)),
             thumbnails_label: StatusText::THUMBNAILS.into(),
             thumbnail_size: shell.thumbnail_size,
-            thumbnail_min: THUMBNAIL_MIN,
-            thumbnail_max: THUMBNAIL_MAX,
+            thumbnail_minimum: THUMBNAIL_MINIMUM,
+            thumbnail_maximum: THUMBNAIL_MAXIMUM,
             thumbnail_step: THUMBNAIL_STEP,
         }
     }

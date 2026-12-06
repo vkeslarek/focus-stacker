@@ -2,7 +2,7 @@
 
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::testkit::files::TestFiles;
-use stacker_core::testkit::synth::SynthStack;
+use stacker_core::testkit::synthetic::SyntheticStack;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -43,7 +43,7 @@ impl TemporaryFolder {
     /// Writes the frames of `stack` as `<prefix>NN.tif` into `dir`, one second
     /// apart from `base_time` on; returns the paths in frame order.
     pub fn write_group_files(
-        stack: &SynthStack,
+        stack: &SyntheticStack,
         dir: &Path,
         prefix: &str,
         base_time: i64,

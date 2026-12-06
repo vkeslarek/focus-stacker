@@ -13,7 +13,9 @@ impl BatchText {
     /// "Group 2 · Checking frames…" with the count "14 / 31" after it.
     pub fn batch_detail(group: &str, phase: &str, progress: Option<(usize, usize)>) -> String {
         match progress {
-            Some((d, t)) => format!("{group} · {phase}… {}", BrowserText::counter(d, t)),
+            Some((done, total)) => {
+                format!("{group} · {phase}… {}", BrowserText::counter(done, total))
+            }
             None => format!("{group} · {phase}…"),
         }
     }

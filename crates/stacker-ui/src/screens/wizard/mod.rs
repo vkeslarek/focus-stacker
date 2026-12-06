@@ -113,7 +113,7 @@ impl StackingWizard {
         let p = Tokens::active(cx).palette;
         let icon = match message.kind {
             MessageKind::Busy => Spinner::new().into_any_element(),
-            MessageKind::Info => Icon::new(IconName::AlertCircle)
+            MessageKind::Information => Icon::new(IconName::AlertCircle)
                 .size(px(16.0))
                 .color(p.text_tertiary)
                 .into_any_element(),

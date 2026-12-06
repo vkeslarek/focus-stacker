@@ -66,23 +66,28 @@ impl ProcessingPresenter {
     pub(super) fn parts(session: &Session, shell: &Shell, home: Option<&Path>) -> Option<Parts> {
         let wizard = session.wizard()?;
         let batch = wizard.batch()?;
-        let refusing_run = batch.groups.iter().find(|r| Self::is_refusing(shell, r));
+        let refusing_run = batch
+            .groups
+            .iter()
+            .find(|run| Self::is_refusing(shell, run));
         let over = batch
             .groups
             .iter()
-            .all(|r| r.state.is_final() || Self::is_refusing(shell, r));
+            .all(|run| run.state.is_final() || Self::is_refusing(shell, run));
         let counts = RunCounts::of(batch);
         let (heading, summary, fraction, tone) =
             Self::heading_and_summary(wizard, batch, &counts, over, refusing_run);
         let rows = Self::rows(session, shell, wizard, batch);
-        let output_dir = session
-            .current_dir()
-            .map(|d| BrowserText::display_path(&d.join("stacked"), home))
+        let output_directory = session
+            .current_directory()
+            .map(|session_directory| {
+                BrowserText::display_path(&session_directory.join("stacked"), home)
+            })
             .unwrap_or_default();
         let body = ProcessingView {
             heading,
             summary,
-            output_dir,
+            output_directory,
             fraction,
             tone,
             rows,
@@ -224,7 +229,7 @@ impl ProcessingPresenter {
                 message: Some(MessageView {
                     text: ProcessingText::LOCKED_FOOTER.into(),
                     tone: Tone::Neutral,
-                    kind: MessageKind::Info,
+                    kind: MessageKind::Information,
                 }),
                 buttons: vec![
                     FooterButton {
@@ -270,7 +275,7 @@ impl ProcessingPresenter {
 
     fn file_name(path: &Path) -> String {
         path.file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
     }
 
     /// The phase a failed group stopped in, from how far it had come.
@@ -298,7 +303,7 @@ impl ProcessingPresenter {
                 GroupRunState::Cancelled => [Done, Pending, Pending],
                 GroupRunState::Failed { .. } => {
                     let at = Self::failed_phase(progress);
-                    std::array::from_fn(|i| match i.cmp(&at) {
+                    std::array::from_fn(|position| match position.cmp(&at) {
                         std::cmp::Ordering::Less => Done,
                         std::cmp::Ordering::Equal => Failed,
                         std::cmp::Ordering::Greater => Pending,
@@ -330,6 +335,15 @@ impl ProcessingPresenter {
         ((progress - from) / (to - from)).clamp(0.0, 1.0)
     }
 
+    /// The "show in folder" action of a finished row.
+    fn reveal_action() -> ActionView {
+        ActionView {
+            label: ProcessingText::SHOW_IN_FOLDER.into(),
+            enabled: true,
+            tooltip: None,
+        }
+    }
+
     fn row(
         session: &Session,
         shell: &Shell,
@@ -339,8 +353,11 @@ impl ProcessingPresenter {
         refusing: bool,
         open_by_default: bool,
     ) -> RunRowView {
-        let group = wizard.groups().iter().find(|g| g.id == run.group);
-        let title = group.map_or_else(String::new, |g| g.name.clone());
+        let group = wizard
+            .groups()
+            .iter()
+            .find(|found_group| found_group.id == run.group);
+        let title = group.map_or_else(String::new, |found_group| found_group.name.clone());
         let planned = wizard.planned_items(run.group);
         let total = planned.len();
         let done = matches!(run.state, GroupRunState::Done { .. });
@@ -381,11 +398,7 @@ impl ProcessingPresenter {
             phases: Self::phases(&run.state, run.progress, refusing),
             detail,
             check_summary,
-            reveal: (done && !refusing).then(|| ActionView {
-                label: ProcessingText::SHOW_IN_FOLDER.into(),
-                enabled: true,
-                tooltip: None,
-            }),
+            reveal: (done && !refusing).then(Self::reveal_action),
             left_out,
         }
     }

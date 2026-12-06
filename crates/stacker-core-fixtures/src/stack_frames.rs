@@ -5,7 +5,7 @@ use stacker_core::align::model::Transform;
 use stacker_core::align::resample::Resampler;
 use stacker_core::fusion::{AlignedFrame, AlignedFrames, StripSpan};
 use stacker_core::image::{Rectangle, Rgb16, StripF32};
-use stacker_core::testkit::synth::SynthStack;
+use stacker_core::testkit::synthetic::SyntheticStack;
 use std::sync::Arc;
 
 /// One frame of a stack, read through the identity transform.
@@ -34,7 +34,7 @@ pub struct StackFrames(pub Vec<Arc<Rgb16>>);
 
 impl StackFrames {
     /// The frames of `stack`.
-    pub fn of(stack: &SynthStack) -> Self {
+    pub fn of(stack: &SyntheticStack) -> Self {
         Self(stack.frames.iter().map(|f| f.image.clone()).collect())
     }
 

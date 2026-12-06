@@ -27,7 +27,7 @@ impl GroupingCallout {
 impl RenderOnce for GroupingCallout {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         match self.view {
-            CalloutView::Info { title, body } => {
+            CalloutView::Information { title, body } => {
                 Callout::new("callout", IconName::GridAuto, title).body(body)
             }
             CalloutView::Progress {

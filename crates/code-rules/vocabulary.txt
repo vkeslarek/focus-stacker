@@ -49,11 +49,13 @@ along
 alpha
 always
 amber
+amount
 an
 analysed
 analysis
 analytic
 analyze
+ancestor
 anchor
 and
 angle
@@ -344,6 +346,7 @@ correctly
 correlation
 corrupt
 cosine
+could
 count
 counted
 counter
@@ -766,6 +769,7 @@ indicator
 indicators
 indices
 infinite
+information
 inherent
 inherited
 initial
@@ -786,6 +790,7 @@ interactive
 internal
 interpolated
 interpolates
+introduction
 invalid
 invariant
 inverse
@@ -1102,6 +1107,7 @@ period
 perspective
 phase
 phases
+photo
 photometric
 photos
 pick
@@ -1473,6 +1479,7 @@ spacing
 span
 spans
 sparse
+specification
 speckle
 spinner
 split

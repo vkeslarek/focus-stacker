@@ -46,7 +46,7 @@ impl WizardFixtures {
     fn toggle(stacker: &mut Stacker, group: u32, item: u32, on: bool) {
         stacker
             .session
-            .wizard_mut()
+            .wizard_mutable()
             .unwrap()
             .toggle(GroupId(group), ItemId(item), on);
     }
@@ -71,17 +71,17 @@ impl WizardFixtures {
 
     /// Moves the open wizard from the Frames step to the Method step.
     fn to_method(stacker: &mut Stacker) {
-        stacker.session.wizard_mut().unwrap().advance().unwrap();
+        stacker.session.wizard_mutable().unwrap().advance().unwrap();
     }
 
     /// The key and the modified flag of every parameter of the Method step.
-    fn modified_flags(method: &MethodView) -> Vec<(ParamKey, bool)> {
+    fn modified_flags(method: &MethodView) -> Vec<(ParameterKey, bool)> {
         method
-            .params
+            .parameters
             .iter()
             .map(|parameter| match parameter {
-                ParamView::Slider { key, modified, .. }
-                | ParamView::Segmented { key, modified, .. } => (*key, *modified),
+                ParameterView::Slider { key, modified, .. }
+                | ParameterView::Segmented { key, modified, .. } => (*key, *modified),
             })
             .collect()
     }
@@ -122,7 +122,7 @@ impl WizardFixtures {
 
     /// Applies a batch event to the wizard, as `pump` does for a worker event.
     fn post(stacker: &mut Stacker, event: BatchEvent) {
-        stacker.session.wizard_mut().unwrap().apply_batch(event);
+        stacker.session.wizard_mutable().unwrap().apply_batch(event);
     }
 
     /// The event that sets the run state of group `group`.
@@ -240,7 +240,7 @@ fn api_frames_step_cards_and_copy() {
 
     // Wizard AC 2: the intro and one panel per group, every frame on.
     assert_eq!(
-        frames.intro,
+        frames.introduction,
         "Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment."
     );
     let titles: Vec<_> = frames
@@ -316,7 +316,11 @@ fn api_frames_step_flags_a_frame_that_cannot_be_decoded() {
             links: vec![],
         },
     };
-    stacker.session.wizard_mut().unwrap().apply_batch(broken);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .apply_batch(broken);
     let (_, frames) = WizardFixtures::frames_view(&stacker);
     let card = &frames.groups[1].frames[1];
     assert_eq!(card.broken.as_deref(), Some("Can't decode"));
@@ -334,7 +338,7 @@ fn api_frames_footer_count_and_next_enabled() {
     let (view, _) = WizardFixtures::frames_view(&stacker);
     let message = view.footer.message.expect("the footer counts the frames");
     assert_eq!(message.text, "6 frames will be stacked.");
-    assert_eq!(message.kind, MessageKind::Info);
+    assert_eq!(message.kind, MessageKind::Information);
     assert_eq!(view.footer.buttons.len(), 1);
     let next = &view.footer.buttons[0];
     assert_eq!(
@@ -381,7 +385,7 @@ fn api_group_below_two_frames_blocks_next() {
         (Tone::Danger, MessageKind::Error)
     );
     assert!(!view.footer.buttons[0].enabled, "Next is disabled");
-    assert!(stacker.session.wizard_mut().unwrap().advance().is_err());
+    assert!(stacker.session.wizard_mutable().unwrap().advance().is_err());
 }
 
 /// The Method step shows the stepper, the intro, a disabled Reset and the five alignment options,
@@ -399,7 +403,7 @@ fn api_method_step_stepper_reset_and_alignment_options() {
         [StepState::Done, StepState::Current, StepState::Upcoming]
     );
     assert_eq!(
-        method.intro,
+        method.introduction,
         "These settings apply to all 2 groups in this batch."
     );
     assert_eq!(
@@ -511,24 +515,24 @@ fn api_method_step_sliders_and_footer() {
     let (view, method) = WizardFixtures::method_view(&stacker);
 
     // Depth map parameters with the core's ranges and defaults (AD-013).
-    assert_eq!(method.params.len(), 2);
-    let ParamView::Slider {
+    assert_eq!(method.parameters.len(), 2);
+    let ParameterView::Slider {
         key,
         label,
         value,
-        min: minimum,
-        max: maximum,
+        minimum,
+        maximum,
         step,
         value_text,
-        min_text: minimum_text,
-        max_text: maximum_text,
+        minimum_text,
+        maximum_text,
         modified,
         ..
-    } = &method.params[0]
+    } = &method.parameters[0]
     else {
         panic!("a slider");
     };
-    assert_eq!(*key, ParamKey::SmoothingRadius);
+    assert_eq!(*key, ParameterKey::SmoothingRadius);
     assert_eq!(label, "Smoothing radius");
     assert_eq!((*value, *minimum, *maximum, *step), (16.0, 2.0, 64.0, 1.0));
     assert_eq!(
@@ -540,22 +544,22 @@ fn api_method_step_sliders_and_footer() {
         ("16 px", "2 px", "64 px")
     );
     assert!(!modified);
-    let ParamView::Slider {
+    let ParameterView::Slider {
         key,
         label,
         value,
-        min: minimum,
-        max: maximum,
+        minimum,
+        maximum,
         step,
         value_text,
-        min_text: minimum_text,
-        max_text: maximum_text,
+        minimum_text,
+        maximum_text,
         ..
-    } = &method.params[1]
+    } = &method.parameters[1]
     else {
         panic!("a slider");
     };
-    assert_eq!(*key, ParamKey::TransitionWidth);
+    assert_eq!(*key, ParameterKey::TransitionWidth);
     assert_eq!(label, "Transition width");
     assert_eq!((*value, *minimum, *maximum), (1.0, 1.0, 4.0));
     assert!((*step - 0.1).abs() < 1e-9);
@@ -607,7 +611,7 @@ fn api_pyramid_parameters_replace_depth_parameters() {
     let directory = FacadeFixtures::temporary_directory("api_wiz_pyramid");
     let mut stacker = WizardFixtures::open_wizard(&directory);
     WizardFixtures::to_method(&mut stacker);
-    let wizard = stacker.session.wizard_mut().unwrap();
+    let wizard = stacker.session.wizard_mutable().unwrap();
     wizard.set_settings(StackSettings {
         method: MethodChoice::Pyramid,
         ..StackSettings::default()
@@ -621,22 +625,26 @@ fn api_pyramid_parameters_replace_depth_parameters() {
         .map(|option| option.selected)
         .collect();
     assert_eq!(selected, [false, true]);
-    assert_eq!(method.params.len(), 2, "Levels and Activity window only");
-    let ParamView::Slider {
+    assert_eq!(
+        method.parameters.len(),
+        2,
+        "Levels and Activity window only"
+    );
+    let ParameterView::Slider {
         key,
         label,
         value,
-        min: minimum,
-        max: maximum,
+        minimum,
+        maximum,
         value_text,
-        min_text: minimum_text,
-        max_text: maximum_text,
+        minimum_text,
+        maximum_text,
         ..
-    } = &method.params[0]
+    } = &method.parameters[0]
     else {
         panic!("the Levels slider");
     };
-    assert_eq!(*key, ParamKey::PyramidLevels);
+    assert_eq!(*key, ParameterKey::PyramidLevels);
     assert_eq!(label, "Levels");
     assert_eq!((*value, *minimum, *maximum), (6.0, 3.0, 8.0));
     assert_eq!(
@@ -647,17 +655,17 @@ fn api_pyramid_parameters_replace_depth_parameters() {
         ),
         ("6 levels", "3 levels", "8 levels")
     );
-    let ParamView::Segmented {
+    let ParameterView::Segmented {
         key,
         label,
         options,
         help,
         ..
-    } = &method.params[1]
+    } = &method.parameters[1]
     else {
         panic!("the Activity window control");
     };
-    assert_eq!(*key, ParamKey::ActivityWindow);
+    assert_eq!(*key, ParameterKey::ActivityWindow);
     assert_eq!(label, "Activity window");
     let segments: Vec<_> = options
         .iter()
@@ -695,13 +703,17 @@ fn api_modified_parameter_dot_and_reset_enabled() {
     // Wizard AC 9: only the changed parameter gets the dot.
     let mut settings = StackSettings::default();
     settings.depth_map.smoothing_radius = 20;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
     let (_, method) = WizardFixtures::method_view(&stacker);
     assert_eq!(
         WizardFixtures::modified_flags(&method),
         [
-            (ParamKey::SmoothingRadius, true),
-            (ParamKey::TransitionWidth, false)
+            (ParameterKey::SmoothingRadius, true),
+            (ParameterKey::TransitionWidth, false)
         ]
     );
     assert!(method.reset.enabled);
@@ -712,13 +724,17 @@ fn api_modified_parameter_dot_and_reset_enabled() {
         ..StackSettings::default()
     };
     settings.pyramid.activity_window = 5;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
     let (_, method) = WizardFixtures::method_view(&stacker);
     assert_eq!(
         WizardFixtures::modified_flags(&method),
         [
-            (ParamKey::PyramidLevels, false),
-            (ParamKey::ActivityWindow, true)
+            (ParameterKey::PyramidLevels, false),
+            (ParameterKey::ActivityWindow, true)
         ]
     );
     assert!(method.reset.enabled);
@@ -727,7 +743,11 @@ fn api_modified_parameter_dot_and_reset_enabled() {
         transform: crate::align::model::TransformMode::Similarity,
         ..StackSettings::default()
     };
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
     let (_, method) = WizardFixtures::method_view(&stacker);
     assert!(
         WizardFixtures::modified_flags(&method)
@@ -737,7 +757,7 @@ fn api_modified_parameter_dot_and_reset_enabled() {
     assert!(method.reset.enabled, "a non-default alignment is a change");
 }
 
-/// `ResetParams` puts the transform, the method and every parameter back to their defaults, so the
+/// `ResetParameters` puts the transform, the method and every parameter back to their defaults, so the
 /// Method step reads as it opened (Wizard AC 10).
 #[test]
 fn api_reset_restores_defaults() {
@@ -751,20 +771,20 @@ fn api_reset_restores_defaults() {
     for command in [
         Command::SetTransform(TransformChoice::Perspective),
         Command::SetFusion(FusionChoice::Pyramid),
-        Command::SetParam {
-            key: ParamKey::SmoothingRadius,
+        Command::SetParameter {
+            key: ParameterKey::SmoothingRadius,
             value: 30.0,
         },
-        Command::SetParam {
-            key: ParamKey::TransitionWidth,
+        Command::SetParameter {
+            key: ParameterKey::TransitionWidth,
             value: 2.5,
         },
-        Command::SetParam {
-            key: ParamKey::PyramidLevels,
+        Command::SetParameter {
+            key: ParameterKey::PyramidLevels,
             value: 4.0,
         },
-        Command::SetParam {
-            key: ParamKey::ActivityWindow,
+        Command::SetParameter {
+            key: ParameterKey::ActivityWindow,
             value: 7.0,
         },
     ] {
@@ -792,7 +812,7 @@ fn api_reset_restores_defaults() {
 
     // Reset (Wizard AC 10) is the command: the defaults of transform, method
     // and every parameter, so the Method step reads as it opened.
-    assert_eq!(stacker.execute(Command::ResetParams), Ok(Outcome::Done));
+    assert_eq!(stacker.execute(Command::ResetParameters), Ok(Outcome::Done));
     let reset_settings = *stacker.session.wizard().unwrap().settings();
     assert_eq!(reset_settings.transform, defaults.transform);
     assert_eq!(reset_settings.method, defaults.method);
@@ -833,14 +853,14 @@ fn api_wizard_copy_matches_the_written_text() {
         method.fusion.options[0].description,
         "Takes each pixel from its sharpest frame. Clean, natural colour; best for solid subjects."
     );
-    let ParamView::Slider { help, .. } = &method.params[0] else {
+    let ParameterView::Slider { help, .. } = &method.parameters[0] else {
         panic!("a slider");
     };
     assert_eq!(
         help,
         "Evens out the depth map so stray pixels don’t jump between frames. Raise it if you see speckles; lower it to keep fine edges."
     );
-    let ParamView::Slider { help, .. } = &method.params[1] else {
+    let ParameterView::Slider { help, .. } = &method.parameters[1] else {
         panic!("a slider");
     };
     assert_eq!(
@@ -862,7 +882,7 @@ fn api_wizard_copy_matches_the_written_text() {
     let (view, method) = WizardFixtures::method_view(&one);
     assert_eq!(view.subtitle, "1 group · 4 frames · 16-bit TIFF");
     assert_eq!(
-        method.intro,
+        method.introduction,
         "These settings apply to the group in this batch."
     );
 }
@@ -895,7 +915,7 @@ fn api_processing_running_summary_and_rows() {
     assert_eq!(processing.heading, "Stacking 3 groups");
     assert_eq!(processing.summary, "1 of 3 done · Group 2 checking frames");
     assert_eq!(
-        processing.output_dir,
+        processing.output_directory,
         directory.join("stacked").display().to_string()
     );
     assert_eq!(processing.tone, Tone::Accent);
@@ -1121,7 +1141,11 @@ fn api_run_row_details_fusing() {
     assert_eq!(row.frames_text, "4 frames in");
     let mut settings = *stacker.session.wizard().unwrap().settings();
     settings.method = Fusion::Pyramid;
-    stacker.session.wizard_mut().unwrap().set_settings(settings);
+    stacker
+        .session
+        .wizard_mutable()
+        .unwrap()
+        .set_settings(settings);
     assert_eq!(progress_of(&row0(&stacker)).0, "Fusing with the pyramid");
 }
 
@@ -1689,7 +1713,7 @@ fn api_start_stacking_unchecks_the_batch_groups() {
     }
     assert_eq!(view.toolbar.stack_action, None);
 }
-/// `SetParam` refuses NaN and infinite values for every parameter and leaves the settings
+/// `SetParameter` refuses NaN and infinite values for every parameter and leaves the settings
 /// unchanged.
 #[test]
 fn api_set_parameter_refuses_a_value_that_is_not_finite_and_changes_nothing() {
@@ -1698,13 +1722,14 @@ fn api_set_parameter_refuses_a_value_that_is_not_finite_and_changes_nothing() {
     WizardFixtures::to_method(&mut stacker);
     let before = *stacker.session.wizard().unwrap().settings();
     for key in [
-        ParamKey::SmoothingRadius,
-        ParamKey::TransitionWidth,
-        ParamKey::PyramidLevels,
-        ParamKey::ActivityWindow,
+        ParameterKey::SmoothingRadius,
+        ParameterKey::TransitionWidth,
+        ParameterKey::PyramidLevels,
+        ParameterKey::ActivityWindow,
     ] {
         for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            let Err(ApiError::Blocked(message)) = stacker.execute(Command::SetParam { key, value })
+            let Err(ApiError::Blocked(message)) =
+                stacker.execute(Command::SetParameter { key, value })
             else {
                 panic!("{key:?} {value} must be refused");
             };

@@ -370,7 +370,7 @@ mod tests {
     use super::*;
     use crate::image::Size;
     use crate::testkit::scene::Scene;
-    use crate::testkit::synth::ImageMetrics;
+    use crate::testkit::synthetic::ImageMetrics;
 
     // Light tests (the user ordered small data that validates the algorithm,
     // not scale): 1000 x 667 instead of 2000 x 1333; translations scale with

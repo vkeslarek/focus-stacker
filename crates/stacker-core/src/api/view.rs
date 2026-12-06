@@ -25,7 +25,7 @@ pub enum FusionChoice {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ParamKey {
+pub enum ParameterKey {
     SmoothingRadius,
     TransitionWidth,
     PyramidLevels,
@@ -34,7 +34,7 @@ pub enum ParamKey {
 
 /// A quick action on the frames of one group (decodable frames only).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FramesOp {
+pub enum FramesOperation {
     AllOn,
     AllOff,
     Invert,
@@ -152,7 +152,7 @@ pub struct AlertView {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum CalloutView {
-    Info {
+    Information {
         /// The heading of the callout.
         title: String,
         /// The text under the heading.
@@ -174,7 +174,8 @@ pub enum CalloutView {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FolderTileView {
     pub name: String,
-    pub meta: String,
+    /// The photo count line shown under the folder name.
+    pub details: String,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct EmptyView {
@@ -243,8 +244,10 @@ pub struct StatusView {
     pub selection: Option<String>,
     pub thumbnails_label: String,
     pub thumbnail_size: u32,
-    pub thumbnail_min: u32,
-    pub thumbnail_max: u32,
+    /// The smallest thumbnail size the slider allows, in pixels.
+    pub thumbnail_minimum: u32,
+    /// The largest thumbnail size the slider allows, in pixels.
+    pub thumbnail_maximum: u32,
     pub thumbnail_step: u32,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -319,7 +322,7 @@ pub struct FooterView {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MessageKind {
-    Info,
+    Information,
     Busy,
     Warning,
     Error,
@@ -350,7 +353,8 @@ pub struct FooterButton {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FramesView {
-    pub intro: String,
+    /// The sentence above the frame groups.
+    pub introduction: String,
     pub groups: Vec<FrameGroupView>,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -393,34 +397,34 @@ pub struct SegmentView {
     pub selected: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub enum ParamView {
+pub enum ParameterView {
     Slider {
-        /// The setting the slider edits, as `Command::SetParam` names it.
-        key: ParamKey,
+        /// The setting the slider edits, as `Command::SetParameter` names it.
+        key: ParameterKey,
         /// The name shown beside the slider.
         label: String,
         /// The current value.
         value: f64,
         /// The lowest value.
-        min: f64,
+        minimum: f64,
         /// The highest value.
-        max: f64,
+        maximum: f64,
         /// The distance between two values the slider can take.
         step: f64,
         /// The current value with its unit, as text.
         value_text: String,
         /// The lowest value with its unit, as text.
-        min_text: String,
+        minimum_text: String,
         /// The highest value with its unit, as text.
-        max_text: String,
+        maximum_text: String,
         /// The help text of the setting.
         help: String,
         /// Whether the value differs from the default.
         modified: bool,
     },
     Segmented {
-        /// The setting the control edits, as `Command::SetParam` names it.
-        key: ParamKey,
+        /// The setting the control edits, as `Command::SetParameter` names it.
+        key: ParameterKey,
         /// The name shown beside the control.
         label: String,
         /// The choices, one of them selected.
@@ -433,18 +437,21 @@ pub enum ParamView {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct MethodView {
-    pub intro: String,
+    /// The sentence above the method controls.
+    pub introduction: String,
     pub reset: ActionView,
     pub alignment: ChoiceGroupView<TransformChoice>,
     pub fusion: ChoiceGroupView<FusionChoice>,
-    pub params: Vec<ParamView>,
+    /// The controls of the chosen fusion method.
+    pub parameters: Vec<ParameterView>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProcessingView {
     pub heading: String, // "Stacking 3 groups" / "Batch finished" / "Batch cancelled"
     pub summary: String, // "1 of 3 done · Group 2 checking frames", "2 stacked · 1 failed · re-fusing Group 1"
-    pub output_dir: String,
+    /// The folder the stacked images are written to, as shown to the user.
+    pub output_directory: String,
     pub fraction: f32,
     pub tone: Tone,
     pub rows: Vec<RunRowView>,

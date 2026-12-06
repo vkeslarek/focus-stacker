@@ -105,7 +105,7 @@ impl FusionRun {
                 }
                 let cut = Rgb16::new(ow as u32, oh as u32, data).unwrap();
                 best = best.max(
-                    stacker_core::testkit::synth::ImageMetrics::peak_signal_to_noise(out, &cut),
+                    stacker_core::testkit::synthetic::ImageMetrics::peak_signal_to_noise(out, &cut),
                 );
             }
         }

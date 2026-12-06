@@ -9,8 +9,8 @@ use stacker_core::io::source::{FrameSource, MemorySource};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::stack::settings::AlignParameters;
 use stacker_core::testkit::scene::Scene;
-use stacker_core::testkit::synth::{
-    BandLayout, ImageMetrics, RandomTransforms, StackDescription, SynthStack,
+use stacker_core::testkit::synthetic::{
+    BandLayout, ImageMetrics, RandomTransforms, StackDescription, SyntheticStack,
 };
 use std::sync::Arc;
 
@@ -44,9 +44,9 @@ fn similarity_recovery_within_half_pixel() {
     // 480 x 320 and 6 frames instead of 2000 x 1333 and 8. The shift range
     // scales with the width (50 px of 2000 is 12 px of 480); scale and
     // rotation keep their STK-02 AC 7 ranges. The half-pixel bound is kept.
-    let size = SynthStack::SMALL_SIZE;
+    let size = SyntheticStack::SMALL_SIZE;
     let frame_count = 6;
-    let stack = SynthStack::build(&StackDescription {
+    let stack = SyntheticStack::build(&StackDescription {
         size,
         frames: frame_count,
         bands: BandLayout::Diagonal,
@@ -89,7 +89,7 @@ fn each_frame_gets_transform_of_chosen_mode() {
         height: 320,
     };
     let frame_count = 4;
-    let stack = SynthStack::build(&StackDescription {
+    let stack = SyntheticStack::build(&StackDescription {
         size,
         frames: frame_count,
         bands: BandLayout::Vertical,
@@ -172,7 +172,7 @@ fn frames_of_different_pixel_dimensions_align() {
     let scene = Scene::new(31);
     // Light tests: 480 x 320 and 384 x 256 (the same 0.8 ratio) instead of
     // 2000 x 1333 and 1600 x 1066, 4 frames instead of 6, shift scaled to 10 px.
-    let big = SynthStack::SMALL_SIZE;
+    let big = SyntheticStack::SMALL_SIZE;
     let small = Size {
         width: 384,
         height: 256,
@@ -231,7 +231,7 @@ fn align_stack_stops_on_cancel() {
         width: 400,
         height: 300,
     };
-    let stack = SynthStack::build(&StackDescription {
+    let stack = SyntheticStack::build(&StackDescription {
         size,
         frames: 5,
         bands: BandLayout::Horizontal,
@@ -282,7 +282,7 @@ fn parallel_links_match_serial_links() {
         height: 320,
     };
     let frame_count = 4;
-    let stack = SynthStack::build(&StackDescription {
+    let stack = SyntheticStack::build(&StackDescription {
         size,
         frames: frame_count,
         bands: BandLayout::Diagonal,

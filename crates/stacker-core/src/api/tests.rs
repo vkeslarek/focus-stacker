@@ -112,14 +112,14 @@ impl FacadeFixtures {
                 .unwrap();
         }
         stacker.session.open_wizard().unwrap();
-        stacker.session.wizard_mut().unwrap().advance().unwrap();
+        stacker.session.wizard_mutable().unwrap().advance().unwrap();
         stacker.session.start_processing().unwrap();
         stacker
     }
 
     /// Applies a batch event to the wizard, as `pump` does for a worker event.
     fn run_event(stacker: &mut Stacker, event: crate::stack::batch::BatchEvent) {
-        stacker.session.wizard_mut().unwrap().apply_batch(event);
+        stacker.session.wizard_mutable().unwrap().apply_batch(event);
     }
 }
 
@@ -195,7 +195,10 @@ fn refused_command_returns_error_and_changes_nothing() {
     ));
 
     // The listing and the revision are as the last accepted command left them.
-    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
+    assert_eq!(
+        stacker.session.current_directory(),
+        Some(directory.as_path())
+    );
     assert_eq!(stacker.session.library().items().len(), 3);
     assert!(stacker.session.library().groups().is_empty());
     assert_eq!(
@@ -299,12 +302,12 @@ fn view_data_is_owned_clone_and_partial_equal() {
         rgba: Arc::from(vec![0u8; 4]),
     });
     FacadeFixtures::owned_clone_debug_equal(WizardBody::Frames(FramesView {
-        intro: "x".into(),
+        introduction: "x".into(),
         groups: Vec::new(),
     }));
     FacadeFixtures::owned_clone_debug_equal(RunDetail::Failure { reason: "x".into() });
-    FacadeFixtures::owned_clone_debug_equal(ParamView::Segmented {
-        key: ParamKey::ActivityWindow,
+    FacadeFixtures::owned_clone_debug_equal(ParameterView::Segmented {
+        key: ParameterKey::ActivityWindow,
         label: "Window".into(),
         options: vec![SegmentView {
             label: "3".into(),
@@ -379,7 +382,7 @@ fn confirmation_held_until_confirm_or_dismiss() {
         })
         .unwrap();
     stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().advance().unwrap();
+    stacker.session.wizard_mutable().unwrap().advance().unwrap();
     stacker.session.start_processing().unwrap();
     assert!(stacker.session.batch_running());
 
@@ -389,11 +392,17 @@ fn confirmation_held_until_confirm_or_dismiss() {
     };
     assert_eq!(asked.kind, ConfirmKind::LeaveDuringBatch);
     assert_eq!(stacker.confirmation(), Some(asked));
-    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
+    assert_eq!(
+        stacker.session.current_directory(),
+        Some(directory.as_path())
+    );
 
     assert_eq!(stacker.execute(Command::Dismiss), Ok(Outcome::Done));
     assert_eq!(stacker.confirmation(), None);
-    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
+    assert_eq!(
+        stacker.session.current_directory(),
+        Some(directory.as_path())
+    );
     assert!(
         stacker.session.batch_running(),
         "Keep stacking keeps the batch"
@@ -402,7 +411,7 @@ fn confirmation_held_until_confirm_or_dismiss() {
     stacker.execute(Command::OpenFolder(other.clone())).unwrap();
     assert_eq!(stacker.execute(Command::Confirm), Ok(Outcome::Done));
     assert_eq!(stacker.confirmation(), None);
-    assert_eq!(stacker.session.current_dir(), Some(other.as_path()));
+    assert_eq!(stacker.session.current_directory(), Some(other.as_path()));
     assert_eq!(stacker.session.library().items().len(), 2);
 }
 
@@ -455,7 +464,10 @@ fn api_unreadable_folder_sets_alert() {
         alert.message
     );
     // The previous listing stays.
-    assert_eq!(stacker.session.current_dir(), Some(directory.as_path()));
+    assert_eq!(
+        stacker.session.current_directory(),
+        Some(directory.as_path())
+    );
     assert_eq!(stacker.session.library().items().len(), 3);
 
     // The next successful navigation clears it.
@@ -538,7 +550,7 @@ fn api_focus_stacking_hidden_during_batch() {
         })
     );
     stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().advance().unwrap();
+    stacker.session.wizard_mutable().unwrap().advance().unwrap();
     stacker.session.start_processing().unwrap();
     assert!(stacker.session.batch_running());
     // U13: starting the batch unchecks its groups, and the action is gone.
@@ -611,7 +623,7 @@ fn api_locked_group_tooltip_and_flags() {
         })
         .unwrap();
     stacker.session.open_wizard().unwrap();
-    stacker.session.wizard_mut().unwrap().advance().unwrap();
+    stacker.session.wizard_mutable().unwrap().advance().unwrap();
     stacker.session.start_processing().unwrap();
 
     let view = stacker.browser();

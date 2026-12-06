@@ -66,7 +66,7 @@ impl RenderOnce for ProcessingStep {
                             .size(px(14.0))
                             .color(p.text_tertiary),
                     )
-                    .child(Text::mono(view.output_dir.clone()).id("processing-output")),
+                    .child(Text::mono(view.output_directory.clone()).id("processing-output")),
             )
             .child(
                 ProgressBar::new("processing-progress", view.fraction).tone(ToneMap::of(view.tone)),

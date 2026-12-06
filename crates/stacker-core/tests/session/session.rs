@@ -2,7 +2,7 @@
 //! small synthetic image files.
 
 use stacker_core::library::{EditOperation, ItemId, ItemState, SelectMode};
-use stacker_core::session::{GroupOutcome, NavOutcome, Session};
+use stacker_core::session::{GroupOutcome, NavigationOutcome, Session};
 use stacker_core::testkit::files::TestFiles;
 use stacker_core_fixtures::{SessionDriver, SyntheticBracket, TemporaryFolder};
 use std::sync::Arc;
@@ -49,7 +49,10 @@ fn thumbnails_arrive_for_every_listed_item() {
     let directory = TemporaryFolder::create("sess_thumbs");
     SyntheticBracket::write_identical_frames(&directory, "f", 4, 1_000_000);
     let mut session = SessionProbe::new_session();
-    assert_eq!(session.open_dir(&directory), NavOutcome::Opened);
+    assert_eq!(
+        session.open_directory(&directory),
+        NavigationOutcome::Opened
+    );
     SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
 
     let items = session.library().items();
@@ -71,7 +74,7 @@ fn thumbnails_pending_until_worker_delivers() {
     let directory = TemporaryFolder::create("sess_pending");
     SyntheticBracket::write_identical_frames(&directory, "f", 3, 1_000_000);
     let mut session = SessionProbe::new_session();
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     // Nothing changes state before pump: every item is Pending.
     assert!(
         session
@@ -115,7 +118,7 @@ fn undecodable_file_keeps_error_and_is_never_grouped() {
     TestFiles::corrupt_file(&bad).unwrap();
     TestFiles::set_modified_time(&bad, 1_000_001).unwrap(); // sorts inside the bracket
     let mut session = SessionProbe::new_session();
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
     assert_eq!(session.group_automatically(), GroupOutcome::Started);
     SessionDriver::pump_session_until(&mut session, "grouping", |session| {
@@ -157,7 +160,7 @@ fn navigation_replaces_listing_and_discards_groups() {
     SyntheticBracket::write_identical_frames(&nested_directory, "deep", 2, 2_000_000);
 
     let mut session = SessionProbe::new_session();
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
     session.group_automatically();
     SessionDriver::pump_session_until(&mut session, "grouping", |session| {
@@ -167,8 +170,14 @@ fn navigation_replaces_listing_and_discards_groups() {
     assert_eq!(session.library().subdirectories(), ["sub"]);
 
     // Into the subdirectory: its images only, no groups.
-    assert_eq!(session.open_dir(&nested_directory), NavOutcome::Opened);
-    assert_eq!(session.current_dir(), Some(nested_directory.as_path()));
+    assert_eq!(
+        session.open_directory(&nested_directory),
+        NavigationOutcome::Opened
+    );
+    assert_eq!(
+        session.current_directory(),
+        Some(nested_directory.as_path())
+    );
     let names: Vec<_> = session
         .library()
         .items()
@@ -181,7 +190,7 @@ fn navigation_replaces_listing_and_discards_groups() {
     assert!(session.library().groups().is_empty());
 
     // Back to the parent: its images again, no groups.
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     let names: Vec<_> = session
         .library()
         .items()
@@ -194,8 +203,8 @@ fn navigation_replaces_listing_and_discards_groups() {
     assert!(session.library().groups().is_empty());
 
     // A directory that cannot be read leaves the listing alone.
-    let outcome = session.open_dir(&directory.join("missing"));
-    assert!(matches!(outcome, NavOutcome::Failed(m) if !m.is_empty()));
+    let outcome = session.open_directory(&directory.join("missing"));
+    assert!(matches!(outcome, NavigationOutcome::Failed(m) if !m.is_empty()));
     assert_eq!(session.library().items().len(), 3);
 }
 
@@ -205,7 +214,7 @@ fn regroup_after_manual_edit_requires_confirmation() {
     let directory = TemporaryFolder::create("sess_regroup");
     SyntheticBracket::write_identical_frames(&directory, "f", 4, 1_000_000);
     let mut session = SessionProbe::new_session();
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
     assert_eq!(session.group_automatically(), GroupOutcome::Started);
     SessionDriver::pump_session_until(&mut session, "grouping", |session| {
@@ -249,7 +258,7 @@ fn grouping_reports_progress_and_session_stays_usable() {
     let directory = TemporaryFolder::create("sess_progress");
     SyntheticBracket::write_identical_frames(&directory, "f", 10, 1_000_000);
     let mut session = SessionProbe::new_session();
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     SessionDriver::pump_session_until(&mut session, "thumbnails", SessionProbe::all_thumbs_settled);
     assert_eq!(session.grouping_progress(), None);
 
@@ -282,7 +291,7 @@ fn stop_grouping_keeps_groups() {
     let directory = TemporaryFolder::create("sess_stop_grouping");
     SyntheticBracket::write_identical_frames(&directory, "f", 4, 1_000_000);
     let mut session = SessionProbe::new_session();
-    session.open_dir(&directory);
+    session.open_directory(&directory);
     // A hand-made group that automatic grouping would replace.
     session
         .edit(EditOperation::CreateGroup {

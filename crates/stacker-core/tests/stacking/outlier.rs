@@ -13,7 +13,7 @@ use stacker_core::outlier::tiles::TileResiduals;
 use stacker_core::outlier::{GroupAnalysis, Level, Metric, MetricValue};
 use stacker_core::testkit::fabricate::Displacement;
 use stacker_core::testkit::scene::Scene;
-use stacker_core::testkit::synth::{Drift, SynthStack};
+use stacker_core::testkit::synthetic::{Drift, SyntheticStack};
 use stacker_core_fixtures::ClassificationRun;
 use std::sync::Arc;
 
@@ -25,7 +25,7 @@ impl OutlierStack {
     /// algorithm on small data, not scale or memory (those stay in the `real_*` targets): 480 x
     /// 320 instead of 2000 x 1333. Frames below the 2000 px analysis scale are analysed at
     /// native size, so a pixel threshold means the same pixels as in the frame.
-    const SIZE: Size = SynthStack::SMALL_SIZE;
+    const SIZE: Size = SyntheticStack::SMALL_SIZE;
 
     /// The frame size of the displaced-region tests. The tile metric measures residuals per
     /// tile of one sixteenth of the width, and a tile narrower than about 60 px cannot see a
@@ -56,7 +56,7 @@ impl OutlierStack {
     /// ranges of STK-02 AC 7 (scale 1.00-1.05, rotation up to 1 degree, shift up to 2.5% of
     /// the width, as 50 px at 2000 px width).
     fn clean_stack() -> Vec<MemorySource> {
-        SynthStack::drifting(&Drift::widest(Self::SIZE, Self::FRAMES)).frames
+        SyntheticStack::drifting(&Drift::widest(Self::SIZE, Self::FRAMES)).frames
     }
 
     /// Replaces the image of frame `index`.
@@ -212,7 +212,8 @@ fn displaced_region_frame_is_excluded() {
     let _heavy = stacker_core::testkit::heavy::HeavyTest::begin();
     // Four frames instead of six (light tests); the displaced one has a good
     // neighbour on each side, and the skip link between those attributes it.
-    let mut frames = SynthStack::drifting(&Drift::widest(OutlierStack::DISPLACED_SIZE, 4)).frames;
+    let mut frames =
+        SyntheticStack::drifting(&Drift::widest(OutlierStack::DISPLACED_SIZE, 4)).frames;
     let moved = Displacement::region(&frames[2].image, 0.10, OutlierStack::DISPLACEMENT_PIXELS, 0);
     OutlierStack::replace_frame(&mut frames, 2, moved);
     OutlierStack::only_bad_excluded(&ClassificationRun::analyze(&frames), 2);

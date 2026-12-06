@@ -33,7 +33,7 @@ impl FramesFixtures {
             minimized: false,
             header_action: HeaderAction::Close(ViewParts::action("Close", true)),
             body: WizardBody::Frames(FramesView {
-                intro: "Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment.".into(),
+                introduction: "Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment.".into(),
                 groups,
             }),
             footer: FooterView {
@@ -94,7 +94,7 @@ impl FramesFixtures {
                     ViewParts::frames_text(total as usize)
                 ),
                 tone: Tone::Muted,
-                kind: MessageKind::Info,
+                kind: MessageKind::Information,
             },
         }
     }

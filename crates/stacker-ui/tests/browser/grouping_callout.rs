@@ -13,7 +13,7 @@ use stacker_ui_fixtures::{CommandRecorder, ProbeWindow, WidgetProbe};
 fn grouping_stop_button_cancels(cx: &mut TestAppContext) {
     // The loading card has no Stop: grouping has not started.
     let loading = Artboard::Loading.fixture().browser.callout.expect("a card");
-    assert!(matches!(loading, CalloutView::Info { .. }));
+    assert!(matches!(loading, CalloutView::Information { .. }));
     let (dispatch, log) = CommandRecorder::recording();
     let (window, _) = WidgetProbe::open(cx, 1280.0, 160.0, move |_, _| {
         GroupingCallout::new(&loading, dispatch.clone()).into_any_element()

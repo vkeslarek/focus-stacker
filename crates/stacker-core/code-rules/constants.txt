@@ -2,10 +2,10 @@
 &'staticstr concat!(env!("CARGO_MANIFEST_DIR"),"/../stacker-core/tests/data/groups.json")
 (u32,u32) (6024,4020)
 Mutex<()> Mutex::new(())
-OnceLock<(SynthStack,SynthStack)> OnceLock::new()
+OnceLock<(SyntheticStack,SyntheticStack)> OnceLock::new()
 OnceLock<Rgb16> OnceLock::new()
 OnceLock<Rgb16> OnceLock::new()
-OnceLock<SynthStack> OnceLock::new()
+OnceLock<SyntheticStack> OnceLock::new()
 Size Size{width:1000,height:667,}
 Size Size{width:1000,height:750,}
 Size Size{width:192,height:128,}
@@ -24,7 +24,7 @@ Size Size{width:640,height:427,}
 Size Size{width:640,height:427,}
 Size Size{width:640,height:427,}
 Size Size{width:960,height:540,}
-Size SynthStack::SMALL_SIZE
+Size SyntheticStack::SMALL_SIZE
 [(u32,u32);8] [(1,1),(3,5),(7,2),(13,9),(33,17),(64,3),(101,67),(300,41),]
 [f64;5] [0.0,0.2,0.5,0.8,1.0]
 f64 4000.0/65535.0

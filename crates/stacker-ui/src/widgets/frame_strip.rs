@@ -6,7 +6,7 @@ use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
     Styled as _, Window, div, px,
 };
-use stacker_core::api::{Command, FrameGroupView, FramesOp, GroupId};
+use stacker_core::api::{Command, FrameGroupView, FramesOperation, GroupId};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui_kit::theme::Tone;
@@ -87,11 +87,11 @@ impl FrameStrip {
 
 impl FrameStrip {
     /// The operation and element ID of the quick action named `label`.
-    fn op_of(label: &str) -> Option<(FramesOp, &'static str)> {
+    fn op_of(label: &str) -> Option<(FramesOperation, &'static str)> {
         match label {
-            "All on" => Some((FramesOp::AllOn, "frames-all-on")),
-            "All off" => Some((FramesOp::AllOff, "frames-all-off")),
-            "Invert" => Some((FramesOp::Invert, "frames-invert")),
+            "All on" => Some((FramesOperation::AllOn, "frames-all-on")),
+            "All off" => Some((FramesOperation::AllOff, "frames-all-off")),
+            "Invert" => Some((FramesOperation::Invert, "frames-invert")),
             _ => None,
         }
     }
@@ -113,7 +113,14 @@ impl Render for FrameStrip {
                     .size(ButtonSize::Sm)
                     .disabled(!action.enabled)
                     .on_click(move |_, window, cx| {
-                        dispatch(Command::SetGroupFrames { group, op }, window, cx)
+                        dispatch(
+                            Command::SetGroupFrames {
+                                group,
+                                operation: op,
+                            },
+                            window,
+                            cx,
+                        )
                     }),
             );
         }

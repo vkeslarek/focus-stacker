@@ -8,7 +8,7 @@ pub mod view;
 mod wizard_commands;
 
 use crate::library::{EditError, EditOperation, ItemState};
-use crate::session::{GroupOutcome, NavOutcome, Session};
+use crate::session::{GroupOutcome, NavigationOutcome, Session};
 use crate::stack::batch::GroupRunState;
 use present::text::BrowserText;
 use shell::Shell;
@@ -107,20 +107,20 @@ pub enum Command {
     SetTransform(TransformChoice),
     SetFusion(FusionChoice),
     /// Clamped to the core range, snapped to its step.
-    SetParam {
+    SetParameter {
         /// The setting to change.
-        key: ParamKey,
+        key: ParameterKey,
         /// The new value of the setting.
         value: f64,
     },
-    ResetParams,
+    ResetParameters,
     StartStacking,
     CancelBatch,
     SetGroupFrames {
         /// The group whose frames the action applies to.
         group: GroupId,
         /// The quick action to apply to the frames of the group.
-        op: FramesOp,
+        operation: FramesOperation,
     },
     /// The "Frames left out" disclosure.
     ToggleLeftOut(GroupId),
@@ -172,25 +172,34 @@ pub enum ApiError {
 }
 
 impl std::fmt::Display for ApiError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ApiError::NoFolder => write!(f, "No folder is open."),
-            ApiError::FolderUnreadable(m) => write!(f, "The folder cannot be read: {m}."),
-            ApiError::NoGroupSelected => write!(f, "No group is selected."),
-            ApiError::WizardOpen => write!(f, "The stacking wizard is already open."),
-            ApiError::NoWizard => write!(f, "The stacking wizard is not open."),
-            ApiError::BatchRunning => write!(f, "The stacking batch is still running."),
-            ApiError::WrongStep => write!(f, "That is not possible on this wizard step."),
-            ApiError::Blocked(m) => write!(f, "{m}."),
-            ApiError::GroupLocked(_) => write!(f, "The group is locked while it is stacked."),
-            ApiError::ItemNotDecodable(_) => {
-                write!(f, "A file that cannot be decoded cannot be grouped.")
+            ApiError::NoFolder => write!(formatter, "No folder is open."),
+            ApiError::FolderUnreadable(message) => {
+                write!(formatter, "The folder cannot be read: {m}.", m = message)
             }
-            ApiError::UnknownItem(_) => write!(f, "That photo is not in this folder."),
-            ApiError::UnknownGroup(_) => write!(f, "That group no longer exists."),
-            ApiError::NoConfirmation => write!(f, "Nothing is waiting for an answer."),
-            ApiError::NothingToRefuse(_) => write!(f, "The group has no change to fuse again."),
-            ApiError::NoOutput(_) => write!(f, "The group has no stacked file yet."),
+            ApiError::NoGroupSelected => write!(formatter, "No group is selected."),
+            ApiError::WizardOpen => write!(formatter, "The stacking wizard is already open."),
+            ApiError::NoWizard => write!(formatter, "The stacking wizard is not open."),
+            ApiError::BatchRunning => write!(formatter, "The stacking batch is still running."),
+            ApiError::WrongStep => write!(formatter, "That is not possible on this wizard step."),
+            ApiError::Blocked(message) => write!(formatter, "{m}.", m = message),
+            ApiError::GroupLocked(_) => {
+                write!(formatter, "The group is locked while it is stacked.")
+            }
+            ApiError::ItemNotDecodable(_) => {
+                write!(
+                    formatter,
+                    "A file that cannot be decoded cannot be grouped."
+                )
+            }
+            ApiError::UnknownItem(_) => write!(formatter, "That photo is not in this folder."),
+            ApiError::UnknownGroup(_) => write!(formatter, "That group no longer exists."),
+            ApiError::NoConfirmation => write!(formatter, "Nothing is waiting for an answer."),
+            ApiError::NothingToRefuse(_) => {
+                write!(formatter, "The group has no change to fuse again.")
+            }
+            ApiError::NoOutput(_) => write!(formatter, "The group has no stacked file yet."),
         }
     }
 }
@@ -198,13 +207,13 @@ impl std::fmt::Display for ApiError {
 impl std::error::Error for ApiError {}
 
 impl From<EditError> for ApiError {
-    fn from(e: EditError) -> Self {
-        match e {
-            EditError::ItemNotDecodable(i) => ApiError::ItemNotDecodable(i),
-            EditError::UnknownItem(i) => ApiError::UnknownItem(i),
-            EditError::UnknownGroup(g) => ApiError::UnknownGroup(g),
+    fn from(error: EditError) -> Self {
+        match error {
+            EditError::ItemNotDecodable(item) => ApiError::ItemNotDecodable(item),
+            EditError::UnknownItem(item) => ApiError::UnknownItem(item),
+            EditError::UnknownGroup(group) => ApiError::UnknownGroup(group),
             EditError::NoItems => ApiError::Blocked("No frames are selected".into()),
-            EditError::GroupLocked(g) => ApiError::GroupLocked(g),
+            EditError::GroupLocked(group) => ApiError::GroupLocked(group),
         }
     }
 }
@@ -250,7 +259,7 @@ impl Stacker {
     /// command belongs to (`browser_commands.rs`, `wizard_commands.rs`).
     fn run(&mut self, command: Command) -> Result<Outcome, ApiError> {
         match command {
-            Command::OpenFolder(dir) => self.open_folder(&dir),
+            Command::OpenFolder(directory) => self.open_folder(&directory),
             Command::OpenParent => self.open_parent(),
             Command::OpenSubfolder(name) => self.open_subfolder(name),
             Command::SelectItem { item, mode } => self.select_item(item, mode),
@@ -268,7 +277,7 @@ impl Stacker {
                 self.reveal_output(group)
             }
             Command::OpenOutputFolder => self.open_output_folder(),
-            Command::SetThumbnailSize(px) => self.set_thumbnail_size(px),
+            Command::SetThumbnailSize(pixels) => self.set_thumbnail_size(pixels),
             Command::SetTheme(theme) => self.set_theme(theme),
             Command::OpenWizard => self.open_wizard(),
             Command::CloseWizard => self.close_wizard(),
@@ -279,14 +288,11 @@ impl Stacker {
             Command::Back => self.previous_step(),
             Command::SetTransform(choice) => self.set_transform(choice),
             Command::SetFusion(choice) => self.set_fusion(choice),
-            Command::SetParam { key, value } => self.set_parameter(key, value),
-            Command::ResetParams => self.reset_parameters(),
+            Command::SetParameter { key, value } => self.set_parameter(key, value),
+            Command::ResetParameters => self.reset_parameters(),
             Command::StartStacking => self.start_stacking(),
             Command::CancelBatch => self.cancel_batch(),
-            Command::SetGroupFrames {
-                group,
-                op: operation,
-            } => self.set_group_frames(group, operation),
+            Command::SetGroupFrames { group, operation } => self.set_group_frames(group, operation),
             Command::ToggleLeftOut(group) => self.toggle_left_out(group),
             Command::SetFrameUsed { group, item, used } => self.set_frame_used(group, item, used),
             Command::Refuse(group) => self.refuse_group(group),
@@ -302,14 +308,16 @@ impl Stacker {
     /// A group whose members changed no longer shows "Stacked" (U12).
     fn forget_stale_outputs(&mut self) {
         let library = self.session.library();
-        self.shell
-            .outputs
-            .retain(|id, o| library.group(*id).is_some_and(|g| g.members == o.members));
+        self.shell.outputs.retain(|id, output| {
+            library
+                .group(*id)
+                .is_some_and(|group| group.members == output.members)
+        });
     }
 
     /// Keeps the output of every group whose run is done.
     fn remember_outputs(&mut self) {
-        let Some(batch) = self.session.wizard().and_then(|w| w.batch()) else {
+        let Some(batch) = self.session.wizard().and_then(|wizard| wizard.batch()) else {
             return;
         };
         for run in &batch.groups {
@@ -348,9 +356,9 @@ impl Stacker {
             vec![dragged]
         };
         let group = library.group(target);
-        let name = group.map_or("", |g| g.name.as_str());
+        let name = group.map_or("", |target_group| target_group.name.as_str());
         DragPreview {
-            allowed: group.is_some_and(|g| !g.locked),
+            allowed: group.is_some_and(|target_group| !target_group.locked),
             count: items.len(),
             caption: BrowserText::drag_caption(items.len(), name),
             drop_hint: BrowserText::drop_hint(items.len(), name),
@@ -385,17 +393,17 @@ impl Stacker {
         self.shell.confirmation.clone()
     }
 
-    fn edit(&mut self, op: EditOperation) -> Result<Outcome, ApiError> {
-        self.session.edit(op)?;
+    fn edit(&mut self, operation: EditOperation) -> Result<Outcome, ApiError> {
+        self.session.edit(operation)?;
         Ok(Outcome::Done)
     }
 
     /// Tiles of a locked group cannot be selected.
     fn check_item_unlocked(&self, item: ItemId) -> Result<(), ApiError> {
         let library = self.session.library();
-        let it = library.item(item).ok_or(ApiError::UnknownItem(item))?;
-        match it.group.and_then(|g| library.group(g)) {
-            Some(g) if g.locked => Err(ApiError::GroupLocked(g.id)),
+        let found = library.item(item).ok_or(ApiError::UnknownItem(item))?;
+        match found.group.and_then(|group| library.group(group)) {
+            Some(group) if group.locked => Err(ApiError::GroupLocked(group.id)),
             _ => Ok(()),
         }
     }

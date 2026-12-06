@@ -16,7 +16,7 @@ impl DialogPresenter {
             kind: ConfirmKind::Regroup,
             title: DialogText::REGROUP_TITLE.into(),
             body: DialogText::REGROUP_BODY.into(),
-            cancel_label: DialogText::KEEP_MY_GROUPS.into(),
+            cancel_label: DialogText::KEEP_GROUPS.into(),
             confirm_label: DialogText::REGROUP.into(),
             destructive: true,
         }
@@ -32,8 +32,8 @@ impl DialogPresenter {
                 let name = wizard
                     .groups()
                     .iter()
-                    .find(|g| g.id == run.group)
-                    .map_or_else(String::new, |g| g.name.clone());
+                    .find(|group| group.id == run.group)
+                    .map_or_else(String::new, |group| group.name.clone());
                 let phase = match &run.state {
                     GroupRunState::Done { .. } => {
                         saved.push(name);
@@ -50,8 +50,8 @@ impl DialogPresenter {
         }
         Confirmation {
             kind: ConfirmKind::LeaveDuringBatch,
-            title: DialogText::NAV_TITLE.into(),
-            body: DialogText::nav_body(&saved, &cancelled),
+            title: DialogText::NAVIGATION_TITLE.into(),
+            body: DialogText::navigation_body(&saved, &cancelled),
             cancel_label: DialogText::KEEP_STACKING.into(),
             confirm_label: DialogText::CANCEL_BATCH_AND_LEAVE.into(),
             destructive: true,

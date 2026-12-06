@@ -394,7 +394,7 @@ fn corrupt_file_yields_decoder_message() {
 /// The test kit's TIFF checker reads the tags of plain, compressed and ICC-tagged files written by the exporter, and of a hand-built big-endian file.
 #[test]
 fn tiff_check_reads_tags_of_known_files() {
-    use stacker_core::testkit::tiffcheck::TiffTags;
+    use stacker_core::testkit::tiff_check::TiffTags;
     let directory = TemporaryFolder::create("t15");
     let image = ImageFiles::ramp(11, 6);
     let icc = stacker_core::io::icc::IccProfile::srgb_primaries_bt709_curve();
@@ -440,7 +440,7 @@ fn tiff_check_reads_tags_of_known_files() {
 fn tiff_is_rgb16_deflate_with_icc() {
     use stacker_core::io::icc::IccProfile;
     use stacker_core::io::tiff::TiffWriter;
-    use stacker_core::testkit::tiffcheck::TiffTags;
+    use stacker_core::testkit::tiff_check::TiffTags;
     let directory = TemporaryFolder::create("t16_tags");
     let path = directory.join("out.tif");
     TiffWriter::write(

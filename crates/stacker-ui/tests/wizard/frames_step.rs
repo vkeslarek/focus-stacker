@@ -51,7 +51,7 @@ fn frames_step_renders_groups_from_view(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert_eq!(
             window.find("frames-intro").label(),
-            Some(view.intro.as_str())
+            Some(view.introduction.as_str())
         );
         for group in &view.groups {
             let group_number = group.group.0;

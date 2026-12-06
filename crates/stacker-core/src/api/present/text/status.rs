@@ -19,20 +19,20 @@ impl StatusText {
         format!("{}%", (fraction.clamp(0.0, 1.0) * 100.0).round() as u32)
     }
 
-    pub fn status_grouped(photos_n: usize, groups_n: usize, ungrouped: usize) -> String {
+    pub fn status_grouped(photo_count: usize, group_count: usize, ungrouped: usize) -> String {
         format!(
             "{} · {} · {ungrouped} ungrouped",
-            Plural::photos(photos_n),
-            Plural::groups(groups_n)
+            Plural::photos(photo_count),
+            Plural::groups(group_count)
         )
     }
 
-    pub fn status_not_grouped(photos_n: usize) -> String {
-        format!("{} · not grouped yet", Plural::photos(photos_n))
+    pub fn status_not_grouped(photo_count: usize) -> String {
+        format!("{} · not grouped yet", Plural::photos(photo_count))
     }
 
-    pub fn status_grouping(photos_n: usize) -> String {
-        format!("{} · grouping…", Plural::photos(photos_n))
+    pub fn status_grouping(photo_count: usize) -> String {
+        format!("{} · grouping…", Plural::photos(photo_count))
     }
 
     pub fn status_empty(folders: usize) -> String {
@@ -42,7 +42,7 @@ impl StatusText {
         )
     }
 
-    pub fn frames_selected(k: usize) -> String {
-        format!("{} selected", Plural::frames(k))
+    pub fn frames_selected(count: usize) -> String {
+        format!("{} selected", Plural::frames(count))
     }
 }

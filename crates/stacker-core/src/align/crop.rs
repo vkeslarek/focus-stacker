@@ -53,7 +53,7 @@ impl CommonCrop {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::synth::RandomTransforms;
+    use crate::testkit::synthetic::RandomTransforms;
 
     const SIZE: Size = Size {
         width: 2000,

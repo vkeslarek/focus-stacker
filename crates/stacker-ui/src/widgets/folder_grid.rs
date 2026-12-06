@@ -69,7 +69,7 @@ impl RenderOnce for FolderGrid {
                         ("folder", i),
                         IconName::Folder,
                         folder.name.clone(),
-                        folder.meta.clone(),
+                        folder.details.clone(),
                     )
                     .on_click(move |_, window, cx| {
                         dispatch(Command::OpenSubfolder(name.clone()), window, cx)

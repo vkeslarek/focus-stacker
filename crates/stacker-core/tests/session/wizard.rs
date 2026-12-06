@@ -2,7 +2,7 @@
 //! OUT-01). No pixels are involved.
 
 use stacker_core::align::model::TransformMode;
-use stacker_core::api::view::FramesOp;
+use stacker_core::api::view::FramesOperation;
 use stacker_core::library::{GroupId, ItemId};
 use stacker_core::outlier::classify::FrameClass;
 use stacker_core::outlier::{FrameAnalysis, GroupAnalysis, Level, Metric, MetricValue};
@@ -149,12 +149,12 @@ fn set_group_frames_all_on_off_invert() {
         [true, false, true, false]
     );
 
-    wizard.set_group_frames(GroupId(1), FramesOp::Invert);
+    wizard.set_group_frames(GroupId(1), FramesOperation::Invert);
     assert_eq!(
         WizardFixture::frames_on(&wizard, 1),
         [false, true, false, true]
     );
-    wizard.set_group_frames(GroupId(1), FramesOp::AllOff);
+    wizard.set_group_frames(GroupId(1), FramesOperation::AllOff);
     assert_eq!(
         WizardFixture::frames_on(&wizard, 1),
         [false, false, false, false]
@@ -163,7 +163,7 @@ fn set_group_frames_all_on_off_invert() {
         wizard.next_blocked().as_deref(),
         Some("Group 1 needs at least 2 frames")
     );
-    wizard.set_group_frames(GroupId(1), FramesOp::AllOn);
+    wizard.set_group_frames(GroupId(1), FramesOperation::AllOn);
     assert_eq!(
         WizardFixture::frames_on(&wizard, 1),
         [true, true, true, true]
@@ -171,8 +171,8 @@ fn set_group_frames_all_on_off_invert() {
 
     // Another group is untouched, and so is an unknown one.
     assert_eq!(WizardFixture::frames_on(&wizard, 2), [true, true, true]);
-    wizard.set_group_frames(GroupId(2), FramesOp::AllOff);
-    wizard.set_group_frames(GroupId(9), FramesOp::Invert);
+    wizard.set_group_frames(GroupId(2), FramesOperation::AllOff);
+    wizard.set_group_frames(GroupId(9), FramesOperation::Invert);
     assert_eq!(
         WizardFixture::frames_on(&wizard, 1),
         [true, true, true, true]
@@ -186,30 +186,30 @@ fn set_group_frames_all_on_off_invert() {
     }
     wizard.apply_batch(event);
     wizard.toggle(GroupId(1), ItemId(1), false);
-    wizard.set_group_frames(GroupId(1), FramesOp::AllOn);
+    wizard.set_group_frames(GroupId(1), FramesOperation::AllOn);
     assert_eq!(
         WizardFixture::frames_on(&wizard, 1),
         [true, false, true, true],
         "All on skips the undecodable frame"
     );
-    wizard.set_group_frames(GroupId(1), FramesOp::Invert);
+    wizard.set_group_frames(GroupId(1), FramesOperation::Invert);
     assert_eq!(
         WizardFixture::frames_on(&wizard, 1),
         [false, false, false, false],
         "Invert skips it too"
     );
-    wizard.set_group_frames(GroupId(1), FramesOp::AllOn);
-    wizard.set_group_frames(GroupId(1), FramesOp::AllOff);
+    wizard.set_group_frames(GroupId(1), FramesOperation::AllOn);
+    wizard.set_group_frames(GroupId(1), FramesOperation::AllOff);
     assert_eq!(
         WizardFixture::frames_on(&wizard, 1),
         [false, false, false, false]
     );
-    wizard.set_group_frames(GroupId(1), FramesOp::AllOn);
+    wizard.set_group_frames(GroupId(1), FramesOperation::AllOn);
 
     // The Method step has no frame switches.
-    wizard.set_group_frames(GroupId(2), FramesOp::AllOn);
+    wizard.set_group_frames(GroupId(2), FramesOperation::AllOn);
     wizard.advance().unwrap();
-    wizard.set_group_frames(GroupId(2), FramesOp::AllOff);
+    wizard.set_group_frames(GroupId(2), FramesOperation::AllOff);
     assert_eq!(WizardFixture::frames_on(&wizard, 2), [true, true, true]);
 }
 

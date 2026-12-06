@@ -22,7 +22,7 @@ impl WizardPresenter {
         home: Option<&Path>,
     ) -> Option<WizardView> {
         let wizard = session.wizard()?;
-        let frame_count: usize = wizard.groups().iter().map(|g| g.frames.len()).sum();
+        let frame_count: usize = wizard.groups().iter().map(|group| group.frames.len()).sum();
         let mut over = false;
         let (step, body, footer) = match wizard.step() {
             Step::Frames => (
@@ -70,8 +70,8 @@ impl WizardPresenter {
         })
     }
 
-    /// `over`: the batch ended, so the Processing step is checked too.
-    fn steps(current: Step, over: bool) -> Vec<StepView> {
+    /// `finished`: the batch ended, so the Processing step is checked too.
+    fn steps(current: Step, finished: bool) -> Vec<StepView> {
         let labels = [
             WizardText::STEP_FRAMES,
             WizardText::STEP_METHOD,
@@ -81,12 +81,12 @@ impl WizardPresenter {
             .iter()
             .zip(labels)
             .enumerate()
-            .map(|(i, (step, label))| StepView {
-                number: i as u8 + 1,
+            .map(|(position, (step, label))| StepView {
+                number: position as u8 + 1,
                 label: label.into(),
                 state: match (*step as u8).cmp(&(current as u8)) {
                     std::cmp::Ordering::Less => StepState::Done,
-                    std::cmp::Ordering::Equal if over => StepState::Done,
+                    std::cmp::Ordering::Equal if finished => StepState::Done,
                     std::cmp::Ordering::Equal => StepState::Current,
                     std::cmp::Ordering::Greater => StepState::Upcoming,
                 },
@@ -120,42 +120,42 @@ impl WizardPresenter {
         let groups = wizard
             .groups()
             .iter()
-            .map(|g| {
-                let on = g.frames.iter().filter(|f| f.included).count();
-                let cards = g
+            .map(|group| {
+                let on = group.frames.iter().filter(|frame| frame.included).count();
+                let cards = group
                     .frames
                     .iter()
                     .enumerate()
-                    .map(|(i, f)| {
+                    .map(|(position, frame)| {
                         let name = library
-                            .item(f.item)
-                            .map_or_else(String::new, |it| it.file_name.clone());
-                        let index_label = WizardText::frame_index(i + 1);
-                        let broken = f
+                            .item(frame.item)
+                            .map_or_else(String::new, |item| item.file_name.clone());
+                        let index_label = WizardText::frame_index(position + 1);
+                        let broken = frame
                             .decode_error
                             .is_some()
-                            .then(|| WizardText::CANT_DECODE.to_owned());
-                        let state = match (&broken, f.included) {
+                            .then(|| WizardText::CANNOT_DECODE.to_owned());
+                        let state = match (&broken, frame.included) {
                             (Some(why), _) => why.as_str(),
                             (None, true) => "on",
                             (None, false) => "off",
                         };
                         FrameCardView {
-                            item: f.item,
+                            item: frame.item,
                             accessible_label: format!("{index_label} {name}, {state}"),
                             index_label,
                             name,
-                            on: f.included,
+                            on: frame.included,
                             enabled: broken.is_none(),
                             broken,
                         }
                     })
                     .collect();
                 FrameGroupView {
-                    group: g.id,
-                    title: g.name.clone(),
-                    summary: WizardText::frames_on(g.frames.len(), on),
-                    error: (on < 2).then(|| WizardText::needs_two_frames(&g.name)),
+                    group: group.id,
+                    title: group.name.clone(),
+                    summary: WizardText::frames_on(group.frames.len(), on),
+                    error: (on < 2).then(|| WizardText::needs_two_frames(&group.name)),
                     quick_actions: vec![
                         quick(WizardText::ALL_ON),
                         quick(WizardText::ALL_OFF),
@@ -166,7 +166,7 @@ impl WizardPresenter {
             })
             .collect();
         FramesView {
-            intro: WizardText::FRAMES_INTRO.into(),
+            introduction: WizardText::FRAMES_INTRODUCTION.into(),
             groups,
         }
     }
@@ -176,7 +176,7 @@ impl WizardPresenter {
         let on: usize = wizard
             .groups()
             .iter()
-            .map(|g| g.frames.iter().filter(|f| f.included).count())
+            .map(|group| group.frames.iter().filter(|frame| frame.included).count())
             .sum();
         let message = match &blocked {
             Some(why) => MessageView {
@@ -187,7 +187,7 @@ impl WizardPresenter {
             None => MessageView {
                 text: WizardText::frames_will_be_stacked(on),
                 tone: Tone::Neutral,
-                kind: MessageKind::Info,
+                kind: MessageKind::Information,
             },
         };
         FooterView {
@@ -208,7 +208,7 @@ impl WizardPresenter {
             message: Some(MessageView {
                 text: WizardText::OUTPUT_NOTE.into(),
                 tone: Tone::Neutral,
-                kind: MessageKind::Info,
+                kind: MessageKind::Information,
             }),
             buttons: vec![
                 Self::button(FooterAction::Back, WizardText::BACK, true, Emphasis::Normal),
@@ -240,16 +240,16 @@ impl WizardPresenter {
     }
 
     fn method(wizard: &Wizard) -> MethodView {
-        let s = wizard.settings();
+        let settings = wizard.settings();
         let defaults = StackSettings::default();
-        let modified = !(s.transform == defaults.transform
-            && s.method == defaults.method
-            && s.depth_map == defaults.depth_map
-            && s.pyramid == defaults.pyramid);
+        let modified = !(settings.transform == defaults.transform
+            && settings.method == defaults.method
+            && settings.depth_map == defaults.depth_map
+            && settings.pyramid == defaults.pyramid);
         let transforms = WizardText::TRANSFORM_CHOICES;
         let fusions = WizardText::FUSION_CHOICES;
         MethodView {
-            intro: WizardText::method_intro(wizard.groups().len()),
+            introduction: WizardText::method_introduction(wizard.groups().len()),
             reset: ActionView {
                 label: WizardText::RESET_TO_DEFAULTS.into(),
                 enabled: modified,
@@ -266,7 +266,7 @@ impl WizardPresenter {
                         description: description.into(),
                         default_label: (Self::transform_mode(key) == defaults.transform)
                             .then(|| WizardText::DEFAULT.into()),
-                        selected: Self::transform_mode(key) == s.transform,
+                        selected: Self::transform_mode(key) == settings.transform,
                     })
                     .collect(),
             },
@@ -281,50 +281,51 @@ impl WizardPresenter {
                         description: description.into(),
                         default_label: (Self::method_choice(key) == defaults.method)
                             .then(|| WizardText::DEFAULT.into()),
-                        selected: Self::method_choice(key) == s.method,
+                        selected: Self::method_choice(key) == settings.method,
                     })
                     .collect(),
             },
-            params: Self::params(s),
+            parameters: Self::parameters(settings),
         }
     }
 
-    fn params(s: &StackSettings) -> Vec<ParamView> {
-        match s.method {
-            MethodChoice::DepthMap => Self::depth_map_controls(s),
-            MethodChoice::Pyramid => Self::pyramid_controls(s),
+    /// The controls of the chosen fusion method.
+    fn parameters(settings: &StackSettings) -> Vec<ParameterView> {
+        match settings.method {
+            MethodChoice::DepthMap => Self::depth_map_controls(settings),
+            MethodChoice::Pyramid => Self::pyramid_controls(settings),
         }
     }
 
     /// The sliders of the depth map method: smoothing radius and transition width.
-    fn depth_map_controls(settings: &StackSettings) -> Vec<ParamView> {
+    fn depth_map_controls(settings: &StackSettings) -> Vec<ParameterView> {
         let defaults = DepthMapParameters::default();
         let radius = DepthMapParameters::RADIUS_RANGE;
         let width = DepthMapParameters::TRANSITION_RANGE;
         vec![
-            ParamView::Slider {
-                key: ParamKey::SmoothingRadius,
+            ParameterView::Slider {
+                key: ParameterKey::SmoothingRadius,
                 label: WizardText::SMOOTHING_RADIUS.into(),
                 value: settings.depth_map.smoothing_radius as f64,
-                min: *radius.start() as f64,
-                max: *radius.end() as f64,
+                minimum: *radius.start() as f64,
+                maximum: *radius.end() as f64,
                 step: 1.0,
                 value_text: WizardText::pixels(settings.depth_map.smoothing_radius),
-                min_text: WizardText::pixels(*radius.start()),
-                max_text: WizardText::pixels(*radius.end()),
+                minimum_text: WizardText::pixels(*radius.start()),
+                maximum_text: WizardText::pixels(*radius.end()),
                 help: WizardText::SMOOTHING_RADIUS_HELP.into(),
                 modified: settings.depth_map.smoothing_radius != defaults.smoothing_radius,
             },
-            ParamView::Slider {
-                key: ParamKey::TransitionWidth,
+            ParameterView::Slider {
+                key: ParameterKey::TransitionWidth,
                 label: WizardText::TRANSITION_WIDTH.into(),
                 value: settings.depth_map.transition_width as f64,
-                min: *width.start() as f64,
-                max: *width.end() as f64,
+                minimum: *width.start() as f64,
+                maximum: *width.end() as f64,
                 step: 0.1,
                 value_text: WizardText::frames_wide(settings.depth_map.transition_width),
-                min_text: WizardText::frames_wide(*width.start()),
-                max_text: WizardText::frames_wide(*width.end()),
+                minimum_text: WizardText::frames_wide(*width.start()),
+                maximum_text: WizardText::frames_wide(*width.end()),
                 help: WizardText::TRANSITION_WIDTH_HELP.into(),
                 modified: settings.depth_map.transition_width != defaults.transition_width,
             },
@@ -332,25 +333,25 @@ impl WizardPresenter {
     }
 
     /// The controls of the pyramid method: levels and activity window.
-    fn pyramid_controls(settings: &StackSettings) -> Vec<ParamView> {
+    fn pyramid_controls(settings: &StackSettings) -> Vec<ParameterView> {
         let defaults = PyramidParameters::default();
         let levels = PyramidParameters::LEVELS_RANGE;
         vec![
-            ParamView::Slider {
-                key: ParamKey::PyramidLevels,
+            ParameterView::Slider {
+                key: ParameterKey::PyramidLevels,
                 label: WizardText::LEVELS.into(),
                 value: settings.pyramid.levels as f64,
-                min: *levels.start() as f64,
-                max: *levels.end() as f64,
+                minimum: *levels.start() as f64,
+                maximum: *levels.end() as f64,
                 step: 1.0,
                 value_text: WizardText::levels(settings.pyramid.levels),
-                min_text: WizardText::levels(*levels.start()),
-                max_text: WizardText::levels(*levels.end()),
+                minimum_text: WizardText::levels(*levels.start()),
+                maximum_text: WizardText::levels(*levels.end()),
                 help: WizardText::LEVELS_HELP.into(),
                 modified: settings.pyramid.levels != defaults.levels,
             },
-            ParamView::Segmented {
-                key: ParamKey::ActivityWindow,
+            ParameterView::Segmented {
+                key: ParameterKey::ActivityWindow,
                 label: WizardText::ACTIVITY_WINDOW.into(),
                 options: PyramidParameters::ACTIVITY_WINDOWS
                     .iter()

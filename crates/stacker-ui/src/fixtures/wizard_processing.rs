@@ -176,7 +176,7 @@ impl ProcessingFixtures {
             body: WizardBody::Processing(ProcessingView {
                 heading: state.heading.into(),
                 summary: state.summary.into(),
-                output_dir: "~/Pictures/Macro/stacked".into(),
+                output_directory: "~/Pictures/Macro/stacked".into(),
                 fraction: state.fraction,
                 tone: state.tone,
                 rows: state.rows,
@@ -300,7 +300,7 @@ impl ProcessingFixtures {
                 message: MessageView {
                     text: "2 stacked · 1 failed".into(),
                     tone: Tone::Muted,
-                    kind: MessageKind::Info,
+                    kind: MessageKind::Information,
                 },
                 header: HeaderAction::Close(ViewParts::action("Close", true)),
             }

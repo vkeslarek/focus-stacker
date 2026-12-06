@@ -22,11 +22,11 @@ use std::sync::mpsc::Receiver;
 
 /// Longest side of a listing thumbnail; grouping computes its descriptors from
 /// the same image.
-pub const THUMB_PX: u32 = 256;
+pub const THUMBNAIL_PIXELS: u32 = 256;
 
 /// What opening a directory did.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum NavOutcome {
+pub enum NavigationOutcome {
     Opened,
     /// The directory could not be read; the previous listing stays.
     Failed(String),
@@ -52,16 +52,16 @@ pub enum SessionError {
 }
 
 impl std::fmt::Display for SessionError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SessionError::NoGroupSelected => write!(f, "no group is selected"),
-            SessionError::WizardOpen => write!(f, "the wizard is already open"),
-            SessionError::NoWizard => write!(f, "the wizard is not open"),
-            SessionError::NoDirectory => write!(f, "no directory is open"),
-            SessionError::BatchRunning => write!(f, "the batch is still running"),
-            SessionError::GroupNotDone(_) => write!(f, "the group is not done"),
-            SessionError::CannotRefuse(m) => write!(f, "{m}"),
-            SessionError::Wizard(e) => write!(f, "{e}"),
+            SessionError::NoGroupSelected => write!(formatter, "no group is selected"),
+            SessionError::WizardOpen => write!(formatter, "the wizard is already open"),
+            SessionError::NoWizard => write!(formatter, "the wizard is not open"),
+            SessionError::NoDirectory => write!(formatter, "no directory is open"),
+            SessionError::BatchRunning => write!(formatter, "the batch is still running"),
+            SessionError::GroupNotDone(_) => write!(formatter, "the group is not done"),
+            SessionError::CannotRefuse(message) => write!(formatter, "{m}", m = message),
+            SessionError::Wizard(error) => write!(formatter, "{e}", e = error),
         }
     }
 }
@@ -100,9 +100,9 @@ struct Tagged {
 
 pub struct Session {
     library: Library,
-    dir: Option<PathBuf>,
+    directory: Option<PathBuf>,
     inbox: Arc<Inbox<Tagged>>,
-    rx: Receiver<Tagged>,
+    receiver: Receiver<Tagged>,
     generation: u64,
     /// Cancels the thumbnail and grouping workers of the current directory.
     cancel: CancelToken,
@@ -123,18 +123,18 @@ pub struct Session {
     records: Records,
     batch_cancel: CancelToken,
     /// The directory asked for while a batch runs.
-    pending_nav: Option<PathBuf>,
+    pending_navigation: Option<PathBuf>,
 }
 
 impl Session {
     /// `waker` is called from worker threads whenever an event is waiting for `pump`.
     pub fn new(waker: Arc<dyn Fn() + Send + Sync>) -> Session {
-        let (inbox, rx) = Inbox::channel(waker);
+        let (inbox, receiver) = Inbox::channel(waker);
         Session {
             library: Library::open(Listing::default()),
-            dir: None,
+            directory: None,
             inbox: Arc::new(inbox),
-            rx,
+            receiver,
             generation: 0,
             cancel: CancelToken::new(),
             pending_thumbs: 0,
@@ -148,7 +148,7 @@ impl Session {
             wizard_epoch: 0,
             records: Records::default(),
             batch_cancel: CancelToken::new(),
-            pending_nav: None,
+            pending_navigation: None,
         }
     }
 
@@ -164,7 +164,7 @@ impl Session {
     /// Drains the worker events into the models; true when something changed.
     pub fn pump(&mut self) -> bool {
         let mut changed = false;
-        while let Ok(Tagged { generation, event }) = self.rx.try_recv() {
+        while let Ok(Tagged { generation, event }) = self.receiver.try_recv() {
             if generation != self.generation {
                 continue;
             }
@@ -177,8 +177,8 @@ impl Session {
                 }
                 Event::GroupingProgress(run, _) | Event::GroupingDone(run, _)
                     if run != self.grouping_run => {}
-                Event::GroupingProgress(_, p) => {
-                    self.grouping_progress = Some(p.fraction());
+                Event::GroupingProgress(_, progress) => {
+                    self.grouping_progress = Some(progress.fraction());
                 }
                 Event::GroupingDone(_, result) => {
                     self.grouping_running = false;
@@ -190,7 +190,7 @@ impl Session {
                 }
                 Event::Batch { epoch, event } => {
                     if epoch == self.wizard_epoch
-                        && let Some(w) = &mut self.wizard
+                        && let Some(wizard) = &mut self.wizard
                     {
                         // A group is editable again once it has left the batch.
                         if let BatchEvent::State { group, state } = &event
@@ -198,7 +198,7 @@ impl Session {
                         {
                             self.library.unlock_group(*group);
                         }
-                        w.apply_batch(event);
+                        wizard.apply_batch(event);
                     }
                 }
             }
@@ -206,15 +206,15 @@ impl Session {
         changed
     }
 
-    /// Lists `dir`, discards the previous listing, its groups and its workers,
+    /// Lists `directory`, discards the previous listing, its groups and its workers,
     /// and starts the thumbnails. Paths are not canonicalised. While a batch
     /// runs it changes nothing and asks first (`ConfirmCancelBatch`).
-    pub fn open_dir(&mut self, dir: &Path) -> NavOutcome {
+    pub fn open_directory(&mut self, directory: &Path) -> NavigationOutcome {
         if self.batch_running() {
-            self.pending_nav = Some(dir.to_path_buf());
-            return NavOutcome::ConfirmCancelBatch;
+            self.pending_navigation = Some(directory.to_path_buf());
+            return NavigationOutcome::ConfirmCancelBatch;
         }
-        self.navigate(dir)
+        self.navigate(directory)
     }
 
     // SPEC_DEVIATION: returns the outcome of the navigation instead of nothing.
@@ -222,19 +222,19 @@ impl Session {
     // must be able to show it; declining returns `None`.
     /// The answer to `ConfirmCancelBatch`: accepting cancels the batch and
     /// navigates, declining keeps the batch and the listing.
-    pub fn resolve_navigation(&mut self, cancel_batch: bool) -> Option<NavOutcome> {
-        let dir = self.pending_nav.take()?;
+    pub fn resolve_navigation(&mut self, cancel_batch: bool) -> Option<NavigationOutcome> {
+        let directory = self.pending_navigation.take()?;
         if !cancel_batch {
             return None;
         }
         self.batch_cancel.cancel();
-        Some(self.navigate(&dir))
+        Some(self.navigate(&directory))
     }
 
-    fn navigate(&mut self, dir: &Path) -> NavOutcome {
-        let listing = match Listing::scan(dir) {
-            Ok(l) => l,
-            Err(e) => return NavOutcome::Failed(e.to_string()),
+    fn navigate(&mut self, directory: &Path) -> NavigationOutcome {
+        let listing = match Listing::scan(directory) {
+            Ok(scanned) => scanned,
+            Err(error) => return NavigationOutcome::Failed(error.to_string()),
         };
         self.discard_wizard();
         self.cancel.cancel();
@@ -243,24 +243,24 @@ impl Session {
         self.grouping_run += 1;
         self.generation += 1;
         self.library = Library::open(listing);
-        self.dir = Some(dir.to_path_buf());
+        self.directory = Some(directory.to_path_buf());
         self.grouping_wanted = false;
         self.grouping_running = false;
         self.grouping_progress = None;
         self.start_thumbnails();
-        NavOutcome::Opened
+        NavigationOutcome::Opened
     }
 
-    pub fn current_dir(&self) -> Option<&Path> {
-        self.dir.as_deref()
+    pub fn current_directory(&self) -> Option<&Path> {
+        self.directory.as_deref()
     }
 
     pub fn library(&self) -> &Library {
         &self.library
     }
 
-    pub fn edit(&mut self, op: EditOperation) -> Result<(), EditError> {
-        self.library.apply(op)
+    pub fn edit(&mut self, operation: EditOperation) -> Result<(), EditError> {
+        self.library.apply(operation)
     }
 
     pub fn select_item(&mut self, id: ItemId, mode: SelectMode) {
@@ -332,14 +332,14 @@ impl Session {
         self.wizard
             .as_ref()
             .and_then(Wizard::batch)
-            .is_some_and(|b| !b.finished())
+            .is_some_and(|batch| !batch.finished())
     }
 
     pub fn wizard(&self) -> Option<&Wizard> {
         self.wizard.as_ref()
     }
 
-    pub fn wizard_mut(&mut self) -> Option<&mut Wizard> {
+    pub fn wizard_mutable(&mut self) -> Option<&mut Wizard> {
         self.wizard.as_mut()
     }
 
@@ -356,11 +356,11 @@ impl Session {
             .library
             .groups()
             .iter()
-            .filter(|g| g.selected)
-            .map(|g| WizardGroupInput {
-                id: g.id,
-                name: g.name.clone(),
-                items: g.members.clone(),
+            .filter(|group| group.selected)
+            .map(|group| WizardGroupInput {
+                id: group.id,
+                name: group.name.clone(),
+                items: group.members.clone(),
             })
             .collect();
         self.wizard_epoch += 1;
@@ -371,11 +371,11 @@ impl Session {
     /// Starts the batch for the wizard's plan: the toggled-on frames of every
     /// group, which are locked until each group is final and whose group checks clear.
     pub fn start_processing(&mut self) -> Result<(), SessionError> {
-        let dir = self.dir.clone().ok_or(SessionError::NoDirectory)?;
+        let directory = self.directory.clone().ok_or(SessionError::NoDirectory)?;
         let wizard = self.wizard.as_mut().ok_or(SessionError::NoWizard)?;
         let plan = wizard.start().map_err(SessionError::Wizard)?;
         let settings = *wizard.settings();
-        let ids: Vec<GroupId> = plan.iter().map(|p| p.group).collect();
+        let ids: Vec<GroupId> = plan.iter().map(|planned| planned.group).collect();
         self.library.lock_groups(&ids);
         // The batch owns these groups now: their checks clear (UI design system U13).
         for id in &ids {
@@ -383,11 +383,11 @@ impl Session {
         }
         let jobs: Vec<GroupJob> = plan
             .iter()
-            .map(|p| GroupJob {
-                group: p.group,
-                name: p.name.clone(),
-                directory: dir.clone(),
-                frames: self.sources_of(&p.items),
+            .map(|planned| GroupJob {
+                group: planned.group,
+                name: planned.name.clone(),
+                directory: directory.clone(),
+                frames: self.sources_of(&planned.items),
             })
             .collect();
         self.batch_cancel = CancelToken::new();
@@ -466,7 +466,7 @@ impl Session {
             .records
             .lock()
             .ok()
-            .and_then(|r| r.get(&group).cloned())
+            .and_then(|records| records.get(&group).cloned())
             .ok_or_else(|| SessionError::CannotRefuse("the group's alignment is gone".into()))?;
         Ok((include, settings, record))
     }
@@ -474,12 +474,12 @@ impl Session {
     /// The group leaves `Done` before the worker starts, so a second click
     /// finds it busy.
     fn mark_fusing(&mut self, group: GroupId) {
-        if let Some(w) = self.wizard.as_mut() {
-            w.apply_batch(BatchEvent::State {
+        if let Some(wizard) = self.wizard.as_mut() {
+            wizard.apply_batch(BatchEvent::State {
                 group,
                 state: GroupRunState::Fusing,
             });
-            w.apply_batch(BatchEvent::Progress {
+            wizard.apply_batch(BatchEvent::Progress {
                 group,
                 progress: 0.0,
             });
@@ -497,16 +497,16 @@ impl Session {
         cancel: &CancelToken,
     ) {
         let last = std::sync::Mutex::new(0.0f32);
-        let on_event = |e: GroupEvent| {
-            let fraction = match e {
-                GroupEvent::Preparing(p) => 0.2 * p.fraction(),
-                GroupEvent::Fusing(p) => 0.2 + 0.8 * p.fraction(),
+        let on_event = |event: GroupEvent| {
+            let fraction = match event {
+                GroupEvent::Preparing(progress) => 0.2 * progress.fraction(),
+                GroupEvent::Fusing(progress) => 0.2 + 0.8 * progress.fraction(),
                 _ => return,
             };
-            if let Ok(mut l) = last.lock()
-                && fraction > *l
+            if let Ok(mut last_fraction) = last.lock()
+                && fraction > *last_fraction
             {
-                *l = fraction;
+                *last_fraction = fraction;
                 post(BatchEvent::Progress {
                     group,
                     progress: fraction,
@@ -519,10 +519,10 @@ impl Session {
                 group,
                 state: GroupRunState::Done { output },
             }),
-            Err(e) => {
+            Err(event) => {
                 post(BatchEvent::Note {
                     group,
-                    note: format!("re-fuse failed: {e}"),
+                    note: format!("re-fuse failed: {e}", e = event),
                 });
                 post(BatchEvent::State {
                     group,
@@ -571,8 +571,8 @@ impl Session {
             .library
             .items()
             .iter()
-            .filter(|i| matches!(i.state, ItemState::Pending))
-            .map(|i| (i.id, i.path.clone()))
+            .filter(|item| matches!(item.state, ItemState::Pending))
+            .map(|item| (item.id, item.path.clone()))
             .collect();
         self.pending_thumbs = jobs.len();
         if jobs.is_empty() {
@@ -584,7 +584,8 @@ impl Session {
                 if cancel.is_cancelled() {
                     return;
                 }
-                let thumb = ThumbnailLoader::load(path, THUMB_PX).map_err(|e| e.to_string());
+                let thumb = ThumbnailLoader::load(path, THUMBNAIL_PIXELS)
+                    .map_err(|error| error.to_string());
                 sink.send(Tagged {
                     generation,
                     event: Event::Thumb(*id, thumb),
@@ -606,10 +607,10 @@ impl Session {
             .library
             .items()
             .iter()
-            .filter_map(|i| match (&i.state, &i.metadata) {
+            .filter_map(|item| match (&item.state, &item.metadata) {
                 (ItemState::Ready(thumb), Some(metadata)) => Some(GroupingItem {
-                    id: i.id,
-                    path: i.path.clone(),
+                    id: item.id,
+                    path: item.path.clone(),
                     metadata: metadata.clone(),
                     thumb: thumb.clone(),
                 }),
@@ -620,15 +621,15 @@ impl Session {
         std::thread::spawn(move || {
             let progress = {
                 let sink = sink.clone();
-                move |p: Progress| {
+                move |fraction_progress: Progress| {
                     sink.send(Tagged {
                         generation,
-                        event: Event::GroupingProgress(run, p),
+                        event: Event::GroupingProgress(run, fraction_progress),
                     })
                 }
             };
             let result = AutomaticGrouping::run(&items, &SiftVerifier::new(), &progress, &cancel)
-                .map_err(|e| e.to_string());
+                .map_err(|error| error.to_string());
             sink.send(Tagged {
                 generation,
                 event: Event::GroupingDone(run, result),

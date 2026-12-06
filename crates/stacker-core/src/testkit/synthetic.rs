@@ -53,7 +53,7 @@ pub struct StackDescription {
 }
 
 /// A synthetic stack with its ground truth.
-pub struct SynthStack {
+pub struct SyntheticStack {
     /// The frames, in focus order.
     pub frames: Vec<MemorySource>,
     /// The scene rendered sharp in reference geometry.
@@ -198,7 +198,7 @@ impl Drift {
     }
 }
 
-impl SynthStack {
+impl SyntheticStack {
     /// `image` blurred with a Gaussian of `sigma` pixels, channel by channel.
     fn blurred(image: &Rgb16, sigma: f32) -> Rgb16 {
         let count = image.width as usize * image.height as usize;
@@ -269,7 +269,7 @@ impl SynthStack {
     /// Frame k shows the scene through `transforms[k]`; it is bit-identical to the
     /// sharp rendering where the reference point lies in band k and blurred by
     /// `blur_sigma_per_step * |band - k|` elsewhere.
-    pub fn build(description: &StackDescription) -> SynthStack {
+    pub fn build(description: &StackDescription) -> SyntheticStack {
         let scene = Scene::new(description.seed);
         let count = description.frames;
         let transforms = if description.transforms.is_empty() {
@@ -302,7 +302,7 @@ impl SynthStack {
                 image: Arc::new(Self::frame_image(description, &scene, frame, transform)),
             })
             .collect();
-        SynthStack {
+        SyntheticStack {
             frames,
             ground_truth,
             true_transforms: transforms,
@@ -464,7 +464,7 @@ mod tests {
     #[test]
     fn stack_frame_is_sharp_only_in_its_band() {
         let count = 4;
-        let stack = SynthStack::build(&StackDescription {
+        let stack = SyntheticStack::build(&StackDescription {
             size: StackChecks::SIZE,
             frames: count,
             bands: BandLayout::Diagonal,

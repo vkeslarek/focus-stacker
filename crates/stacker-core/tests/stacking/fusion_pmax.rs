@@ -5,7 +5,7 @@ use stacker_core::fusion::FusionMethod;
 use stacker_core::fusion::pyramid_maximum::{Pyramid, PyramidParameters};
 use stacker_core::image::Size;
 use stacker_core::jobs::{CancelToken, Progress};
-use stacker_core::testkit::synth::{ImageMetrics, SynthStack};
+use stacker_core::testkit::synthetic::{ImageMetrics, SyntheticStack};
 use stacker_core_fixtures::{FusionRun, StackFrames, SyntheticBracket};
 use std::sync::Mutex;
 
@@ -36,7 +36,7 @@ fn pyramid_is_strip_size_invariant() {
         width: 301,
         height: 203,
     };
-    let small = SynthStack::build(&SyntheticBracket::spec(size, 4));
+    let small = SyntheticStack::build(&SyntheticBracket::spec(size, 4));
     let frames = StackFrames::of(&small);
     for parameters in [
         PyramidParameters::default(),

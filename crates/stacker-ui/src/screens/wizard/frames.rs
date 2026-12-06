@@ -65,7 +65,7 @@ impl Render for FramesStep {
             return step;
         };
         step = step.child(
-            Text::new(TextStyle::Body, view.intro.clone())
+            Text::new(TextStyle::Body, view.introduction.clone())
                 .tone(Tone::Muted)
                 .id("frames-intro"),
         );
