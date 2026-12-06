@@ -7,9 +7,9 @@ pub mod guided;
 pub mod regularise;
 pub mod render;
 
-use self::accum::{DepthAccum, half_size, halve_rows};
+use self::accum::DepthAccumulator;
 use self::fgs::FgsRegulariser;
-use self::regularise::{DepthRegulariser, confidence, subframe_index, weighted_median_5x5};
+use self::regularise::{DepthPlane, DepthRegulariser};
 use super::focus::{FOCUS_HALO, FocusMeasure};
 use super::strips::{AlignedFrames, FusionMethod, StripPlan};
 use super::timing;
@@ -79,8 +79,8 @@ impl DepthMap {
         if n == 0 {
             return Err(Error::Invalid("no frames to fuse".into()));
         }
-        let (hw, hh) = half_size(size.width, size.height);
-        let mut acc = DepthAccum::new(hw, hh, n);
+        let (hw, hh) = DepthAccumulator::half_size(size.width, size.height);
+        let mut acc = DepthAccumulator::new(hw, hh, n);
         let plan = StripPlan::new(self.strip_rows, 2, FOCUS_HALO);
         let mut floors = Vec::with_capacity(n);
         for k in 0..n {
@@ -103,17 +103,17 @@ impl DepthMap {
                     k,
                     span.y0 / 2,
                     rows.div_ceil(2),
-                    &halve_rows(&measure, off, rows),
-                    &halve_rows(&luma, off, rows),
+                    &DepthAccumulator::halve_rows(&measure, off, rows),
+                    &DepthAccumulator::halve_rows(&luma, off, rows),
                 );
             }
             floors.push(FocusMeasure::noise_floor(&samples));
             sink.send(Progress::new(done_before + k + 1, total));
         }
         let tau = 3.0 * FocusMeasure::noise_floor(&floors);
-        let depth = subframe_index(&acc);
-        let conf = confidence(&acc, tau);
-        let depth = weighted_median_5x5(&depth, &conf);
+        let depth = DepthPlane::subframe_index(&acc);
+        let conf = DepthPlane::confidence(&acc, tau);
+        let depth = DepthPlane::weighted_median_5x5(&depth, &conf);
         let guide = Plane {
             width: hw,
             height: hh,

@@ -4,52 +4,15 @@
 use crate::image::StripF32;
 use rayon::prelude::*;
 
-/// Size of the half-resolution plane of a `width` x `height` image.
-pub fn half_size(width: u32, height: u32) -> (u32, u32) {
-    (width.div_ceil(2), height.div_ceil(2))
-}
-
-/// Mean of each 2 x 2 block of rows `core_offset .. core_offset + rows` of a
-/// one-channel strip; `core_offset` and the strip's `y0 + core_offset` are
-/// even so blocks align with the whole image. An odd trailing row or column
-/// averages the pixels it has.
-pub fn halve_rows(s: &StripF32, core_offset: u32, rows: u32) -> Vec<f32> {
-    assert_eq!(s.channels, 1);
-    assert_eq!(
-        (s.y0 + core_offset) % 2,
-        0,
-        "blocks must align with the image"
-    );
-    let (w, hw) = (s.width as usize, s.width.div_ceil(2) as usize);
-    let rows = rows as usize;
-    let mut out = vec![0.0f32; hw * rows.div_ceil(2)];
-    if hw == 0 {
-        return out;
-    }
-    // Block rows are independent and each sum keeps its serial order, so the
-    // result does not depend on the number of threads.
-    out.par_chunks_mut(hw).enumerate().for_each(|(i, dst)| {
-        let by = 2 * i;
-        let ys: Vec<usize> = (by..(by + 2).min(rows))
-            .map(|y| (core_offset as usize + y) * w)
-            .collect();
-        for (bx, o) in dst.iter_mut().enumerate() {
-            let xs = 2 * bx..(2 * bx + 2).min(w);
-            let n = (ys.len() * xs.len()) as f32;
-            let sum: f32 = ys
-                .iter()
-                .map(|&r| xs.clone().map(|x| s.data[r + x]).sum::<f32>())
-                .sum();
-            *o = sum / n;
-        }
-    });
-    out
-}
-
+/// The per-block winner of the focus measure over the frames, and what the
+/// depth estimate needs around it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DepthAccum {
+pub struct DepthAccumulator {
+    /// Blocks per row.
     pub width: u32,
+    /// Block rows.
     pub height: u32,
+    /// How many frames the accumulator expects.
     pub frames: usize,
     /// Highest focus measure seen at each block.
     pub best: Vec<f32>,
@@ -67,7 +30,50 @@ pub struct DepthAccum {
     prev: Vec<f32>,
 }
 
-impl DepthAccum {
+impl DepthAccumulator {
+    /// Size of the half-resolution plane of a `width` x `height` image.
+    pub fn half_size(width: u32, height: u32) -> (u32, u32) {
+        (width.div_ceil(2), height.div_ceil(2))
+    }
+
+    /// Mean of each 2 x 2 block of rows `core_offset .. core_offset + rows` of a
+    /// one-channel strip; `core_offset` and the strip's `y0 + core_offset` are
+    /// even so blocks align with the whole image. An odd trailing row or column
+    /// averages the pixels it has.
+    pub fn halve_rows(s: &StripF32, core_offset: u32, rows: u32) -> Vec<f32> {
+        assert_eq!(s.channels, 1);
+        assert_eq!(
+            (s.y0 + core_offset) % 2,
+            0,
+            "blocks must align with the image"
+        );
+        let (w, hw) = (s.width as usize, s.width.div_ceil(2) as usize);
+        let rows = rows as usize;
+        let mut out = vec![0.0f32; hw * rows.div_ceil(2)];
+        if hw == 0 {
+            return out;
+        }
+        // Block rows are independent and each sum keeps its serial order, so the
+        // result does not depend on the number of threads.
+        out.par_chunks_mut(hw).enumerate().for_each(|(i, dst)| {
+            let by = 2 * i;
+            let ys: Vec<usize> = (by..(by + 2).min(rows))
+                .map(|y| (core_offset as usize + y) * w)
+                .collect();
+            for (bx, o) in dst.iter_mut().enumerate() {
+                let xs = 2 * bx..(2 * bx + 2).min(w);
+                let n = (ys.len() * xs.len()) as f32;
+                let sum: f32 = ys
+                    .iter()
+                    .map(|&r| xs.clone().map(|x| s.data[r + x]).sum::<f32>())
+                    .sum();
+                *o = sum / n;
+            }
+        });
+        out
+    }
+
+    /// An empty accumulator of `width` by `height` blocks for `frames` frames.
     pub fn new(width: u32, height: u32, frames: usize) -> Self {
         let n = width as usize * height as usize;
         Self {
@@ -133,7 +139,7 @@ mod tests {
     fn halve_rows_averages_blocks_and_handles_odd_edges() {
         // 3 x 3 strip starting at row 4: blocks are 2 x 2 with a 1-wide column and 1-high row.
         let s = StripF32::new(4, 3, 3, 1, (0..9).map(|v| v as f32).collect()).unwrap();
-        let h = halve_rows(&s, 0, 3);
+        let h = DepthAccumulator::halve_rows(&s, 0, 3);
         assert_eq!(
             h,
             vec![
@@ -144,7 +150,7 @@ mod tests {
             ]
         );
         // Only the requested core rows are used.
-        assert_eq!(halve_rows(&s, 2, 1), vec![6.5, 8.0]);
+        assert_eq!(DepthAccumulator::halve_rows(&s, 2, 1), vec![6.5, 8.0]);
     }
 
     #[test]
@@ -156,7 +162,7 @@ mod tests {
             [5.0, 1.0, 2.0],
             [2.0, 1.0, 9.0],
         ];
-        let mut acc = DepthAccum::new(3, 1, 4);
+        let mut acc = DepthAccumulator::new(3, 1, 4);
         for (k, v) in values.iter().enumerate() {
             let guide = [k as f32 * 10.0; 3];
             acc.update(k, 0, 1, v, &guide);
@@ -181,7 +187,7 @@ mod tests {
         );
         assert_eq!(acc.guide[2], 10.0);
         // A peak at the last frame has no right neighbour.
-        let mut last = DepthAccum::new(1, 1, 3);
+        let mut last = DepthAccumulator::new(1, 1, 3);
         for (k, v) in [1.0f32, 2.0, 7.0].iter().enumerate() {
             last.update(k, 0, 1, &[*v], &[0.5]);
         }
@@ -193,7 +199,7 @@ mod tests {
         let (w, h, frames) = (7u32, 13u32, 5usize);
         let value = |k: usize, i: usize| ((i * 31 + k * 17 + i * k) % 23) as f32 * 0.5;
         let run = |chunk: u32| {
-            let mut acc = DepthAccum::new(w, h, frames);
+            let mut acc = DepthAccumulator::new(w, h, frames);
             for k in 0..frames {
                 for row0 in (0..h).step_by(chunk as usize) {
                     let rows = chunk.min(h - row0);
@@ -216,24 +222,29 @@ mod tests {
     }
 
     /// The one-thread reference of `halve_rows`.
-    fn halve_rows_serial(s: &StripF32, core_offset: u32, rows: u32) -> Vec<f32> {
-        let (w, hw) = (s.width as usize, s.width.div_ceil(2) as usize);
-        let mut out = Vec::new();
-        for by in (0..rows as usize).step_by(2) {
-            let ys: Vec<usize> = (by..(by + 2).min(rows as usize))
-                .map(|y| (core_offset as usize + y) * w)
-                .collect();
-            for bx in 0..hw {
-                let xs = 2 * bx..(2 * bx + 2).min(w);
-                let n = (ys.len() * xs.len()) as f32;
-                let sum: f32 = ys
-                    .iter()
-                    .map(|&r| xs.clone().map(|x| s.data[r + x]).sum::<f32>())
-                    .sum();
-                out.push(sum / n);
+    struct SerialReference;
+
+    impl SerialReference {
+        /// The block means of `s`, computed on one thread.
+        fn halve_rows(s: &StripF32, core_offset: u32, rows: u32) -> Vec<f32> {
+            let (w, hw) = (s.width as usize, s.width.div_ceil(2) as usize);
+            let mut out = Vec::new();
+            for by in (0..rows as usize).step_by(2) {
+                let ys: Vec<usize> = (by..(by + 2).min(rows as usize))
+                    .map(|y| (core_offset as usize + y) * w)
+                    .collect();
+                for bx in 0..hw {
+                    let xs = 2 * bx..(2 * bx + 2).min(w);
+                    let n = (ys.len() * xs.len()) as f32;
+                    let sum: f32 = ys
+                        .iter()
+                        .map(|&r| xs.clone().map(|x| s.data[r + x]).sum::<f32>())
+                        .sum();
+                    out.push(sum / n);
+                }
             }
+            out
         }
-        out
     }
 
     #[test]
@@ -250,12 +261,12 @@ mod tests {
             .num_threads(4)
             .build()
             .unwrap();
-        let mut serial = DepthAccum::new(w.div_ceil(2), h.div_ceil(2), frames);
+        let mut serial = DepthAccumulator::new(w.div_ceil(2), h.div_ceil(2), frames);
         let mut par = serial.clone();
         for k in 0..frames {
             let s = strip(k);
-            let want = halve_rows_serial(&s, 0, h);
-            let got = pool.install(|| halve_rows(&s, 0, h));
+            let want = SerialReference::halve_rows(&s, 0, h);
+            let got = pool.install(|| DepthAccumulator::halve_rows(&s, 0, h));
             assert_eq!(got, want, "halve_rows, frame {k}");
             let guide: Vec<f32> = want.iter().map(|v| v * 0.5 + k as f32).collect();
             // The serial accumulator folds one row at a time on one thread.

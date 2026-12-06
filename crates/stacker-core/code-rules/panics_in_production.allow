@@ -1,8 +1,6 @@
 # panics_in_production - stacker-core
 src/align/model.rs Transform::inverse[expect]  # invariant: only the normalising and scaling matrices built by this crate are inverted, and they are never singular
 src/ffi/memory.rs AlignedBuffer::new[expect]  # invariant: only the frame file writer calls it, with 4096 ≤ len ≤ CHUNK
-src/fusion/dmap/regularise.rs pull_push_fill[expect]
-src/fusion/dmap/regularise.rs pull_push_fill[expect]
 src/fusion/dmap/render.rs blend[expect]
 src/io/cache/frame_file.rs FrameFile::samples[expect]  # invariant: a cache file starts with its own 16-byte header, so 8..16 holds the length
 src/io/cache/mod.rs CachedFrames::open_colour[expect]  # invariant: a luminance-only cache keeps the source of every frame it holds

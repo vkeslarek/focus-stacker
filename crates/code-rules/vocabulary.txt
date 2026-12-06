@@ -257,6 +257,7 @@ closing
 cluster
 clusters
 coarse
+coarser
 coarsest
 code
 codes

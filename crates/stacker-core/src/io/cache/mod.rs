@@ -922,7 +922,7 @@ mod tests {
 
     #[test]
     fn blend_decodes_only_reaching_frames() {
-        use crate::fusion::dmap::accum::half_size;
+        use crate::fusion::dmap::accum::DepthAccumulator;
         use crate::fusion::dmap::render::blend;
         let base = CacheFixture::base("reaching");
         let (w, h) = (64u32, 48u32);
@@ -936,7 +936,7 @@ mod tests {
             CacheFixture::whole(w, h),
         );
         // The depth map selects frame 0 everywhere: frames 1 and 2 reach no strip.
-        let (hw, hh) = half_size(w, h);
+        let (hw, hh) = DepthAccumulator::half_size(w, h);
         let depth = Plane::new(hw, hh, vec![0.0; (hw * hh) as usize]).unwrap();
         blend(
             &frames,
@@ -963,7 +963,7 @@ mod tests {
 
     #[test]
     fn blend_holds_at_most_five_decoded_frames() {
-        use crate::fusion::dmap::accum::half_size;
+        use crate::fusion::dmap::accum::DepthAccumulator;
         use crate::fusion::dmap::render::blend;
         use crate::fusion::strips::AlignedFrames;
         // Delegates to the cache's frames and records how many colour decodes
@@ -1012,7 +1012,7 @@ mod tests {
             peak: AtomicUsize::new(0),
         };
         // Depth ramps over all frames, so every frame reaches a strip.
-        let (hw, hh) = half_size(w, h);
+        let (hw, hh) = DepthAccumulator::half_size(w, h);
         let data = (0..hw * hh)
             .map(|i| (i % hw) as f32 * (n - 1) as f32 / (hw - 1) as f32)
             .collect();

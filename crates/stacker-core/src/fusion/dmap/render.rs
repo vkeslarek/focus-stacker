@@ -1,6 +1,6 @@
 //! Pass B: blend the frames with tent weights around the regularised depth.
 
-use super::accum::half_size;
+use super::accum::DepthAccumulator;
 use crate::Result;
 use crate::fusion::strips::{AlignedFrame, AlignedFrames, StripPlan};
 use crate::image::{Plane, Rgb16, Size};
@@ -82,7 +82,7 @@ pub fn blend(
     let (w, h) = (size.width as usize, size.height as usize);
     debug_assert_eq!(
         (depth.width, depth.height),
-        half_size(size.width, size.height)
+        DepthAccumulator::half_size(size.width, size.height)
     );
     let t = transition_width.max(1.0);
     let plan = StripPlan::new(strip_rows, 2, 0);

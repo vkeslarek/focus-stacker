@@ -1,10 +1,11 @@
 //! The fast global smoother of Min et al. 2014: a weighted-least-squares
 //! smoothing solved as alternating one-dimensional tridiagonal systems.
 
-use super::regularise::{DepthRegulariser, apply_normalised};
+use super::regularise::{DepthPlane, DepthRegulariser};
 use crate::image::Plane;
 use rayon::prelude::*;
 
+/// The fast global smoother, with its two parameters.
 #[derive(Clone, Copy, Debug)]
 pub struct FgsRegulariser {
     /// Guide difference that cuts the smoothing weight to 1/e.
@@ -22,90 +23,93 @@ impl Default for FgsRegulariser {
     }
 }
 
-fn transpose(p: &Plane) -> Plane {
-    let (w, h) = (p.width as usize, p.height as usize);
-    let mut data = vec![0.0; w * h];
-    if h > 0 {
-        data.par_chunks_mut(h).enumerate().for_each(|(x, col)| {
-            for (y, v) in col.iter_mut().enumerate() {
-                *v = p.data[y * w + x];
-            }
-        });
+impl FgsRegulariser {
+    /// The transpose of `p`.
+    fn transpose(p: &Plane) -> Plane {
+        let (w, h) = (p.width as usize, p.height as usize);
+        let mut data = vec![0.0; w * h];
+        if h > 0 {
+            data.par_chunks_mut(h).enumerate().for_each(|(x, col)| {
+                for (y, v) in col.iter_mut().enumerate() {
+                    *v = p.data[y * w + x];
+                }
+            });
+        }
+        Plane {
+            width: p.height,
+            height: p.width,
+            data,
+        }
     }
-    Plane {
-        width: p.height,
-        height: p.width,
-        data,
-    }
-}
 
-/// Weights between each pixel and its right neighbour (`width - 1` per row).
-fn edge_weights(guide: &Plane, sigma_c: f32) -> Vec<f32> {
-    let w = guide.width as usize;
-    if w < 2 {
-        return Vec::new();
+    /// Weights between each pixel and its right neighbour (`width - 1` per row).
+    fn edge_weights(&self, guide: &Plane) -> Vec<f32> {
+        let w = guide.width as usize;
+        if w < 2 {
+            return Vec::new();
+        }
+        guide
+            .data
+            .par_chunks(w)
+            .flat_map_iter(|row| {
+                row.windows(2)
+                    .map(|p| (-(p[1] - p[0]).abs() / self.sigma_c).exp())
+            })
+            .collect()
     }
-    guide
-        .data
-        .par_chunks(w)
-        .flat_map_iter(|row| {
-            row.windows(2)
-                .map(|p| (-(p[1] - p[0]).abs() / sigma_c).exp())
-        })
-        .collect()
-}
 
-/// Solves `(I + lambda * L) u = f` along every row, `L` the weighted path
-/// Laplacian of the row (Thomas algorithm).
-fn solve_rows(f: &Plane, weights: &[f32], lambda: f32) -> Plane {
-    let w = f.width as usize;
-    let mut out = f.clone();
-    if w < 2 {
-        return out;
+    /// Solves `(I + lambda * L) u = f` along every row, `L` the weighted path
+    /// Laplacian of the row (Thomas algorithm).
+    fn solve_rows(f: &Plane, weights: &[f32], lambda: f32) -> Plane {
+        let w = f.width as usize;
+        let mut out = f.clone();
+        if w < 2 {
+            return out;
+        }
+        out.data
+            .par_chunks_mut(w)
+            .zip(weights.par_chunks(w - 1))
+            .for_each(|(row, wt)| {
+                // Forward elimination: row i has lower -lambda*wt[i-1], upper -lambda*wt[i].
+                let mut c_prime = vec![0.0f32; w];
+                let mut d_prime = vec![0.0f32; w];
+                for i in 0..w {
+                    let lo = if i > 0 { lambda * wt[i - 1] } else { 0.0 };
+                    let hi = if i + 1 < w { lambda * wt[i] } else { 0.0 };
+                    let b = 1.0 + lo + hi;
+                    let (cp, dp) = if i == 0 {
+                        (0.0, 0.0)
+                    } else {
+                        (c_prime[i - 1], d_prime[i - 1])
+                    };
+                    let denom = b + lo * cp;
+                    c_prime[i] = -hi / denom;
+                    d_prime[i] = (row[i] + lo * dp) / denom;
+                }
+                row[w - 1] = d_prime[w - 1];
+                for i in (0..w - 1).rev() {
+                    row[i] = d_prime[i] - c_prime[i] * row[i + 1];
+                }
+            });
+        out
     }
-    out.data
-        .par_chunks_mut(w)
-        .zip(weights.par_chunks(w - 1))
-        .for_each(|(row, wt)| {
-            // Forward elimination: row i has lower -lambda*wt[i-1], upper -lambda*wt[i].
-            let mut c_prime = vec![0.0f32; w];
-            let mut d_prime = vec![0.0f32; w];
-            for i in 0..w {
-                let lo = if i > 0 { lambda * wt[i - 1] } else { 0.0 };
-                let hi = if i + 1 < w { lambda * wt[i] } else { 0.0 };
-                let b = 1.0 + lo + hi;
-                let (cp, dp) = if i == 0 {
-                    (0.0, 0.0)
-                } else {
-                    (c_prime[i - 1], d_prime[i - 1])
-                };
-                let denom = b + lo * cp;
-                c_prime[i] = -hi / denom;
-                d_prime[i] = (row[i] + lo * dp) / denom;
-            }
-            row[w - 1] = d_prime[w - 1];
-            for i in (0..w - 1).rev() {
-                row[i] = d_prime[i] - c_prime[i] * row[i + 1];
-            }
-        });
-    out
 }
 
 impl DepthRegulariser for FgsRegulariser {
     fn smooth(&self, plane: &Plane, guide: &Plane, radius_px: f32) -> Plane {
         let t_total = self.iterations.max(1);
         let lambda = radius_px.max(0.0).powi(2);
-        let wh = edge_weights(guide, self.sigma_c);
-        let gt = transpose(guide);
-        let wv = edge_weights(&gt, self.sigma_c);
+        let wh = self.edge_weights(guide);
+        let gt = Self::transpose(guide);
+        let wv = self.edge_weights(&gt);
         let mut u = plane.clone();
         for t in 1..=t_total {
             // Decreasing step sizes whose sum matches the global solution.
             let scale = 3f32.sqrt() * 2f32.powi((t_total - t) as i32)
                 / (4f32.powi(t_total as i32) - 1.0).sqrt();
             let l = lambda * scale;
-            u = solve_rows(&u, &wh, l);
-            u = transpose(&solve_rows(&transpose(&u), &wv, l));
+            u = Self::solve_rows(&u, &wh, l);
+            u = Self::transpose(&Self::solve_rows(&Self::transpose(&u), &wv, l));
         }
         u
     }
@@ -117,7 +121,7 @@ impl DepthRegulariser for FgsRegulariser {
         guide: &Plane,
         radius_px: f32,
     ) -> Plane {
-        apply_normalised(self, depth, confidence, guide, radius_px)
+        DepthPlane::apply_normalised(self, depth, confidence, guide, radius_px)
     }
 }
 
@@ -128,21 +132,27 @@ mod tests {
     const W: usize = 64;
     const H: usize = 48;
 
-    fn plane(f: impl Fn(usize, usize) -> f32) -> Plane {
-        Plane::new(
-            W as u32,
-            H as u32,
-            (0..W * H).map(|i| f(i % W, i / W)).collect(),
-        )
-        .unwrap()
+    /// Builders of the planes the smoother tests start from.
+    struct Planes;
+
+    impl Planes {
+        /// A `W` by `H` plane whose value at `(x, y)` is `f(x, y)`.
+        fn plane(f: impl Fn(usize, usize) -> f32) -> Plane {
+            Plane::new(
+                W as u32,
+                H as u32,
+                (0..W * H).map(|i| f(i % W, i / W)).collect(),
+            )
+            .unwrap()
+        }
     }
 
     #[test]
     fn fgs_preserves_constant_input() {
-        let depth = plane(|_, _| 3.0);
-        let conf = plane(|_, _| 1.0);
+        let depth = Planes::plane(|_, _| 3.0);
+        let conf = Planes::plane(|_, _| 1.0);
         // A textured guide: weights vary but a constant stays constant.
-        let guide = plane(|x, y| ((x * 7 + y * 13) % 17) as f32 / 17.0);
+        let guide = Planes::plane(|x, y| ((x * 7 + y * 13) % 17) as f32 / 17.0);
         for radius in [1.0f32, 8.0, 32.0] {
             let out = FgsRegulariser::default().regularise(&depth, &conf, &guide, radius);
             let worst = out.data.iter().map(|v| (v - 3.0).abs()).fold(0.0, f32::max);
@@ -153,9 +163,9 @@ mod tests {
     #[test]
     fn fgs_fills_zero_confidence_hole_from_surroundings() {
         let hole = |x: usize, y: usize| (20..44).contains(&x) && (14..34).contains(&y);
-        let depth = plane(|x, y| if hole(x, y) { 0.0 } else { 5.0 });
-        let conf = plane(|x, y| if hole(x, y) { 0.0 } else { 1.0 });
-        let guide = plane(|_, _| 0.5);
+        let depth = Planes::plane(|x, y| if hole(x, y) { 0.0 } else { 5.0 });
+        let conf = Planes::plane(|x, y| if hole(x, y) { 0.0 } else { 1.0 });
+        let guide = Planes::plane(|_, _| 0.5);
         let out = FgsRegulariser::default().regularise(&depth, &conf, &guide, 4.0);
         for (i, v) in out.data.iter().enumerate() {
             assert!((v - 5.0).abs() < 0.01, "({}, {}): {v}", i % W, i / W);
@@ -169,9 +179,9 @@ mod tests {
             let h = ((x * 73_856_093) ^ (y * 19_349_663)).wrapping_mul(2_654_435_761) >> 16;
             (h % 1000) as f32 / 1000.0 - 0.5
         };
-        let depth = plane(|x, y| if x < edge { 0.0 } else { 10.0 } + noise(x, y));
-        let conf = plane(|_, _| 1.0);
-        let guide = plane(|x, _| if x < edge { 0.2 } else { 0.8 });
+        let depth = Planes::plane(|x, y| if x < edge { 0.0 } else { 10.0 } + noise(x, y));
+        let conf = Planes::plane(|_, _| 1.0);
+        let guide = Planes::plane(|x, _| if x < edge { 0.2 } else { 0.8 });
         let out = FgsRegulariser::default().regularise(&depth, &conf, &guide, 6.0);
         // The step across the guide edge keeps at least 80% of its height.
         let mean_cols = |p: &Plane, xs: std::ops::Range<usize>| {
