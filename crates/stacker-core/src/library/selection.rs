@@ -21,9 +21,9 @@ impl Library {
         }
     }
 
-    /// Unchecks every group.
+    /// Unchecks every group that is not locked, as `SetGroupChecked` refuses locked ones.
     pub fn clear_group_checks(&mut self) {
-        for group in &mut self.groups {
+        for group in self.groups.iter_mut().filter(|group| !group.locked) {
             group.selected = false;
         }
     }
