@@ -276,8 +276,8 @@ impl ModelParameters {
         })
     }
 
-    /// Where `(offset_x, offset_y)` goes, and the derivatives of both coordinates with
-    /// respect to the parameters.
+    /// Where `(offset_x, offset_y)` goes, and the derivatives of both coordinates with respect to
+    /// the parameters.
     fn warp(&self, offset_x: f64, offset_y: f64) -> Warp {
         let values = &self.values;
         let (mut derivative_x, mut derivative_y) =

@@ -105,9 +105,8 @@ impl DepthMap {
     }
 
     /// Adds frame `frame_index` to `accumulator`, strip by strip, and returns the noise floor of
-    /// its focus
-    /// measure, taken on a fixed grid of the whole image so that it does not depend on the
-    /// strip size.
+    /// its focus measure, taken on a fixed grid of the whole image so that it does not depend on
+    /// the strip size.
     fn add_frame(
         frames: &dyn AlignedFrames,
         size: Size,

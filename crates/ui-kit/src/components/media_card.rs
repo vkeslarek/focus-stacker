@@ -33,7 +33,7 @@ type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 /// and a handler that receives the next value of the switch. With no image
 /// and not broken the card draws a skeleton. IDs: `(id, "thumbnail")`,
 /// `(id, "index")`, `(id, "name")`, `(id, "note")`, `(id, "skeleton")` and the
-/// switch `(id, "switch")`, labelled "Use <name>".
+/// switch `(id, "switch")`, labelled "Use `<name>`".
 #[derive(IntoElement)]
 pub struct MediaCard {
     id: ElementId,

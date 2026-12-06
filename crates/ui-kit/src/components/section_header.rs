@@ -59,7 +59,7 @@ type CheckHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 /// `checked`, `locked` (the checkbox and the actions are dimmed and the
 /// checkbox ignores clicks), trailing actions and a handler that receives the
 /// next value of the checkbox. IDs: `(id, "checkbox")` labelled
-/// "Select <title>", `(id, "title")`, `(id, "count")`, `(id, "meta")`,
+/// "Select `<title>`", `(id, "title")`, `(id, "count")`, `(id, "meta")`,
 /// `(id, "chip")`, `(id, "note")`, `(id, "drop-hint")`.
 #[derive(IntoElement)]
 pub struct SectionHeader {

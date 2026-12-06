@@ -28,7 +28,7 @@ type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 /// value, `disabled` and an optional thumbnail. IDs: `(id, "title")`,
 /// `(id, "subtitle")`, `(id, "badge")`, `(id, "reason")`, `(id, "warning")`,
 /// `(id, "detail")`, `(id, "toggle-label")` and the switch `(id, "switch")`,
-/// labelled "Use <title>".
+/// labelled "Use `<title>`".
 #[derive(IntoElement)]
 pub struct ReviewRow {
     id: ElementId,

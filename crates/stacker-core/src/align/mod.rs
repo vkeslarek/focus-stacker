@@ -89,8 +89,7 @@ impl StackAligner {
     }
 
     /// Aligns the plane `target` to `reference` with the model of `mode`, choosing it from the
-    /// matches in
-    /// Auto mode.
+    /// matches in Auto mode.
     pub(crate) fn link(
         reference: &Plane,
         target: &Plane,

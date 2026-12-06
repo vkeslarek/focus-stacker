@@ -19,7 +19,6 @@ pub mod photometric;
 pub mod tiles;
 
 /// How bad one metric value is.
-/// How bad one metric value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
     /// The value is fine.
@@ -297,9 +296,9 @@ pub struct OutlierAnalysis<'a> {
 }
 
 impl OutlierAnalysis<'_> {
-    /// `target` seen in the coordinates of a plane of `size`: pixel `p` of the result
-    /// is `target` at `transform(p)` (`transform` maps the plane `size` to `target`), bilinear; NaN
-    /// outside `target`.
+    /// `target` seen in the coordinates of a plane of `size`: pixel `p` of the result is `target`
+    /// at `transform(p)` (`transform` maps the plane `size` to `target`), bilinear; NaN outside
+    /// `target`.
     fn warp_to(size: &Plane, target: &Plane, transform: &Transform) -> Plane {
         let (width, height) = (size.width as usize, size.height as usize);
         let (target_width, target_height) = (target.width as usize, target.height as usize);

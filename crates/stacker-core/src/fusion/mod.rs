@@ -69,9 +69,8 @@ pub mod timing {
             slot.fetch_add(nanoseconds, Ordering::Relaxed);
         }
 
-        /// Seconds per stage and zeroes the counters:
-        /// `[resample (depth pass), resample (blend pass), depth pass, regularise, blend pass,
-        /// write, decode wait]`.
+        /// Seconds per stage and zeroes the counters: `[resample (depth pass), resample (blend
+        /// pass), depth pass, regularise, blend pass, write, decode wait]`.
         pub fn take_seconds() -> [f64; 7] {
             BLENDING.store(false, Ordering::Relaxed);
             [

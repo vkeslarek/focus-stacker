@@ -13,9 +13,8 @@ use std::sync::{Arc, Mutex};
 /// What finished groups keep for a re-fuse, shared with whoever started the batch.
 pub type Records = Arc<Mutex<HashMap<GroupId, GroupRecord>>>;
 
-/// Where each phase starts in a group's 0.0 to 1.0 progress: decoding the
-/// frames, alignment, the frame check and fusion (the last runs to 1.0).
-/// Where alignment starts in a group's progress, as a fraction of 1.0.
+/// Where alignment starts in a group's 0.0 to 1.0 progress: decoding the frames is the first
+/// part, then alignment, the frame check and fusion (the last runs to 1.0).
 pub const ALIGN_START: f32 = 0.2;
 /// Where the frame check starts in a group's progress, as a fraction of 1.0.
 pub const CHECK_START: f32 = 0.4;
