@@ -2,10 +2,13 @@
 //! crate holds that crate's guard tests.
 
 use ::code_rules::rules::{
-    CrateHeader, DependencyArrows, DocCodeBlocks, FileHeaders, ForbiddenModuleNames, FreeFunctions,
-    ImplLocation, LintSuppressions, MacroDefinitions, MethodLength, MissingDocs, Names,
-    PanicsInProduction, RuleCatalog, SingleImplementerTraits, TestPins, TestTargets, UnsafeSites,
+    ArchitectureDocument, CrateHeader, CrateIndex, DependencyArrows, DocCodeBlocks, FileHeaders,
+    ForbiddenModuleNames, FreeFunctions, ImplLocation, LintSuppressions, MacroDefinitions,
+    MethodLength, MissingDocs, Names, PanicsInProduction, RuleCatalog, SingleImplementerTraits,
+    TestPins, TestTargets, UnsafeSites,
 };
+use std::collections::BTreeMap;
+
 use ::code_rules::{
     Allowance, AllowanceFailure, Finding, Glossary, Guard, Rule, RustFile, Workspace,
 };
@@ -1100,6 +1103,38 @@ mod engine {
                 .any(|text| text.contains("no arrow")),
         );
     }
+
+    /// A stage whose owning type or entry method the crate does not declare fails, and the text
+    /// names the stage; so does a type of the input or output column that no crate declares.
+    #[test]
+    fn a_stage_owner_that_does_not_exist_fails_and_is_named() {
+        let source =
+            "pub struct Reader;\nimpl Reader {\n    pub fn read() {}\n}\npub struct Page;\n";
+        let files = vec![RustFile::from_source("src/lib.rs", source).expect("parses")];
+        let indexes = BTreeMap::from([("pages".to_string(), CrateIndex::of(&files))]);
+        let table = |row: &str| {
+            format!(
+                "## The path of the data\n\n| Stage | Crate | Entry | Owner | In | Out |\n\
+                 |---|---|---|---|---|---|\n{row}\n"
+            )
+        };
+        let good = table("| Read | `pages` | `Reader::read` | `Reader` | `Path` | `Page` |");
+        assert!(ArchitectureDocument::stage_problems(&good, &indexes).is_empty());
+        let no_owner = table("| Read | `pages` | `Reader::read` | `Writer` | `Path` | `Page` |");
+        let problems = ArchitectureDocument::stage_problems(&no_owner, &indexes);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("`Writer`") && problems[0].contains("`Read`"));
+        let no_entry = table("| Read | `pages` | `Reader::write` | `Reader` | `Path` | `Page` |");
+        let problems = ArchitectureDocument::stage_problems(&no_entry, &indexes);
+        assert!(problems[0].contains("`Reader::write`"), "{problems:?}");
+        let no_type = table("| Read | `pages` | `Reader::read` | `Reader` | `Path` | `Sheet` |");
+        let problems = ArchitectureDocument::stage_problems(&no_type, &indexes);
+        assert!(problems[0].contains("`Sheet`"), "{problems:?}");
+        assert_eq!(
+            ArchitectureDocument::stage_problems("no table\n", &indexes).len(),
+            1
+        );
+    }
 }
 
 /// The glossary file and the vocabulary that the `names` guard reads.
@@ -1289,6 +1324,18 @@ mod architecture {
     #[test]
     fn dependency_arrows_match_the_design() {
         let checked = DependencyArrows::check(&Workspace::locate());
+        assert!(
+            checked.is_ok(),
+            "{}",
+            checked.clone().err().unwrap_or_default()
+        );
+    }
+
+    /// Every owning type and entry method that `ARCHITECTURE.md` names in its stage table exists
+    /// in the crate of its row.
+    #[test]
+    fn every_stage_owner_exists() {
+        let checked = ArchitectureDocument::check_stage_owners(&Workspace::locate());
         assert!(
             checked.is_ok(),
             "{}",

@@ -1,5 +1,6 @@
 //! The rules of `docs/rust-practices.md`, one type each.
 
+mod architecture_document;
 mod catalog;
 mod crate_header;
 mod dependency_arrows;
@@ -13,6 +14,7 @@ mod suppressions;
 mod test_pins;
 mod test_targets;
 
+pub use architecture_document::{ArchitectureDocument, CrateIndex};
 pub use catalog::RuleCatalog;
 pub use crate_header::CrateHeader;
 pub use dependency_arrows::{Arrows, DependencyArrows};

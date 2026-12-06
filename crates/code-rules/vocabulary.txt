@@ -218,6 +218,7 @@ centre
 centred
 chain
 chained
+chains
 change
 changed
 changes
@@ -552,7 +553,9 @@ execute
 exempt
 exempts
 exhaustive
+exist
 existing
+exists
 expand
 expanded
 expansion
@@ -766,6 +769,7 @@ include
 included
 independent
 index
+indexes
 indicator
 indicators
 indices
@@ -1074,6 +1078,7 @@ overwrites
 own
 owned
 owner
+owners
 package
 packed
 padding
@@ -1499,6 +1504,7 @@ stacker
 stacking
 stacks
 stage
+stages
 stale
 standard
 start

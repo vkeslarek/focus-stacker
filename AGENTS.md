@@ -38,6 +38,8 @@ Boundary rules, enforced by tests (`stacker-ui/tests/boundary.rs`, `ui-kit/tests
 
 ## The path of the data (stacker-core)
 
+[ARCHITECTURE.md](ARCHITECTURE.md) has the same path across the crates, with the type that owns each stage.
+
 ```text
 folder
   → io::source        lists supported files (RAW extensions + jpg/jpeg/tif/tiff/png)
