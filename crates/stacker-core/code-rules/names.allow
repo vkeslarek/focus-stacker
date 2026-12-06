@@ -1198,14 +1198,10 @@ src/fusion/dmap/guided.rs tests::guided_keeps_step_at_guide_edge_and_smooths_ins
 src/fusion/dmap/guided.rs tests::guided_preserves_constant_input::conf
 src/fusion/dmap/guided.rs tests::guided_preserves_constant_input::v
 src/fusion/dmap/mod.rs DepthMap::depth_pass::acc
-src/fusion/dmap/mod.rs DepthMap::depth_pass::conf
-src/fusion/dmap/mod.rs DepthMap::depth_pass::d
 src/fusion/dmap/mod.rs DepthMap::depth_pass::hh
 src/fusion/dmap/mod.rs DepthMap::depth_pass::hw
 src/fusion/dmap/mod.rs DepthMap::depth_pass::k
 src/fusion/dmap/mod.rs DepthMap::depth_pass::n
-src/fusion/dmap/mod.rs DepthMap::depth_pass::r
-src/fusion/dmap/mod.rs DepthMap::depth_pass::r
 src/fusion/dmap/mod.rs DepthMap::new::params
 src/fusion/dmap/mod.rs DepthMap::params
 src/fusion/dmap/mod.rs DepthMapParams

@@ -66,6 +66,7 @@ impl DepthMap {
         self.depth_pass(frames, size, 0, 2 * frames.len(), sink, cancel)
     }
 
+    /// Pass A over all frames, then the regularisation of the accumulated depth.
     fn depth_pass(
         &self,
         frames: &dyn AlignedFrames,
@@ -84,51 +85,77 @@ impl DepthMap {
         let plan = StripPlan::new(self.strip_rows, 2, FOCUS_HALO);
         let mut floors = Vec::with_capacity(n);
         for k in 0..n {
-            let frame = frames.open(k)?;
-            // Samples of the measure on a fixed grid of the whole image, so the
-            // noise floor does not depend on the strip size.
-            let mut samples = Vec::new();
-            let spans: Vec<_> = plan.strips(size.height).collect();
-            for &span in &spans {
-                cancel.check()?;
-                let luma = frame.luma_strip(span);
-                let measure = FocusMeasure::of(&luma);
-                let (off, rows) = (span.core_offset(), span.rows);
-                for r in (0..rows).filter(|r| (span.y0 + r) % 4 == 0) {
-                    let row =
-                        &measure.data[((off + r) * size.width) as usize..][..size.width as usize];
-                    samples.extend(row.iter().step_by(4));
-                }
-                acc.update(
-                    k,
-                    span.y0 / 2,
-                    rows.div_ceil(2),
-                    &DepthAccumulator::halve_rows(&measure, off, rows),
-                    &DepthAccumulator::halve_rows(&luma, off, rows),
-                );
-            }
-            floors.push(FocusMeasure::noise_floor(&samples));
+            floors.push(Self::add_frame(frames, size, &plan, k, &mut acc, cancel)?);
             sink.send(Progress::new(done_before + k + 1, total));
         }
-        let tau = 3.0 * FocusMeasure::noise_floor(&floors);
-        let depth = DepthPlane::subframe_index(&acc);
-        let conf = DepthPlane::confidence(&acc, tau);
-        let depth = DepthPlane::weighted_median_5x5(&depth, &conf);
+        self.regularise_depth(acc, &floors, (hw, hh))
+    }
+
+    /// Adds frame `frame_index` to `accumulator`, strip by strip, and returns the noise floor of its focus
+    /// measure, taken on a fixed grid of the whole image so that it does not depend on the
+    /// strip size.
+    fn add_frame(
+        frames: &dyn AlignedFrames,
+        size: Size,
+        plan: &StripPlan,
+        frame_index: usize,
+        accumulator: &mut DepthAccumulator,
+        cancel: &CancelToken,
+    ) -> Result<f32> {
+        let frame = frames.open(frame_index)?;
+        let mut samples = Vec::new();
+        let spans: Vec<_> = plan.strips(size.height).collect();
+        for &span in &spans {
+            cancel.check()?;
+            let luma = frame.luma_strip(span);
+            let measure = FocusMeasure::of(&luma);
+            let (off, rows) = (span.core_offset(), span.rows);
+            for offset_row in (0..rows).filter(|offset_row| (span.y0 + offset_row) % 4 == 0) {
+                let row = &measure.data[((off + offset_row) * size.width) as usize..]
+                    [..size.width as usize];
+                samples.extend(row.iter().step_by(4));
+            }
+            accumulator.update(
+                frame_index,
+                span.y0 / 2,
+                rows.div_ceil(2),
+                &DepthAccumulator::halve_rows(&measure, off, rows),
+                &DepthAccumulator::halve_rows(&luma, off, rows),
+            );
+        }
+        Ok(FocusMeasure::noise_floor(&samples))
+    }
+
+    /// The depth of the accumulated frames as a plane of `half` blocks, regularised and
+    /// clamped to the frame indices.
+    fn regularise_depth(
+        &self,
+        accumulator: DepthAccumulator,
+        floors: &[f32],
+        half: (u32, u32),
+    ) -> Result<Plane> {
+        let tau = 3.0 * FocusMeasure::noise_floor(floors);
+        let depth = DepthPlane::subframe_index(&accumulator);
+        let confidence = DepthPlane::confidence(&accumulator, tau);
+        let depth = DepthPlane::weighted_median_5x5(&depth, &confidence);
         let guide = Plane {
-            width: hw,
-            height: hh,
-            data: acc.guide,
+            width: half.0,
+            height: half.1,
+            data: accumulator.guide,
         };
         let began = std::time::Instant::now();
         let mut regular = self.regulariser.regularise(
             &depth,
-            &conf,
+            &confidence,
             &guide,
             (self.params.smoothing_radius / 2.0).max(1.0),
         );
         timing::Stage::Regularise.record(began);
-        let top = (n - 1) as f32;
-        regular.data.iter_mut().for_each(|d| *d = d.clamp(0.0, top));
+        let top = (floors.len() - 1) as f32;
+        regular
+            .data
+            .iter_mut()
+            .for_each(|value| *value = value.clamp(0.0, top));
         Ok(regular)
     }
 }

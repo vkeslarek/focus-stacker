@@ -669,7 +669,6 @@ src/fusion/dmap/guided.rs tests::guided_fills_zero_confidence_hole_from_surround
 src/fusion/dmap/guided.rs tests::guided_keeps_step_at_guide_edge_and_smooths_inside
 src/fusion/dmap/guided.rs tests::guided_preserves_constant_input
 src/fusion/dmap/mod.rs DepthMap
-src/fusion/dmap/mod.rs DepthMap::depth_pass
 src/fusion/dmap/mod.rs DepthMap::new
 src/fusion/dmap/mod.rs DepthMap::params
 src/fusion/dmap/mod.rs DepthMap::regulariser
