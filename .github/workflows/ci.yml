@@ -32,6 +32,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Code rules
         run: cargo test -p code-rules
+      - name: UI kit tests
+        run: cargo test -p ui-kit
       - name: Core tests
         run: cargo test -p stacker-core
       - name: UI tests
