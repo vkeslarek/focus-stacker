@@ -53,7 +53,8 @@ These rules bind every change in this repository, whoever writes it, human or ag
 - The crate's entry point calls those stages in that order, so the code reads in the order of
   the flow.
 - An `ARCHITECTURE.md` shows the whole path of the data across crates, with the owning type of
-  each stage.
+  each stage. Tests check that every type it names exists and that the entry points it lists call
+  their stages in its order.
 - The dependency arrows between crates are part of the design, and a test encodes them. Leaf
   crates depend on nothing internal, and breaking an arrow is a regression.
 - An `impl` lives with its type: in the file that declares the type, or below the directory that
@@ -100,7 +101,9 @@ These rules bind every change in this repository, whoever writes it, human or ag
   - It fails on a new violation that is not listed, and also on a listed line that no longer
     exists.
   - Each refactoring batch closes findings by deleting lines. At the end only the permanent
-    exceptions remain.
+    exceptions remain, each with a reason, and the `closed::*` tests fail on a line without one.
+  - The guards run with `cargo test -p code-rules` and in CI. Names come from `docs/glossary.md`
+    and `crates/code-rules/vocabulary.txt`.
 - **Every commit keeps the whole suite green.** Goldens and reference outputs stay byte-identical,
   and no numeric tolerance changes.
 - **Renamed a public item?** Docs, examples and tests follow in the same commit.

@@ -132,7 +132,8 @@ contribute, whatever their experience.
   path of the data and the type that owns each stage, and
   [docs/rust-practices.md](docs/rust-practices.md) for the code rules.
 - Before you open a PR, run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test -p stacker-core` and `cargo test -p stacker-ui --features fixtures`. The CI runs the
+  `cargo test -p stacker-core`, `cargo test -p stacker-ui --features fixtures` and
+  `cargo test -p code-rules` (the guards of the code rules). The CI runs the
   same checks on every pull request.
 - **AI-assisted development is welcome.** This project is built with AI coding agents, and
   your PR can be too. Use Claude, Copilot, Cursor or whatever helps you. Read what you send,

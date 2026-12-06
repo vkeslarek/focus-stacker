@@ -25,7 +25,11 @@ Other folders:
 - `cpp/`: C headers for the bindgen wrappers of LibRaw and libvips.
 - `vendor/gpui-pre-windows/`: a patched gpui dependency for the Windows build.
 - `packaging/`: package scripts and tables for the Windows zip and the Linux tar.gz (see below).
-- `.github/`: CI (`check`) and the release workflow.
+- `.github/`: CI (`check`: format, clippy, the core, UI and guard tests, the packaging tests) and the
+  release workflow.
+- `docs/`: the code rules (`rust-practices.md`), the glossary the `names` guard reads (`glossary.md`)
+  and the facade reference (`api-facade.md`). `ARCHITECTURE.md` at the root shows the path of the
+  data across the crates.
 - `image_tests/`: the maintainer's real photos. It is git-ignored. **Never read it in routine
   work, never write to it, never commit it.**
 - `.specs/`: specs, designs and task plans. Local to the maintainer and git-ignored.
@@ -94,12 +98,26 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 cargo test -p code-rules
 cargo test -p stacker-core
+cargo test -p ui-kit
 cargo test -p stacker-ui --features fixtures
 python3 -m unittest discover -s packaging/tests -v
 ```
 
 - **Never use `--all-features`.** It enables `real-data`, the heavy tests on real photos in
   `image_tests/`. Run those only when the maintainer asks.
+- **The guards** (`cargo test -p code-rules`) hold every rule of `docs/rust-practices.md` as a
+  ratchet. A rule's findings over a crate must equal the lines of
+  `crates/<crate>/code-rules/<rule>.allow`; the test fails on a new violation and on a line that
+  no longer matches. Never add a violation to an allowance file: fix the code. The lines that
+  remain are permanent exceptions, each with a reason, and the `closed::*` tests fail on a line
+  without one. The same target pins the test names, assertions and constants, checks the
+  dependency arrows, the crate headers and `ARCHITECTURE.md` (its stage owners exist, its entry
+  points call their stages in order). New words for identifiers go to `docs/glossary.md` or
+  `crates/code-rules/vocabulary.txt`.
+- Test targets: `stacker-core` has `api`, `decoding`, `library`, `session` and `stacking`
+  (directories of modules, one link step each); `ui-kit` has `components`, `gallery`, `purity` and
+  `theme`; `stacker-ui` has `boundary`, `browser`, `shell` and `wizard`. Shared helpers live in the
+  `*-fixtures` crates. The `real_*` targets of `stacker-core` need `--features real-data`.
 - Test fixtures are synthetic (`stacker-core` feature `testkit`, `stacker-ui` feature
   `fixtures`).
 - Packages are built by `packaging/package-windows.sh` (cross-compiled with
@@ -109,7 +127,8 @@ python3 -m unittest discover -s packaging/tests -v
 
 ## Working rules
 
-- Follow [docs/rust-practices.md](docs/rust-practices.md).
+- Follow [docs/rust-practices.md](docs/rust-practices.md) and run `cargo test -p code-rules`
+  before every commit: it is light.
 - Keep `stacker-ui` free of rules. A rule that changes what the user sees (filtering, sorting,
   counting, …) lives in `stacker-core`, where the tests reach it.
 - Never weaken or delete a test to make it pass.
