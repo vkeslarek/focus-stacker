@@ -225,7 +225,9 @@ pub struct StackActionView {
     pub label: String,
     /// How many groups are selected.
     pub count: usize,
-} // "Focus stacking", 3
+    /// The text of the action that unchecks every group.
+    pub uncheck_label: String,
+} // "Focus stacking", 3, "Uncheck all"
 /// An error banner.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AlertView {

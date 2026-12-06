@@ -8,7 +8,7 @@ use crate::library::GroupId;
 use crate::outlier::GroupAnalysis;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// What finished groups keep for a re-fuse, shared with whoever started the batch.
 pub type Records = Arc<Mutex<HashMap<GroupId, GroupRecord>>>;
@@ -238,9 +238,8 @@ impl GroupReporter<'_> {
             return;
         };
         let group = self.group;
-        let Ok(mut last) = self.last.lock() else {
-            return;
-        };
+        // A poisoned lock still holds a valid pair: keep reporting.
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
         if phase != last.1 {
             last.1 = phase.clone();
             self.batch.post_state(group, phase);
@@ -312,10 +311,12 @@ impl Batch {
         let method = GroupPipeline::fusion_method(&self.settings);
         match GroupPipeline::process_full(job, &self.settings, &*method, &on_event, &self.cancel) {
             Ok(done) => {
-                if let Some(records) = &self.records
-                    && let Ok(mut record_map) = records.lock()
-                {
-                    record_map.insert(group, done.record);
+                if let Some(records) = &self.records {
+                    // A poisoned map is still a valid map: keep the record.
+                    records
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .insert(group, done.record);
                 }
                 self.post_state(
                     group,
@@ -332,5 +333,47 @@ impl Batch {
                 },
             ),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Progress still reaches the sink after the reporter's lock was poisoned.
+    #[test]
+    fn reporting_continues_after_a_panic_held_the_lock() {
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let sink_events = events.clone();
+        let sink: Arc<dyn EventSink<BatchEvent>> =
+            Arc::new(move |event: BatchEvent| sink_events.lock().unwrap().push(event));
+        let batch = Batch::new(
+            Vec::new(),
+            StackSettings::default(),
+            sink,
+            CancelToken::new(),
+        );
+        let reporter = GroupReporter {
+            batch: &batch,
+            group: GroupId(1),
+            last: Mutex::new((0.0, GroupRunState::Aligning)),
+        };
+        std::thread::scope(|scope| {
+            let _ = scope
+                .spawn(|| {
+                    let _guard = reporter.last.lock().unwrap();
+                    panic!("poison the lock");
+                })
+                .join();
+        });
+        assert!(reporter.last.is_poisoned());
+        reporter.report(GroupEvent::Fusing(Progress::new(1, 2)));
+        let events = events.lock().unwrap();
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, BatchEvent::Progress { .. })),
+            "{events:?}"
+        );
     }
 }

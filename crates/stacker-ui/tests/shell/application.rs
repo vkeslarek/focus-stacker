@@ -124,6 +124,16 @@ async fn application_opens_start_directory_and_lists_images(cx: &mut TestAppCont
 async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext) {
     use stacker_core::api::Command;
     let (window, shell, folder) = BatchShell::open(cx, "app_nav_guard", 6);
+    // The gate holds every decode, so the batch cannot finish before the dialogs are answered.
+    let gate = stacker_core::testkit::gate::FrameGate::closed();
+    let handle = shell.read_with(cx, |application_shell, _| {
+        application_shell.handle().clone()
+    });
+    handle.update(cx, |core_handle, _| {
+        core_handle
+            .mutable_stacker()
+            .set_frame_source(gate.factory())
+    });
     BatchShell::start(cx, &shell);
     assert!(BatchShell::is_running(cx, &shell));
     let other = folder.join("other");
@@ -179,10 +189,9 @@ async fn navigating_during_batch_asks_before_cancelling(cx: &mut TestAppContext)
         ShellHarness::current_folder_of(cx, &shell) == other
     });
     assert!(!BatchShell::is_running(cx, &shell));
-    let handle = shell.read_with(cx, |application_shell, _| {
-        application_shell.handle().clone()
-    });
     assert!(handle.update(cx, |core_handle, _| core_handle.wizard().is_none()));
+    // The batch was cancelled while the gate was closed: let the worker go on and see it.
+    gate.open();
     // The worker stops after the current frame operation: wait for it, then
     // the batch has not stacked every group.
     std::thread::sleep(std::time::Duration::from_secs(3));

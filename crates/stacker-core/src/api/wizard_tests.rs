@@ -1770,3 +1770,88 @@ fn api_failed_group_crosses_the_phase_of_its_progress() {
         assert_eq!(got, want, "failed at progress {progress_at}");
     }
 }
+
+/// A group that failed or was cancelled is checked again when its batch event arrives, so it can
+/// run again; a stacked group stays unchecked.
+#[test]
+fn failed_and_cancelled_groups_are_checked_again_and_stacked_ones_are_not() {
+    let directory = FacadeFixtures::temporary_directory("api_uncheck_stacked");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    // As after the start of a batch, which clears the checks (U13).
+    stacker.execute(Command::UncheckAllGroups).unwrap();
+    for (group, state) in [
+        (
+            1,
+            GroupRunState::Done {
+                output: directory.join("one.tif"),
+            },
+        ),
+        (
+            2,
+            GroupRunState::Failed {
+                reason: "no".into(),
+            },
+        ),
+    ] {
+        stacker
+            .session
+            .post_batch_event(WizardFixtures::state(group, state));
+    }
+    stacker.session.pump();
+    assert_eq!(stacker.session.library().selected_groups(), [GroupId(2)]);
+    stacker
+        .session
+        .post_batch_event(WizardFixtures::state(1, GroupRunState::Cancelled));
+    stacker.session.pump();
+    assert_eq!(
+        stacker.session.library().selected_groups(),
+        [GroupId(1), GroupId(2)]
+    );
+}
+
+/// Uncheck all clears every checked group and hides the Focus stacking action.
+#[test]
+fn uncheck_all_groups_clears_every_check() {
+    let directory = FacadeFixtures::temporary_directory("api_uncheck_all");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    assert_eq!(stacker.session.library().selected_groups().len(), 2);
+    assert_eq!(
+        stacker.execute(Command::UncheckAllGroups),
+        Ok(Outcome::Done)
+    );
+    assert!(stacker.session.library().selected_groups().is_empty());
+    assert_eq!(stacker.browser().toolbar.stack_action, None);
+}
+
+/// A re-fuse that fails or is cancelled leaves its done group unchecked, since the group and its
+/// output exist already.
+#[test]
+fn a_failed_refuse_does_not_check_the_group_again() {
+    let directory = FacadeFixtures::temporary_directory("api_refuse_unchecked");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    stacker.execute(Command::UncheckAllGroups).unwrap();
+    stacker.session.mark_refusing(GroupId(1));
+    for group in [1, 2] {
+        stacker.session.post_batch_event(WizardFixtures::state(
+            group,
+            GroupRunState::Failed {
+                reason: "no".into(),
+            },
+        ));
+    }
+    stacker.session.pump();
+    assert_eq!(stacker.session.library().selected_groups(), [GroupId(2)]);
+}
+
+/// Uncheck all leaves a locked group as it is, the way `SetGroupChecked` refuses it.
+#[test]
+fn uncheck_all_groups_skips_locked_groups() {
+    let directory = FacadeFixtures::temporary_directory("api_uncheck_locked");
+    let mut stacker = WizardFixtures::open_wizard(&directory);
+    stacker.session.lock_groups(&[GroupId(1)]);
+    assert_eq!(
+        stacker.execute(Command::UncheckAllGroups),
+        Ok(Outcome::Done)
+    );
+    assert_eq!(stacker.session.library().selected_groups(), [GroupId(1)]);
+}

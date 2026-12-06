@@ -107,3 +107,23 @@ fn toolbar_hides_focus_stacking_during_batch(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+/// The Uncheck all button next to Focus stacking dispatches `UncheckAllGroups`.
+#[gpui_kit::test]
+fn toolbar_uncheck_all_dispatches_the_command(cx: &mut TestAppContext) {
+    let (dispatch, log) = CommandRecorder::recording();
+    let view = ArtboardToolbar::of(Artboard::Main);
+    let (window, _) = WidgetProbe::open(cx, 1440.0, 120.0, move |_, _| {
+        ApplicationToolbar::new(&view, dispatch.clone()).into_any_element()
+    });
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(
+            window.find("uncheck-all-groups").label(),
+            Some("Uncheck all")
+        );
+        window.click("uncheck-all-groups", cx);
+    })
+    .unwrap();
+    assert_eq!(*log.borrow(), vec![Command::UncheckAllGroups]);
+}

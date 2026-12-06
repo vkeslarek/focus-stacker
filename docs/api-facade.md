@@ -62,6 +62,7 @@ pub enum Command {
     // Selection and editing
     SelectItem { item: ItemId, mode: SelectMode }, ClearSelection,
     SetGroupChecked { group: GroupId, checked: bool },
+    UncheckAllGroups,
     NewGroupFromSelection, RemoveSelectionFromGroup,
     DropOnGroup { dragged: ItemId, group: GroupId },   // moves the selection when `dragged` is selected
     DeleteGroup(GroupId), RevealGroupOutput(GroupId),
@@ -134,7 +135,7 @@ pub enum GroupButtonView {
     Idle { label: String, emphasized: bool },                         // primary while nothing is grouped
     Running { label: String, value_text: String, fraction: f32 },     // "Grouping…", "46%"
 }
-pub struct StackActionView { pub label: String, pub count: usize }    // "Focus stacking", 3
+pub struct StackActionView { pub label: String, pub count: usize, pub uncheck_label: String }    // "Focus stacking", 3, "Uncheck all"
 pub struct AlertView { pub title: String, pub message: String }
 pub enum CalloutView {
     Information { title: String, body: String },

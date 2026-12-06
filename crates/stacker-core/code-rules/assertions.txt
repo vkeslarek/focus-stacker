@@ -349,7 +349,7 @@ assert_eq||"Focus stacking"
 assert_eq||"Focus stacking"
 assert_eq||"Focus stacking"
 assert_eq||"Focus stacking"
-assert_eq||"Focus stacking" 1
+assert_eq||"Focus stacking" 1 "Uncheck all"
 assert_eq||"Frame #03"
 assert_eq||"Frame check:" "1 excluded" "1 suspect"
 assert_eq||"Frames are in focus order, near to far, and all start on. Switch off any you already know are bad; outliers are also checked automatically after alignment."

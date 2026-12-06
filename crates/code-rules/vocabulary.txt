@@ -329,6 +329,7 @@ constant
 constants
 constructors
 consumed
+container
 contains
 content
 continues
@@ -706,6 +707,7 @@ grouped
 grouping
 groups
 grown
+grows
 guard
 guarded
 guide
@@ -856,6 +858,7 @@ leaf
 least
 leave
 leaves
+leaving
 left
 length
 lens
@@ -1169,6 +1172,8 @@ preparing
 present
 presenter
 preserves
+press
+pressed
 preview
 previews
 previous
@@ -1324,6 +1329,7 @@ respect
 respects
 response
 rest
+resting
 restore
 restores
 result
@@ -1386,12 +1392,16 @@ scattered
 scenarios
 scene
 scenes
+schedule
 scope
 scopes
 score
 screen
 screens
 scrim
+scroll
+scrolling
+scrolls
 seam
 second
 secondary
@@ -1653,6 +1663,7 @@ tooltips
 top
 total
 totals
+toward
 trace
 track
 tracks
@@ -1685,6 +1696,7 @@ types
 typography
 unalignable
 uncentre
+uncheck
 unchecks
 uncorrelated
 undecodable

@@ -52,3 +52,21 @@ fn vips_error_text_is_returned() {
         other => panic!("expected Error::Vips, got ok={}", other.is_ok()),
     }
 }
+
+/// A property that cannot be set fails the call with `Error::Vips` and leaves the library usable; the operation is released on that path, which no safe API can observe.
+#[test]
+fn vips_property_failure_returns_an_error() {
+    let failure = VipsOperation::call(
+        "flip",
+        &[("direction", OperationArgument::Enum("sideways"))],
+    );
+    assert!(matches!(failure, Err(Error::Vips(_))));
+    let out = VipsOperation::call(
+        "black",
+        &[
+            ("width", OperationArgument::Integer(1)),
+            ("height", OperationArgument::Integer(1)),
+        ],
+    );
+    assert!(out.is_ok());
+}

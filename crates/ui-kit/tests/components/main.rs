@@ -4,6 +4,7 @@
 mod button;
 mod card;
 mod choice_cards;
+mod drag_scroll;
 mod floating;
 mod image_tile;
 mod layout;

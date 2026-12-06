@@ -293,6 +293,14 @@ impl Prepared {
     }
 }
 
+/// A bridge link that could not be measured.
+struct BridgeFailure {
+    /// The cache index of the frame the link was to reach.
+    to: usize,
+    /// The link's own error, as text.
+    reason: String,
+}
+
 /// The chain solved over the frames that are fused.
 struct Resolved {
     /// Per member, reference to frame coordinates.
@@ -315,7 +323,7 @@ impl Resolved {
     /// The links that join two members, plus a full-resolution bridging link
     /// across every place where a left-out frame separated two members (`known`
     /// holds bridges computed earlier, which are reused). Returns the usable
-    /// links and, apart, the bridges.
+    /// links, apart the bridges, and every bridge that failed.
     fn bridge_gaps(
         cache: &FrameCache,
         links: &[Link],
@@ -323,8 +331,9 @@ impl Resolved {
         members: &[usize],
         settings: &StackSettings,
         cancel: &CancelToken,
-    ) -> Result<(Vec<Link>, Vec<Link>)> {
+    ) -> Result<(Vec<Link>, Vec<Link>, Vec<BridgeFailure>)> {
         let compact = Self::compact_index(members);
+        let mut failures = Vec::new();
         let mut usable: Vec<Link> = links
             .iter()
             .filter(|link| compact.contains_key(&link.from) && compact.contains_key(&link.to))
@@ -356,33 +365,64 @@ impl Resolved {
                     transform: result.transform,
                 }),
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
-                // The chain solver reports a frame that nothing reaches.
-                Err(_) => {}
+                // The chain solver reports a frame that nothing reaches; keep every reason.
+                Err(error) => failures.push(BridgeFailure {
+                    to,
+                    reason: format!("{from} to {to}: {error}"),
+                }),
             }
         }
         usable.extend(bridges.iter().copied());
-        Ok((usable, bridges))
+        Ok((usable, bridges, failures))
     }
 
     /// The transform of every member of the solved chain, or an error naming a
-    /// member the chain does not reach.
+    /// member the chain does not reach, with the bridge failures that were to reach it (or all of
+    /// them when none names it).
     fn member_transforms(
         chain_transforms: &[Option<Transform>],
         members: &[usize],
+        failures: &[BridgeFailure],
     ) -> Result<Vec<Transform>> {
         let mut transforms = Vec::with_capacity(members.len());
         for (index, transform) in chain_transforms.iter().enumerate() {
             match transform {
                 Some(transform) => transforms.push(*transform),
                 None => {
+                    let reason = Self::failure_text(failures, members[index]);
                     return Err(Error::Invalid(format!(
-                        "frame {} could not be aligned to the others after the excluded frames were left out",
+                        "frame {} could not be aligned to the others after the excluded frames were left out{reason}",
                         members[index]
                     )));
                 }
             }
         }
         Ok(transforms)
+    }
+
+    /// The bridge failures to show for the unreached frame `frame`: those whose link was to
+    /// reach it, else all of them, joined with "; "; empty when no bridge failed.
+    fn failure_text(failures: &[BridgeFailure], frame: usize) -> String {
+        let named: Vec<&BridgeFailure> = failures
+            .iter()
+            .filter(|failure| failure.to == frame)
+            .collect();
+        let shown: Vec<&str> = if named.is_empty() {
+            failures
+                .iter()
+                .map(|failure| failure.reason.as_str())
+                .collect()
+        } else {
+            named
+                .iter()
+                .map(|failure| failure.reason.as_str())
+                .collect()
+        };
+        if shown.is_empty() {
+            String::new()
+        } else {
+            format!(": bridge link {}", shown.join("; "))
+        }
     }
 
     /// Solves the chain over `members` (cache indices, ascending) alone, with
@@ -396,7 +436,8 @@ impl Resolved {
         cancel: &CancelToken,
     ) -> Result<Resolved> {
         let compact = Self::compact_index(members);
-        let (usable, bridges) = Self::bridge_gaps(cache, links, known, members, settings, cancel)?;
+        let (usable, bridges, failures) =
+            Self::bridge_gaps(cache, links, known, members, settings, cancel)?;
         let compact_links: Vec<Link> = usable
             .iter()
             .map(|link| Link {
@@ -407,7 +448,7 @@ impl Resolved {
             .collect();
         let sizes: Vec<Size> = members.iter().map(|&frame| cache.size(frame)).collect();
         let solution = ChainSolver::solve(&compact_links, &sizes)?;
-        let transforms = Self::member_transforms(&solution.transforms, members)?;
+        let transforms = Self::member_transforms(&solution.transforms, members, &failures)?;
         let frames: Vec<(Size, Transform)> = sizes
             .iter()
             .copied()
@@ -722,5 +763,42 @@ mod tests {
         };
         let error = Prepared::in_job_order(3, &[0], &[], cached).unwrap_err();
         assert!(error.to_string().contains("frame 1"), "{error}");
+    }
+
+    /// The reason a bridge link failed reaches the error of the frame it left unreached.
+    #[test]
+    fn an_unreached_member_error_keeps_the_bridge_reason() {
+        let failures = [BridgeFailure {
+            to: 2,
+            reason: "1 to 2: too few matches".into(),
+        }];
+        let error = Resolved::member_transforms(&[None], &[2], &failures).unwrap_err();
+        assert!(error.to_string().contains("too few matches"), "{error}");
+    }
+
+    /// Only the failures that name the unreached frame are shown when some do, and every one,
+    /// joined with "; ", when none does.
+    #[test]
+    fn unreached_member_errors_show_the_failures_that_name_the_frame() {
+        let failures = [
+            BridgeFailure {
+                to: 2,
+                reason: "1 to 2: too few matches".into(),
+            },
+            BridgeFailure {
+                to: 5,
+                reason: "4 to 5: no overlap".into(),
+            },
+        ];
+        let named = Resolved::member_transforms(&[None], &[5], &failures).unwrap_err();
+        assert!(named.to_string().contains("no overlap"), "{named}");
+        assert!(!named.to_string().contains("too few"), "{named}");
+        let joined = Resolved::member_transforms(&[None], &[9], &failures).unwrap_err();
+        assert!(
+            joined
+                .to_string()
+                .contains("too few matches; 4 to 5: no overlap"),
+            "{joined}"
+        );
     }
 }

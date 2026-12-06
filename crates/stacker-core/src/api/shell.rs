@@ -49,8 +49,9 @@ pub(super) struct Shell {
     pub refusing: HashSet<GroupId>,
     /// Cleared by the next successful navigation.
     pub alert: Option<AlertView>,
-    /// Photos in each subfolder of the open folder, counted when it opened.
-    pub folder_photos: HashMap<String, usize>,
+    /// Photos in each subfolder of the open folder, counted when it opened; `None` when the
+    /// subfolder could not be read.
+    pub folder_photos: HashMap<String, Option<usize>>,
 }
 
 impl Shell {
@@ -109,13 +110,32 @@ impl Shell {
             .map(|output| Effect::RevealPath(output.path.clone()))
     }
 
-    /// The supported images directly inside `directory`.
-    fn count_photos(directory: &Path) -> usize {
-        std::fs::read_dir(directory).map_or(0, |entries| {
+    /// The supported images directly inside `directory`, or `None` when it cannot be read.
+    fn count_photos(directory: &Path) -> Option<usize> {
+        let entries = std::fs::read_dir(directory).ok()?;
+        Some(
             entries
                 .flatten()
                 .filter(|entry| entry.path().is_file() && FileKind::of(&entry.path()).is_some())
-                .count()
-        })
+                .count(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::present::text::BrowserText;
+
+    /// A subfolder that cannot be read has no photo count, and its tile says so.
+    #[test]
+    fn a_missing_subfolder_has_no_photo_count() {
+        let mut shell = Shell::new();
+        shell.folder_opened(
+            Path::new("/nonexistent/focus-stacker"),
+            &["Gone".to_string()],
+        );
+        assert_eq!(shell.folder_photos.get("Gone"), Some(&None));
+        assert_eq!(BrowserText::folder_details(None), "Can't read folder");
     }
 }

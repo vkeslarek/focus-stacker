@@ -17,9 +17,16 @@ impl BrowserText {
         }
     }
 
-    /// The meta line of a folder tile (AD-017).
-    pub fn folder_details(photo_count: usize) -> String {
-        Plural::photos(photo_count)
+    /// The meta line of a folder tile that cannot be read.
+    pub const FOLDER_UNREADABLE: &str = "Can't read folder";
+
+    /// The meta line of a folder tile (AD-017): the photo count, or that the folder cannot be
+    /// read when `photo_count` is `None`.
+    pub fn folder_details(photo_count: Option<usize>) -> String {
+        match photo_count {
+            Some(count) => Plural::photos(count),
+            None => Self::FOLDER_UNREADABLE.into(),
+        }
     }
 
     /// The heading of the card shown while previews load, with the photo count.

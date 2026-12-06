@@ -31,7 +31,7 @@ impl BrowserPresenter {
                 .map(|name| FolderTileView {
                     name: name.clone(),
                     details: BrowserText::folder_details(
-                        shell.folder_photos.get(name).copied().unwrap_or(0),
+                        shell.folder_photos.get(name).copied().flatten(),
                     ),
                 })
                 .collect(),
@@ -69,6 +69,7 @@ impl BrowserPresenter {
             (library.stack_action_visible() && !session.batch_running()).then(|| StackActionView {
                 label: StatusText::FOCUS_STACKING.into(),
                 count: library.selected_groups().len(),
+                uncheck_label: StatusText::UNCHECK_ALL.into(),
             });
         ToolbarView {
             crumbs: directory.map_or_else(Vec::new, |current| Self::crumbs(current, home)),

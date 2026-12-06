@@ -173,7 +173,7 @@ mod tests {
             "Delete group (frames go back to Ungrouped)"
         );
         assert_eq!(BrowserText::UNGROUPED, "Ungrouped");
-        assert_eq!(BrowserText::folder_details(3), "3 photos");
+        assert_eq!(BrowserText::folder_details(Some(3)), "3 photos");
         assert_eq!(StatusText::UP_ONE_FOLDER, "Up one folder");
         assert_eq!(StatusText::PREFERENCES, "Preferences");
         // U14

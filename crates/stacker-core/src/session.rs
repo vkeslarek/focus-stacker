@@ -16,9 +16,10 @@ use crate::stack::pipeline::{GroupEvent, GroupJob, GroupPipeline, GroupRecord};
 use crate::stack::settings::StackSettings;
 use crate::wizard::{Wizard, WizardError, WizardGroupInput};
 use rayon::prelude::*;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, PoisonError};
 
 /// Longest side of a listing thumbnail; grouping computes its descriptors from
 /// the same image.
@@ -136,6 +137,9 @@ pub struct Session {
     wizard_epoch: u64,
     /// What finished groups keep for a re-fuse.
     records: Records,
+    /// Groups a re-fuse is running for: they are done already, so a failed or cancelled re-fuse
+    /// does not check them again.
+    refusing: HashSet<GroupId>,
     batch_cancel: CancelToken,
     /// The directory asked for while a batch runs.
     pending_navigation: Option<PathBuf>,
@@ -162,6 +166,7 @@ impl Session {
             wizard: None,
             wizard_epoch: 0,
             records: Records::default(),
+            refusing: HashSet::new(),
             batch_cancel: CancelToken::new(),
             pending_navigation: None,
         }
@@ -212,6 +217,18 @@ impl Session {
                             && state.is_final()
                         {
                             self.library.unlock_group(*group);
+                            // A stacked group stays unchecked; one that failed or was
+                            // cancelled is checked again so it can run again. A re-fuse that
+                            // failed leaves its done group (and its output) unchecked.
+                            let refused = self.refusing.remove(group);
+                            if !refused
+                                && matches!(
+                                    state,
+                                    GroupRunState::Failed { .. } | GroupRunState::Cancelled
+                                )
+                            {
+                                self.library.select_group(*group, true);
+                            }
                         }
                         wizard.apply_batch(event);
                     }
@@ -303,6 +320,29 @@ impl Session {
     /// against a locked group without running a batch.
     pub fn lock_groups(&mut self, ids: &[GroupId]) {
         self.library.lock_groups(ids);
+    }
+
+    /// Records that a re-fuse is running for `group`, as `refuse` does.
+    #[cfg(test)]
+    pub(crate) fn mark_refusing(&mut self, group: GroupId) {
+        self.refusing.insert(group);
+    }
+
+    /// Posts `event` as a batch worker would, for the wizard that is open now; `pump` applies it.
+    #[cfg(test)]
+    pub(crate) fn post_batch_event(&self, event: BatchEvent) {
+        self.inbox.send(Tagged {
+            generation: self.generation,
+            event: Event::Batch {
+                epoch: self.wizard_epoch,
+                event,
+            },
+        });
+    }
+
+    /// Unchecks every group.
+    pub fn clear_group_checks(&mut self) {
+        self.library.clear_group_checks();
     }
 
     /// Lifts the lock of a group.
@@ -403,7 +443,8 @@ impl Session {
         let settings = *wizard.settings();
         let ids: Vec<GroupId> = plan.iter().map(|planned| planned.group).collect();
         self.library.lock_groups(&ids);
-        // The batch owns these groups now: their checks clear (UI design system U13).
+        // The batch owns these groups now: their checks clear (UI design system U13). `pump`
+        // checks a group again if it fails or is cancelled, so it can run again.
         for id in &ids {
             self.library.select_group(*id, false);
         }
@@ -418,6 +459,7 @@ impl Session {
             .collect();
         self.batch_cancel = CancelToken::new();
         self.records = Records::default();
+        self.refusing.clear();
         let (cancel, records) = (self.batch_cancel.clone(), self.records.clone());
         let (inbox, generation, epoch) = (self.inbox.clone(), self.generation, self.wizard_epoch);
         let sink = Arc::new(move |event: BatchEvent| {
@@ -464,6 +506,7 @@ impl Session {
             })
         };
         self.mark_fusing(group);
+        self.refusing.insert(group);
         self.library.lock_groups(&[group]);
         std::thread::spawn(move || {
             Self::fuse_again(group, &include, &settings, &record, &post, &cancel)
@@ -489,12 +532,19 @@ impl Session {
         }
         let settings = *wizard.settings();
         let record = self
-            .records
-            .lock()
-            .ok()
-            .and_then(|records| records.get(&group).cloned())
+            .record_of(group)
             .ok_or_else(|| SessionError::CannotRefuse("the group's alignment is gone".into()))?;
         Ok((include, settings, record))
+    }
+
+    /// The record the first run kept for `group`, if any. A poisoned map is still a valid map,
+    /// so the record is there after a panic elsewhere.
+    fn record_of(&self, group: GroupId) -> Option<GroupRecord> {
+        self.records
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&group)
+            .cloned()
     }
 
     /// The group leaves `Done` before the worker starts, so a second click
@@ -529,9 +579,8 @@ impl Session {
                 GroupEvent::Fusing(progress) => 0.2 + 0.8 * progress.fraction(),
                 _ => return,
             };
-            if let Ok(mut last_fraction) = last.lock()
-                && fraction > *last_fraction
-            {
+            let mut last_fraction = last.lock().unwrap_or_else(PoisonError::into_inner);
+            if fraction > *last_fraction {
                 *last_fraction = fraction;
                 post(BatchEvent::Progress {
                     group,
@@ -580,6 +629,7 @@ impl Session {
     fn discard_wizard(&mut self) {
         self.batch_cancel.cancel();
         self.records = Records::default();
+        self.refusing.clear();
         self.wizard_epoch += 1;
         self.wizard = None;
     }
@@ -673,5 +723,69 @@ impl Drop for Session {
         self.cancel.cancel();
         self.grouping_cancel.cancel();
         self.batch_cancel.cancel();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::align::Alignment;
+    use crate::image::Rectangle;
+    use crate::outlier::GroupAnalysis;
+
+    /// Builds the records the tests store.
+    struct RecordFixture;
+
+    impl RecordFixture {
+        /// A record with nothing in it but its output path.
+        fn empty() -> GroupRecord {
+            let crop = Rectangle {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            };
+            GroupRecord {
+                frames: Vec::new(),
+                kept: Vec::new(),
+                alignment: Alignment {
+                    reference: 0,
+                    transforms: Vec::new(),
+                    sizes: Vec::new(),
+                    crop,
+                    pairs: Vec::new(),
+                },
+                links: Vec::new(),
+                bridges: Vec::new(),
+                analysis: GroupAnalysis {
+                    frames: Vec::new(),
+                    links: Vec::new(),
+                },
+                fused: Vec::new(),
+                fused_transforms: Vec::new(),
+                crop,
+                output: PathBuf::from("kept.tif"),
+            }
+        }
+    }
+
+    /// A re-fuse still finds the record of a group after the records lock was poisoned.
+    #[test]
+    fn the_record_is_found_after_a_panic_while_the_records_are_locked() {
+        let session = Session::new(Arc::new(|| {}));
+        let records = session.records.clone();
+        records
+            .lock()
+            .unwrap()
+            .insert(GroupId(1), RecordFixture::empty());
+        let records_clone = records.clone();
+        let _ = std::thread::spawn(move || {
+            let _guard = records_clone.lock().unwrap();
+            panic!("a panic while the records are locked");
+        })
+        .join();
+        assert!(records.is_poisoned());
+        let record = session.record_of(GroupId(1)).expect("the record is kept");
+        assert_eq!(record.output, PathBuf::from("kept.tif"));
     }
 }

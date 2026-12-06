@@ -91,6 +91,8 @@ pub enum Command {
         /// Whether the group is now checked for stacking.
         checked: bool,
     },
+    /// Unchecks every group checked for stacking.
+    UncheckAllGroups,
     /// Makes a group of the selected items.
     NewGroupFromSelection,
     /// Takes the selected items out of their groups.
@@ -326,6 +328,7 @@ impl Stacker {
             Command::SelectItem { item, mode } => self.select_item(item, mode),
             Command::ClearSelection => self.clear_selection(),
             Command::SetGroupChecked { group, checked } => self.set_group_checked(group, checked),
+            Command::UncheckAllGroups => self.uncheck_all_groups(),
             Command::NewGroupFromSelection => self.new_group_from_selection(),
             Command::RemoveSelectionFromGroup => self.remove_selection_from_group(),
             Command::DropOnGroup { dragged, group } => self.drop_on_group(dragged, group),
