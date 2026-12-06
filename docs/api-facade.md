@@ -17,6 +17,11 @@ pub use crate::platform::Os;                              // packaging: `Os::sta
 /// Versions of the native libraries that are loaded (`--version`, packaging PKG-40).
 pub struct LibraryVersions { pub libraw: String, pub libvips: String, pub opencv: String }
 
+impl LibraryVersions {
+    /// Reads the versions from the loaded libraries, not from the headers.
+    pub fn current() -> LibraryVersions;
+}
+
 /// Called from worker threads when `Stacker::pump` has work.
 pub type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;
 

@@ -4,8 +4,6 @@ build.rs windows_clang_args
 examples/ab_regulariser.rs group_files
 examples/ab_regulariser.rs main  # language: a binary, example or build script starts at main
 examples/ab_regulariser.rs run
-src/api/mod.rs library_versions
-src/api/shell.rs count_photos
 src/api/tests.rs bracket
 src/api/tests.rs counting_waker
 src/api/tests.rs open_with_group
@@ -13,9 +11,6 @@ src/api/tests.rs owned_clone_debug_eq
 src/api/tests.rs run_event
 src/api/tests.rs started_batch_of_three
 src/api/tests.rs temp_dir
-src/api/wizard_commands.rs session_error
-src/api/wizard_commands.rs snap
-src/api/wizard_commands.rs wizard_error
 src/api/wizard_tests.rs done
 src/api/wizard_tests.rs flagged_analysis
 src/api/wizard_tests.rs frames_view

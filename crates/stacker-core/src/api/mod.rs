@@ -1,6 +1,7 @@
 //! `stacker_core::api` - the only surface the UI uses. Commands go in, owned
 //! view-data and change notifications come out; no worker type escapes.
 
+mod browser_commands;
 mod present;
 mod shell;
 pub mod view;
@@ -26,12 +27,14 @@ pub struct LibraryVersions {
     pub opencv: String,
 }
 
-/// Reads the versions from the loaded libraries, not from the headers.
-pub fn library_versions() -> LibraryVersions {
-    LibraryVersions {
-        libraw: crate::ffi::libraw::LibRaw::version(),
-        libvips: crate::ffi::vips::Vips::version(),
-        opencv: crate::image::OpenCv::version(),
+impl LibraryVersions {
+    /// Reads the versions from the loaded libraries, not from the headers.
+    pub fn current() -> LibraryVersions {
+        LibraryVersions {
+            libraw: crate::ffi::libraw::LibRaw::version(),
+            libvips: crate::ffi::vips::Vips::version(),
+            opencv: crate::image::OpenCv::version(),
+        }
     }
 }
 
@@ -243,197 +246,50 @@ impl Stacker {
         Ok(outcome)
     }
 
+    /// Runs one command on the session or the shell; each arm is one method of the family the
+    /// command belongs to (`browser_commands.rs`, `wizard_commands.rs`).
     fn run(&mut self, command: Command) -> Result<Outcome, ApiError> {
         match command {
             Command::OpenFolder(dir) => self.open_folder(&dir),
-            Command::OpenParent => {
-                let parent = self
-                    .session
-                    .current_dir()
-                    .ok_or(ApiError::NoFolder)?
-                    .parent()
-                    .map(|p| p.to_path_buf())
-                    .ok_or(ApiError::NoFolder)?;
-                self.open_folder(&parent)
-            }
-            Command::OpenSubfolder(name) => {
-                let dir = self.session.current_dir().ok_or(ApiError::NoFolder)?;
-                if !self.session.library().subdirs().contains(&name) {
-                    return Err(ApiError::Blocked(format!("There is no folder {name}")));
-                }
-                let dir = dir.join(name);
-                self.open_folder(&dir)
-            }
-            Command::SelectItem { item, mode } => {
-                self.check_item_unlocked(item)?;
-                self.session.select_item(item, mode);
-                Ok(Outcome::Done)
-            }
-            Command::ClearSelection => {
-                self.session.clear_selection();
-                Ok(Outcome::Done)
-            }
-            Command::SetGroupChecked { group, checked } => {
-                let g = self
-                    .session
-                    .library()
-                    .group(group)
-                    .ok_or(ApiError::UnknownGroup(group))?;
-                if g.locked {
-                    return Err(ApiError::GroupLocked(group));
-                }
-                self.session.select_group(group, checked);
-                Ok(Outcome::Done)
-            }
-            Command::NewGroupFromSelection => {
-                let items = self.session.library().selected_items().to_vec();
-                self.edit(EditOp::CreateGroup { items })
-            }
-            Command::RemoveSelectionFromGroup => {
-                let items = self.session.library().selected_items().to_vec();
-                self.edit(EditOp::RemoveFromGroup { items })
-            }
-            Command::DropOnGroup { dragged, group } => {
-                let selected = self.session.library().selected_items();
-                let items = if selected.contains(&dragged) {
-                    selected.to_vec()
-                } else {
-                    vec![dragged]
-                };
-                self.edit(EditOp::MoveToGroup { items, group })
-            }
+            Command::OpenParent => self.open_parent(),
+            Command::OpenSubfolder(name) => self.open_subfolder(name),
+            Command::SelectItem { item, mode } => self.select_item(item, mode),
+            Command::ClearSelection => self.clear_selection(),
+            Command::SetGroupChecked { group, checked } => self.set_group_checked(group, checked),
+            Command::NewGroupFromSelection => self.new_group_from_selection(),
+            Command::RemoveSelectionFromGroup => self.remove_selection_from_group(),
+            Command::DropOnGroup { dragged, group } => self.drop_on_group(dragged, group),
             Command::DeleteGroup(group) => self.edit(EditOp::DeleteGroup { group }),
-            Command::GroupAutomatically => {
-                if self.session.current_dir().is_none() {
-                    return Err(ApiError::NoFolder);
-                }
-                match self.session.group_automatically() {
-                    GroupOutcome::Started => Ok(Outcome::Done),
-                    GroupOutcome::NeedsConfirmation => {
-                        self.ask(present::dialogs::DialogPresenter::regroup())
-                    }
-                }
-            }
-            Command::StopGrouping => {
-                if !self.session.grouping_running() {
-                    return Err(ApiError::Blocked("Grouping is not running".into()));
-                }
-                self.session.stop_grouping();
-                Ok(Outcome::Done)
-            }
-            Command::Confirm => {
-                let held = self
-                    .shell
-                    .confirmation
-                    .take()
-                    .ok_or(ApiError::NoConfirmation)?;
-                match held.kind {
-                    ConfirmKind::Regroup => {
-                        self.session.confirm_regroup();
-                        Ok(Outcome::Done)
-                    }
-                    ConfirmKind::LeaveDuringBatch => match self.session.resolve_navigation(true) {
-                        Some(nav) => self.navigated(nav),
-                        None => Ok(Outcome::Done),
-                    },
-                }
-            }
-            Command::Dismiss => {
-                let held = self
-                    .shell
-                    .confirmation
-                    .take()
-                    .ok_or(ApiError::NoConfirmation)?;
-                if held.kind == ConfirmKind::LeaveDuringBatch {
-                    self.session.resolve_navigation(false);
-                }
-                Ok(Outcome::Done)
-            }
+            Command::GroupAutomatically => self.group_automatically(),
+            Command::StopGrouping => self.stop_grouping(),
+            Command::Confirm => self.confirm(),
+            Command::Dismiss => self.dismiss(),
             Command::RevealGroupOutput(group) | Command::RevealOutput(group) => {
-                if self.session.library().group(group).is_none()
-                    && !self.shell.outputs.contains_key(&group)
-                {
-                    return Err(ApiError::UnknownGroup(group));
-                }
-                self.shell
-                    .reveal(group)
-                    .map(Outcome::Effect)
-                    .ok_or(ApiError::NoOutput(group))
+                self.reveal_output(group)
             }
-            Command::OpenOutputFolder => {
-                let dir = self.session.current_dir().ok_or(ApiError::NoFolder)?;
-                Ok(Outcome::Effect(Effect::OpenPath(dir.join("stacked"))))
-            }
-            Command::SetThumbnailSize(px) => {
-                self.shell.set_thumbnail_size(px);
-                Ok(Outcome::Done)
-            }
-            Command::SetTheme(theme) => {
-                self.shell.theme = theme;
-                Ok(Outcome::Done)
-            }
-            wizard @ (Command::OpenWizard
-            | Command::CloseWizard
-            | Command::MinimizeWizard
-            | Command::RestoreWizard
-            | Command::SetFrameOn { .. }
-            | Command::Next
-            | Command::Back
-            | Command::SetTransform(_)
-            | Command::SetFusion(_)
-            | Command::SetParam { .. }
-            | Command::ResetParams
-            | Command::StartStacking
-            | Command::CancelBatch
-            | Command::SetGroupFrames { .. }
-            | Command::ToggleLeftOut(_)
-            | Command::SetFrameUsed { .. }
-            | Command::Refuse(_)) => self.run_wizard(wizard),
-        }
-    }
-
-    fn open_folder(&mut self, dir: &std::path::Path) -> Result<Outcome, ApiError> {
-        match self.session.open_dir(dir) {
-            NavOutcome::ConfirmCancelBatch => self.ask(
-                present::dialogs::DialogPresenter::leave_during_batch(&self.session),
-            ),
-            nav => {
-                self.shell.confirmation = None;
-                self.navigated_to(nav, dir)
-            }
-        }
-    }
-
-    fn navigated(&mut self, nav: NavOutcome) -> Result<Outcome, ApiError> {
-        let dir = self
-            .session
-            .current_dir()
-            .map(|d| d.to_path_buf())
-            .unwrap_or_default();
-        self.navigated_to(nav, &dir)
-    }
-
-    fn navigated_to(
-        &mut self,
-        nav: NavOutcome,
-        dir: &std::path::Path,
-    ) -> Result<Outcome, ApiError> {
-        match nav {
-            NavOutcome::Opened => {
-                self.shell
-                    .folder_opened(dir, self.session.library().subdirs());
-                Ok(Outcome::Done)
-            }
-            NavOutcome::Failed(message) => {
-                let name = dir.file_name().map_or_else(
-                    || dir.display().to_string(),
-                    |n| n.to_string_lossy().into_owned(),
-                );
-                self.shell.folder_failed(&name, &message);
-                Err(ApiError::FolderUnreadable(message))
-            }
-            // Only `open_dir` answers this and the caller handled it.
-            NavOutcome::ConfirmCancelBatch => Err(ApiError::BatchRunning),
+            Command::OpenOutputFolder => self.open_output_folder(),
+            Command::SetThumbnailSize(px) => self.set_thumbnail_size(px),
+            Command::SetTheme(theme) => self.set_theme(theme),
+            Command::OpenWizard => self.open_wizard(),
+            Command::CloseWizard => self.close_wizard(),
+            Command::MinimizeWizard => self.minimize_wizard(),
+            Command::RestoreWizard => self.restore_wizard(),
+            Command::SetFrameOn { group, item, on } => self.set_frame_on(group, item, on),
+            Command::Next => self.next_step(),
+            Command::Back => self.previous_step(),
+            Command::SetTransform(choice) => self.set_transform(choice),
+            Command::SetFusion(choice) => self.set_fusion(choice),
+            Command::SetParam { key, value } => self.set_parameter(key, value),
+            Command::ResetParams => self.reset_parameters(),
+            Command::StartStacking => self.start_stacking(),
+            Command::CancelBatch => self.cancel_batch(),
+            Command::SetGroupFrames {
+                group,
+                op: operation,
+            } => self.set_group_frames(group, operation),
+            Command::ToggleLeftOut(group) => self.toggle_left_out(group),
+            Command::SetFrameUsed { group, item, used } => self.set_frame_used(group, item, used),
+            Command::Refuse(group) => self.refuse_group(group),
         }
     }
 

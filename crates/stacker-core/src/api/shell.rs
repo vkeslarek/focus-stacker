@@ -62,7 +62,7 @@ impl Shell {
     pub fn folder_opened(&mut self, dir: &Path, subdirs: &[String]) {
         self.folder_photos = subdirs
             .iter()
-            .map(|name| (name.clone(), count_photos(&dir.join(name))))
+            .map(|name| (name.clone(), Self::count_photos(&dir.join(name))))
             .collect();
         self.alert = None;
         self.outputs.clear();
@@ -94,14 +94,14 @@ impl Shell {
             .get(&group)
             .map(|o| Effect::RevealPath(o.path.clone()))
     }
-}
 
-/// The supported images directly inside `dir`.
-fn count_photos(dir: &Path) -> usize {
-    std::fs::read_dir(dir).map_or(0, |entries| {
-        entries
-            .flatten()
-            .filter(|e| e.path().is_file() && FileKind::of(&e.path()).is_some())
-            .count()
-    })
+    /// The supported images directly inside `directory`.
+    fn count_photos(directory: &Path) -> usize {
+        std::fs::read_dir(directory).map_or(0, |entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.path().is_file() && FileKind::of(&entry.path()).is_some())
+                .count()
+        })
+    }
 }

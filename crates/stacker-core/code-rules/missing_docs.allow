@@ -148,10 +148,6 @@ src/api/mod.rs Outcome::Effect
 src/api/mod.rs Outcome::NeedsConfirmation
 src/api/mod.rs Stacker
 src/api/mod.rs Stacker::edit
-src/api/mod.rs Stacker::navigated
-src/api/mod.rs Stacker::navigated_to
-src/api/mod.rs Stacker::open_folder
-src/api/mod.rs Stacker::run
 src/api/present/browser.rs BrowserPresenter::browser
 src/api/present/browser.rs BrowserPresenter::status
 src/api/present/browser.rs BrowserPresenter::toolbar
@@ -655,12 +651,6 @@ src/api/view.rs WizardView::step
 src/api/view.rs WizardView::steps
 src/api/view.rs WizardView::subtitle
 src/api/view.rs WizardView::title
-src/api/wizard_commands.rs Stacker::run_wizard
-src/api/wizard_commands.rs Stacker::settings_edit
-src/api/wizard_commands.rs Stacker::wizard_on
-src/api/wizard_commands.rs Stacker::wizard_ref
-src/api/wizard_commands.rs session_error
-src/api/wizard_commands.rs wizard_error
 src/api/wizard_tests.rs api_cancelled_batch_summary
 src/api/wizard_tests.rs api_close_while_refusing_hides_the_wizard_and_keeps_the_bar
 src/api/wizard_tests.rs api_failed_group_crosses_the_phase_it_stopped_in
