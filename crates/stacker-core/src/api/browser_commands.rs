@@ -92,6 +92,12 @@ impl Stacker {
         Ok(Outcome::Done)
     }
 
+    /// Unchecks every group for stacking.
+    pub(super) fn uncheck_all_groups(&mut self) -> Result<Outcome, ApiError> {
+        self.session.clear_group_checks();
+        Ok(Outcome::Done)
+    }
+
     /// Checks or unchecks a group for stacking; a locked group refuses.
     pub(super) fn set_group_checked(
         &mut self,

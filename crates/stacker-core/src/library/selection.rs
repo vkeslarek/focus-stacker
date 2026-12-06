@@ -21,6 +21,13 @@ impl Library {
         }
     }
 
+    /// Unchecks every group.
+    pub fn clear_group_checks(&mut self) {
+        for group in &mut self.groups {
+            group.selected = false;
+        }
+    }
+
     /// The ids of the selected groups.
     pub fn selected_groups(&self) -> Vec<GroupId> {
         self.groups

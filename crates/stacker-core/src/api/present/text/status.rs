@@ -16,6 +16,8 @@ impl StatusText {
     pub const GROUPING_BUTTON: &str = "Grouping…";
     /// The label of the Focus stacking action.
     pub const FOCUS_STACKING: &str = "Focus stacking";
+    /// The label of the action that unchecks every group.
+    pub const UNCHECK_ALL: &str = "Uncheck all";
     /// The label of the Preferences button.
     pub const PREFERENCES: &str = "Preferences";
     /// The label of the thumbnail slider.

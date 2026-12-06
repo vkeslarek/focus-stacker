@@ -148,6 +148,16 @@ impl ApplicationToolbar {
         })
     }
 
+    /// The Uncheck all button next to the Focus stacking button, when the view offers it.
+    fn uncheck_button(view: &ToolbarView, dispatch: &Dispatch) -> Option<Button> {
+        view.stack_action.as_ref().map(|action| {
+            let dispatch = dispatch.clone();
+            Button::new("uncheck-all-groups", action.uncheck_label.clone())
+                .variant(ButtonVariant::Ghost)
+                .on_click(move |_, window, cx| dispatch(Command::UncheckAllGroups, window, cx))
+        })
+    }
+
     /// The Preferences button; the screen owns the dialog it opens.
     fn preferences_button(view: &ToolbarView, on_preferences: Option<Handler>) -> IconButton {
         IconButton::new(
@@ -177,6 +187,9 @@ impl RenderOnce for ApplicationToolbar {
             .trailing(Self::group_button(&view, &dispatch));
         if let Some(stack) = Self::stack_button(&view, &dispatch) {
             bar = bar.trailing(stack);
+        }
+        if let Some(uncheck) = Self::uncheck_button(&view, &dispatch) {
+            bar = bar.trailing(uncheck);
         }
         bar.trailing(Divider::vertical())
             .trailing(Self::preferences_button(&view, self.on_preferences))

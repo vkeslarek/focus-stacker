@@ -546,7 +546,8 @@ fn api_focus_stacking_hidden_during_batch() {
         stacker.browser().toolbar.stack_action,
         Some(StackActionView {
             label: "Focus stacking".into(),
-            count: 1
+            count: 1,
+            uncheck_label: "Uncheck all".into()
         })
     );
     stacker.session.open_wizard().unwrap();

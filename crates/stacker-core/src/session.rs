@@ -212,6 +212,14 @@ impl Session {
                             && state.is_final()
                         {
                             self.library.unlock_group(*group);
+                            // A stacked group stays unchecked; one that failed or was
+                            // cancelled is checked again so it can run again.
+                            if matches!(
+                                state,
+                                GroupRunState::Failed { .. } | GroupRunState::Cancelled
+                            ) {
+                                self.library.select_group(*group, true);
+                            }
                         }
                         wizard.apply_batch(event);
                     }
@@ -303,6 +311,23 @@ impl Session {
     /// against a locked group without running a batch.
     pub fn lock_groups(&mut self, ids: &[GroupId]) {
         self.library.lock_groups(ids);
+    }
+
+    /// Posts `event` as a batch worker would, for the wizard that is open now; `pump` applies it.
+    #[cfg(test)]
+    pub(crate) fn post_batch_event(&self, event: BatchEvent) {
+        self.inbox.send(Tagged {
+            generation: self.generation,
+            event: Event::Batch {
+                epoch: self.wizard_epoch,
+                event,
+            },
+        });
+    }
+
+    /// Unchecks every group.
+    pub fn clear_group_checks(&mut self) {
+        self.library.clear_group_checks();
     }
 
     /// Lifts the lock of a group.
@@ -403,7 +428,8 @@ impl Session {
         let settings = *wizard.settings();
         let ids: Vec<GroupId> = plan.iter().map(|planned| planned.group).collect();
         self.library.lock_groups(&ids);
-        // The batch owns these groups now: their checks clear (UI design system U13).
+        // The batch owns these groups now: their checks clear (UI design system U13). `pump`
+        // checks a group again if it fails or is cancelled, so it can run again.
         for id in &ids {
             self.library.select_group(*id, false);
         }

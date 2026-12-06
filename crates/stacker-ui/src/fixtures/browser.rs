@@ -32,6 +32,7 @@ impl BrowserFixtures {
             stack_action: stack.map(|count| StackActionView {
                 label: "Focus stacking".into(),
                 count,
+                uncheck_label: "Uncheck all".into(),
             }),
             preferences_label: "Preferences".into(),
         }
