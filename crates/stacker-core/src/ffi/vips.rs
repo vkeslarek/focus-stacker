@@ -349,7 +349,11 @@ impl VipsOperation {
                 return Err(Error::Vips(Vips::last_error()));
             }
             for (name, argument) in arguments {
-                Self::set_property(operation, name, argument)?;
+                if let Err(failure) = Self::set_property(operation, name, argument) {
+                    // The operation is not yet owned by `Outputs`: release it here.
+                    bindings::g_object_unref(operation as *mut c_void);
+                    return Err(failure);
+                }
             }
             // On success the cache hands back a (possibly different) built
             // operation and consumes ours.
