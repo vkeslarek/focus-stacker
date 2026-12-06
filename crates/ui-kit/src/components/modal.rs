@@ -242,6 +242,7 @@ impl RenderOnce for Modal {
     }
 }
 
+/// The callback of a modal button.
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// A two-choice confirmation on a small [`Modal`] (452 px, radius 14).

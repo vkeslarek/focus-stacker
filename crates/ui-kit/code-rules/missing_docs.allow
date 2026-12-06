@@ -1,15 +1,1 @@
 # missing_docs - ui-kit
-src/components/bars.rs NavigateHandler
-src/components/button.rs ButtonVariant::padding
-src/components/button.rs ButtonVariant::weight
-src/components/button.rs ClickHandler
-src/components/choice_cards.rs ChangeHandler
-src/components/image_tile.rs ClickHandler
-src/components/layout.rs ItemBuilder
-src/components/media_card.rs ToggleHandler
-src/components/modal.rs Handler
-src/components/review.rs OpenHandler
-src/components/review.rs ToggleHandler
-src/components/section_header.rs CheckHandler
-src/components/segmented.rs ChangeHandler
-src/components/toggle.rs ToggleHandler

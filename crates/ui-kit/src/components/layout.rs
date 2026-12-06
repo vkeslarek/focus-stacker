@@ -47,13 +47,14 @@ impl TileGridState {
     }
 }
 
+/// Builds the tile at an index of a `TileGrid`.
 type ItemBuilder = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 
 /// A wrapping grid of equal tiles drawn as a virtual list of rows.
 ///
 /// Props: element ID, the state, the item count, the width available to the
 /// grid, the minimum tile width, the height of a tile and a builder of the
-/// tile at an index. A row holds `columns_for(width)` tiles of equal width
+/// tile at an index. A row holds `TileGrid::columns_for(width)` tiles of equal width
 /// with 14 px between them; rows are 12 px apart. When the width changes the
 /// number of columns is recomputed and the grid scrolls so that the first
 /// tile that was visible stays in the first visible row.

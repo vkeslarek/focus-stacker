@@ -22,6 +22,7 @@ pub const DRAGGING_OPACITY: f32 = 0.38;
 /// How much of a locked tile stays visible.
 pub const LOCKED_OPACITY: f32 = 0.5;
 
+/// The callback of a click on a tile.
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A clickable tile with an icon, a title and a meta line.

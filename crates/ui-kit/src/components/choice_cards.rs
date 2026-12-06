@@ -11,6 +11,7 @@ use gpui_kit::{
 use crate::components::{Text, TextStyle};
 use crate::theme::{Tokens, Tone};
 
+/// The callback of a choice of cards: it receives the value of the chosen card.
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// One option of a card group.

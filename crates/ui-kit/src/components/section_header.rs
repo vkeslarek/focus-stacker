@@ -48,6 +48,7 @@ impl HeaderSurface {
     }
 }
 
+/// The callback of the section check box: it receives the next checked value.
 type CheckHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// The header of a list section.

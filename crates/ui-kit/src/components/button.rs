@@ -102,6 +102,7 @@ impl ButtonVariant {
         }
     }
 
+    /// The font weight of the label: semibold for the filled variants, medium for the others.
     fn weight(self) -> FontWeight {
         match self {
             ButtonVariant::Primary | ButtonVariant::Danger => FontWeight::SEMIBOLD,
@@ -109,6 +110,7 @@ impl ButtonVariant {
         }
     }
 
+    /// The horizontal padding of a button of this variant at `size`.
     fn padding(self, size: ButtonSize) -> Pixels {
         match (size, self) {
             (ButtonSize::Small, ButtonVariant::Ghost | ButtonVariant::DangerText) => px(8.0),
@@ -120,6 +122,7 @@ impl ButtonVariant {
     }
 }
 
+/// The callback of a button click.
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A command button.

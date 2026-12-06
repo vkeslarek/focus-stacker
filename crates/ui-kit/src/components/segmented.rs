@@ -10,6 +10,7 @@ use gpui_kit::{
 
 use crate::theme::{MONO_FAMILY, Tokens};
 
+/// The callback of a segmented control: it receives the value of the chosen segment.
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// One option of a [`SegmentedControl`].

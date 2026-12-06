@@ -58,6 +58,7 @@ impl RenderOnce for Divider {
     }
 }
 
+/// The callback of a bar that navigates: it receives the index of the chosen step.
 type NavigateHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// The path of the current location.

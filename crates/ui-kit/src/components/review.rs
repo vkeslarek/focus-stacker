@@ -17,6 +17,7 @@ use crate::components::{Switch, Tag, TagSize, Text, TextStyle};
 use crate::icon::{Icon, IconName};
 use crate::theme::{MONO_FAMILY, Palette, Tokens, Tone};
 
+/// The callback of a review row switch: it receives the next on or off value.
 type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A list row of an item with a verdict and a toggle.
@@ -309,6 +310,7 @@ impl RenderOnce for ReviewRow {
     }
 }
 
+/// The callback of a `Disclosure` header: it receives the next value of `expanded`.
 type OpenHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A collapsible section.

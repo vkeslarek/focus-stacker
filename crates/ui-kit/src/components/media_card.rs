@@ -22,6 +22,7 @@ pub const MEDIA_CARD_WIDTH: f32 = 124.0;
 /// The image area's height.
 pub const MEDIA_CARD_IMAGE_HEIGHT: f32 = 80.0;
 
+/// The callback of the card switch: it receives the next on or off value.
 type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A card for one item of a strip.

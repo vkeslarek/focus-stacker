@@ -20,6 +20,7 @@ pub const CHECKBOX_DISABLED_OPACITY: f32 = 0.35;
 /// How much of a disabled switch stays visible.
 pub const SWITCH_DISABLED_OPACITY: f32 = 0.40;
 
+/// The callback of a switch or check box: it receives the next on or off value.
 type ToggleHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// A binary choice drawn as an 18 px box.
