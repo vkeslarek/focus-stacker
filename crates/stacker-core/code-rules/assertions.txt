@@ -1553,3 +1553,7 @@ assert||6
 assert||6 12 "decodes: {first_names:?}"
 assert||87
 assert||false
+assert||
+assert||"frame 1" "{error}"
+assert||"got {result:?}"
+assert||"plane 0" "{error}"

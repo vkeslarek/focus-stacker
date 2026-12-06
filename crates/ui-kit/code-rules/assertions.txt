@@ -563,3 +563,7 @@ assert||0 1 0 0 "a TrueType file"
 assert||1 "Inter medium"
 assert||2 "Inter semibold"
 assert||3 "JetBrains Mono regular"
+assert_eq||
+assert_eq||"ui-kit-fixtures Cargo.toml"
+assert|! && !|"stacker-core" "stacker_core" "ui-kit-fixtures must not depend on the core crate"
+assert||

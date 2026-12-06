@@ -4,3 +4,4 @@
 [(&str,TransformChoice);5] [("Auto",TransformChoice::Auto),("Reposition",TransformChoice::Reposition),("ScaleTranslation",TransformChoice::ScaleTranslation),("Similarity",TransformChoice::Similarity),("Perspective",TransformChoice::Perspective),]
 f32 1384.0
 f32 1384.0
+&str "stacker-ui-fixtures/"

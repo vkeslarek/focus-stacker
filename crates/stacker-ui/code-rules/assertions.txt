@@ -534,3 +534,5 @@ assert||3 "OpenCV 4." "{}" 3
 assert||4 "title"
 assert||8 "title"
 assert||||"Aligning" "Fusing" "{group:?} was aligning or fusing: {set:?}"
+assert_eq||"stacker-ui-fixtures/src/x.rs" "library" "image"
+assert||"stacker-ui-fixtures/src/x.rs"

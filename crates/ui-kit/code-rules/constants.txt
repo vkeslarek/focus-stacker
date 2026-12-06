@@ -5,3 +5,4 @@
 [&str;6] ["Pictures","2026","Springworkshopwiththelongfoldername","Day2","Macrobench","Group1originals",]
 [&str;6] ["focus_handle","track_focus","FocusHandle","text_align","TextAlign","focus_visible",]
 [&str;8] ["stack","focus","fusion","outlier","align","bracket","tiff","raw",]
+[IconName;22] [IconName::Layers,IconName::ArrowUp,IconName::ChevronRight,IconName::Folder,IconName::GridAuto,IconName::ListQueue,IconName::Sliders,IconName::Lock,IconName::Trash,IconName::ArrowDown,IconName::Plus,IconName::Minus,IconName::Close,IconName::Check,IconName::AlertCircle,IconName::AlertTriangle,IconName::ImageOff,IconName::ImageFrame,IconName::Reset,IconName::MinimizeDown,IconName::SplitArrows,IconName::Arc,]
