@@ -32,7 +32,7 @@ impl Line {
     pub fn is_open_debt(&self) -> bool {
         match &self.reason {
             None => true,
-            Some(reason) => reason.starts_with("debt"),
+            Some(reason) => reason.to_ascii_lowercase().starts_with("debt"),
         }
     }
 

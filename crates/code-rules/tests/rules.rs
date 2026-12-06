@@ -473,6 +473,7 @@ mod engine {
             .collect();
         assert_eq!(found, vec!["a", "c"]);
     }
+
     /// `lint_suppressions` lists every `allow` and `expect` with its lint names, and marks a
     /// file-scope one and `too_many_arguments` as debt that is never permanent.
     #[test]
@@ -606,6 +607,14 @@ mod engine {
             .map(|line| line.item.as_str())
             .collect();
         assert_eq!(open, vec!["one", "two"]);
+    }
+
+    /// A reason that starts with `Debt` in any case is open debt too.
+    #[test]
+    fn a_reason_starting_with_capital_debt_is_open_debt() {
+        let text = "src/a.rs one # Debt: close it\nsrc/a.rs two # DEBT: close it\nsrc/a.rs three # debtor is a word\n";
+        let allowance = Allowance::parse("x.allow", text).expect("parses");
+        assert_eq!(allowance.open_debt().len(), 3);
     }
 
     /// Comment lines and blank lines are skipped, and a reason is read after the first `#`.
@@ -1104,6 +1113,19 @@ mod engine {
         );
     }
 
+    /// A header whose sections are not in the order Purpose, Module map, Data path fails.
+    #[test]
+    fn sections_out_of_order_fail() {
+        let in_order = "//! # Purpose\n//! Does things.\n//!\n//! # Module map\n//! - `first`: one.\n\
+                        //!\n//! # Data path\n//! input → `first` → output.\npub mod first;\n";
+        assert!(CrateHeader::problems(in_order).is_empty());
+        let swapped = "//! # Module map\n//! - `first`: one.\n//!\n//! # Purpose\n//! Does things.\n\
+                       //!\n//! # Data path\n//! input → `first` → output.\npub mod first;\n";
+        let problems = CrateHeader::problems(swapped);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("order"), "{problems:?}");
+    }
+
     /// A stage whose owning type or entry method the crate does not declare fails, and the text
     /// names the stage; so does a type of the input or output column that no crate declares.
     #[test]
@@ -1419,6 +1441,16 @@ mod closed {
             Self::matching(rule, |line| keep(line) && line.is_open_debt())
         }
 
+        /// Fails when `rule` has any line at all that `keep` accepts: a rule that claims zero.
+        fn assert_none(rule: &str, keep: impl Fn(&Line) -> bool) {
+            let lines = Self::matching(rule, keep);
+            assert!(
+                lines.is_empty(),
+                "{rule} is closed at zero lines, so a reasoned line fails too:\n{}",
+                lines.join("\n")
+            );
+        }
+
         /// A line about a file that is neither a test nor an example.
         fn in_production(line: &Line) -> bool {
             !Self::in_tests_and_examples(line)
@@ -1511,6 +1543,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("method_length", ClosedLines::in_production);
     }
 
     /// No test or example function over its length limit stays listed without a reason.
@@ -1522,6 +1555,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("method_length", ClosedLines::in_tests_and_examples);
     }
 
     /// No `lint_suppressions` line stays listed without a reason, and none names a file-scope attribute or `too_many_arguments`, whatever its reason.
@@ -1552,6 +1586,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("macro_definitions", ClosedLines::anywhere);
     }
 
     /// No `impl_location` line stays listed without a reason.
@@ -1563,6 +1598,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("impl_location", ClosedLines::anywhere);
     }
 
     /// No `single_implementer_traits` line stays listed without a reason.
@@ -1618,6 +1654,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("forbidden_module_names", ClosedLines::anywhere);
     }
 
     /// No `missing_docs` line stays listed without a reason.
@@ -1629,6 +1666,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("missing_docs", ClosedLines::anywhere);
     }
 
     /// No `file_headers` line stays listed without a reason.
@@ -1640,6 +1678,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("file_headers", ClosedLines::anywhere);
     }
 
     /// No `doc_code_blocks` line stays listed without a reason.
@@ -1651,6 +1690,7 @@ mod closed {
             "lines without a reason:\n{}",
             open.join("\n")
         );
+        ClosedLines::assert_none("doc_code_blocks", ClosedLines::anywhere);
     }
 }
 

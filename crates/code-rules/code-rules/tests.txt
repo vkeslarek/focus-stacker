@@ -181,3 +181,5 @@ unsafe_sites
 unsafe_sites
 unsafe_sites
 writing_pin_files_refuses_to_lose_a_line
+sections_out_of_order_fail
+a_reason_starting_with_capital_debt_is_open_debt

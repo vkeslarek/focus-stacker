@@ -52,6 +52,15 @@ impl CrateHeader {
                 Some(_) => {}
             }
         }
+        let indices: Vec<Option<usize>> = Self::SECTIONS
+            .iter()
+            .map(|name| sections.iter().position(|(title, _)| title == name))
+            .collect();
+        if indices.iter().all(Option::is_some) && !indices.is_sorted() {
+            problems.push(
+                "the sections are not in the order Purpose, Module map, Data path".to_string(),
+            );
+        }
         let declared: BTreeSet<String> = tree
             .items
             .iter()
