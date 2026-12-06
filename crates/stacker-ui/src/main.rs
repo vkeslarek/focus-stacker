@@ -28,7 +28,7 @@ fn start_dir() -> PathBuf {
             positional.push(arg);
         }
     }
-    Os::current().start_dir(positional.into_iter().next().map(PathBuf::from), &|k| {
+    Os::current().start_folder(positional.into_iter().next().map(PathBuf::from), &|k| {
         std::env::var(k).ok()
     })
 }

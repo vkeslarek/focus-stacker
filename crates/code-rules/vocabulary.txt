@@ -160,6 +160,7 @@ brightness
 broken
 browse
 browser
+buffer
 buffered
 build
 builder
@@ -484,6 +485,7 @@ entity
 entries
 entry
 enum
+environment
 epoch
 epsilon
 equal
@@ -658,6 +660,7 @@ guided
 half
 halo
 halve
+halved
 handle
 handler
 handles
@@ -992,6 +995,7 @@ origins
 other
 out
 outcome
+outcomes
 outlier
 outliers
 outline
@@ -1553,6 +1557,7 @@ transition
 translation
 translations
 transpose
+transposed
 tree
 trees
 trigger
@@ -1671,6 +1676,7 @@ word
 words
 work
 worker
+workers
 working
 workspace
 worst

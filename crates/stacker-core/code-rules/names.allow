@@ -474,7 +474,6 @@ src/align/refine.rs EccRefiner::ecc_run::a
 src/align/refine.rs EccRefiner::ecc_run::b
 src/align/refine.rs EccRefiner::ecc_run::cc
 src/align/refine.rs EccRefiner::ecc_run::e
-src/align/refine.rs EccRefiner::from_cv
 src/align/refine.rs EccRefiner::from_cv::t
 src/align/refine.rs EccRefiner::project::a
 src/align/refine.rs EccRefiner::project::c
@@ -503,11 +502,8 @@ src/align/refine.rs EccRefiner::refine_with_correlation::init
 src/align/refine.rs EccRefiner::refine_with_correlation::min_level
 src/align/refine.rs EccRefiner::refine_with_correlation::min_level
 src/align/refine.rs EccRefiner::refine_with_correlation::params
-src/align/refine.rs EccRefiner::to_cv
 src/align/refine.rs EccRefiner::to_cv::t
-src/align/refine.rs EccRefiner::warp_mat
 src/align/refine.rs EccRefiner::warp_mat::c
-src/align/refine.rs EccRefiner::warp_mat::cv
 src/align/refine.rs EccRefiner::warp_mat::r
 src/align/refine.rs EccRefiner::warp_mat::t
 src/align/refine.rs EccRefiner::warp_transform::c
@@ -834,7 +830,6 @@ src/api/mod.rs Command::SetParam
 src/api/mod.rs Stacker::check_item_unlocked::g
 src/api/mod.rs Stacker::check_item_unlocked::g
 src/api/mod.rs Stacker::check_item_unlocked::it
-src/api/mod.rs Stacker::check_item_unlocked::lib
 src/api/mod.rs Stacker::drag_preview::g
 src/api/mod.rs Stacker::drag_preview::g
 src/api/mod.rs Stacker::edit::op
@@ -1178,7 +1173,6 @@ src/api/wizard_tests.rs phase_states::p
 src/api/wizard_tests.rs processing_view::p
 src/api/wizard_tests.rs started_batch::dir
 src/api/wizard_tests.rs started_batch::g
-src/error.rs Error::Cv
 src/error.rs Error::fmt::e
 src/error.rs Error::fmt::f
 src/error.rs Error::fmt::m
@@ -1193,7 +1187,6 @@ src/ffi/libraw.rs AppliedParams::gamm
 src/ffi/libraw.rs AppliedParams::output_bps
 src/ffi/libraw.rs AppliedParams::use_camera_wb
 src/ffi/libraw.rs AppliedParams::user_qual
-src/ffi/libraw.rs LibRaw
 src/ffi/libraw.rs LibRaw::c_chars
 src/ffi/libraw.rs LibRaw::c_chars::c
 src/ffi/libraw.rs LibRaw::c_chars::c
@@ -1201,7 +1194,6 @@ src/ffi/libraw.rs LibRaw::c_chars::s
 src/ffi/libraw.rs LibRaw::cstr_to_string
 src/ffi/libraw.rs LibRaw::cstr_to_string::p
 src/ffi/libraw.rs LibRaw::strerror
-src/ffi/libraw.rs LibRawHandle
 src/ffi/libraw.rs LibRawHandle::applied_params
 src/ffi/libraw.rs LibRawHandle::applied_params::p
 src/ffi/libraw.rs LibRawHandle::copy_rgb16::b
@@ -1220,7 +1212,6 @@ src/ffi/libraw.rs LibRawHandle::open::rc
 src/ffi/libraw.rs LibRawHandle::open::rc
 src/ffi/libraw.rs LibRawHandle::ptr
 src/ffi/libraw.rs sys
-src/ffi/memory.rs AlignedBuffer
 src/ffi/memory.rs AlignedBuffer::as_mut_bytes
 src/ffi/memory.rs AlignedBuffer::new::len
 src/ffi/memory.rs AlignedBuffer::new::ptr
@@ -1800,7 +1791,6 @@ src/grouping/verify.rs SiftVerifier::features::c
 src/grouping/verify.rs SiftVerifier::features::f
 src/grouping/verify.rs SiftVerifier::features::f
 src/grouping/verify.rs SiftVerifier::features::k
-src/grouping/verify.rs SiftVerifier::features::mat
 src/grouping/verify.rs SiftVerifier::features::p
 src/grouping/verify.rs SiftVerifier::fit_similarity::dst
 src/grouping/verify.rs SiftVerifier::fit_similarity::m
@@ -1852,22 +1842,15 @@ src/image/filter.rs Plane::box_sum_column_block::a
 src/image/filter.rs Plane::box_sum_column_block::a
 src/image/filter.rs Plane::box_sum_column_block::a
 src/image/filter.rs Plane::box_sum_column_block::acc
-src/image/filter.rs Plane::box_sum_column_block::h
 src/image/filter.rs Plane::box_sum_column_block::o
 src/image/filter.rs Plane::box_sum_column_block::src
 src/image/filter.rs Plane::box_sum_column_block::v
 src/image/filter.rs Plane::box_sum_column_block::v
 src/image/filter.rs Plane::box_sum_column_block::v
-src/image/filter.rs Plane::box_sum_column_block::w
 src/image/filter.rs Plane::box_sum_columns::bw
-src/image/filter.rs Plane::box_sum_columns::h
-src/image/filter.rs Plane::box_sum_columns::r
-src/image/filter.rs Plane::box_sum_columns::w
 src/image/filter.rs Plane::box_sum_rows::acc
 src/image/filter.rs Plane::box_sum_rows::o
-src/image/filter.rs Plane::box_sum_rows::r
 src/image/filter.rs Plane::box_sum_rows::v
-src/image/filter.rs Plane::box_sum_rows::w
 src/image/filter.rs Plane::downsample2x2_sum::h
 src/image/filter.rs Plane::downsample2x2_sum::o
 src/image/filter.rs Plane::downsample2x2_sum::oh
@@ -1900,7 +1883,6 @@ src/image/filter.rs Plane::resize_area::w
 src/image/filter.rs Plane::resize_area::w
 src/image/filter.rs Plane::resize_area::wx
 src/image/filter.rs Plane::resize_area::wy
-src/image/filter.rs Plane::transposed
 src/image/filter.rs Plane::transposed::col
 src/image/filter.rs Plane::transposed::h
 src/image/filter.rs Plane::transposed::v
@@ -1959,7 +1941,6 @@ src/image/filter.rs tests::gaussian_blur_preserves_mean_and_matches_analytic_sig
 src/image/filter.rs tests::gaussian_blur_preserves_mean_and_matches_analytic_sigma::vy
 src/image/mod.rs Rect
 src/image/mod.rs Rgb16::code_from_unit::v
-src/image/mod.rs Rgb16::halved
 src/image/mod.rs Rgb16::halved::c
 src/image/mod.rs Rgb16::halved::c
 src/image/mod.rs Rgb16::halved::h
@@ -1967,21 +1948,14 @@ src/image/mod.rs Rgb16::halved::w
 src/image/mod.rs Rgb16::unit_from_code::v
 src/image/mod.rs SampleLayout::check_len
 src/image/mod.rs SampleLayout::check_len::len
-src/image/mod.rs opencv_mat
 src/image/mod.rs tests::u16_f32_roundtrip_is_exact::v
-src/image/opencv_mat.rs OpenCv
 src/image/opencv_mat.rs OpenCv::version::e
-src/image/opencv_mat.rs Plane::as_mat
-src/image/opencv_mat.rs Plane::from_mat
 src/image/opencv_mat.rs Plane::from_mat::m
 src/image/opencv_mat.rs tests::opencv_sift_detects_blobs::i
 src/image/opencv_mat.rs tests::opencv_sift_detects_blobs::img
 src/image/opencv_mat.rs tests::opencv_sift_detects_blobs::r
-src/image/opencv_mat.rs tests::plane_roundtrips_through_mat
 src/image/opencv_mat.rs tests::plane_roundtrips_through_mat::i
-src/image/opencv_mat.rs tests::plane_roundtrips_through_mat::mat
 src/io/cache/decode.rs DECODE_NS
-src/io/cache/decode.rs DecodeWorkers
 src/io/cache/decode.rs DecodeWorkers::decode_again::e
 src/io/cache/decode.rs DecodeWorkers::decode_again::e
 src/io/cache/decode.rs DecodeWorkers::decode_all::d
@@ -2034,7 +2008,6 @@ src/io/cache/mod.rs Colour::resample::t
 src/io/cache/mod.rs FrameCache::build_in::k
 src/io/cache/mod.rs FrameCache::build_with::dir
 src/io/cache/mod.rs FrameCache::create_run_directory::d
-src/io/cache/mod.rs FrameCache::create_run_directory::dir
 src/io/cache/mod.rs FrameCache::dir
 src/io/cache/mod.rs FrameCache::dir
 src/io/cache/mod.rs FrameCache::drop::dir
@@ -2062,7 +2035,6 @@ src/io/cache/mod.rs FrameCache::rgb_rows::k
 src/io/cache/mod.rs FrameCache::row_bytes::k
 src/io/cache/mod.rs FrameCache::size::k
 src/io/cache/mod.rs FrameCache::source::k
-src/io/cache/mod.rs FrameCache::take_outcomes
 src/io/cache/mod.rs FrameCache::take_outcomes::k
 src/io/cache/mod.rs FrameCache::take_outcomes::r
 src/io/cache/mod.rs tests::CacheFixture::base::dir
@@ -2557,10 +2529,8 @@ src/outlier/tiles.rs tile_residuals::v
 src/outlier/tiles.rs tile_residuals::w
 src/platform.rs Os::cache_base::env
 src/platform.rs Os::cache_base::v
-src/platform.rs Os::start_dir
-src/platform.rs Os::start_dir::arg
-src/platform.rs Os::start_dir::env
-src/platform.rs tests::Environment
+src/platform.rs Os::start_folder::arg
+src/platform.rs Os::start_folder::env
 src/platform.rs tests::Environment::of::k
 src/platform.rs tests::Environment::of::n
 src/platform.rs tests::Environment::of::v

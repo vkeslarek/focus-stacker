@@ -172,18 +172,21 @@ impl Plane {
 
     /// The row pass of `box_sum`: each pixel becomes the sum of its row window.
     fn box_sum_rows(&self, radius: u32) -> Plane {
-        let r = radius as usize;
+        let radius = radius as usize;
         self.map_rows(self.width, |row, out| {
             // Running sum in f64 so long rows do not drift.
-            let w = row.len();
-            let mut acc: f64 = row[..(r + 1).min(w)].iter().map(|&v| v as f64).sum();
+            let width = row.len();
+            let mut acc: f64 = row[..(radius + 1).min(width)]
+                .iter()
+                .map(|&v| v as f64)
+                .sum();
             for (x, o) in out.iter_mut().enumerate() {
                 *o = acc as f32;
-                if x + r + 1 < w {
-                    acc += row[x + r + 1] as f64;
+                if x + radius + 1 < width {
+                    acc += row[x + radius + 1] as f64;
                 }
-                if x >= r {
-                    acc -= row[x - r] as f64;
+                if x >= radius {
+                    acc -= row[x - radius] as f64;
                 }
             }
         })
@@ -191,20 +194,25 @@ impl Plane {
 
     /// The column pass of `box_sum`: a running sum per column, columns in parallel blocks.
     fn box_sum_columns(&self, radius: u32) -> Plane {
-        let r = radius as usize;
-        let (w, h) = (self.width as usize, self.height as usize);
+        let radius = radius as usize;
+        let (width, height) = (self.width as usize, self.height as usize);
         const BLOCK: usize = 256;
-        let blocks: Vec<(usize, Vec<f32>)> = (0..w)
+        let blocks: Vec<(usize, Vec<f32>)> = (0..width)
             .step_by(BLOCK)
             .collect::<Vec<_>>()
             .into_par_iter()
-            .map(|x0| (x0, self.box_sum_column_block(x0, BLOCK.min(w - x0), r)))
+            .map(|x0| {
+                (
+                    x0,
+                    self.box_sum_column_block(x0, BLOCK.min(width - x0), radius),
+                )
+            })
             .collect();
-        let mut data = vec![0.0f32; w * h];
+        let mut data = vec![0.0f32; width * height];
         for (x0, out) in blocks {
-            let bw = BLOCK.min(w - x0);
-            for y in 0..h {
-                data[y * w + x0..][..bw].copy_from_slice(&out[y * bw..][..bw]);
+            let bw = BLOCK.min(width - x0);
+            for y in 0..height {
+                data[y * width + x0..][..bw].copy_from_slice(&out[y * bw..][..bw]);
             }
         }
         Plane {
@@ -221,20 +229,20 @@ impl Plane {
         block_width: usize,
         radius: usize,
     ) -> Vec<f32> {
-        let (w, h) = (self.width as usize, self.height as usize);
-        let src = |y: usize| &self.data[y * w + first_column..][..block_width];
+        let (width, height) = (self.width as usize, self.height as usize);
+        let src = |y: usize| &self.data[y * width + first_column..][..block_width];
         let mut acc: Vec<f64> = vec![EmptySum::double(); block_width];
-        for y in 0..(radius + 1).min(h) {
+        for y in 0..(radius + 1).min(height) {
             acc.iter_mut()
                 .zip(src(y))
                 .for_each(|(a, &v)| *a += v as f64);
         }
-        let mut out = vec![0.0f32; block_width * h];
-        for y in 0..h {
+        let mut out = vec![0.0f32; block_width * height];
+        for y in 0..height {
             for (o, a) in out[y * block_width..][..block_width].iter_mut().zip(&acc) {
                 *o = *a as f32;
             }
-            if y + radius + 1 < h {
+            if y + radius + 1 < height {
                 acc.iter_mut()
                     .zip(src(y + radius + 1))
                     .for_each(|(a, &v)| *a += v as f64);

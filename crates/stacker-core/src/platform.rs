@@ -40,7 +40,11 @@ impl Os {
 
     /// The folder the file browser opens: the argument, else the home folder
     /// (`USERPROFILE` on Windows, `HOME` on Linux), else `.`.
-    pub fn start_dir(self, arg: Option<PathBuf>, env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
+    pub fn start_folder(
+        self,
+        arg: Option<PathBuf>,
+        env: &dyn Fn(&str) -> Option<String>,
+    ) -> PathBuf {
         let home = match self {
             Os::Windows => "USERPROFILE",
             Os::Linux => "HOME",
@@ -108,20 +112,23 @@ mod tests {
         let env = Environment::of(&[("USERPROFILE", "C:\\Users\\a"), ("HOME", "/home/a")]);
         let arg = Some(PathBuf::from("/given"));
         assert_eq!(
-            Os::Windows.start_dir(arg.clone(), &env),
+            Os::Windows.start_folder(arg.clone(), &env),
             PathBuf::from("/given")
         );
-        assert_eq!(Os::Linux.start_dir(arg, &env), PathBuf::from("/given"));
+        assert_eq!(Os::Linux.start_folder(arg, &env), PathBuf::from("/given"));
         assert_eq!(
-            Os::Windows.start_dir(None, &env),
+            Os::Windows.start_folder(None, &env),
             PathBuf::from("C:\\Users\\a")
         );
-        assert_eq!(Os::Linux.start_dir(None, &env), PathBuf::from("/home/a"));
+        assert_eq!(Os::Linux.start_folder(None, &env), PathBuf::from("/home/a"));
         let none = Environment::of(&[]);
-        assert_eq!(Os::Windows.start_dir(None, &none), PathBuf::from("."));
-        assert_eq!(Os::Linux.start_dir(None, &none), PathBuf::from("."));
+        assert_eq!(Os::Windows.start_folder(None, &none), PathBuf::from("."));
+        assert_eq!(Os::Linux.start_folder(None, &none), PathBuf::from("."));
         let only_home = Environment::of(&[("HOME", "/home/a")]);
-        assert_eq!(Os::Windows.start_dir(None, &only_home), PathBuf::from("."));
+        assert_eq!(
+            Os::Windows.start_folder(None, &only_home),
+            PathBuf::from(".")
+        );
     }
 
     #[test]

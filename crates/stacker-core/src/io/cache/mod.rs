@@ -167,9 +167,9 @@ impl FrameCache {
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .map_or(0, |d| d.as_nanos())
         );
-        let dir = base.join(run);
-        std::fs::create_dir_all(&dir)?;
-        Ok(dir)
+        let directory = base.join(run);
+        std::fs::create_dir_all(&directory)?;
+        Ok(directory)
     }
 
     /// Adds the frames that decoded to the cache. It returns the source index of each kept frame
