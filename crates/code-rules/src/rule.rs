@@ -11,7 +11,7 @@ use crate::file::RustFile;
 pub struct Finding {
     /// The file, relative to its crate, with forward slashes.
     pub file: String,
-    /// The owner path of the item, for example `align::chain::solve_chain` or `Session::pump`.
+    /// The owner path of the item, for example `align::chain::ChainSolver` or `Session::pump`.
     pub item: String,
     /// What is wrong and how to fix it.
     pub detail: String,
