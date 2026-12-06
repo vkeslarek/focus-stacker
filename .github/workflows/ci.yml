@@ -36,3 +36,5 @@ jobs:
         run: cargo test -p stacker-ui --features fixtures
       - name: Packaging script tests
         run: python3 -m unittest discover -s packaging/tests -v
+      - name: Code rules
+        run: cargo test -p code-rules
