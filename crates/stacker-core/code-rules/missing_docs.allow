@@ -1,7 +1,6 @@
 # missing_docs - stacker-core
 build.rs main
 examples/ab_regulariser.rs main
-examples/ab_regulariser.rs run
 src/align/auto.rs tests::SIZE
 src/align/auto.rs tests::auto_picks_perspective_only_when_it_explains_the_data
 src/align/auto.rs tests::auto_picks_scale_translation_for_pure_breathing

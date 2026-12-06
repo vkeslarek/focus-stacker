@@ -1,6 +1,3 @@
 # free_functions - stacker-core
 build.rs main  # language: a binary, example or build script starts at main
-build.rs windows_clang_args
-examples/ab_regulariser.rs group_files
 examples/ab_regulariser.rs main  # language: a binary, example or build script starts at main
-examples/ab_regulariser.rs run

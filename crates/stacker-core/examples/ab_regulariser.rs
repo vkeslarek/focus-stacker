@@ -25,94 +25,114 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-/// The files of the group called `name` in `groups.json`, in file-name order.
-/// The file has a fixed shape, so it is read by scanning for `"name"` keys
-/// and quoted `.CR3` strings.
-fn group_files(dir: &Path, name: &str) -> Result<Vec<String>, String> {
-    let text = std::fs::read_to_string(dir.join("groups.json"))
-        .map_err(|e| format!("cannot read {}/groups.json: {e}", dir.display()))?;
-    let mut names = Vec::new();
-    for chunk in text.split("\"name\"").skip(1) {
-        let strings: Vec<&str> = chunk.split('"').skip(1).step_by(2).collect();
-        names.push(strings[0].to_owned());
-        if strings[0] == name {
-            let mut files: Vec<String> = strings
-                .iter()
-                .filter(|s| s.ends_with(".CR3"))
-                .map(|s| (*s).to_owned())
-                .collect();
-            files.sort();
-            return Ok(files);
+/// The `groups.json` file of a folder of real photos.
+struct GroupsFile;
+
+impl GroupsFile {
+    /// The files of the group called `name` in `groups.json`, in file-name order.
+    /// The file has a fixed shape, so it is read by scanning for `"name"` keys
+    /// and quoted `.CR3` strings.
+    fn group_files(directory: &Path, name: &str) -> Result<Vec<String>, String> {
+        let text = std::fs::read_to_string(directory.join("groups.json"))
+            .map_err(|error| format!("cannot read {}/groups.json: {error}", directory.display()))?;
+        let mut names = Vec::new();
+        for chunk in text.split("\"name\"").skip(1) {
+            let strings: Vec<&str> = chunk.split('"').skip(1).step_by(2).collect();
+            names.push(strings[0].to_owned());
+            if strings[0] == name {
+                let mut files: Vec<String> = strings
+                    .iter()
+                    .filter(|candidate| candidate.ends_with(".CR3"))
+                    .map(|candidate| (*candidate).to_owned())
+                    .collect();
+                files.sort();
+                return Ok(files);
+            }
         }
+        Err(format!(
+            "no group `{name}` in groups.json; it has {names:?}"
+        ))
     }
-    Err(format!(
-        "no group `{name}` in groups.json; it has {names:?}"
-    ))
 }
 
-fn run() -> Result<(), String> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let [dir, name, out] = args.as_slice() else {
-        return Err("usage: ab_regulariser <dir> <group-name> <out-dir>".to_owned());
-    };
-    let dir = PathBuf::from(dir)
-        .canonicalize()
-        .map_err(|e| format!("{dir}: {e}"))?;
-    std::fs::create_dir_all(out).map_err(|e| format!("{out}: {e}"))?;
-    let out = PathBuf::from(out)
-        .canonicalize()
-        .map_err(|e| format!("{out}: {e}"))?;
-    let inside_image_tests =
-        out.components().any(|c| c.as_os_str() == "image_tests") || out.starts_with(&dir);
-    if inside_image_tests {
-        return Err(format!(
-            "refusing to write into image_tests/: {}",
-            out.display()
-        ));
-    }
-    let files = group_files(&dir, name)?;
-    let frames: Vec<Arc<dyn FrameSource>> = files
-        .iter()
-        .map(|f| Arc::new(FileSource::new(dir.join(f))) as Arc<dyn FrameSource>)
-        .collect();
-    println!("{name}: {} frames", frames.len());
+/// The comparison run: the same group fused with each regulariser.
+struct Comparison;
 
-    let settings = StackSettings::default();
-    let params = DepthMapParams {
-        smoothing_radius: settings.depth_map.smoothing_radius as f32,
-        transition_width: settings.depth_map.transition_width,
-    };
-    let regularisers: [(&str, Box<dyn DepthRegulariser>); 2] = [
-        ("fgs", Box::new(FgsRegulariser::default())),
-        ("guided", Box::new(GuidedRegulariser::default())),
-    ];
-    for (label, regulariser) in regularisers {
-        let job = GroupJob {
-            group: GroupId(1),
-            name: name.clone(),
-            dir: out.join(label),
-            frames: frames.clone(),
-        };
-        let method = DepthMap::new(params, regulariser);
-        let started = Instant::now();
-        let log = |e: GroupEvent| {
-            if let GroupEvent::FrameDropped { name, reason } = e {
-                eprintln!("  left out {name}: {reason}");
-            }
-        };
-        let path = GroupPipeline::process_with(&job, &settings, &method, &log, &CancelToken::new())
-            .map_err(|e| format!("{label}: {e}"))?;
-        println!(
-            "{label}: {} ({} s)",
-            path.display(),
-            started.elapsed().as_secs()
-        );
+impl Comparison {
+    /// The canonical input and output folders; an output folder inside `image_tests/` is refused.
+    fn folders(directory: &str, output: &str) -> Result<(PathBuf, PathBuf), String> {
+        let directory = PathBuf::from(directory)
+            .canonicalize()
+            .map_err(|error| format!("{directory}: {error}"))?;
+        std::fs::create_dir_all(output).map_err(|error| format!("{output}: {error}"))?;
+        let output = PathBuf::from(output)
+            .canonicalize()
+            .map_err(|error| format!("{output}: {error}"))?;
+        let inside_image_tests = output
+            .components()
+            .any(|component| component.as_os_str() == "image_tests")
+            || output.starts_with(&directory);
+        if inside_image_tests {
+            return Err(format!(
+                "refusing to write into image_tests/: {}",
+                output.display()
+            ));
+        }
+        Ok((directory, output))
     }
-    Ok(())
+
+    /// Reads the command line, stacks the group with each regulariser and prints the results.
+    fn run() -> Result<(), String> {
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+        let [directory, name, output] = arguments.as_slice() else {
+            return Err("usage: ab_regulariser <dir> <group-name> <out-dir>".to_owned());
+        };
+        let (directory, output) = Self::folders(directory, output)?;
+        let files = GroupsFile::group_files(&directory, name)?;
+        let frames: Vec<Arc<dyn FrameSource>> = files
+            .iter()
+            .map(|file| Arc::new(FileSource::new(directory.join(file))) as Arc<dyn FrameSource>)
+            .collect();
+        println!("{name}: {} frames", frames.len());
+
+        let settings = StackSettings::default();
+        let parameters = DepthMapParams {
+            smoothing_radius: settings.depth_map.smoothing_radius as f32,
+            transition_width: settings.depth_map.transition_width,
+        };
+        let regularisers: [(&str, Box<dyn DepthRegulariser>); 2] = [
+            ("fgs", Box::new(FgsRegulariser::default())),
+            ("guided", Box::new(GuidedRegulariser::default())),
+        ];
+        for (label, regulariser) in regularisers {
+            let job = GroupJob {
+                group: GroupId(1),
+                name: name.clone(),
+                dir: output.join(label),
+                frames: frames.clone(),
+            };
+            let method = DepthMap::new(parameters, regulariser);
+            let started = Instant::now();
+            let log = |event: GroupEvent| {
+                if let GroupEvent::FrameDropped { name, reason } = event {
+                    eprintln!("  left out {name}: {reason}");
+                }
+            };
+            let path =
+                GroupPipeline::process_with(&job, &settings, &method, &log, &CancelToken::new())
+                    .map_err(|error| format!("{label}: {error}"))?;
+            println!(
+                "{label}: {} ({} s)",
+                path.display(),
+                started.elapsed().as_secs()
+            );
+        }
+        Ok(())
+    }
 }
 
 fn main() {
-    if let Err(message) = run() {
+    if let Err(message) = Comparison::run() {
         eprintln!("{message}");
         std::process::exit(1);
     }

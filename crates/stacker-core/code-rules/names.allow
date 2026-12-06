@@ -1,23 +1,4 @@
 # names - stacker-core
-build.rs main::p
-build.rs main::p
-build.rs main::platform_args
-build.rs windows_clang_args
-examples/ab_regulariser.rs group_files::dir
-examples/ab_regulariser.rs group_files::e
-examples/ab_regulariser.rs group_files::s
-examples/ab_regulariser.rs group_files::s
-examples/ab_regulariser.rs run::args
-examples/ab_regulariser.rs run::c
-examples/ab_regulariser.rs run::dir
-examples/ab_regulariser.rs run::dir
-examples/ab_regulariser.rs run::e
-examples/ab_regulariser.rs run::e
-examples/ab_regulariser.rs run::e
-examples/ab_regulariser.rs run::e
-examples/ab_regulariser.rs run::e
-examples/ab_regulariser.rs run::f
-examples/ab_regulariser.rs run::params
 src/align/auto.rs AutoModelChoice::choose::e
 src/align/auto.rs AutoModelChoice::choose::e
 src/align/auto.rs AutoModelChoice::choose::e
