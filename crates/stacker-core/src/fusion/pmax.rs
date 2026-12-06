@@ -416,3 +416,23 @@ impl Pyramid {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pyramid with no detail level to fold is an `Err`, not a panic, so a caller that
+    /// passes an empty level list learns of it.
+    #[test]
+    fn fold_detail_without_a_detail_level_is_an_error() {
+        let pyramid = LaplacianPyramid { levels: Vec::new() };
+        let span = StripSpan {
+            y0: 0,
+            rows: 8,
+            load_y0: 0,
+            load_rows: 8,
+        };
+        let result = Pyramid::default().fold_detail(&pyramid, span, true, &mut []);
+        assert!(matches!(result, Err(Error::Invalid(_))), "got {result:?}");
+    }
+}
