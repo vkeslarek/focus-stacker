@@ -35,7 +35,7 @@ impl ClassificationRun {
         let job = GroupJob {
             group: GroupId(1),
             name: "Group 1".into(),
-            dir: PathBuf::new(),
+            directory: PathBuf::new(),
             frames,
         };
         GroupPipeline::classify(&job, &StackSettings::default(), cancel)

@@ -101,7 +101,7 @@ impl EccRefiner {
             .max(reference.height)
             .max(frame.width.max(frame.height));
         let mut levels = 1;
-        while levels < settings.max_levels && long >> levels >= settings.coarsest_side {
+        while levels < settings.maximum_levels && long >> levels >= settings.coarsest_side {
             levels += 1;
         }
         levels
@@ -127,7 +127,7 @@ impl EccRefiner {
     ) -> Result<(Transform, f64)> {
         let factor = 1.0 / (1u32 << level) as f64;
         let iterations = if level == 0 {
-            settings.full_res_iterations
+            settings.full_resolution_iterations
         } else {
             settings.coarse_iterations
         } as i32;
@@ -142,7 +142,7 @@ impl EccRefiner {
         };
         let start = current.scaled(factor, factor);
         let rounds = if level == 0 {
-            settings.full_res_rounds
+            settings.full_resolution_rounds
         } else {
             settings.projection_rounds
         };
@@ -454,13 +454,13 @@ mod tests {
         let initial = Transform::translation(2.0, -1.0).compose(&truth);
         // Full resolution only, so the iteration count is the whole search.
         let few = AlignParameters {
-            max_levels: 1,
-            full_res_iterations: 1,
+            maximum_levels: 1,
+            full_resolution_iterations: 1,
             projection_rounds: 1,
             ..AlignParameters::default()
         };
         let many = AlignParameters {
-            max_levels: 1,
+            maximum_levels: 1,
             ..AlignParameters::default()
         };
         let transform_few =

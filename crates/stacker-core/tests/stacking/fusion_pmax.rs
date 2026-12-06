@@ -2,7 +2,7 @@
 
 use stacker_core::Error;
 use stacker_core::fusion::FusionMethod;
-use stacker_core::fusion::pmax::{Pyramid, PyramidParameters};
+use stacker_core::fusion::pyramid_maximum::{Pyramid, PyramidParameters};
 use stacker_core::image::Size;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::synth::{ImageMetrics, SynthStack};

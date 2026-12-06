@@ -926,7 +926,7 @@ mod tests {
 
     #[test]
     fn on_demand_blend_equals_cached_blend() {
-        use crate::fusion::dmap::DepthMap;
+        use crate::fusion::depth_map::DepthMap;
         use crate::fusion::strips::FusionMethod;
         let base = CacheFixture::base("on_demand");
         let (width, height) = (96u32, 64u32);
@@ -959,8 +959,8 @@ mod tests {
 
     #[test]
     fn blend_decodes_only_reaching_frames() {
-        use crate::fusion::dmap::accum::DepthAccumulator;
-        use crate::fusion::dmap::render::DepthRenderer;
+        use crate::fusion::depth_map::accumulator::DepthAccumulator;
+        use crate::fusion::depth_map::render::DepthRenderer;
         let base = CacheFixture::base("reaching");
         let (width, height) = (64u32, 48u32);
         let (counted, sources) = CacheFixture::sized(3, width, height);
@@ -1003,8 +1003,8 @@ mod tests {
 
     #[test]
     fn blend_holds_at_most_five_decoded_frames() {
-        use crate::fusion::dmap::accum::DepthAccumulator;
-        use crate::fusion::dmap::render::DepthRenderer;
+        use crate::fusion::depth_map::accumulator::DepthAccumulator;
+        use crate::fusion::depth_map::render::DepthRenderer;
         use crate::fusion::strips::AlignedFrames;
         // Delegates to the cache's frames and records how many colour decodes
         // are held (under way, done and waiting, or opened) at any moment.

@@ -125,18 +125,18 @@ impl BatchState {
         }
     }
 
-    pub fn apply(&mut self, e: BatchEvent) {
-        let group = match &e {
+    pub fn apply(&mut self, event: BatchEvent) {
+        let group = match &event {
             BatchEvent::State { group, .. }
             | BatchEvent::Progress { group, .. }
             | BatchEvent::Note { group, .. }
             | BatchEvent::Checked { group, .. }
             | BatchEvent::Classified { group, .. } => *group,
         };
-        let Some(run) = self.groups.iter_mut().find(|g| g.group == group) else {
+        let Some(run) = self.groups.iter_mut().find(|entry| entry.group == group) else {
             return;
         };
-        match e {
+        match event {
             BatchEvent::State { state, .. } => {
                 if matches!(state, GroupRunState::Done { .. }) {
                     run.progress = 1.0;
@@ -151,7 +151,7 @@ impl BatchState {
     }
 
     pub fn finished(&self) -> bool {
-        self.groups.iter().all(|g| g.state.is_final())
+        self.groups.iter().all(|entry| entry.state.is_final())
     }
 }
 
@@ -179,20 +179,22 @@ impl GroupReporter<'_> {
     fn phase_of(&self, event: GroupEvent) -> Option<(f32, GroupRunState)> {
         let (group, sink) = (self.group, &self.batch.sink);
         Some(match event {
-            GroupEvent::Preparing(p) => (ALIGN_START * p.fraction(), GroupRunState::Aligning),
-            GroupEvent::Aligning(p) => (
-                ALIGN_START + (CHECK_START - ALIGN_START) * p.fraction(),
+            GroupEvent::Preparing(progress) => {
+                (ALIGN_START * progress.fraction(), GroupRunState::Aligning)
+            }
+            GroupEvent::Aligning(progress) => (
+                ALIGN_START + (CHECK_START - ALIGN_START) * progress.fraction(),
                 GroupRunState::Aligning,
             ),
-            GroupEvent::Checking(p) => {
-                sink.send(BatchEvent::Checked { group, progress: p });
+            GroupEvent::Checking(progress) => {
+                sink.send(BatchEvent::Checked { group, progress });
                 (
-                    CHECK_START + (FUSE_START - CHECK_START) * p.fraction(),
+                    CHECK_START + (FUSE_START - CHECK_START) * progress.fraction(),
                     GroupRunState::Checking,
                 )
             }
-            GroupEvent::Fusing(p) => (
-                FUSE_START + (1.0 - FUSE_START) * p.fraction(),
+            GroupEvent::Fusing(progress) => (
+                FUSE_START + (1.0 - FUSE_START) * progress.fraction(),
                 GroupRunState::Fusing,
             ),
             GroupEvent::Classified(analysis) => {
@@ -286,14 +288,14 @@ impl Batch {
             group,
             last: Mutex::new((0.0f32, GroupRunState::Aligning)),
         };
-        let on_event = |e: GroupEvent| reporter.report(e);
+        let on_event = |event_failure: GroupEvent| reporter.report(event_failure);
         let method = GroupPipeline::fusion_method(&self.settings);
         match GroupPipeline::process_full(job, &self.settings, &*method, &on_event, &self.cancel) {
             Ok(done) => {
                 if let Some(records) = &self.records
-                    && let Ok(mut r) = records.lock()
+                    && let Ok(mut record_map) = records.lock()
                 {
-                    r.insert(group, done.record);
+                    record_map.insert(group, done.record);
                 }
                 self.post_state(
                     group,
@@ -303,10 +305,10 @@ impl Batch {
                 )
             }
             Err(Error::Cancelled) => self.post_state(group, GroupRunState::Cancelled),
-            Err(e) => self.post_state(
+            Err(event_failure) => self.post_state(
                 group,
                 GroupRunState::Failed {
-                    reason: e.to_string(),
+                    reason: event_failure.to_string(),
                 },
             ),
         }

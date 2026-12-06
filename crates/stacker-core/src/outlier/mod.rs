@@ -9,7 +9,7 @@ use crate::io::cache::FrameCache;
 use crate::jobs::{CancelToken, Progress};
 use crate::stack::settings::AlignParameters;
 use crate::{Error, Result};
-use classify::{FrameClass, FrameClassifier, LinkMetrics, MAX_SPAN};
+use classify::{FrameClass, FrameClassifier, LinkMetrics, MAXIMUM_SPAN};
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -164,8 +164,8 @@ pub mod limits {
     pub const COVERAGE_SUSPECT: usize = 4;
     pub const SCALE_SUSPECT: (f64, f64) = (0.97, 1.03);
     pub const SCALE_EXCLUDE: (f64, f64) = (0.90, 1.11);
-    pub const ROTATION_SUSPECT_DEG: f64 = 0.5;
-    pub const ROTATION_EXCLUDE_DEG: f64 = 5.0;
+    pub const ROTATION_SUSPECT_DEGREES: f64 = 0.5;
+    pub const ROTATION_EXCLUDE_DEGREES: f64 = 5.0;
     pub const TRANSLATION_SUSPECT: f64 = 0.03;
     pub const TRANSLATION_EXCLUDE: f64 = 0.10;
     pub const PERSPECTIVE_GAIN_SUSPECT: f64 = 0.30;
@@ -174,7 +174,7 @@ pub mod limits {
     pub const ORIENTATION_SUSPECT: f64 = 0.85;
     pub const ORIENTATION_EXCLUDE: f64 = 0.60;
     // SPEC_DEVIATION: tile constants differ from design.md. Tile residuals
-    // are gated by the phase-correlation response (`TILE_RESPONSE_MIN`): on
+    // are gated by the phase-correlation response (`TILE_RESPONSE_MINIMUM`): on
     // real focus brackets a tile that is sharp in one frame and defocused in
     // the other yields a false peak of 30 to 80 px with a low response. With
     // the gate, all 49 neighbour links of IMG1/IMG3 have no gated tile above
@@ -192,7 +192,7 @@ pub mod limits {
     /// A tile counts as displaced above this residual, in pixels.
     pub const TILE_RESIDUAL_LIMIT: f64 = 6.0;
     /// Tiles whose phase-correlation response is below this are not measured.
-    pub const TILE_RESPONSE_MIN: f64 = 0.3;
+    pub const TILE_RESPONSE_MINIMUM: f64 = 0.3;
     pub const TILE_FRACTION_SUSPECT: f64 = 0.04;
     pub const TILE_CLUSTER_SUSPECT: f64 = 0.02;
     pub const TILE_CLUSTER_EXCLUDE: f64 = 0.04;
@@ -220,12 +220,14 @@ impl FrameAnalysis {
             return "Could not be decoded".to_owned();
         }
         let mut worst: Option<&MetricValue> = None;
-        for m in &self.deciding {
-            if worst.is_none_or(|w| m.level > w.level) {
-                worst = Some(m);
+        for metric in &self.deciding {
+            if worst.is_none_or(|current_worst| metric.level > current_worst.level) {
+                worst = Some(metric);
             }
         }
-        worst.map_or_else(String::new, |m| m.metric.plain_reason().to_owned())
+        worst.map_or_else(String::new, |metric| {
+            metric.metric.plain_reason().to_owned()
+        })
     }
 }
 
@@ -250,28 +252,36 @@ pub struct OutlierAnalysis<'a> {
 }
 
 impl OutlierAnalysis<'_> {
-    /// `b` seen in the coordinates of a plane of `size`: pixel `p` of the result
-    /// is `b` at `t(p)` (`t` maps `a` to `b`), bilinear; NaN outside `b`.
-    fn warp_to(size: &Plane, b: &Plane, t: &Transform) -> Plane {
-        let (w, h) = (size.width as usize, size.height as usize);
-        let (bw, bh) = (b.width as usize, b.height as usize);
-        let mut data = vec![f32::NAN; w * h];
-        if w > 0 {
-            data.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+    /// `target` seen in the coordinates of a plane of `size`: pixel `p` of the result
+    /// is `target` at `t(p)` (`transform` maps `a` to `target`), bilinear; NaN outside `target`.
+    fn warp_to(size: &Plane, target: &Plane, transform: &Transform) -> Plane {
+        let (width, height) = (size.width as usize, size.height as usize);
+        let (target_width, target_height) = (target.width as usize, target.height as usize);
+        let mut data = vec![f32::NAN; width * height];
+        if width > 0 {
+            data.par_chunks_mut(width).enumerate().for_each(|(y, row)| {
                 for (x, out) in row.iter_mut().enumerate() {
-                    let s = t.apply(Point::new(x as f64 + 0.5, y as f64 + 0.5));
+                    let mapped = transform.apply(Point::new(x as f64 + 0.5, y as f64 + 0.5));
                     // Pixel centres sit at half-integer coordinates.
-                    let (u, v) = (s.x - 0.5, s.y - 0.5);
-                    if u < 0.0 || v < 0.0 || u > (bw - 1) as f64 || v > (bh - 1) as f64 {
+                    let (sample_x, sample_y) = (mapped.x - 0.5, mapped.y - 0.5);
+                    if sample_x < 0.0
+                        || sample_y < 0.0
+                        || sample_x > (target_width - 1) as f64
+                        || sample_y > (target_height - 1) as f64
+                    {
                         continue;
                     }
-                    let (x0, y0) = (u.floor() as usize, v.floor() as usize);
-                    let (x1, y1) = ((x0 + 1).min(bw - 1), (y0 + 1).min(bh - 1));
-                    let (fx, fy) = ((u - x0 as f64) as f32, (v - y0 as f64) as f32);
-                    let at = |x: usize, y: usize| b.data[y * bw + x];
-                    let top = at(x0, y0) * (1.0 - fx) + at(x1, y0) * fx;
-                    let bottom = at(x0, y1) * (1.0 - fx) + at(x1, y1) * fx;
-                    *out = top * (1.0 - fy) + bottom * fy;
+                    let (x0, y0) = (sample_x.floor() as usize, sample_y.floor() as usize);
+                    let (x1, y1) = (
+                        (x0 + 1).min(target_width - 1),
+                        (y0 + 1).min(target_height - 1),
+                    );
+                    let (fraction_x, fraction_y) =
+                        ((sample_x - x0 as f64) as f32, (sample_y - y0 as f64) as f32);
+                    let at = |x: usize, y: usize| target.data[y * target_width + x];
+                    let top = at(x0, y0) * (1.0 - fraction_x) + at(x1, y0) * fraction_x;
+                    let bottom = at(x0, y1) * (1.0 - fraction_x) + at(x1, y1) * fraction_x;
+                    *out = top * (1.0 - fraction_y) + bottom * fraction_y;
                 }
             });
         }
@@ -282,28 +292,36 @@ impl OutlierAnalysis<'_> {
         }
     }
 
-    /// The geometric, photometric and tile metrics of the link from `a` to `b`
+    /// The geometric, photometric and tile metrics of the link from `reference` to `target`
     /// whose measured pair is `pair`.
-    fn link_metrics(a: &Plane, b: &Plane, pair: &PairResult) -> Result<Vec<MetricValue>> {
-        let aligned = Self::warp_to(a, b, &pair.transform);
+    fn link_metrics(
+        reference: &Plane,
+        target: &Plane,
+        pair: &PairResult,
+    ) -> Result<Vec<MetricValue>> {
+        let aligned = Self::warp_to(reference, target, &pair.transform);
         let mut metrics = geometric::GeometricMetrics::of(pair);
-        metrics.extend(photometric::PhotometricMetrics::of(a, &aligned));
-        metrics.extend(tiles::TileResiduals::of(a, &aligned)?);
+        metrics.extend(photometric::PhotometricMetrics::of(reference, &aligned));
+        metrics.extend(tiles::TileResiduals::of(reference, &aligned)?);
         Ok(metrics)
     }
 
-    /// `t`, a transform between planes of `from_full` and `to_full` pixels, for
+    /// `transform`, a transform between planes of `from_full` and `to_full` pixels, for
     /// the same planes reduced to `from` and `to` pixels.
-    fn rescaled(t: &Transform, from: (&Plane, (u32, u32)), to: (&Plane, (u32, u32))) -> Transform {
-        let scale = |p: &Plane, full: (u32, u32)| {
+    fn rescaled(
+        transform: &Transform,
+        from: (&Plane, (u32, u32)),
+        to: (&Plane, (u32, u32)),
+    ) -> Transform {
+        let scale = |plane: &Plane, full: (u32, u32)| {
             Transform([
-                [p.width as f64 / full.0 as f64, 0.0, 0.0],
-                [0.0, p.height as f64 / full.1 as f64, 0.0],
+                [plane.width as f64 / full.0 as f64, 0.0, 0.0],
+                [0.0, plane.height as f64 / full.1 as f64, 0.0],
                 [0.0, 0.0, 1.0],
             ])
         };
         scale(to.0, to.1)
-            .compose(t)
+            .compose(transform)
             .compose(&scale(from.0, from.1).inverse())
     }
 
@@ -314,10 +332,10 @@ impl OutlierAnalysis<'_> {
             .ok_or_else(|| Error::Invalid(format!("plane {index} was not loaded")))
     }
 
-    /// Reduces frame `k` of the cache into its plane, unless it is loaded.
-    fn load(&mut self, k: usize) {
-        if self.planes[k].is_none() {
-            self.planes[k] = Some(self.cache.luma_reduced(k, ANALYSIS_LONG_SIDE));
+    /// Reduces frame `frame` of the cache into its plane, unless it is loaded.
+    fn load(&mut self, frame: usize) {
+        if self.planes[frame].is_none() {
+            self.planes[frame] = Some(self.cache.luma_reduced(frame, ANALYSIS_LONG_SIDE));
         }
     }
 
@@ -332,33 +350,33 @@ impl OutlierAnalysis<'_> {
 
     /// Measures the neighbour link (i, i + 1) from the alignment's own result:
     /// its transform, rescaled to the analysis planes.
-    fn neighbour(&mut self, i: usize) -> Result<()> {
-        if self.links.contains_key(&(i, i + 1)) {
+    fn neighbour(&mut self, from: usize) -> Result<()> {
+        if self.links.contains_key(&(from, from + 1)) {
             return Ok(());
         }
         self.cancel.check()?;
-        let metrics = match &self.aligned.alignment.pairs[i] {
+        let metrics = match &self.aligned.alignment.pairs[from] {
             Some(pair) => {
-                let (a, b) = (
-                    Self::plane(&self.planes, i)?,
-                    Self::plane(&self.planes, i + 1)?,
+                let (reference, target) = (
+                    Self::plane(&self.planes, from)?,
+                    Self::plane(&self.planes, from + 1)?,
                 );
                 let sizes = &self.aligned.alignment.sizes;
                 let mut at_scale = pair.clone();
                 at_scale.transform = Self::rescaled(
                     &pair.transform,
-                    (a, (sizes[i].width, sizes[i].height)),
-                    (b, (sizes[i + 1].width, sizes[i + 1].height)),
+                    (reference, (sizes[from].width, sizes[from].height)),
+                    (target, (sizes[from + 1].width, sizes[from + 1].height)),
                 );
-                Self::link_metrics(a, b, &at_scale)?
+                Self::link_metrics(reference, target, &at_scale)?
             }
             None => Self::failed(),
         };
         self.links.insert(
-            (i, i + 1),
+            (from, from + 1),
             LinkMetrics {
-                from: i,
-                to: i + 1,
+                from,
+                to: from + 1,
                 metrics,
             },
         );
@@ -367,15 +385,18 @@ impl OutlierAnalysis<'_> {
 
     /// Measures a bridging link (i, j) at the analysis scale with Similarity,
     /// as a link the processing alignment did not need to compute.
-    fn bridge(&mut self, i: usize, j: usize) -> Result<()> {
-        if self.links.contains_key(&(i, j)) {
+    fn bridge(&mut self, from: usize, to: usize) -> Result<()> {
+        if self.links.contains_key(&(from, to)) {
             return Ok(());
         }
         self.cancel.check()?;
-        let (a, b) = (Self::plane(&self.planes, i)?, Self::plane(&self.planes, j)?);
+        let (reference, target) = (
+            Self::plane(&self.planes, from)?,
+            Self::plane(&self.planes, to)?,
+        );
         let metrics = match StackAligner::link(
-            a,
-            b,
+            reference,
+            target,
             TransformMode::Similarity,
             self.prior.as_ref(),
             &AlignParameters::default(),
@@ -385,27 +406,23 @@ impl OutlierAnalysis<'_> {
                 if pair.model == Model::Similarity {
                     self.prior = Some(pair.transform);
                 }
-                Self::link_metrics(a, b, &pair)?
+                Self::link_metrics(reference, target, &pair)?
             }
             Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(_) => Self::failed(),
         };
-        self.links.insert(
-            (i, j),
-            LinkMetrics {
-                from: i,
-                to: j,
-                metrics,
-            },
-        );
+        self.links
+            .insert((from, to), LinkMetrics { from, to, metrics });
         Ok(())
     }
 
     /// Whether the neighbour link `(i, j)` is missing or has an exclude-level metric.
-    fn blocked(&self, i: usize, j: usize) -> bool {
-        self.links
-            .get(&(i, j))
-            .is_none_or(|l| l.metrics.iter().any(|m| m.level == Level::Exclude))
+    fn blocked(&self, from: usize, to: usize) -> bool {
+        self.links.get(&(from, to)).is_none_or(|link| {
+            link.metrics
+                .iter()
+                .any(|metric| metric.level == Level::Exclude)
+        })
     }
 }
 
@@ -450,32 +467,32 @@ impl<'a> OutlierAnalysis<'a> {
         Ok(analysis.finish())
     }
 
-    /// Slides a window of `MAX_SPAN + 1` frames over the cache and measures the
+    /// Slides a window of `MAXIMUM_SPAN + 1` frames over the cache and measures the
     /// neighbour links in it, then the bridging links where a neighbour is bad.
     fn measure_links(&mut self, progress: &dyn Fn(Progress)) -> Result<()> {
         let frame_count = self.cache.frame_count();
         let pairs = frame_count.saturating_sub(1);
         let mut measured = 0;
-        for k in 0..frame_count {
-            let last = (k + MAX_SPAN).min(frame_count - 1);
-            for j in k..=last {
-                self.load(j);
+        for frame in 0..frame_count {
+            let last = (frame + MAXIMUM_SPAN).min(frame_count - 1);
+            for far in frame..=last {
+                self.load(far);
             }
-            for i in k..last {
-                self.neighbour(i)?;
+            for near in frame..last {
+                self.neighbour(near)?;
                 // The window revisits earlier pairs; the count never falls back.
-                if i + 1 > measured {
-                    measured = i + 1;
+                if near + 1 > measured {
+                    measured = near + 1;
                     progress(Progress::new(measured, pairs));
                 }
             }
-            for j in k + 2..=last {
-                if (k..j).any(|i| self.blocked(i, i + 1)) {
-                    self.bridge(k, j)?;
+            for far in frame + 2..=last {
+                if (frame..far).any(|near| self.blocked(near, near + 1)) {
+                    self.bridge(frame, far)?;
                 }
             }
-            if k > 0 {
-                self.planes[k - 1] = None;
+            if frame > 0 {
+                self.planes[frame - 1] = None;
             }
         }
         Ok(())
@@ -485,13 +502,13 @@ impl<'a> OutlierAnalysis<'a> {
     fn finish(self) -> GroupAnalysis {
         let frame_count = self.cache.frame_count();
         let mut links: Vec<LinkMetrics> = self.links.into_values().collect();
-        links.sort_by_key(|l| (l.from, l.to));
+        links.sort_by_key(|link| (link.from, link.to));
         let verdicts = FrameClassifier::classify(&links, frame_count);
         let frames = verdicts
             .into_iter()
-            .map(|v| FrameAnalysis {
-                class: v.class,
-                deciding: v.deciding,
+            .map(|verdict| FrameAnalysis {
+                class: verdict.class,
+                deciding: verdict.deciding,
                 decode_error: None,
             })
             .collect();
@@ -584,7 +601,7 @@ mod tests {
 
         // AD-014: every metric has a label and a reason, none about exposure
         // or new detail.
-        for m in [
+        for metric in [
             Metric::Inliers,
             Metric::InlierRatio,
             Metric::InlierRmse,
@@ -600,8 +617,8 @@ mod tests {
             Metric::TileCoherentCluster,
             Metric::AlignmentFailed,
         ] {
-            let reason = m.plain_reason().to_lowercase();
-            assert!(!m.short_label().is_empty() && !reason.is_empty());
+            let reason = metric.plain_reason().to_lowercase();
+            assert!(!metric.short_label().is_empty() && !reason.is_empty());
             assert!(!reason.contains("exposure") && !reason.contains("detail "));
         }
     }

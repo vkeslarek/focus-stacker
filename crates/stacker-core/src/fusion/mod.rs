@@ -1,9 +1,9 @@
 //! Fusion of aligned frames in float32, one strip at a time.
 
-pub mod dmap;
+pub mod depth_map;
 pub mod focus;
-pub mod pmax;
 pub mod pyramid;
+pub mod pyramid_maximum;
 pub mod strips;
 
 pub use strips::{AlignedFrame, AlignedFrames, FusionMethod, StripPlan, StripSpan};
@@ -46,7 +46,7 @@ pub mod timing {
 
         /// Adds the time since `since` to this stage's total.
         pub fn record(self, since: Instant) {
-            let ns = since.elapsed().as_nanos() as u64;
+            let nanoseconds = since.elapsed().as_nanos() as u64;
             let slot = match self {
                 Stage::Resample if BLENDING.load(Ordering::Relaxed) => &RESAMPLE_BLEND,
                 Stage::Resample => &RESAMPLE_DEPTH,
@@ -56,7 +56,7 @@ pub mod timing {
                 Stage::Write => &WRITE,
                 Stage::DecodeWait => &WAIT,
             };
-            slot.fetch_add(ns, Ordering::Relaxed);
+            slot.fetch_add(nanoseconds, Ordering::Relaxed);
         }
 
         /// Seconds per stage and zeroes the counters:
@@ -72,7 +72,7 @@ pub mod timing {
                 &WRITE,
                 &WAIT,
             ]
-            .map(|a| Duration::from_nanos(a.swap(0, Ordering::Relaxed)).as_secs_f64())
+            .map(|counter| Duration::from_nanos(counter.swap(0, Ordering::Relaxed)).as_secs_f64())
         }
     }
 }

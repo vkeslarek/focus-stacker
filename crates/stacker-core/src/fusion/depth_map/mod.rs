@@ -1,13 +1,13 @@
 //! The Depth map fusion method: find where each block of the image is sharpest
 //! over the stack, regularise that depth, and blend the frames around it.
 
-pub mod accum;
+pub mod accumulator;
 pub mod fgs;
 pub mod guided;
 pub mod regularise;
 pub mod render;
 
-use self::accum::DepthAccumulator;
+use self::accumulator::DepthAccumulator;
 use self::fgs::FgsRegulariser;
 use self::regularise::{DepthPlane, DepthRegulariser};
 use super::focus::{FOCUS_HALO, FocusMeasure};
@@ -40,15 +40,16 @@ impl Default for DepthMapParameters {
 pub const STRIP_ROWS: u32 = 512;
 
 pub struct DepthMap {
-    pub params: DepthMapParameters,
+    /// The settings of the depth-map fusion.
+    pub parameters: DepthMapParameters,
     pub regulariser: Box<dyn DepthRegulariser>,
     pub strip_rows: u32,
 }
 
 impl DepthMap {
-    pub fn new(params: DepthMapParameters, regulariser: Box<dyn DepthRegulariser>) -> Self {
+    pub fn new(parameters: DepthMapParameters, regulariser: Box<dyn DepthRegulariser>) -> Self {
         Self {
-            params,
+            parameters,
             regulariser,
             strip_rows: STRIP_ROWS,
         }
@@ -76,19 +77,26 @@ impl DepthMap {
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Plane> {
-        let n = frames.frame_count();
-        if n == 0 {
+        let frame_total = frames.frame_count();
+        if frame_total == 0 {
             return Err(Error::Invalid("no frames to fuse".into()));
         }
-        let (hw, hh) = DepthAccumulator::half_size(size.width, size.height);
-        let mut acc = DepthAccumulator::new(hw, hh, n);
+        let (half_width, half_height) = DepthAccumulator::half_size(size.width, size.height);
+        let mut accumulator = DepthAccumulator::new(half_width, half_height, frame_total);
         let plan = StripPlan::new(self.strip_rows, 2, FOCUS_HALO);
-        let mut floors = Vec::with_capacity(n);
-        for k in 0..n {
-            floors.push(Self::add_frame(frames, size, &plan, k, &mut acc, cancel)?);
-            sink.send(Progress::new(done_before + k + 1, total));
+        let mut floors = Vec::with_capacity(frame_total);
+        for frame in 0..frame_total {
+            floors.push(Self::add_frame(
+                frames,
+                size,
+                &plan,
+                frame,
+                &mut accumulator,
+                cancel,
+            )?);
+            sink.send(Progress::new(done_before + frame + 1, total));
         }
-        self.regularise_depth(acc, &floors, (hw, hh))
+        self.regularise_depth(accumulator, &floors, (half_width, half_height))
     }
 
     /// Adds frame `frame_index` to `accumulator`, strip by strip, and returns the noise floor of its focus
@@ -148,7 +156,7 @@ impl DepthMap {
             &depth,
             &confidence,
             &guide,
-            (self.params.smoothing_radius / 2.0).max(1.0),
+            (self.parameters.smoothing_radius / 2.0).max(1.0),
         );
         timing::Stage::Regularise.record(began);
         let top = (floors.len() - 1) as f32;
@@ -191,7 +199,7 @@ impl FusionMethod for DepthMap {
             frames,
             size,
             depth: &depth,
-            transition_width: self.params.transition_width,
+            transition_width: self.parameters.transition_width,
             strip_rows: self.strip_rows,
             done_before: frames.frame_count(),
             total,

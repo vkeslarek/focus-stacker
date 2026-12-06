@@ -572,7 +572,7 @@ impl<'a> AlignRun<'a> {
                 .map(|&position| {
                     let frame = neighbours[position];
                     let link = self.cancel.check().and_then(|()| {
-                        let floor = self.settings.skip_link_min_level;
+                        let floor = self.settings.skip_link_minimum_level;
                         let (first, second) = (
                             AlignRun::plane(planes, frame),
                             AlignRun::plane(planes, frame + 2),

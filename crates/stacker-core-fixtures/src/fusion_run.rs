@@ -2,8 +2,8 @@
 
 use crate::{StackFrames, SyntheticBracket};
 use stacker_core::fusion::FusionMethod;
-use stacker_core::fusion::dmap::DepthMap;
-use stacker_core::fusion::pmax::Pyramid;
+use stacker_core::fusion::depth_map::DepthMap;
+use stacker_core::fusion::pyramid_maximum::Pyramid;
 use stacker_core::image::{Rgb16, Size};
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::files::TestFiles;

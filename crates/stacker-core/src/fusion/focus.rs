@@ -17,42 +17,44 @@ pub struct FocusMeasure;
 
 impl FocusMeasure {
     /// Luma of an RGB strip; a one-channel strip is returned unchanged.
-    pub fn luma_strip(s: &StripF32) -> StripF32 {
-        if s.channels == 1 {
-            return s.clone();
+    pub fn luma_strip(strip: &StripF32) -> StripF32 {
+        if strip.channels == 1 {
+            return strip.clone();
         }
-        assert_eq!(s.channels, 3, "luma needs one or three channels");
-        let data = s
+        assert_eq!(strip.channels, 3, "luma needs one or three channels");
+        let data = strip
             .data
             .par_chunks(3)
-            .map(|p| Rgb16::luma([p[0], p[1], p[2]]))
+            .map(|pixel| Rgb16::luma([pixel[0], pixel[1], pixel[2]]))
             .collect();
         StripF32 {
-            y0: s.y0,
-            rows: s.rows,
-            width: s.width,
+            y0: strip.y0,
+            rows: strip.rows,
+            width: strip.width,
             channels: 1,
             data,
         }
     }
 
     /// 3 x 3 Laplacian with edge replication.
-    fn laplacian(p: &Plane) -> Plane {
-        let (w, h) = (p.width as usize, p.height as usize);
-        let mut data = vec![0.0f32; w * h];
-        if w > 0 {
-            data.par_chunks_mut(w).enumerate().for_each(|(y, out)| {
-                let row = |yy: isize| &p.data[yy.clamp(0, h as isize - 1) as usize * w..][..w];
+    fn laplacian(plane: &Plane) -> Plane {
+        let (width, height) = (plane.width as usize, plane.height as usize);
+        let mut data = vec![0.0f32; width * height];
+        if width > 0 {
+            data.par_chunks_mut(width).enumerate().for_each(|(y, out)| {
+                let row = |row_index: isize| {
+                    &plane.data[row_index.clamp(0, height as isize - 1) as usize * width..][..width]
+                };
                 let (up, mid, down) = (row(y as isize - 1), row(y as isize), row(y as isize + 1));
-                for (x, o) in out.iter_mut().enumerate() {
-                    let (l, r) = (x.saturating_sub(1), (x + 1).min(w - 1));
-                    *o = up[x] + down[x] + mid[l] + mid[r] - 4.0 * mid[x];
+                for (x, output_value) in out.iter_mut().enumerate() {
+                    let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
+                    *output_value = up[x] + down[x] + mid[left] + mid[right] - 4.0 * mid[x];
                 }
             });
         }
         Plane {
-            width: p.width,
-            height: p.height,
+            width: plane.width,
+            height: plane.height,
             data,
         }
     }
@@ -61,10 +63,10 @@ impl FocusMeasure {
     /// aggregated over a Gaussian window of sigma 2.5.
     fn response_at(plane: &Plane, sigma: f32) -> Plane {
         let mut log = Self::laplacian(&plane.gaussian_blur(sigma));
-        let norm = sigma * sigma;
+        let normaliser = sigma * sigma;
         log.data
             .par_iter_mut()
-            .for_each(|v| *v = (*v * norm).powi(2));
+            .for_each(|value| *value = (*value * normaliser).powi(2));
         log.gaussian_blur(AGGREGATION_SIGMA)
     }
 
@@ -72,45 +74,45 @@ impl FocusMeasure {
     /// Gaussian of the luma, aggregated over a Gaussian window of sigma 2.5.
     /// A pixel's value reads rows within `FOCUS_HALO` of it.
     pub fn of(luma_in: &StripF32) -> StripF32 {
-        let l = Self::luma_strip(luma_in);
+        let luma = Self::luma_strip(luma_in);
         let plane = Plane {
-            width: l.width,
-            height: l.rows,
-            data: l.data,
+            width: luma.width,
+            height: luma.rows,
+            data: luma.data,
         };
         let mut best = Self::response_at(&plane, SIGMAS[0]);
         for sigma in &SIGMAS[1..] {
-            let agg = Self::response_at(&plane, *sigma);
+            let response = Self::response_at(&plane, *sigma);
             best.data
                 .par_iter_mut()
-                .zip(&agg.data)
-                .for_each(|(b, &a)| *b = b.max(a));
+                .zip(&response.data)
+                .for_each(|(best_slot, &addend)| *best_slot = best_slot.max(addend));
         }
         StripF32 {
-            y0: l.y0,
-            rows: l.rows,
-            width: l.width,
+            y0: luma.y0,
+            rows: luma.rows,
+            width: luma.width,
             channels: 1,
             data: best.data,
         }
     }
 
-    /// The median of `v` (0 for an empty slice); it reorders `v`.
-    fn median(v: &mut [f32]) -> f32 {
-        if v.is_empty() {
+    /// The median of `values` (0 for an empty slice); it reorders `values`.
+    fn median(values: &mut [f32]) -> f32 {
+        if values.is_empty() {
             return 0.0;
         }
-        let mid = v.len() / 2;
-        *v.select_nth_unstable_by(mid, f32::total_cmp).1
+        let mid = values.len() / 2;
+        *values.select_nth_unstable_by(mid, f32::total_cmp).1
     }
 
     /// The noise floor of a focus measure: the median absolute deviation of the
     /// sampled values (0 for an empty slice).
     pub fn noise_floor(values: &[f32]) -> f32 {
-        let mut v = values.to_vec();
-        let m = Self::median(&mut v);
-        v.iter_mut().for_each(|x| *x = (*x - m).abs());
-        Self::median(&mut v)
+        let mut deviations = values.to_vec();
+        let median = Self::median(&mut deviations);
+        deviations.iter_mut().for_each(|x| *x = (*x - median).abs());
+        Self::median(&mut deviations)
     }
 }
 
@@ -128,34 +130,41 @@ mod tests {
     impl Strips {
         /// The luma of the test scene at `width` by `height`.
         fn scene_luma(width: u32, height: u32) -> StripF32 {
-            let img = Scene::render(
+            let image = Scene::render(
                 &Scene::new(3),
                 Size { width, height },
                 &Transform::identity(),
             );
-            let data = img
+            let data = image
                 .data
                 .chunks(3)
-                .map(|p| {
+                .map(|pixel| {
                     Rgb16::luma([
-                        Rgb16::unit_from_code(p[0]),
-                        Rgb16::unit_from_code(p[1]),
-                        Rgb16::unit_from_code(p[2]),
+                        Rgb16::unit_from_code(pixel[0]),
+                        Rgb16::unit_from_code(pixel[1]),
+                        Rgb16::unit_from_code(pixel[2]),
                     ])
                 })
                 .collect();
             StripF32::new(0, height, width, 1, data).unwrap()
         }
 
-        /// `s` blurred by a Gaussian of `sigma`.
-        fn blurred(s: &StripF32, sigma: f32) -> StripF32 {
-            let p = Plane::new(s.width, s.rows, s.data.clone()).unwrap();
-            StripF32::new(s.y0, s.rows, s.width, 1, p.gaussian_blur(sigma).data).unwrap()
+        /// `strip` blurred by a Gaussian of `sigma`.
+        fn blurred(strip: &StripF32, sigma: f32) -> StripF32 {
+            let plane = Plane::new(strip.width, strip.rows, strip.data.clone()).unwrap();
+            StripF32::new(
+                strip.y0,
+                strip.rows,
+                strip.width,
+                1,
+                plane.gaussian_blur(sigma).data,
+            )
+            .unwrap()
         }
 
-        /// The mean of the samples of `s`.
-        fn mean(s: &StripF32) -> f64 {
-            s.data.iter().map(|&v| v as f64).sum::<f64>() / s.data.len() as f64
+        /// The mean of the samples of `strip`.
+        fn mean(strip: &StripF32) -> f64 {
+            strip.data.iter().map(|&value| value as f64).sum::<f64>() / strip.data.len() as f64
         }
     }
 
@@ -166,16 +175,29 @@ mod tests {
         assert!(previous > 0.0);
         // The more defocus, the lower the measure, pixel by pixel on average.
         for sigma in [1.0f32, 2.0, 3.0] {
-            let m = Strips::mean(&FocusMeasure::of(&Strips::blurred(&sharp, sigma)));
-            assert!(m < previous, "sigma {sigma}: {m} vs {previous}");
-            previous = m;
+            let mean = Strips::mean(&FocusMeasure::of(&Strips::blurred(&sharp, sigma)));
+            assert!(
+                mean < previous,
+                "sigma {sigma}: {m} vs {previous}",
+                m = mean
+            );
+            previous = mean;
         }
         // A strongly blurred image scores at least 2x below the sharp one.
-        let sharp_m = Strips::mean(&FocusMeasure::of(&sharp));
-        assert!(previous * 2.0 < sharp_m, "{previous} vs {sharp_m}");
+        let sharp_mean = Strips::mean(&FocusMeasure::of(&sharp));
+        assert!(
+            previous * 2.0 < sharp_mean,
+            "{previous} vs {sharp_m}",
+            sharp_m = sharp_mean
+        );
         // Flat input has no response at all.
         let flat = StripF32::new(0, 20, 30, 1, vec![0.4; 600]).unwrap();
-        assert!(FocusMeasure::of(&flat).data.iter().all(|&v| v.abs() < 1e-9));
+        assert!(
+            FocusMeasure::of(&flat)
+                .data
+                .iter()
+                .all(|&value| value.abs() < 1e-9)
+        );
     }
 
     #[test]
@@ -185,21 +207,22 @@ mod tests {
         for rows in [2u32, 10, 64, 128] {
             let plan = StripPlan::new(rows, 2, FOCUS_HALO);
             for span in plan.strips(whole.rows) {
-                let w = whole.width as usize;
+                let width = whole.width as usize;
                 let part = StripF32::new(
                     span.load_y0,
                     span.load_rows,
                     whole.width,
                     1,
-                    whole.data[span.load_y0 as usize * w..][..span.load_rows as usize * w].to_vec(),
+                    whole.data[span.load_y0 as usize * width..][..span.load_rows as usize * width]
+                        .to_vec(),
                 )
                 .unwrap();
                 let got = FocusMeasure::of(&part);
-                let off = span.core_offset() as usize * w;
-                let n = span.rows as usize * w;
+                let off = span.core_offset() as usize * width;
+                let count = span.rows as usize * width;
                 assert_eq!(
-                    got.data[off..off + n],
-                    want.data[span.y0 as usize * w..][..n],
+                    got.data[off..off + count],
+                    want.data[span.y0 as usize * width..][..count],
                     "strip rows {rows} at {}",
                     span.y0
                 );

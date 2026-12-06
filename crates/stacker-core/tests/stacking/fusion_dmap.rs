@@ -2,9 +2,9 @@
 
 use stacker_core::Error;
 use stacker_core::fusion::FusionMethod;
-use stacker_core::fusion::dmap::fgs::FgsRegulariser;
-use stacker_core::fusion::dmap::guided::GuidedRegulariser;
-use stacker_core::fusion::dmap::{DepthMap, DepthMapParameters, DepthRenderer};
+use stacker_core::fusion::depth_map::fgs::FgsRegulariser;
+use stacker_core::fusion::depth_map::guided::GuidedRegulariser;
+use stacker_core::fusion::depth_map::{DepthMap, DepthMapParameters, DepthRenderer};
 use stacker_core::image::Rgb16;
 use stacker_core::jobs::{CancelToken, Progress};
 use stacker_core::testkit::synth::{ImageMetrics, SynthStack};
@@ -28,7 +28,7 @@ fn depth_map_output_within_input_minimum_and_maximum() {
     let frames = StackFrames::of(SyntheticBracket::stack());
     let regularisers: [(
         &str,
-        Box<dyn stacker_core::fusion::dmap::regularise::DepthRegulariser>,
+        Box<dyn stacker_core::fusion::depth_map::regularise::DepthRegulariser>,
     ); 2] = [
         ("fgs", Box::new(FgsRegulariser::default())),
         ("guided", Box::new(GuidedRegulariser::default())),

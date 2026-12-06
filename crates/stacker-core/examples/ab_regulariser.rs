@@ -12,10 +12,10 @@
 //! in `<out-dir>/fgs/stacked/` and `<out-dir>/guided/stacked/`; an `<out-dir>`
 //! inside `image_tests/` is refused.
 
-use stacker_core::fusion::dmap::fgs::FgsRegulariser;
-use stacker_core::fusion::dmap::guided::GuidedRegulariser;
-use stacker_core::fusion::dmap::regularise::DepthRegulariser;
-use stacker_core::fusion::dmap::{DepthMap, DepthMapParameters};
+use stacker_core::fusion::depth_map::fgs::FgsRegulariser;
+use stacker_core::fusion::depth_map::guided::GuidedRegulariser;
+use stacker_core::fusion::depth_map::regularise::DepthRegulariser;
+use stacker_core::fusion::depth_map::{DepthMap, DepthMapParameters};
 use stacker_core::io::source::{FileSource, FrameSource};
 use stacker_core::jobs::CancelToken;
 use stacker_core::library::GroupId;

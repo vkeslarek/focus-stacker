@@ -84,14 +84,14 @@ pub trait AlignedFrames: Send + Sync {
         self.frame_count() == 0
     }
 
-    /// Decodes frame `k`.
-    fn open(&self, k: usize) -> Result<Box<dyn AlignedFrame>>;
+    /// Decodes frame `frame`.
+    fn open(&self, frame: usize) -> Result<Box<dyn AlignedFrame>>;
 
     /// [`AlignedFrames::open`] for a pass that reads colour strips. Where
     /// colour is decoded on demand, only this call decodes it; the default is
     /// `open`.
-    fn open_colour(&self, k: usize) -> Result<Box<dyn AlignedFrame>> {
-        self.open(k)
+    fn open_colour(&self, frame: usize) -> Result<Box<dyn AlignedFrame>> {
+        self.open(frame)
     }
 
     /// Hint: `open_colour(k)` is coming; colour that is decoded on demand may
@@ -134,16 +134,16 @@ mod tests {
             assert!(plan.strip_rows >= rows);
             let mut seen = vec![0u32; height as usize];
             let mut last_end = 0;
-            for s in plan.strips(height) {
-                assert_eq!(s.y0, last_end, "strips follow each other");
-                assert!(s.rows >= 1 && s.rows <= plan.strip_rows);
-                for r in s.y0..s.y0 + s.rows {
-                    seen[r as usize] += 1;
+            for strip in plan.strips(height) {
+                assert_eq!(strip.y0, last_end, "strips follow each other");
+                assert!(strip.rows >= 1 && strip.rows <= plan.strip_rows);
+                for row in strip.y0..strip.y0 + strip.rows {
+                    seen[row as usize] += 1;
                 }
-                last_end = s.y0 + s.rows;
+                last_end = strip.y0 + strip.rows;
             }
             assert_eq!(last_end, height);
-            assert!(seen.iter().all(|&c| c == 1), "height {height}");
+            assert!(seen.iter().all(|&count| count == 1), "height {height}");
         }
         assert_eq!(StripPlan::new(512, 64, 0).strips(0).count(), 0);
         // Requested rows are rounded up to the alignment.

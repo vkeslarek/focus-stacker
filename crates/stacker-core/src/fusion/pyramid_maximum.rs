@@ -58,7 +58,8 @@ pub const STRIP_ROWS: u32 = 512;
 const TIE: f32 = 0.1;
 
 pub struct Pyramid {
-    pub params: PyramidParameters,
+    /// The settings of the pyramid fusion.
+    pub parameters: PyramidParameters,
     pub strip_rows: u32,
 }
 
@@ -72,7 +73,7 @@ impl Default for Pyramid {
 struct Level {
     width: usize,
     height: usize,
-    coef: Vec<f32>,
+    coefficients: Vec<f32>,
     activity: Vec<f32>,
 }
 
@@ -80,7 +81,7 @@ struct Level {
 #[derive(Clone, Copy)]
 struct LevelUpdate<'a> {
     /// The frame's coefficients of the level, for the whole loaded strip.
-    coef: &'a StripF32,
+    coefficients: &'a StripF32,
     /// The activity of those coefficients.
     activity: &'a [f32],
     /// First row of the level that the strip covers.
@@ -97,39 +98,40 @@ impl Level {
     /// Folds one frame's coefficients into the stored ones at the rows of `update`.
     fn update(&mut self, update: &LevelUpdate) {
         let LevelUpdate {
-            coef,
+            coefficients,
             activity,
             first_row,
             rows,
             offset,
             first_frame,
         } = *update;
-        let w = self.width;
-        self.coef[first_row * w * 3..(first_row + rows) * w * 3]
-            .par_chunks_mut(w * 3)
-            .zip(self.activity[first_row * w..(first_row + rows) * w].par_chunks_mut(w))
+        let width = self.width;
+        self.coefficients[first_row * width * 3..(first_row + rows) * width * 3]
+            .par_chunks_mut(width * 3)
+            .zip(self.activity[first_row * width..(first_row + rows) * width].par_chunks_mut(width))
             .enumerate()
-            .for_each(|(r, (crow, arow))| {
-                let src = &coef.data[(offset + r) * w * 3..][..w * 3];
-                let act = &activity[(offset + r) * w..][..w];
-                for x in 0..w {
-                    let (a, m) = (act[x], arow[x]);
+            .for_each(|(row, (crow, activity_row))| {
+                let source = &coefficients.data[(offset + row) * width * 3..][..width * 3];
+                let activities = &activity[(offset + row) * width..][..width];
+                for x in 0..width {
+                    let (candidate, current) = (activities[x], activity_row[x]);
                     // Weight of the new frame: 1 above the tie band, 0 below it.
-                    let t = if first_frame {
+                    let take = if first_frame {
                         1.0
-                    } else if m > 0.0 {
-                        ((a / m - (1.0 - TIE)) / (2.0 * TIE)).clamp(0.0, 1.0)
-                    } else if a > 0.0 {
+                    } else if current > 0.0 {
+                        ((candidate / current - (1.0 - TIE)) / (2.0 * TIE)).clamp(0.0, 1.0)
+                    } else if candidate > 0.0 {
                         1.0
                     } else {
                         0.5
                     };
-                    if t > 0.0 {
-                        for c in 0..3 {
-                            crow[x * 3 + c] += t * (src[x * 3 + c] - crow[x * 3 + c]);
+                    if take > 0.0 {
+                        for channel in 0..3 {
+                            crow[x * 3 + channel] +=
+                                take * (source[x * 3 + channel] - crow[x * 3 + channel]);
                         }
                     }
-                    arow[x] = m.max(a);
+                    activity_row[x] = current.max(candidate);
                 }
             });
     }
@@ -154,20 +156,23 @@ impl BaseLevel {
             channels: 1,
             data: activity.data,
         });
-        let b = &pyramid.levels[levels as usize];
+        let base = &pyramid.levels[levels as usize];
         let scale = 1usize << levels;
         let top = (span.y0 as usize) / scale;
-        let bw = self.width;
-        let bh = self.colour.len() / 3 / bw;
-        let bottom = ((span.y0 + span.rows) as usize).div_ceil(scale).min(bh);
+        let base_width = self.width;
+        let base_height = self.colour.len() / 3 / base_width;
+        let bottom = ((span.y0 + span.rows) as usize)
+            .div_ceil(scale)
+            .min(base_height);
         let offset = top - (span.load_y0 as usize) / scale;
-        for r in 0..bottom - top {
-            for x in 0..bw {
-                let wt = weight.data[(offset + r) * bw + x] + 1e-9;
-                let at = (top + r) * bw + x;
-                self.weight[at] += wt;
-                for c in 0..3 {
-                    self.colour[at * 3 + c] += wt * b.data[((offset + r) * bw + x) * 3 + c];
+        for row in 0..bottom - top {
+            for x in 0..base_width {
+                let weight_value = weight.data[(offset + row) * base_width + x] + 1e-9;
+                let at = (top + row) * base_width + x;
+                self.weight[at] += weight_value;
+                for channel in 0..3 {
+                    self.colour[at * 3 + channel] +=
+                        weight_value * base.data[((offset + row) * base_width + x) * 3 + channel];
                 }
             }
         }
@@ -177,25 +182,25 @@ impl BaseLevel {
 /// Per-pixel minimum and maximum over the frames, as 16-bit codes.
 struct PixelRange {
     width: usize,
-    lo: Vec<u16>,
-    hi: Vec<u16>,
+    low: Vec<u16>,
+    high: Vec<u16>,
 }
 
 impl PixelRange {
     /// Widens the range with the input at the core rows of `span`.
     fn fold(&mut self, strip: &StripF32, span: StripSpan) {
-        let w = self.width;
+        let width = self.width;
         let off = span.core_offset() as usize;
         let (first, rows) = (span.y0 as usize, span.rows as usize);
-        let core = &strip.data[off * w * 3..(off + rows) * w * 3];
-        self.lo[first * w * 3..(first + rows) * w * 3]
+        let core = &strip.data[off * width * 3..(off + rows) * width * 3];
+        self.low[first * width * 3..(first + rows) * width * 3]
             .par_iter_mut()
-            .zip(self.hi[first * w * 3..(first + rows) * w * 3].par_iter_mut())
+            .zip(self.high[first * width * 3..(first + rows) * width * 3].par_iter_mut())
             .zip(core)
-            .for_each(|((l, h), &v)| {
-                let x = v * 65535.0;
-                *l = (*l).min((x + 1e-3).floor().clamp(0.0, 65535.0) as u16);
-                *h = (*h).max((x - 1e-3).ceil().clamp(0.0, 65535.0) as u16);
+            .for_each(|((low, high), &value)| {
+                let x = value * 65535.0;
+                *low = (*low).min((x + 1e-3).floor().clamp(0.0, 65535.0) as u16);
+                *high = (*high).max((x - 1e-3).ceil().clamp(0.0, 65535.0) as u16);
             });
     }
 }
@@ -216,32 +221,32 @@ impl Accumulators {
 
     /// Empty accumulators for an image of `size` and `levels` detail levels.
     fn new(size: Size, levels: u32) -> Self {
-        let (w, h) = (size.width as usize, size.height as usize);
+        let (width, height) = (size.width as usize, size.height as usize);
         let detail: Vec<Level> = (0..levels)
-            .map(|l| {
-                let (lw, lh) = Self::level_size(w, h, l);
+            .map(|level| {
+                let (level_width, level_height) = Self::level_size(width, height, level);
                 Level {
-                    width: lw,
-                    height: lh,
-                    coef: vec![0.0; lw * lh * 3],
-                    activity: vec![0.0; lw * lh],
+                    width: level_width,
+                    height: level_height,
+                    coefficients: vec![0.0; level_width * level_height * 3],
+                    activity: vec![0.0; level_width * level_height],
                 }
             })
             .collect();
-        let (bw, bh) = Self::level_size(w, h, levels);
+        let (base_width, base_height) = Self::level_size(width, height, levels);
         Accumulators {
             levels,
             detail,
             base: BaseLevel {
-                width: bw,
-                height: bh,
-                colour: vec![0.0f32; bw * bh * 3],
-                weight: vec![0.0f32; bw * bh],
+                width: base_width,
+                height: base_height,
+                colour: vec![0.0f32; base_width * base_height * 3],
+                weight: vec![0.0f32; base_width * base_height],
             },
             range: PixelRange {
-                width: w,
-                lo: vec![u16::MAX; w * h * 3],
-                hi: vec![0u16; w * h * 3],
+                width,
+                low: vec![u16::MAX; width * height * 3],
+                high: vec![0u16; width * height * 3],
             },
         }
     }
@@ -250,19 +255,19 @@ impl Accumulators {
     /// of the inputs.
     fn finish(mut self, size: Size) -> Result<Rgb16> {
         // Base: activity-weighted mean.
-        for (b, wt) in self.base.colour.chunks_mut(3).zip(&self.base.weight) {
-            b.iter_mut().for_each(|v| *v /= wt);
+        for (base_pixel, weight) in self.base.colour.chunks_mut(3).zip(&self.base.weight) {
+            base_pixel.iter_mut().for_each(|value| *value /= weight);
         }
         let mut pyramid = LaplacianPyramid {
             levels: self
                 .detail
                 .into_iter()
-                .map(|l| StripF32 {
+                .map(|low| StripF32 {
                     y0: 0,
-                    rows: l.height as u32,
-                    width: l.width as u32,
+                    rows: low.height as u32,
+                    width: low.width as u32,
                     channels: 3,
-                    data: l.coef,
+                    data: low.coefficients,
                 })
                 .collect(),
         };
@@ -277,10 +282,10 @@ impl Accumulators {
         let data = fused
             .data
             .par_iter()
-            .zip(self.range.lo.par_iter().zip(&self.range.hi))
-            .map(|(&v, (&l, &h))| {
-                let code = Rgb16::code_from_unit(v);
-                code.clamp(l, h)
+            .zip(self.range.low.par_iter().zip(&self.range.high))
+            .map(|(&value, (&low, &high))| {
+                let code = Rgb16::code_from_unit(value);
+                code.clamp(low, high)
             })
             .collect();
         Rgb16::new(size.width, size.height, data)
@@ -295,11 +300,11 @@ impl FusionMethod for Pyramid {
         sink: &dyn EventSink<Progress>,
         cancel: &CancelToken,
     ) -> Result<Rgb16> {
-        let n = frames.frame_count();
-        if n == 0 {
+        let frame_total = frames.frame_count();
+        if frame_total == 0 {
             return Err(Error::Invalid("no frames to fuse".into()));
         }
-        let levels = self.params.levels.max(1);
+        let levels = self.parameters.levels.max(1);
         let mut accumulators = Accumulators::new(size, levels);
         self.fold_frames(frames, size, sink, cancel, &mut accumulators)?;
         accumulators.finish(size)
@@ -307,10 +312,10 @@ impl FusionMethod for Pyramid {
 }
 
 impl Pyramid {
-    /// A pyramid fusion with `params`, folding strips of `STRIP_ROWS` rows.
-    pub fn new(params: PyramidParameters) -> Self {
+    /// A pyramid fusion with `parameters`, folding strips of `STRIP_ROWS` rows.
+    pub fn new(parameters: PyramidParameters) -> Self {
         Self {
-            params,
+            parameters,
             strip_rows: STRIP_ROWS,
         }
     }
@@ -319,20 +324,20 @@ impl Pyramid {
     /// the whole-image pyramid: the pyramid's reach plus the activity window
     /// at the coarsest detail level.
     fn halo(&self) -> u32 {
-        let reach = (self.params.activity_window / 2).max(1);
-        LaplacianPyramid::halo(self.params.levels) + (reach << self.params.levels)
+        let reach = (self.parameters.activity_window / 2).max(1);
+        LaplacianPyramid::halo(self.parameters.levels) + (reach << self.parameters.levels)
     }
 
     /// Sum of |luma of the coefficient| over a `window` x `window` square.
-    fn activity(coef: &StripF32, window: u32) -> Plane {
-        let data = coef
+    fn activity(coefficients: &StripF32, window: u32) -> Plane {
+        let data = coefficients
             .data
             .par_chunks(3)
-            .map(|p| Rgb16::luma([p[0], p[1], p[2]]).abs())
+            .map(|pixel| Rgb16::luma([pixel[0], pixel[1], pixel[2]]).abs())
             .collect();
         let magnitude = Plane {
-            width: coef.width,
-            height: coef.rows,
+            width: coefficients.width,
+            height: coefficients.rows,
             data,
         };
         magnitude.box_sum(window / 2)
@@ -349,19 +354,19 @@ impl Pyramid {
     ) -> Result<()> {
         let frame_count = frames.frame_count();
         let plan = StripPlan::new(self.strip_rows, 1 << accumulators.levels, self.halo());
-        for k in 0..frame_count {
-            let frame = frames.open(k)?;
+        for frame_index in 0..frame_count {
+            let frame = frames.open(frame_index)?;
             let spans: Vec<_> = plan.strips(size.height).collect();
-            for (i, &span) in spans.iter().enumerate() {
+            for (position, &span) in spans.iter().enumerate() {
                 cancel.check()?;
                 let strip = frame.strip(span);
                 // The next strip resamples while this one is folded.
-                if let Some(&next) = spans.get(i + 1) {
+                if let Some(&next) = spans.get(position + 1) {
                     frame.prefetch(next);
                 }
-                self.fold_strip(&strip, span, k == 0, accumulators)?;
+                self.fold_strip(&strip, span, frame_index == 0, accumulators)?;
             }
-            sink.send(Progress::new(k + 1, frame_count));
+            sink.send(Progress::new(frame_index + 1, frame_count));
         }
         Ok(())
     }
@@ -376,24 +381,24 @@ impl Pyramid {
         detail: &mut [Level],
     ) -> Result<Plane> {
         let mut last_activity = None;
-        for (l, level) in detail.iter_mut().enumerate() {
-            let scale = 1usize << l;
-            let coefficients = &pyramid.levels[l];
-            let act = Self::activity(coefficients, self.params.activity_window);
+        for (level_index, level) in detail.iter_mut().enumerate() {
+            let scale = 1usize << level_index;
+            let coefficients = &pyramid.levels[level_index];
+            let activity = Self::activity(coefficients, self.parameters.activity_window);
             let top = (span.y0 as usize) / scale;
             let bottom = ((span.y0 + span.rows) as usize)
                 .div_ceil(scale)
                 .min(level.height);
             let offset = top - (span.load_y0 as usize) / scale;
             level.update(&LevelUpdate {
-                coef: coefficients,
-                activity: &act.data,
+                coefficients,
+                activity: &activity.data,
                 first_row: top,
                 rows: bottom - top,
                 offset,
                 first_frame,
             });
-            last_activity = Some(act);
+            last_activity = Some(activity);
         }
         last_activity.ok_or_else(|| Error::Invalid("a pyramid has no detail level".into()))
     }

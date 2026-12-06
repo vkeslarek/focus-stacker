@@ -71,7 +71,7 @@ impl FingerprintStack {
         let job = GroupJob {
             group: GroupId(1),
             name: "Group 1".into(),
-            dir: folder.clone(),
+            directory: folder.clone(),
             frames: TemporaryFolder::file_sources(&paths),
         };
         let settings = StackSettings {

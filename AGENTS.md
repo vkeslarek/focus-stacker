@@ -51,7 +51,7 @@ folder
        io::cache              decoded frames cached on disk (memory-mapped) for the run
        align                  features → pair → chain → model (auto picks) → refine → crop → resample
        outlier                geometric + photometric + per-tile metrics → included/suspect/excluded
-       fusion                 Depth map (dmap) or Pyramid (pmax), float32, strip by strip
+       fusion                 Depth map (`depth_map/`) or Pyramid (`pyramid_maximum.rs`), float32, strip by strip
        io::tiff + io::output_path   16-bit deflate TIFF, never overwriting (_stack-2.tif, …)
   → api               session events become view-data for the UI
 ```
@@ -77,9 +77,9 @@ events and progress).
   (local motion). It is then classified as included, suspect or excluded. Excluded frames are
   left out of the blend, and the user can override.
 - **Fusion** (`fusion/`): works in float32 in horizontal strips, so peak memory stays bounded.
-  - **Depth map** (`dmap/`): a focus measure per block, a depth index accumulated across frames,
+  - **Depth map** (`depth_map/`): a focus measure per block, a depth index accumulated across frames,
     regularised with a guided filter and the fast global smoother (FGS, Min et al. 2014), then rendered by blending around the depth.
-  - **Pyramid** (`pyramid.rs`, `pmax.rs`): a Laplacian-pyramid merge that keeps the strongest
+  - **Pyramid** (`pyramid.rs`, `pyramid_maximum.rs`): a Laplacian-pyramid merge that keeps the strongest
     detail per band (PMax-style).
 - **Decoding** (`io/raw.rs`, `ffi/libraw.rs`): LibRaw with `output_bps=16`, `no_auto_bright=1`
   and `use_camera_wb=1`. Non-RAW frames are converted by libvips to the same working encoding.

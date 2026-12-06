@@ -21,7 +21,7 @@ impl GroupJobBuilder {
         GroupJob {
             group: GroupId(id),
             name: format!("Group {id}"),
-            dir: folder.to_path_buf(),
+            directory: folder.to_path_buf(),
             frames: TemporaryFolder::file_sources(&paths),
         }
     }
@@ -31,7 +31,7 @@ impl GroupJobBuilder {
         GroupJob {
             group: GroupId(1),
             name: "Group 1".into(),
-            dir: folder.to_path_buf(),
+            directory: folder.to_path_buf(),
             frames,
         }
     }

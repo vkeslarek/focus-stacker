@@ -17,56 +17,65 @@ impl GeometricMetrics {
         }
     }
 
-    /// The geometric rows of the threshold table, read from the pair's
-    /// measurements. The inlier RMSE is left out when there are no inliers.
-    pub fn of(p: &PairResult) -> Vec<MetricValue> {
-        let mut out = Vec::with_capacity(8);
-        let inliers = if p.inliers < INLIERS_EXCLUDE && !p.ecc_converged {
+    /// The metrics on the inlier set of `pair`: count, ratio, residual and spread.
+    fn inlier_metrics(pair: &PairResult, out: &mut Vec<MetricValue>) {
+        let inliers = if pair.inliers < INLIERS_EXCLUDE && !pair.ecc_converged {
             Level::Exclude
-        } else if p.inliers < INLIERS_SUSPECT {
+        } else if pair.inliers < INLIERS_SUSPECT {
             Level::Suspect
         } else {
             Level::Ok
         };
-        out.push(Self::row(Metric::Inliers, p.inliers as f64, inliers));
-        let ratio = if p.inlier_ratio < INLIER_RATIO_SUSPECT {
+        out.push(Self::row(Metric::Inliers, pair.inliers as f64, inliers));
+        let ratio = if pair.inlier_ratio < INLIER_RATIO_SUSPECT {
             Level::Suspect
         } else {
             Level::Ok
         };
-        out.push(Self::row(Metric::InlierRatio, p.inlier_ratio, ratio));
-        if p.rmse.is_finite() {
-            let level = Level::above(p.rmse, RMSE_SUSPECT, RMSE_EXCLUDE);
-            out.push(Self::row(Metric::InlierRmse, p.rmse, level));
+        out.push(Self::row(Metric::InlierRatio, pair.inlier_ratio, ratio));
+        if pair.rmse.is_finite() {
+            let level = Level::above(pair.rmse, RMSE_SUSPECT, RMSE_EXCLUDE);
+            out.push(Self::row(Metric::InlierRmse, pair.rmse, level));
         }
-        let coverage = if p.coverage < COVERAGE_SUSPECT {
+        let coverage = if pair.coverage < COVERAGE_SUSPECT {
             Level::Suspect
         } else {
             Level::Ok
         };
         out.push(Self::row(
             Metric::InlierCoverage,
-            p.coverage as f64,
+            pair.coverage as f64,
             coverage,
         ));
-        let scale = Level::outside(p.scale, SCALE_SUSPECT, SCALE_EXCLUDE);
-        out.push(Self::row(Metric::Scale, p.scale, scale));
+    }
+
+    /// The geometric rows of the threshold table, read from the pair's
+    /// measurements. The inlier RMSE is left out when there are no inliers.
+    pub fn of(pair: &PairResult) -> Vec<MetricValue> {
+        let mut out = Vec::with_capacity(8);
+        Self::inlier_metrics(pair, &mut out);
+        let scale = Level::outside(pair.scale, SCALE_SUSPECT, SCALE_EXCLUDE);
+        out.push(Self::row(Metric::Scale, pair.scale, scale));
         let rotation = Level::above(
-            p.rotation_degrees.abs(),
-            ROTATION_SUSPECT_DEG,
-            ROTATION_EXCLUDE_DEG,
+            pair.rotation_degrees.abs(),
+            ROTATION_SUSPECT_DEGREES,
+            ROTATION_EXCLUDE_DEGREES,
         );
         out.push(Self::row(
             Metric::Rotation,
-            p.rotation_degrees.abs(),
+            pair.rotation_degrees.abs(),
             rotation,
         ));
-        let translation = Level::above(p.translation, TRANSLATION_SUSPECT, TRANSLATION_EXCLUDE);
-        out.push(Self::row(Metric::Translation, p.translation, translation));
-        if let (Some(sim), Some(persp)) = (p.similarity_rmse, p.perspective_rmse)
-            && sim > 0.0
+        let translation = Level::above(pair.translation, TRANSLATION_SUSPECT, TRANSLATION_EXCLUDE);
+        out.push(Self::row(
+            Metric::Translation,
+            pair.translation,
+            translation,
+        ));
+        if let (Some(similarity), Some(perspective)) = (pair.similarity_rmse, pair.perspective_rmse)
+            && similarity > 0.0
         {
-            let gain = 1.0 - persp / sim;
+            let gain = 1.0 - perspective / similarity;
             let level = if gain > PERSPECTIVE_GAIN_SUSPECT {
                 Level::Suspect
             } else {
@@ -109,11 +118,11 @@ mod tests {
         }
 
         /// The level of the row for `metric`, or `None` when the pair has no such row.
-        fn level_of(p: &PairResult, m: Metric) -> Option<Level> {
-            GeometricMetrics::of(p)
+        fn level_of(pair: &PairResult, metric: Metric) -> Option<Level> {
+            GeometricMetrics::of(pair)
                 .iter()
-                .find(|v| v.metric == m)
-                .map(|v| v.level)
+                .find(|value| value.metric == metric)
+                .map(|value| value.level)
         }
     }
 
@@ -124,94 +133,97 @@ mod tests {
         let cases: Vec<(Metric, Edit, Edit, Option<Edit>)> = vec![
             (
                 Metric::Inliers,
-                |p| p.inliers = 20,
-                |p| p.inliers = 19,
-                Some(|p| {
-                    p.inliers = 7;
-                    p.ecc_converged = false;
+                |pair| pair.inliers = 20,
+                |pair| pair.inliers = 19,
+                Some(|pair| {
+                    pair.inliers = 7;
+                    pair.ecc_converged = false;
                 }),
             ),
             (
                 Metric::InlierRatio,
-                |p| p.inlier_ratio = 0.30,
-                |p| p.inlier_ratio = 0.29,
+                |pair| pair.inlier_ratio = 0.30,
+                |pair| pair.inlier_ratio = 0.29,
                 None,
             ),
             (
                 Metric::InlierRmse,
-                |p| p.rmse = 1.0,
-                |p| p.rmse = 1.01,
-                Some(|p| p.rmse = 2.01),
+                |pair| pair.rmse = 1.0,
+                |pair| pair.rmse = 1.01,
+                Some(|pair| pair.rmse = 2.01),
             ),
             (
                 Metric::InlierCoverage,
-                |p| p.coverage = 4,
-                |p| p.coverage = 3,
+                |pair| pair.coverage = 4,
+                |pair| pair.coverage = 3,
                 None,
             ),
             (
                 Metric::Scale,
-                |p| p.scale = 1.03,
-                |p| p.scale = 1.04,
-                Some(|p| p.scale = 1.12),
+                |pair| pair.scale = 1.03,
+                |pair| pair.scale = 1.04,
+                Some(|pair| pair.scale = 1.12),
             ),
             (
                 Metric::Rotation,
-                |p| p.rotation_degrees = -0.5,
-                |p| p.rotation_degrees = -0.6,
-                Some(|p| p.rotation_degrees = -5.1),
+                |pair| pair.rotation_degrees = -0.5,
+                |pair| pair.rotation_degrees = -0.6,
+                Some(|pair| pair.rotation_degrees = -5.1),
             ),
             (
                 Metric::Translation,
-                |p| p.translation = 0.03,
-                |p| p.translation = 0.031,
-                Some(|p| p.translation = 0.101),
+                |pair| pair.translation = 0.03,
+                |pair| pair.translation = 0.031,
+                Some(|pair| pair.translation = 0.101),
             ),
             (
                 Metric::PerspectiveGain,
-                |p| p.perspective_rmse = Some(0.22),
-                |p| p.perspective_rmse = Some(0.20),
+                |pair| pair.perspective_rmse = Some(0.22),
+                |pair| pair.perspective_rmse = Some(0.20),
                 None,
             ),
         ];
         for (metric, ok, suspect, exclude) in cases {
-            let mut p = Pairs::clean();
-            ok(&mut p);
+            let mut pair = Pairs::clean();
+            ok(&mut pair);
             assert_eq!(
-                Pairs::level_of(&p, metric),
+                Pairs::level_of(&pair, metric),
                 Some(Level::Ok),
                 "{metric:?} ok"
             );
-            let mut p = Pairs::clean();
-            suspect(&mut p);
+            let mut pair = Pairs::clean();
+            suspect(&mut pair);
             assert_eq!(
-                Pairs::level_of(&p, metric),
+                Pairs::level_of(&pair, metric),
                 Some(Level::Suspect),
                 "{metric:?}"
             );
             if let Some(exclude) = exclude {
-                let mut p = Pairs::clean();
-                exclude(&mut p);
+                let mut pair = Pairs::clean();
+                exclude(&mut pair);
                 assert_eq!(
-                    Pairs::level_of(&p, metric),
+                    Pairs::level_of(&pair, metric),
                     Some(Level::Exclude),
                     "{metric:?}"
                 );
             }
         }
         // Few inliers are only Suspect when ECC converged, Exclude when it did not.
-        let mut p = Pairs::clean();
-        p.inliers = 5;
-        assert_eq!(Pairs::level_of(&p, Metric::Inliers), Some(Level::Suspect));
+        let mut pair = Pairs::clean();
+        pair.inliers = 5;
+        assert_eq!(
+            Pairs::level_of(&pair, Metric::Inliers),
+            Some(Level::Suspect)
+        );
         // A clean pair is Ok everywhere; without inliers the RMSE row is absent.
         assert!(
             GeometricMetrics::of(&Pairs::clean())
                 .iter()
-                .all(|v| v.level == Level::Ok)
+                .all(|value| value.level == Level::Ok)
         );
-        let mut p = Pairs::clean();
-        p.inliers = 0;
-        p.rmse = f64::INFINITY;
-        assert_eq!(Pairs::level_of(&p, Metric::InlierRmse), None);
+        let mut pair = Pairs::clean();
+        pair.inliers = 0;
+        pair.rmse = f64::INFINITY;
+        assert_eq!(Pairs::level_of(&pair, Metric::InlierRmse), None);
     }
 }

@@ -16,10 +16,12 @@ across
 action
 actions
 active
+activities
 activity
 acts
 actual
 add
+addend
 adjust
 adjusted
 advance
@@ -282,6 +284,7 @@ colour
 colours
 column
 columns
+combine
 command
 commands
 comments
@@ -423,6 +426,7 @@ determinant
 deterministic
 development
 deviation
+deviations
 diagonal
 dialog
 dialogs
@@ -1444,10 +1448,12 @@ slide
 slider
 sliders
 slope
+slopes
 slot
 slow
 small
 smooth
+smoothed
 smoothing
 smooths
 snap
@@ -1685,6 +1691,7 @@ update
 updates
 upper
 upsample
+upsampled
 usable
 usage
 use
@@ -1707,12 +1714,14 @@ verifier
 verify
 version
 versions
+vertex
 vertical
 via
 view
 viewport
 views
 violations
+virtual
 visibility
 visible
 vocabulary

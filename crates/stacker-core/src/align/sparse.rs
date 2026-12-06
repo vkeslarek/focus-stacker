@@ -933,8 +933,8 @@ mod tests {
         ];
         let dense = AlignParameters {
             sparse_from_level: None,
-            full_res_iterations: 25,
-            full_res_rounds: 5,
+            full_resolution_iterations: 25,
+            full_resolution_rounds: 5,
             convergence_pixels: 0.001,
             ..AlignParameters::default()
         };

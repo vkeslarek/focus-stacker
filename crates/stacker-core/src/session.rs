@@ -386,7 +386,7 @@ impl Session {
             .map(|p| GroupJob {
                 group: p.group,
                 name: p.name.clone(),
-                dir: dir.clone(),
+                directory: dir.clone(),
                 frames: self.sources_of(&p.items),
             })
             .collect();
