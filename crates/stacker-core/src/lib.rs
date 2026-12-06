@@ -11,7 +11,8 @@
 //! - `fusion`: the depth map and the pyramid merge, strip by strip.
 //! - `grouping`: metadata rules, descriptors and SIFT verification that cut focus brackets.
 //! - `image`: the pixel types (`Rgb16`, `Plane`, `StripF32`) and their filters.
-//! - `io`: listing, thumbnails, metadata, RAW and raster decoding, the frame cache, TIFF output.
+//! - `io`: frame sources, thumbnails, metadata, file kinds, RAW and raster decoding, the frame cache,
+//!   TIFF output.
 //! - `jobs`: cancellation, event delivery and progress shared by every worker.
 //! - `library`: the groups, the selection and the manual edits the UI shows.
 //! - `outlier`: geometric, photometric and per-tile metrics that classify each frame.
@@ -22,7 +23,7 @@
 //! - `wizard`: the Frames, Method and Processing steps as a state machine.
 //!
 //! # Data path
-//! folder → `io::source` listing → thumbnails and metadata (`io`) → `grouping` → `library` groups
+//! folder → `library::Listing` → thumbnails and metadata (`io`) → `grouping` → `library` groups
 //! → `wizard` plan → `stack::batch` → per group `stack::pipeline`: decode and cache (`io`) →
 //! `align` → `outlier` → `fusion` → TIFF (`io::tiff`) → `session` events → `api` view-data.
 
