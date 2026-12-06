@@ -5,7 +5,3 @@ examples/gallery/catalogue.rs Gallery::indicators
 examples/gallery/catalogue.rs Gallery::rows
 examples/gallery/catalogue.rs Gallery::surfaces
 examples/gallery/catalogue.rs Gallery::tiles_and_cards
-src/components/floating.rs DragPreview::render
-src/components/slider.rs SliderField::render
-src/components/stepper.rs PhaseTrack::render
-src/components/stepper.rs Stepper::render
